@@ -1,0 +1,15 @@
+*.xlsx
+*.xls
+*.zip
+.DS_Store
+__pycache__/
+*.pyc
+resultados/
+Indicadores_CE/
+MIP/
+PAQUETE_*
+.venv/
+_charts_tmp/
+*_Reporte_graficas_estilo_Automotriz.docx
+Documentacion_del_Desarrollo.docx
+Presentacion_del_Desarrollo.pptx

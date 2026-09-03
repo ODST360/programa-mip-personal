@@ -1,0 +1,206 @@
+=======================================================================
+  CENSOS ECONOMICOS + MATRIZ INSUMO-PRODUCTO (MIP) — INEGI
+  Guia rapida de uso (LEEME PRIMERO)
+=======================================================================
+
+QUE ES ESTE PROGRAMA
+--------------------
+A partir de los Excel que vienen en la carpeta datos/, genera por
+industria:
+
+  1) Los 12 indicadores de los Censos Economicos (estratos, TICs,
+     ventas por internet, financiamiento, informalidad, personal por
+     sexo, discapacidad...), su documento de validacion de formulas
+     y un ZIP por industria.
+
+  2) El Excel de resultados MIP con seis hojas de datos (InsTot,
+     Origen, Demandas, Clientes, VAB, Validacion) y tres hojas de
+     grafico nativas (Gproveedores, Gorigen y Gclientes), listas para
+     copiarse al reporte. Gorigen usa una hoja auxiliar oculta
+     (DatosGorigen); no hay que tocarla.
+
+  3) El reporte Word con las graficas de cadenas de valor (estilo
+     Automotriz), generado por el segundo programa (reporte_mip.py)
+     a partir de los Excel MIP del punto 2. Ese programa NO calcula
+     nada: solo recolecta y da formato.
+
+No hay que programar ni configurar nada. El flujo son dos pasos:
+  Paso 1:  python3 ejecutar.py      (calculos + graficas en Excel)
+  Paso 2:  python3 reporte_mip.py   (reporte Word por industria)
+Cada uno muestra un menu; con puro Enter se toman las opciones
+recomendadas.
+
+REQUISITOS (se hace UNA sola vez)
+---------------------------------
+  1) Python 3.8 o mas nuevo (el programa lo comprueba al arrancar y
+     avisa si es mas viejo). Para comprobarlo, en una terminal:
+       python3 --version
+     Si no esta, se descarga de https://www.python.org/downloads/
+     (en Windows, marcar la casilla "Add Python to PATH" al instalar).
+
+  2) Instalar las tres librerias que usa el programa (openpyxl,
+     python-docx y matplotlib). En una terminal abierta en ESTA carpeta:
+       python3 -m pip install -r requirements.txt
+     En Windows el comando suele ser python en vez de python3:
+       python -m pip install -r requirements.txt
+     Si se te olvida este paso no pasa nada: al arrancar, el programa
+     te dice que libreria falta y con que comando instalarla.
+
+  3) Los Excel de entrada en datos/ (ya vienen en la entrega):
+       MIP18Completa.xlsx   Matriz Insumo-Producto 2018 (hojas Total/
+                            Domestica/Importada por nivel SCIAN)
+       VariablesCE*.xlsx    Bases de los Censos Economicos, una hoja
+                            por industria (hay dos bases: 6 + 6)
+       Parametros*.xlsx     Que unidades SCIAN forman cada industria
+                            MIP (Parametros_Industrias, 15 industrias)
+     Si falta alguno, el programa lo avisa y se detiene; no inventa
+     resultados.
+
+COMO SE EJECUTA — PASO 1 (calculos + graficas en Excel)
+-------------------------------------------------------
+  Abrir una terminal en ESTA carpeta y escribir:
+       python3 ejecutar.py
+
+  El programa hace dos preguntas; en ambas se puede presionar solo
+  Enter para tomar la opcion por omision:
+    1. Que generar:  1) Indicadores CE   2) MIP por industria
+                     3) Paquete completo CE + MIP  (recomendada, Enter)
+    2. Que industria procesar (Enter o 0 = TODAS).
+
+  Las bases VariablesCE* (dos archivos, 6 + 6 industrias) se procesan
+  UNIFICADAS: el menu de industrias muestra la union de las hojas de
+  todas las bases y ya no se pregunta que archivo usar. Una sola
+  corrida con TODAS genera todas las industrias. Si la misma hoja
+  apareciera en dos bases, el programa se detiene y pide dejar solo
+  la version vigente (no adivina cual vale).
+
+  Una corrida de TODAS las industrias tarda menos de un minuto en una
+  computadora normal. La pausa mas notoria es la lectura de
+  MIP18Completa.xlsx (9 MB): es normal que parezca detenido un momento
+  mientras dice "cargando matrices nivel ...".
+
+COMO SE EJECUTA — PASO 2 (reporte Word por industria)
+-----------------------------------------------------
+  Con los Excel MIP ya generados por el paso 1, escribir:
+       python3 reporte_mip.py
+
+  Muestra la lista de Excel MIP disponibles en resultados/ y pregunta
+  de cual industria generar el reporte (Enter = TODAS). Los Word
+  quedan en resultados/Reportes_Word/. Tambien acepta una ruta
+  directa:
+       python3 reporte_mip.py resultados/MIP_por_industria/MIP_cerveza_Resultados.xlsx
+
+QUE PRODUCE Y DONDE QUEDA
+-------------------------
+  Todo se escribe en resultados/, una carpeta por industria:
+
+    resultados/
+      <Industria>/
+        Indicadores_CE/   12 Excel + VALIDACION_FORMULAS.docx + ZIP
+        MIP/              MIP_<industria>_Resultados.xlsx (6 hojas de
+                          datos + 3 graficas)
+        PAQUETE_<Industria>_CE_y_MIP.zip   <- esto es lo que se entrega
+                          (o PAQUETE_..._solo_CE.zip si la MIP quedo
+                          pendiente para esa industria)
+      MIP_por_industria/  solo con la opcion 2: un Excel MIP por
+                          industria, y ZIP_FINAL_MIP_TODAS_LAS_
+                          INDUSTRIAS.zip cuando se corren TODAS
+      Reportes_Word/      los reportes Word del paso 2 (reporte_mip.py)
+      registro.txt        bitacora: todo lo impreso, con fecha
+
+  Volver a correr el programa SOBRESCRIBE los resultados de esa
+  industria: antes de armar el paquete borra el PAQUETE_*.zip de la
+  corrida anterior (y la carpeta MIP/ vieja si en esta corrida la MIP
+  quedo pendiente), para que nunca se entregue un ZIP con restos de
+  otra corrida. Nada de lo que hay en datos/ se modifica nunca.
+
+COMO SABER QUE LA CORRIDA SALIO BIEN
+------------------------------------
+  - Al final aparece un RESUMEN con una linea por industria; cada una
+    debe decir "12 Excel" y "verificacion OK".
+  - Una industria puede decir "MIP PENDIENTE": es el caso de Tequila y
+    Mezcal, cuyas clases SCIAN 2023 todavia no existen en la MIP 2018.
+    No es una falla: sus indicadores CE se generan igual y su paquete
+    se llama PAQUETE_..._solo_CE.zip.
+  - Si algun Excel no pasa la verificacion interna, el programa lo
+    dice, NO genera el ZIP y termina con error: eso no se entrega.
+  - La hoja Validacion de cada Excel MIP documenta la corrida completa.
+
+SI ALGO FALLA
+-------------
+  "ERROR: falta la libreria ..."
+      Faltan las librerias del paso 2 de Requisitos. El programa
+      imprime la linea exacta que hay que pegar en la Terminal, con TU
+      Python: en una maquina con varios Python instalados, un
+      "pip install" a secas suele instalarlas en el equivocado. Nada se
+      instala solo, el comando lo corres tu. Si al volver a correr
+      aparece otra libreria, repetir: el aviso sale de una en una.
+  "ERROR: no hay ningun Excel ... en datos/"
+      Falta un archivo de entrada: copiarlo a datos/ con el prefijo
+      correcto (VariablesCE*, MIP18*, Parametros*).
+  "ERROR: la estructura del Excel CE no coincide..."
+      El insumo cambio de formato (columnas movidas). El programa NO
+      procesa nada para no producir cifras incorrectas; hay que
+      actualizar el mapa de columnas en la seccion 1 de
+      motores/generar_indicadores_SELECTOR.py.
+  "[ATENCION] Estas hojas no tienen la fila de encabezados ..."
+      OJO: eso NO es rutina. Toda hoja de las bases deberia ser una
+      industria (las hojas por estado 'XxxEdos' se quitaron de las
+      bases en ago 2026). Una hoja quedo fuera del menu porque no se le
+      encontro la fila Denominacion/Estrato: revisa si le movieron el
+      formato.
+  "[ATENCION] '<industria>' aparece en mas de una base ..."
+      Dos pestanas de bases distintas dicen ser la misma industria. No
+      se genera la industria integrada, porque sumarlas contaria dos
+      veces el mismo dato: deja en datos/ solo la base vigente.
+  "[AVISO] ... aceptado como equivalente ..."
+      Normal: ese encabezado esta redactado distinto pero es la misma
+      variable (equivalencia declarada en el motor). Queda registrado.
+  "ERROR estructural: ..."
+      Falta una hoja o un nivel completo en MIP18Completa.xlsx. La
+      corrida se detiene a proposito, sin generar resultados falsos.
+  El programa no puede escribir un archivo
+      El Excel que se iba a sobrescribir esta abierto en Excel (o la
+      carpeta es de solo lectura). Cerrarlo y volver a correr.
+
+ANTES DE ENTREGAR RESULTADOS A LA RESPONSABLE DEL PROYECTO
+----------------------------------------
+  1. Correr la opcion 3 y revisar que el RESUMEN diga "verificacion
+     OK" en todas las industrias.
+  2. Entregar el PAQUETE_..._CE_y_MIP.zip de cada industria (o el
+     ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip si solo se pidio la MIP).
+  3. Si los resultados se regeneraron, la auditoria anterior ya no
+     aplica (sus firmas SHA-256 son de aquella corrida): re-auditar
+     siguiendo la seccion "Auditoria bajo demanda" del README.md.
+
+  Para entregar el PROGRAMA (no los resultados), correr
+       python3 empaquetar.py
+  que arma Programa-INEGI.zip con el codigo, la documentacion y los
+  Excel de datos/, e imprime su firma SHA-256. Antes de escribir nada
+  revisa que esten los Excel de entrada; si falta alguno, no genera el
+  ZIP y dice cual falta.
+
+DOCUMENTACION COMPLETA
+----------------------
+  Manual_de_Uso_y_Replicacion.docx
+     Manual completo: instalacion, uso, metodologia, decisiones
+     ratificadas y replicacion desde cero.
+  README.md
+     Decisiones metodologicas y como lanzar la auditoria.
+  prompts/PROMPT_MIP_POR_INDUSTRIA.md
+     Especificacion metodologica de la MIP (formulas de cada hoja).
+  prompts/PROMPT_AUDITORIA.md
+     Contrato para auditar los resultados de forma independiente.
+     El dictamen se escribe en resultados/AUDITORIA.md.
+  prompts/PROMPT_graficas_excel.docx
+     Especificacion de la responsable del proyecto para las graficas del Excel MIP
+     (Chartsheets Gproveedores, Gorigen y Gclientes).
+  prompts/Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx
+     Especificacion del reporte Word (estilo Automotriz).
+  prompts/TextilConfPublicado.pdf
+     Referencia visual: reporte publicado por INEGI con el estilo
+     que replican las graficas.
+
+=======================================================================
+  Proyecto academico supervisado. Ultima revision: agosto de 2026.
+=======================================================================

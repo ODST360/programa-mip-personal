@@ -1,0 +1,820 @@
+
+# -*- coding: utf-8 -*-
+"""
+MOTOR DE INDICADORES DE CENSOS ECONÓMICOS (biblioteca interna)
+==============================================================
+Este archivo NO se ejecuta solo: lo importa ejecutar.py, que es el único
+punto de entrada del proyecto (python3 ejecutar.py).
+
+QUÉ HACE
+    A partir de una hoja del Excel VariablesCE*.xlsx genera los 12 Excel de
+    indicadores de una industria (estratos, TICs, ventas por internet,
+    financiamiento, informalidad, sexo, discapacidad…), más el documento
+    VALIDACION_FORMULAS.docx y el ZIP de la industria.
+
+FUNCIONES QUE USA ejecutar.py
+    fila_encabezados(ws)                localiza la fila de encabezados
+    validar_estructura(ws)              verifica que las columnas sigan en su
+                                        sitio; si no, la corrida se detiene
+    read_blocks_ws(ws, hoja, ...)       lee los bloques de la industria
+    sumar_bloques(partes, titulo)       suma industrias repartidas en varias hojas
+    procesar_industria(blocks, ...)     escribe los 12 Excel + docx + ZIP
+    safe_name(s)                        nombre de carpeta/archivo sin acentos
+
+REGLA CENTRAL DE FORMATO
+    Hojas de cálculo/soporte (Calc, BaseCalc, BaseCalcEstratos y Base cuando
+    contiene cálculos)            -> se entregan CON FÓRMULAS vivas.
+    Hojas finales/presentación (Tabla, Tablas, Final, Hoja1, TablasCon100)
+                                  -> SOLO VALORES.
+
+DEPENDE DE que el Excel de entrada conserve la estructura de columnas del mapa
+de la sección 1; si el insumo cambia de formato, ahí es donde se ajusta.
+"""
+
+import re
+import zipfile
+from pathlib import Path
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
+from docx import Document
+from docx.shared import Pt, Inches
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
+# ============================================================
+# 0. CONFIGURACIÓN
+# ============================================================
+# Nombre corto de la industria. Solo se usa cuando el Excel de entrada tiene
+# UNA sola hoja; con varias hojas manda el nombre de la pestaña.
+INDUSTRIA_CORTA = ""
+
+# ============================================================
+# 1. COLUMNAS DEL ARCHIVO BASE
+# ============================================================
+# Ajustar únicamente si cambia la estructura del insumo.
+C = {
+    "denom": 2, "estrato": 3, "ue": 4, "personal": 5, "prod": 6, "rem": 7,
+    "inf_ue": 8, "mujeres": 9, "hombres": 10,
+    "inf_pers": 11, "inf_muj": 12, "inf_hom": 13,
+    "disc_total_ue": 14, "disc_si_ue": 16,
+    "digital_si": 20, "digital_no": 21,
+    "internet_si_ue": 33,
+    "ing_total": 34, "ing_no": 35, "ing_si": 36,
+    "fin_si": 38,
+}
+
+TECH_COLS = [
+    (22, "Tiendas en línea: Amazon, Uber, Airbnb, eBay, Mercado libre, AliExpress, Walmart, Liverpool, Apple, etcétera "),
+    (23, "Buscadores: Google, Bing, Yahoo!, Baidu, DuckDuckGo, Yandex, etcétera"),
+    (24, "Repositorios: YouTube, Spotify, Wikipedia, Patreon, etcétera"),
+    (25, "Robótica avanzada"),
+    (26, "Sistemas de inteligencia artificial (IA)"),
+    (27, "Dispositivos que pueden ser controlados a distancia"),
+    (28, "Servicios informáticos en la nube"),
+    (29, "Uso de técnicas, tecnologías y herramientas de software para analizar datos masivos"),
+    (30, "Impresión tridimensional o impresión 3D"),
+]
+TECH_NAMES = [x[1] for x in TECH_COLS]
+
+SOURCE_COLS = [
+    (39, "Bancos"), (40, "Cajas de ahorro popular"), (41, "Proveedores (incluye contado comercial) "),
+    (42, "Familiares o amistades"), (43, "Gobierno"), (44, "Prestamistas privados o agiotistas"),
+    (45, "Emision de titulos de deuda, por ejemplo bonos "), (46, "Personas propietarias o socias"),
+    (47, "Uniones de crédito "), (48, "Sociedades financieras"), (49, "Casas de empeño o montepíos"),
+    (50, "Instituciones de tecnología financiera (FinTech)"), (51, "Otra fuente"),
+]
+SOURCE_NAMES = [x[1] for x in SOURCE_COLS]
+
+# Encabezados con otra redacción que se aceptan como LA MISMA variable.
+# Equivalencia confirmada (ago 2026) para la hoja '1Juguete' del Excel de 6
+# industrias, cuyas columnas 41 y 51 vienen redactadas distinto que en el resto
+# de las hojas. Se declara aquí, y no se relaja la validación en general: toda
+# otra diferencia de encabezado sigue deteniendo la corrida. Cada vez que se
+# aplica una equivalencia el programa lo avisa, y el aviso queda registrado en
+# resultados/registro.txt.
+EQUIVALENCIAS_ENCABEZADOS = {
+    41: ["los proveedores (incluye contado comercial)"],
+    51: ["otro (especifique)"],
+}
+
+STRATA = ["Hasta 2", "3 a 5", "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 y más"]
+
+
+# ============================================================
+# 1b. VALIDACIÓN DE ESTRUCTURA DEL ARCHIVO BASE
+# El motor lee por POSICIÓN de columna (mapa C de arriba). Si INEGI o el
+# archivo cambian una columna de lugar, sin esta validación los cálculos
+# saldrían mal EN SILENCIO. Se coteja el texto del encabezado de cada
+# columna usada contra lo que el motor espera encontrar ahí.
+# ============================================================
+def _norm_hdr(s):
+    import unicodedata
+    s = "".join(ch for ch in unicodedata.normalize("NFD", str(s or ""))
+                if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def fila_encabezados(ws):
+    """Fila de encabezados ('Denominación' y 'Estrato' en las columnas del mapa
+    C), o None si la hoja no tiene esa estructura en absoluto; quien llama
+    decide qué hacer con esa hoja (ejecutar.py la deja fuera del menú y avisa)."""
+    for r in range(1, 11):
+        if (_norm_hdr(ws.cell(r, C["denom"]).value) == "denominacion"
+                and _norm_hdr(ws.cell(r, C["estrato"]).value) == "estrato"):
+            return r
+    return None
+
+
+def validar_estructura(ws):
+    """Verifica que los encabezados estén en las columnas que asume el mapa C.
+    Devuelve lista de problemas (vacía si la estructura es la esperada)."""
+    hdr_row = fila_encabezados(ws)
+    if hdr_row is None:
+        return [f"Hoja '{ws.title}': no se encontró la fila de encabezados "
+                f"('Denominación' en la columna {C['denom']} y 'Estrato' en la {C['estrato']})."]
+
+    # Fragmento esperado del encabezado por columna usada (cortos = coincidencia exacta)
+    esperados = {
+        C["ue"]: "unidades economicas",
+        C["personal"]: "personal ocupado total",
+        C["prod"]: "produccion bruta",
+        C["rem"]: "remuneraciones",
+        C["inf_ue"]: "informales",
+        C["mujeres"]: "mujeres",
+        C["hombres"]: "hombres",
+        C["inf_pers"]: "personal ocupado informal",
+        C["inf_muj"]: "mujeres informales",
+        C["inf_hom"]: "hombres informales",
+        C["disc_si_ue"]: "si contrataron",
+        C["digital_si"]: "si",
+        C["digital_no"]: "no",
+        C["internet_si_ue"]: "si realizaron ventas",
+        C["ing_total"]: "total de los ingresos",
+        C["ing_no"]: "no realizaron ventas",
+        C["ing_si"]: "si realizaron ventas",
+        C["fin_si"]: "si",
+    }
+    problemas = []
+    for col, frag in esperados.items():
+        v = _norm_hdr(ws.cell(hdr_row, col).value)
+        ok = (v == frag) if len(frag) <= 3 else (frag in v)
+        if not ok:
+            problemas.append(f"Hoja '{ws.title}', columna {col}: se esperaba un encabezado "
+                             f"con '{frag}' y dice '{v or '(vacío)'}'.")
+    # Columnas de tecnologías y de fuentes de financiamiento: texto completo
+    for col, nombre in TECH_COLS + SOURCE_COLS:
+        e, v = _norm_hdr(nombre), _norm_hdr(ws.cell(hdr_row, col).value)
+        ok = bool(v) and (v == e or v.startswith(e[:25]) or e.startswith(v[:25]))
+        if not ok and _es_equivalente(col, v):
+            print(f"[AVISO] Hoja '{ws.title}', columna {col}: el encabezado dice "
+                  f"'{v[:45]}' y se acepta como equivalente de "
+                  f"'{nombre.strip()[:45]}' (equivalencia declarada en el motor).")
+            ok = True
+        if not ok:
+            problemas.append(f"Hoja '{ws.title}', columna {col}: se esperaba "
+                             f"'{nombre.strip()[:40]}...' y dice '{(v or '(vacío)')[:40]}'.")
+    return problemas
+
+
+def _es_equivalente(col, valor_norm):
+    """¿El encabezado leído es una de las redacciones aceptadas para esa columna?"""
+    for alias in EQUIVALENCIAS_ENCABEZADOS.get(col, []):
+        a = _norm_hdr(alias)
+        if valor_norm and (valor_norm == a or valor_norm.startswith(a[:25]) or a.startswith(valor_norm[:25])):
+            return True
+    return False
+
+# ============================================================
+# 2. ESTILOS
+# ============================================================
+FONT_NORMAL = Font(name="Arial", size=12)
+FONT_BOLD = Font(name="Arial", size=12, bold=True)
+FILL_HEADER = PatternFill(start_color="94DCF8", end_color="94DCF8", fill_type="solid")
+FILL_TITLE = PatternFill(start_color="DDEBF7", end_color="DDEBF7", fill_type="solid")
+FILL_TOTAL = PatternFill(start_color="EAF4FB", end_color="EAF4FB", fill_type="solid")
+ALIGN_LEFT = Alignment(horizontal="left", vertical="center", wrap_text=True)
+ALIGN_CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
+ALIGN_RIGHT = Alignment(horizontal="right", vertical="center", wrap_text=True)
+BORDER = Border(
+    left=Side(style="thin", color="BFBFBF"), right=Side(style="thin", color="BFBFBF"),
+    top=Side(style="thin", color="BFBFBF"), bottom=Side(style="thin", color="BFBFBF")
+)
+PCT_FMT = "0.0"
+NUM_FMT = "#,##0"
+NUM_DEC_FMT = "#,##0.0"
+
+# ============================================================
+# 3. AUXILIARES
+# ============================================================
+def norm(x):
+    return "" if x is None else re.sub(r"\s+", " ", str(x).strip())
+
+def safe_name(text):
+    """Convierte el nombre de industria en texto seguro para nombres de archivo."""
+    text = norm(text) or "Industria"
+    text = re.sub(r"[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+", "_", text)
+    text = re.sub(r"_+", "_", text).strip("_")
+    return text[:45] or "Industria"
+
+def group_for(estrato):
+    e = norm(estrato)
+    if e in ["Hasta 2", "3 a 5", "De 6 a 10"]:
+        return "Micros"
+    if e == "De 11 a 50":
+        return "Pequeñas"
+    if e == "De 51 a 250":
+        return "Medianas"
+    if e == "De 251 y más":
+        return "Grandes"
+    if e == "Total de la actividad":
+        return "Total"
+    return ""
+
+def label_fin(estrato):
+    e = norm(estrato)
+    return {
+        "Hasta 2": "Hasta 2 (Micros)",
+        "3 a 5": "3 a 5 (Micros)",
+        "De 6 a 10": "De 6 a 10 (Micros)",
+        "De 11 a 50": "11 a   50 (Pequeñas)",
+        "De 51 a 250": "51 a 250  (Medianas)",
+        "De 251 y más": "251 y más (Grandes empresas)",
+    }.get(e, e)
+
+def pct_value(num, den):
+    if den in (None, 0):
+        return "#DIV/0!"
+    return round((num or 0) / den * 100, 1)
+
+def formula_pct(num_ref, den_ref):
+    # No usar IFERROR/SI.ERROR. Si el denominador es cero, Excel mostrará #DIV/0!.
+    return f"=ROUND({num_ref}/{den_ref}*100,1)"
+
+def set_val(cell, val, numfmt=PCT_FMT):
+    if val == "#DIV/0!":
+        cell.value = "#DIV/0!"
+        cell.data_type = "e"
+    else:
+        cell.value = val
+        if numfmt:
+            cell.number_format = numfmt
+
+def style_cell(cell, bold=False, fill=None, align=None, numfmt=None, border=True):
+    cell.font = FONT_BOLD if bold else FONT_NORMAL
+    cell.alignment = align or ALIGN_LEFT
+    if fill:
+        cell.fill = fill
+    if numfmt:
+        cell.number_format = numfmt
+    if border:
+        cell.border = BORDER
+
+def title(ws, row, col, text, last_col=None):
+    if last_col and last_col > col:
+        ws.merge_cells(start_row=row, start_column=col, end_row=row, end_column=last_col)
+    style_cell(ws.cell(row, col, text), bold=True, fill=FILL_TITLE, align=ALIGN_LEFT, border=False)
+
+def headers(ws, row, vals, start_col=1):
+    for i, h in enumerate(vals, start_col):
+        style_cell(ws.cell(row, i, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
+
+def finish_workbook(wb):
+    try:
+        wb.calculation.fullCalcOnLoad = True
+        wb.calculation.forceFullCalc = True
+        wb.calculation.calcMode = "auto"
+    except Exception:
+        pass
+    for ws in wb.worksheets:
+        for r in range(1, ws.max_row + 1):
+            ws.row_dimensions[r].height = 24
+        for c in range(1, ws.max_column + 1):
+            letter = get_column_letter(c)
+            max_len = 0
+            for cell in ws[letter]:
+                if cell.value is not None:
+                    max_len = max(max_len, len(str(cell.value)))
+            ws.column_dimensions[letter].width = min(max(max_len + 3, 12), 70)
+
+def first_activity_label(block):
+    """Devuelve la denominación tal como aparece en el archivo base, sin hardcodear industria."""
+    return block["denom_source"]
+
+# ============================================================
+# 4. LECTURA DEL ARCHIVO BASE
+# ============================================================
+def read_blocks_ws(ws, sheetname, single_sheet=False):
+    """Lee UNA hoja (una industria) y arma sus bloques.
+
+    Un bloque nuevo inicia en CUALQUIER fila cuya Denominación no esté vacía y
+    cuyo Estrato sea 'Total de la actividad'. Gracias a esto se detectan por
+    igual Rama, Clase, Subsector y los renglones de 'Suma de...' (el total de la
+    industria), sin importar el nivel de agregación. Las filas de estrato
+    (Hasta 2, 3 a 5, ... , De 251 y más) se cuelgan del bloque abierto.
+    """
+    industry = str(ws.cell(1, 2).value or sheetname or "Industria").strip()
+    # Con una sola hoja se respeta INDUSTRIA_CORTA; con varias, manda la pestaña.
+    short = safe_name((INDUSTRIA_CORTA if single_sheet else "") or sheetname or industry)
+    blocks = []
+    current = None
+
+    for r in range(1, ws.max_row + 1):
+        denom = ws.cell(r, C["denom"]).value
+        estrato = ws.cell(r, C["estrato"]).value
+        if norm(denom) and norm(estrato) == "Total de la actividad":
+            if current:
+                blocks.append(current)
+            d = norm(denom)
+            current = {"denom_source": d, "title": d, "rows": []}
+            e = "Total de la actividad"
+        elif current and estrato is not None and norm(estrato) in STRATA:
+            e = norm(estrato)
+        else:
+            continue
+
+        rec = {
+            "estrato": e, "grupo": group_for(e),
+            "ue": ws.cell(r, C["ue"]).value or 0,
+            "personal": ws.cell(r, C["personal"]).value or 0,
+            "prod": ws.cell(r, C["prod"]).value or 0,
+            "inf_ue": ws.cell(r, C["inf_ue"]).value or 0,
+            "inf_pers": ws.cell(r, C["inf_pers"]).value or 0,
+            "inf_muj": ws.cell(r, C["inf_muj"]).value or 0,
+            "inf_hom": ws.cell(r, C["inf_hom"]).value or 0,
+            "mujeres": ws.cell(r, C["mujeres"]).value or 0,
+            "hombres": ws.cell(r, C["hombres"]).value or 0,
+            "disc_total_ue": ws.cell(r, C["disc_total_ue"]).value or 0,
+            "disc_si_ue": ws.cell(r, C["disc_si_ue"]).value or 0,
+            "digital_si": ws.cell(r, C["digital_si"]).value or 0,
+            "digital_no": ws.cell(r, C["digital_no"]).value or 0,
+            "tech": [ws.cell(r, col).value or 0 for col, _ in TECH_COLS],
+            "internet_si_ue": ws.cell(r, C["internet_si_ue"]).value or 0,
+            "ing_total": ws.cell(r, C["ing_total"]).value or 0,
+            "ing_no": ws.cell(r, C["ing_no"]).value or 0,
+            "ing_si": ws.cell(r, C["ing_si"]).value or 0,
+            "fin_si": ws.cell(r, C["fin_si"]).value or 0,
+            "sources": [ws.cell(r, col).value or 0 for col, _ in SOURCE_COLS],
+        }
+        current["rows"].append(rec)
+
+    if current:
+        blocks.append(current)
+    return industry, short, blocks
+
+# ============================================================
+# 5. GENERADORES DE ARCHIVOS
+# ============================================================
+def make_estratos(blocks, industry, short):
+    filename = f"01_Estratos_{short}_COMPLETO_Formateado.xlsx"
+    wb = Workbook(); ws = wb.active; ws.title = "TablasCon100"
+    wbc = wb.create_sheet("BaseCalcEstratos"); wv = wb.create_sheet("Rama_y_clases_detectadas")
+    row = 1
+    for b in blocks:
+        title(ws, row, 1, b["title"], 5); row += 1
+        headers(ws, row, ["Grupos", "Estrato", "Unidades económicas", "Personal ocupado", "Producción bruta"]); row += 1
+        for col, val in enumerate(["Total", "", 100, 100, 100], 1):
+            style_cell(ws.cell(row, col, val), bold=True, fill=FILL_TOTAL, align=ALIGN_RIGHT if col >= 3 else ALIGN_LEFT, numfmt=PCT_FMT if col >= 3 else None)
+        row += 1; total = b["rows"][0]
+        for rec in b["rows"][1:]:
+            style_cell(ws.cell(row, 1, rec["grupo"])); style_cell(ws.cell(row, 2, norm(rec["estrato"])))
+            for col, key in zip([3, 4, 5], ["ue", "personal", "prod"]):
+                set_val(ws.cell(row, col), pct_value(rec[key], total[key])); style_cell(ws.cell(row, col), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        row += 2
+    row = 1
+    for b in blocks:
+        title(wbc, row, 1, b["title"], 8); row += 1
+        headers(wbc, row, ["Grupos", "Estrato", "Total de Unidades económicas", "Personal ocupado total", "Producción bruta Millones de pesos", "Unidades económicas %", "Personal ocupado %", "Producción bruta %"]); row += 1
+        total_row = row
+        vals = ["Total", "Total de la actividad", b["rows"][0]["ue"], b["rows"][0]["personal"], b["rows"][0]["prod"], 100, 100, 100]
+        for col, val in enumerate(vals, 1):
+            style_cell(wbc.cell(row, col, val), bold=True, fill=FILL_TOTAL, align=ALIGN_RIGHT if col >= 3 else ALIGN_LEFT, numfmt=PCT_FMT if col >= 6 else (NUM_DEC_FMT if col == 5 else (NUM_FMT if col >= 3 else None)))
+        row += 1
+        for rec in b["rows"][1:]:
+            vals = [rec["grupo"], norm(rec["estrato"]), rec["ue"], rec["personal"], rec["prod"]]
+            for col, val in enumerate(vals, 1):
+                style_cell(wbc.cell(row, col, val), align=ALIGN_RIGHT if col >= 3 else ALIGN_LEFT, numfmt=NUM_DEC_FMT if col == 5 else (NUM_FMT if col >= 3 else None))
+            wbc.cell(row, 6).value = formula_pct(f"C{row}", f"$C${total_row}")
+            wbc.cell(row, 7).value = formula_pct(f"D{row}", f"$D${total_row}")
+            wbc.cell(row, 8).value = formula_pct(f"E{row}", f"$E${total_row}")
+            for c in [6, 7, 8]: style_cell(wbc.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        row += 2
+    headers(wv, 1, ["Orden", "Denominación detectada", "UE total", "Personal total", "Producción bruta total"])
+    for i, b in enumerate(blocks, 2):
+        vals = [i - 1, b["title"], b["rows"][0]["ue"], b["rows"][0]["personal"], b["rows"][0]["prod"]]
+        for c, val in enumerate(vals, 1): style_cell(wv.cell(i, c, val), align=ALIGN_RIGHT if c != 2 else ALIGN_LEFT, numfmt=NUM_DEC_FMT if c == 5 else (NUM_FMT if c in [1, 3, 4] else None))
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_indicator(blocks, filename, title_text, value_key, den_key, pct_header):
+    wb = Workbook(); calc = wb.active; calc.title = "Calc"; final = wb.create_sheet("Hoja1")
+    row = 1
+    for b in blocks:
+        title(calc, row, 1, b["title"], 5); row += 1
+        headers(calc, row, ["Grupos", "Estrato", "Denominador", "Numerador", pct_header]); row += 1
+        for rec in b["rows"]:
+            vals = ["" if rec["estrato"] == "Total de la actividad" else rec["grupo"], "Total" if rec["estrato"] == "Total de la actividad" else rec["estrato"], rec[den_key], rec[value_key]]
+            for c, val in enumerate(vals, 1): style_cell(calc.cell(row, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
+            calc.cell(row, 5).value = formula_pct(f"D{row}", f"C{row}"); style_cell(calc.cell(row, 5), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        row += 2
+    row = 1; title(final, row, 1, title_text, 4); row += 1
+    for b in blocks:
+        title(final, row, 1, b["title"], 4); row += 1
+        headers(final, row, ["Grupos", "Estrato", pct_header]); row += 1
+        for rec in b["rows"]:
+            g = "" if rec["estrato"] == "Total de la actividad" else (rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"] else "")
+            estr = "Total" if rec["estrato"] == "Total de la actividad" else rec["estrato"]
+            style_cell(final.cell(row, 1, g)); style_cell(final.cell(row, 2, estr))
+            set_val(final.cell(row, 3), pct_value(rec[value_key], rec[den_key])); style_cell(final.cell(row, 3), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        row += 2
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_uso_tics(blocks, short): return make_indicator(blocks, f"02_Uso_de_TICs_{short}.xlsx", "Uso de TICs", "digital_si", "ue", "Sí")
+def make_ventas_internet(blocks, short): return make_indicator(blocks, f"03_Ventas_internet_{short}.xlsx", "Ventas internet", "internet_si_ue", "ue", "%")
+def make_financiamiento(blocks, short): return make_indicator(blocks, f"04_Financiamiento_{short}.xlsx", "Financiamiento", "fin_si", "ue", "Sí")
+
+def make_ue_informales(blocks, short):
+    filename = f"05_UE_informales_{short}.xlsx"
+    wb = Workbook(); bc = wb.active; bc.title = "BaseCalc"; tab = wb.create_sheet("Tabla")
+    headers(bc, 2, ["Denominación", "Estrato", "Total de Unidades económicas", "Unidades económicas Informales", "%"], 2)
+    row = 3; summary = []
+    for b in blocks:
+        start = row
+        # Estratos micro seleccionados por NOMBRE, no por posición: si una base
+        # viniera con estratos suprimidos, no debe tomarse otro renglón en su lugar.
+        micros = [rec for rec in b["rows"][1:] if norm(rec["estrato"]) in ("Hasta 2", "3 a 5")]
+        style_cell(bc.cell(row, 2, b["title"])); style_cell(bc.cell(row, 3, "Total de la actividad"))
+        style_cell(bc.cell(row, 4, b["rows"][0]["ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(bc.cell(row, 5, b["rows"][0]["inf_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); row += 1
+        for rec in micros:
+            style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(bc.cell(row, 5, rec["inf_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); row += 1
+        style_cell(bc.cell(row, 3, "Hasta 5"), bold=True, fill=FILL_TOTAL)
+        if micros:
+            bc.cell(row, 4).value = f"=SUM(D{start+1}:D{start+len(micros)})"; bc.cell(row, 5).value = f"=SUM(E{start+1}:E{start+len(micros)})"; bc.cell(row, 6).value = formula_pct(f"E{row}", f"D{row}")
+        for c in [4, 5, 6]: style_cell(bc.cell(row, c), bold=True, fill=FILL_TOTAL, align=ALIGN_RIGHT, numfmt=PCT_FMT if c == 6 else NUM_FMT)
+        summary.append((b["title"], pct_value(sum(r["inf_ue"] for r in micros), sum(r["ue"] for r in micros))))
+        row += 2
+    headers(tab, 1, ["Denominación", "%"])
+    for r, (den, val) in enumerate(summary, 2): style_cell(tab.cell(r, 1, den)); set_val(tab.cell(r, 2), val); style_cell(tab.cell(r, 2), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_cuales_tics(blocks, short):
+    filename = f"06_Cuales_TICs_{short}.xlsx"
+    wb = Workbook(); wb.remove(wb.active); base = wb.create_sheet("Base"); calc = wb.create_sheet("Calc"); tab = wb.create_sheet("Tablas")
+    row_b = 2; row_c = 2; title(calc, 1, 1, "UE que Utilizaron algún tipo de tecnología digital", 10)
+    for b in blocks:
+        title(base, row_b, 2, b["title"], 14); title(calc, row_c, 2, b["title"], 23)
+        headers(base, row_b + 1, ["Estrato", "Unidades económicas", "Sí", "No "] + TECH_NAMES, 2)
+        headers(calc, row_c + 1, ["Estrato", "Unidades económicas", "Sí"] + TECH_NAMES + ["Sí"] + TECH_NAMES, 2)
+        for i, rec in enumerate(b["rows"]):
+            rb = row_b + 2 + i; rc = row_c + 2 + i
+            for c, val in enumerate([rec["estrato"], rec["ue"], rec["digital_si"], rec["digital_no"]] + rec["tech"], 2): style_cell(base.cell(rb, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
+            for c, val in enumerate([rec["estrato"], rec["ue"], rec["digital_si"]] + rec["tech"], 2): style_cell(calc.cell(rc, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
+            calc.cell(rc, 14).value = formula_pct(f"D{rc}", f"$D{rc}"); style_cell(calc.cell(rc, 14), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            for fc, ac in enumerate(range(5, 14), 15): calc.cell(rc, fc).value = formula_pct(f"{get_column_letter(ac)}{rc}", f"$D{rc}"); style_cell(calc.cell(rc, fc), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+        row_b += 10; row_c += 10
+    for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
+        title(tab, 2, start, b["title"], start + 7); headers(tab, 3, ["Tipo de TIC´s", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
+        for off, h in enumerate(["", "", "Hasta 2", "3 a 5", "De 6 a 10", "De 11 a   50", "De 51 a 250", "De 251 y más"]):
+            if h: style_cell(tab.cell(4, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
+        vals = {name: [pct_value(rec["tech"][i], rec["digital_si"]) for rec in b["rows"]] for i, name in enumerate(TECH_NAMES)}
+        order = sorted(TECH_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), TECH_NAMES.index(nm)))
+        for r, name in enumerate(order, 5):
+            style_cell(tab.cell(r, start, name))
+            for off, val in enumerate(vals[name], 1): set_val(tab.cell(r, start + off), val); style_cell(tab.cell(r, start + off), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_fuentes_financiamiento(blocks, short):
+    filename = f"07_Fuentes_financiamiento_{short}.xlsx"
+    wb = Workbook(); wb.remove(wb.active); bc = wb.create_sheet("BaseCalc"); tab = wb.create_sheet("Tablas")
+    bc.merge_cells(start_row=2, start_column=5, end_row=2, end_column=17); bc.merge_cells(start_row=2, start_column=18, end_row=2, end_column=30)
+    style_cell(bc.cell(2, 5, "Fuente de financiamiento"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); style_cell(bc.cell(2, 18, "Fuente de financiamiento"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
+    headers(bc, 3, ["Denominación", "Estrato", "Sí"] + SOURCE_NAMES + SOURCE_NAMES, 2)
+    row = 4
+    for b in blocks:
+        for rec in b["rows"]:
+            if rec is b["rows"][0]: style_cell(bc.cell(row, 2, b["title"]))
+            style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["fin_si"]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
+            for c, val in enumerate(rec["sources"], 5): style_cell(bc.cell(row, c, val), align=ALIGN_RIGHT, numfmt=NUM_FMT)
+            for ac, pc in zip(range(5, 18), range(18, 31)): bc.cell(row, pc).value = formula_pct(f"{get_column_letter(ac)}{row}", f"$D{row}"); style_cell(bc.cell(row, pc), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        row += 1
+    title(tab, 1, 2, f"Fuente de financiamiento de las unidades económicas en {short}, según estrato", 12); style_cell(tab.cell(2, 2, "(Porcentaje)"), border=False)
+    for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
+        title(tab, 3, start, b["title"], start + 7); headers(tab, 4, ["Fuentes", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
+        for off, h in enumerate(["", "", "Hasta 2", "3 a 5", "De 6 a 10", "De 11 a   50", "De 51 a 250", "De 251 y más"]):
+            if h: style_cell(tab.cell(5, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
+        vals = {name: [pct_value(rec["sources"][i], rec["fin_si"]) for rec in b["rows"]] for i, name in enumerate(SOURCE_NAMES)}
+        order = sorted(SOURCE_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), SOURCE_NAMES.index(nm)))
+        for r, name in enumerate(order, 6):
+            style_cell(tab.cell(r, start, name))
+            for off, val in enumerate(vals[name], 1): set_val(tab.cell(r, start + off), val); style_cell(tab.cell(r, start + off), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_ingresos_internet(blocks, short):
+    filename = f"08_Ingresos_Internet_{short}.xlsx"
+    wb = Workbook(); bc = wb.active; bc.title = "BaseCalc"; tab = wb.create_sheet("Tablas")
+    bc.merge_cells(start_row=2, start_column=4, end_row=2, end_column=6); style_cell(bc.cell(2, 4, "Ingresos por suministro de bienes y servicios Millones de pesos"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
+    headers(bc, 3, ["Denominación", "Estrato", "Total de los ingresos", "Ingresos de las UE que NO realizaron ventas \npor internet", "Ingresos de las UE que SÍ realizaron ventas\npor internet", "%"], 2)
+    row = 4
+    for b in blocks:
+        for rec in b["rows"]:
+            if rec is b["rows"][0]: style_cell(bc.cell(row, 2, b["denom_source"]))
+            style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["ing_total"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT); style_cell(bc.cell(row, 5, rec["ing_no"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT); style_cell(bc.cell(row, 6, rec["ing_si"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT)
+            bc.cell(row, 7).value = formula_pct(f"F{row}", f"D{row}"); style_cell(bc.cell(row, 7), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
+        row += 1
+    for b, start in zip(blocks, [2 + i * 10 for i in range(len(blocks))]):
+        title(tab, start, 4, b["denom_source"], 6); headers(tab, start + 1, ["Grupos", "Grupos", "%"], 4)
+        for i, rec in enumerate(b["rows"]):
+            r = start + 2 + i
+            if i == 0: style_cell(tab.cell(r, 5, "Total"))
+            else:
+                if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"]: style_cell(tab.cell(r, 4, rec["grupo"]))
+                style_cell(tab.cell(r, 5, label_fin(rec["estrato"])))
+            set_val(tab.cell(r, 6), pct_value(rec["ing_si"], rec["ing_total"])); style_cell(tab.cell(r, 6), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_por_sexo(blocks, short):
+    filename = f"09_Por_sexo_{short}_ajustado_FINAL.xlsx"
+    wb = Workbook(); base = wb.active; base.title = "Base"; tab = wb.create_sheet("Tablas")
+    base_rows = []; records = []
+    for b in blocks:
+        rec = b["rows"][0]; etiqueta = first_activity_label(b)
+        base_rows.append([etiqueta, rec["personal"], rec["hombres"], rec["mujeres"]])
+        records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"])])
+    records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: round(x[2] / x[1] * 100, 1) if x[1] else -1, reverse=True)
+    headers(base, 1, ["Actividad económica", "Personal ocupado", "Hombres", "Mujeres", "Hombres", "Mujeres"])
+    for r, rowdata in enumerate(base_rows, 2):
+        for c, val in enumerate(rowdata, 1): style_cell(base.cell(r, c, val), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=None if c == 1 else NUM_FMT)
+        base.cell(r, 5).value = formula_pct(f"C{r}", f"B{r}"); base.cell(r, 6).value = formula_pct(f"D{r}", f"B{r}")
+        for c in [5, 6]: style_cell(base.cell(r, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+    headers(tab, 1, ["Actividad económica", "Hombres", "Mujeres"])
+    for r, rowdata in enumerate(records, 2):
+        for c, val in enumerate(rowdata, 1): set_val(tab.cell(r, c), val if c > 1 else val, PCT_FMT if c > 1 else None); style_cell(tab.cell(r, c), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=PCT_FMT if c > 1 else None)
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_po_sexo_estratos(blocks, short):
+    filename = f"10_PO_Sexo_Estratos_{short}.xlsx"
+    wb = Workbook(); base = wb.active; base.title = "Base"; calc = wb.create_sheet("Calc"); final = wb.create_sheet("Final")
+    headers(base, 1, ["Denominación", "Estrato", "Personal ocupado total", "Mujeres", "Hombres"]); row = 2
+    for b in blocks:
+        for rec in b["rows"]:
+            if rec is b["rows"][0]: style_cell(base.cell(row, 1, b["title"]))
+            style_cell(base.cell(row, 2, rec["estrato"]));
+            for c, key in zip([3, 4, 5], ["personal", "mujeres", "hombres"]): style_cell(base.cell(row, c, rec[key]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
+            row += 1
+    row = 1
+    for b in blocks:
+        title(calc, row, 1, b["title"], 6); row += 1; style_cell(calc.cell(row, 1, "Abs"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); style_cell(calc.cell(row, 5, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); row += 1
+        headers(calc, row, ["Estrato", "Personal ocupado total", "Mujeres", "Hombres", "Mujeres", "Hombres"]); row += 1
+        for rec in b["rows"]:
+            style_cell(calc.cell(row, 1, rec["estrato"]));
+            for c, key in zip([2, 3, 4], ["personal", "mujeres", "hombres"]): style_cell(calc.cell(row, c, rec[key]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
+            calc.cell(row, 5).value = formula_pct(f"C{row}", f"B{row}"); calc.cell(row, 6).value = formula_pct(f"D{row}", f"B{row}")
+            for c in [5, 6]: style_cell(calc.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        row += 1
+    row = 1
+    for b in blocks:
+        title(final, row, 1, b["title"], 5); row += 1; style_cell(final.cell(row, 1, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); row += 1; headers(final, row, ["Grupos", "Estrato", "Mujeres", "Hombres"]); row += 1
+        for rec in b["rows"]:
+            g = "" if rec["estrato"] == "Total de la actividad" else (rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"] else "")
+            style_cell(final.cell(row, 1, g)); style_cell(final.cell(row, 2, rec["estrato"])); set_val(final.cell(row, 3), pct_value(rec["mujeres"], rec["personal"])); style_cell(final.cell(row, 3), align=ALIGN_RIGHT, numfmt=PCT_FMT); set_val(final.cell(row, 4), pct_value(rec["hombres"], rec["personal"])); style_cell(final.cell(row, 4), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
+        row += 1
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_discapacidad(blocks, short):
+    filename = f"11_Discapacidad_{short}.xlsx"
+    wb = Workbook(); base = wb.active; base.title = "Base"; calc = wb.create_sheet("Calc"); final = wb.create_sheet("Final")
+    headers(base, 1, ["Denominación", "Estrato", "Total de Unidades económicas", " Si contrataron personal \ncon discapacidad"]); row = 2
+    for b in blocks:
+        for rec in b["rows"]:
+            if rec is b["rows"][0]: style_cell(base.cell(row, 1, b["title"]))
+            style_cell(base.cell(row, 2, rec["estrato"])); style_cell(base.cell(row, 3, rec["disc_total_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(base.cell(row, 4, rec["disc_si_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); row += 1
+    style_cell(calc.cell(1, 1, "Abs"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); style_cell(calc.cell(1, 6, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); headers(calc, 2, ["Denominación", "Estrato", "Total", " Si contrataron personal \ncon discapacidad", "Total", " Si contrataron personal \ncon discapacidad"]); row = 3
+    for b in blocks:
+        for rec in b["rows"]:
+            if rec is b["rows"][0]: style_cell(calc.cell(row, 1, b["title"]))
+            style_cell(calc.cell(row, 2, rec["estrato"])); style_cell(calc.cell(row, 3, rec["disc_total_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(calc.cell(row, 4, rec["disc_si_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
+            calc.cell(row, 5).value = formula_pct(f"C{row}", f"C{row}"); calc.cell(row, 6).value = formula_pct(f"D{row}", f"C{row}")
+            for c in [5, 6]: style_cell(calc.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+    style_cell(final.cell(1, 1, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); row = 2
+    for b in blocks:
+        headers(final, row, ["Denominación", "Grupos", "Estrato", " Si contrataron personal \ncon discapacidad"]); row += 1
+        for rec in b["rows"]:
+            if rec is b["rows"][0]: style_cell(final.cell(row, 1, b["title"])); style_cell(final.cell(row, 3, "Total de la actividad"))
+            else:
+                g = rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"] else ""; style_cell(final.cell(row, 2, g)); style_cell(final.cell(row, 3, rec["estrato"]))
+            set_val(final.cell(row, 4), pct_value(rec["disc_si_ue"], rec["disc_total_ue"])); style_cell(final.cell(row, 4), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
+        row += 1
+    finish_workbook(wb); wb.save(filename); return filename
+
+def make_informales_sexo(blocks, short):
+    """Indicador 12: personal ocupado informal por sexo.
+
+    FUENTES (sección "Personal ocupado" del archivo base, columnas E, I-M):
+      col E (5) Personal ocupado total | col I (9) Mujeres | col J (10) Hombres
+      col K (11) Total personal ocupado Informal | col L (12) Mujeres informales
+      col M (13) Hombres Informales.
+    NO se usa ninguna columna de la sección de discapacidad (columnas N en adelante).
+
+    Por instrucción del proyecto solo se usan los primeros tres renglones de cada
+    bloque (Total de la actividad, Hasta 2 y 3 a 5): el INEGI únicamente reporta
+    personal informal en los estratos micro, por lo que Hasta 2 + 3 a 5 = Total
+    (verificado en las 12 industrias). Se agrega la fila "Hasta 5 (suma)".
+    Porcentajes: composición del personal informal por sexo (Muj/Inf, Hom/Inf),
+    tasa de informalidad por sexo (MujInf/MujTot, HomInf/HomTot) y tasa general
+    (Inf/Personal).
+    """
+    filename = f"12_Informales_por_sexo_{short}.xlsx"
+    wb = Workbook(); base = wb.active; base.title = "Base"; calc = wb.create_sheet("Calc"); final = wb.create_sheet("Final")
+
+    def filas_bloque(b):
+        idx = {norm(rec["estrato"]): rec for rec in b["rows"]}
+        out = [("Total de la actividad", b["rows"][0])]
+        for e in ("Hasta 2", "3 a 5"):
+            if e in idx:
+                out.append((e, idx[e]))
+        return out
+
+    style_cell(base.cell(1, 1, "Fuente: sección 'Personal ocupado' del archivo base — cols E (personal total), "
+                               "I-J (mujeres/hombres) y K-M (informal total/mujeres/hombres). "
+                               "No se usa la sección de discapacidad (cols N+)."), bold=True)
+    headers(base, 2, ["Denominación", "Estrato", "Personal ocupado total", "Mujeres", "Hombres",
+                      "Total personal ocupado Informal", "Mujeres informales", "Hombres Informales"]); row = 3
+    for b in blocks:
+        for i, (e, rec) in enumerate(filas_bloque(b)):
+            if i == 0: style_cell(base.cell(row, 1, b["title"]))
+            style_cell(base.cell(row, 2, e))
+            for c, k in ((3, "personal"), (4, "mujeres"), (5, "hombres"), (6, "inf_pers"), (7, "inf_muj"), (8, "inf_hom")):
+                style_cell(base.cell(row, c, rec[k]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
+            row += 1
+
+    style_cell(calc.cell(1, 1, "Abs"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
+    style_cell(calc.cell(1, 9, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
+    headers(calc, 2, ["Denominación", "Estrato", "Personal total", "Mujeres", "Hombres",
+                      "Informal total", "Mujeres informales", "Hombres Informales",
+                      "% Mujeres\n(del personal informal)", "% Hombres\n(del personal informal)",
+                      "Tasa informalidad\nMujeres", "Tasa informalidad\nHombres", "Tasa informalidad\nTotal"]); row = 3
+    for b in blocks:
+        filas = filas_bloque(b)
+        estrato_rows = []
+        for i, (e, rec) in enumerate(filas):
+            if i == 0: style_cell(calc.cell(row, 1, b["title"]))
+            style_cell(calc.cell(row, 2, e))
+            for c, k in ((3, "personal"), (4, "mujeres"), (5, "hombres"), (6, "inf_pers"), (7, "inf_muj"), (8, "inf_hom")):
+                style_cell(calc.cell(row, c, rec[k]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
+            calc.cell(row, 9).value = formula_pct(f"G{row}", f"F{row}")
+            calc.cell(row, 10).value = formula_pct(f"H{row}", f"F{row}")
+            calc.cell(row, 11).value = formula_pct(f"G{row}", f"D{row}")
+            calc.cell(row, 12).value = formula_pct(f"H{row}", f"E{row}")
+            calc.cell(row, 13).value = formula_pct(f"F{row}", f"C{row}")
+            for c in range(9, 14): style_cell(calc.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            if i > 0: estrato_rows.append(row)
+            row += 1
+        if len(estrato_rows) == 2:
+            r1, r2 = estrato_rows
+            style_cell(calc.cell(row, 2, "Hasta 5 (suma)"), bold=True)
+            for col_letter, c in (("C", 3), ("D", 4), ("E", 5), ("F", 6), ("G", 7), ("H", 8)):
+                calc.cell(row, c).value = f"={col_letter}{r1}+{col_letter}{r2}"
+                style_cell(calc.cell(row, c), bold=True, align=ALIGN_RIGHT, numfmt=NUM_FMT)
+            calc.cell(row, 9).value = formula_pct(f"G{row}", f"F{row}")
+            calc.cell(row, 10).value = formula_pct(f"H{row}", f"F{row}")
+            calc.cell(row, 11).value = formula_pct(f"G{row}", f"D{row}")
+            calc.cell(row, 12).value = formula_pct(f"H{row}", f"E{row}")
+            calc.cell(row, 13).value = formula_pct(f"F{row}", f"C{row}")
+            for c in range(9, 14): style_cell(calc.cell(row, c), bold=True, align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        row += 1
+
+    style_cell(final.cell(1, 1, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); row = 2
+    for b in blocks:
+        headers(final, row, ["Denominación", "Estrato", "% Mujeres\n(del personal informal)",
+                             "% Hombres\n(del personal informal)", "Tasa informalidad\nMujeres",
+                             "Tasa informalidad\nHombres", "Tasa informalidad\nTotal"]); row += 1
+        filas = filas_bloque(b)
+        agg = {k: sum(rec[k] for e, rec in filas[1:]) for k in ("personal", "mujeres", "hombres", "inf_pers", "inf_muj", "inf_hom")}
+        for i, (e, rec) in enumerate(filas):
+            if i == 0: style_cell(final.cell(row, 1, b["title"]))
+            style_cell(final.cell(row, 2, e))
+            vals = [pct_value(rec["inf_muj"], rec["inf_pers"]), pct_value(rec["inf_hom"], rec["inf_pers"]),
+                    pct_value(rec["inf_muj"], rec["mujeres"]), pct_value(rec["inf_hom"], rec["hombres"]),
+                    pct_value(rec["inf_pers"], rec["personal"])]
+            for c, v in enumerate(vals, 3):
+                set_val(final.cell(row, c), v); style_cell(final.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        if len(filas) == 3:
+            style_cell(final.cell(row, 2, "Hasta 5 (suma)"), bold=True)
+            vals = [pct_value(agg["inf_muj"], agg["inf_pers"]), pct_value(agg["inf_hom"], agg["inf_pers"]),
+                    pct_value(agg["inf_muj"], agg["mujeres"]), pct_value(agg["inf_hom"], agg["hombres"]),
+                    pct_value(agg["inf_pers"], agg["personal"])]
+            for c, v in enumerate(vals, 3):
+                set_val(final.cell(row, c), v); style_cell(final.cell(row, c), bold=True, align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            row += 1
+        row += 1
+    finish_workbook(wb); wb.save(filename); return filename
+
+# ============================================================
+# 6. VALIDACIÓN, WORD Y ZIP
+# ============================================================
+def validate_workbooks(files):
+    report = []
+    for fn in files:
+        wb = load_workbook(fn, data_only=False)
+        calc_formulas = 0; final_formulas = 0; bad_formats = []
+        for ws in wb.worksheets:
+            is_calc = ws.title in ["Calc", "BaseCalc", "BaseCal", "BaseCalcEstratos"] or (Path(fn).name.startswith("09_") and ws.title == "Base")
+            is_final = ws.title in ["Tabla", "Tablas", "Final", "Hoja1", "TablasCon100"]
+            for row_cells in ws.iter_rows():
+                for cell in row_cells:
+                    if isinstance(cell.value, str) and cell.value.startswith("="):
+                        if is_calc: calc_formulas += 1
+                        if is_final: final_formulas += 1
+                    if cell.number_format in ["0.000000", "0.0000000", "0.000000000000000"]: bad_formats.append(f"{ws.title}!{cell.coordinate}")
+        if final_formulas != 0: raise ValueError(f"{fn} tiene fórmulas en hojas finales.")
+        if bad_formats: raise ValueError(f"{fn} tiene formatos con demasiados decimales: {bad_formats[:5]}")
+        report.append((fn, wb.sheetnames, calc_formulas, final_formulas))
+    return report
+
+def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx"):
+    doc = Document(); section = doc.sections[0]
+    section.top_margin = Inches(0.7); section.bottom_margin = Inches(0.7); section.left_margin = Inches(0.7); section.right_margin = Inches(0.7)
+    doc.styles["Normal"].font.name = "Arial"; doc.styles["Normal"].font.size = Pt(10)
+    p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER; run = p.add_run("Validación de fórmulas y hojas finales"); run.bold = True; run.font.size = Pt(16)
+    p = doc.add_paragraph(); p.add_run("Las hojas de cálculo ").bold = True; p.add_run("(Calc, BaseCalc, BaseCalcEstratos y Base en Por sexo) conservan fórmulas.")
+    p = doc.add_paragraph(); p.add_run("Las hojas finales ").bold = True; p.add_run("(Tabla, Tablas, Final, Hoja1 y TablasCon100) no contienen fórmulas.")
+    p = doc.add_paragraph(); p.add_run("Los porcentajes ").bold = True; p.add_run("se formatearon a un decimal: 0.0.")
+    table = doc.add_table(rows=1, cols=4); table.alignment = WD_TABLE_ALIGNMENT.CENTER; table.style = "Table Grid"
+    heads = ["Archivo", "Hojas", "Fórmulas en hojas de cálculo", "Fórmulas en hojas finales"]
+    def shade_cell(cell, fill):
+        tcPr = cell._tc.get_or_add_tcPr(); shd = OxmlElement("w:shd"); shd.set(qn("w:fill"), fill); tcPr.append(shd)
+    for i, h in enumerate(heads): table.rows[0].cells[i].text = h; shade_cell(table.rows[0].cells[i], "94DCF8")
+    for item in report:
+        cells = table.add_row().cells
+        for i, val in enumerate(item): cells[i].text = str(val)
+    p = doc.add_paragraph(); p.add_run("Resultado: validación correcta. ").bold = True; p.add_run("Todos los archivos cumplen: fórmulas en hojas de cálculo y cero fórmulas en hojas finales.")
+    doc.save(filename); return filename
+
+def create_zip(files, zip_name):
+    with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as z:
+        for fn in files: z.write(fn)
+    return zip_name
+
+# ============================================================
+# 7. MAIN
+# ============================================================
+def procesar_industria(blocks, industry, short):
+    """Genera los 11 Excel + validación + ZIP de UNA industria en la carpeta actual."""
+    output_files = []
+    output_files.append(make_estratos(blocks, industry, short))
+    output_files.append(make_uso_tics(blocks, short))
+    output_files.append(make_ventas_internet(blocks, short))
+    output_files.append(make_financiamiento(blocks, short))
+    output_files.append(make_ue_informales(blocks, short))
+    output_files.append(make_cuales_tics(blocks, short))
+    output_files.append(make_fuentes_financiamiento(blocks, short))
+    output_files.append(make_ingresos_internet(blocks, short))
+    output_files.append(make_por_sexo(blocks, short))
+    output_files.append(make_po_sexo_estratos(blocks, short))
+    output_files.append(make_discapacidad(blocks, short))
+    output_files.append(make_informales_sexo(blocks, short))
+    report = validate_workbooks(output_files)
+    validation_docx = create_validation_docx(report)
+    zip_final = f"ZIP_FINAL_{short}_Todos_los_Indicadores.zip"
+    create_zip(output_files + [validation_docx], zip_final)
+    return output_files, zip_final
+
+
+
+
+def sumar_bloques(bloques_partes, titulo):
+    """Construye un bloque agregado sumando, estrato por estrato, todos los campos
+    numéricos (y las listas de TICs y fuentes elemento a elemento) de los bloques
+    parte. Se usa para industrias integradas que vienen sin renglón de suma
+    (p. ej. Tequila + Mezcal)."""
+    ORDEN = ["Total de la actividad"] + STRATA
+    NUM_KEYS = ["ue", "personal", "prod", "inf_ue", "inf_pers", "inf_muj", "inf_hom",
+                "mujeres", "hombres", "disc_total_ue", "disc_si_ue", "digital_si",
+                "digital_no", "internet_si_ue", "ing_total", "ing_no", "ing_si", "fin_si"]
+    rows = []
+    for e in ORDEN:
+        partes = []
+        for b in bloques_partes:
+            for rec in b["rows"]:
+                if norm(rec["estrato"]) == e:
+                    partes.append(rec)
+                    break
+        if not partes:
+            continue
+        rec = {"estrato": e, "grupo": group_for(e)}
+        for k in NUM_KEYS:
+            rec[k] = sum(p[k] for p in partes)
+        rec["tech"] = [sum(p["tech"][i] for p in partes) for i in range(len(partes[0]["tech"]))]
+        rec["sources"] = [sum(p["sources"][i] for p in partes) for i in range(len(partes[0]["sources"]))]
+        rows.append(rec)
+    return {"denom_source": titulo, "title": titulo, "rows": rows}

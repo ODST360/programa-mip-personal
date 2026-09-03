@@ -1,0 +1,1225 @@
+# -*- coding: utf-8 -*-
+"""
+MIP POR INDUSTRIA — implementación del "Prompt Autónomo MIP por Industria"
+===========================================================================
+Genera, por cada industria definida en el archivo de parámetros, UN Excel
+MIP_[Industria]_Resultados.xlsx con exactamente seis hojas:
+  InsTot | Origen | Demandas | Clientes | VAB | Validacion
+y empaqueta todo en un único ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip.
+
+Reemplaza el esquema anterior de productos A-E por clase. Sin Producto E.
+
+REGLAS CLAVE (del prompt del proyecto):
+- Parámetros: hoja "Parametros" (o la primera), columnas codigo_scian,
+  nombre_completo_ref, nombre_corto. Códigos como texto, sin ".0".
+- Agrupación por industria vía nombre_corto (prefijo o nombre común).
+- Nivel SCIAN por código: 2 díg. (o 31-33/48-49)=Sector, 3=Subsector,
+  4=Rama, 6=Clase -> selecciona las hojas Total/Doméstica/Importada del nivel.
+- Ajuste de comercio (sectores 43/46, identificados por código) SOLO en
+  InsTot, Origen y Clientes: se resta el comercio positivo del denominador
+  y se excluye del ranking. Demandas y VAB usan valores originales.
+- Agregado de industria: sumar absolutos y luego calcular %; nunca promediar %.
+
+DECISIÓN METODOLÓGICA RATIFICADA POR LA RESPONSABLE DEL PROYECTO (ago 2026):
+- La hoja Clientes usa la matriz DOMÉSTICA (quién compra la producción
+  nacional), con denominador DI doméstica menos comercio positivo. Es la
+  metodología validada 46/46 contra la referencia NAQ del proyecto (Hule).
+  El prompt dice "Demanda Intermedia" sin fijar matriz; se adopta la validada.
+
+CÓMO SE USA
+Este archivo NO se ejecuta solo: lo importa ejecutar.py (python3 ejecutar.py),
+que fija ARCHIVO_MIP_COMPLETO y ARCHIVO_PARAMETROS con las rutas de datos/ y
+llama a leer_parametros_industrias(), build_industria() y verificar_excel().
+Reutiliza el lector de matrices (MIPMatrix) de motores/lector_mip.py.
+
+Insumos: datos/MIP18Completa.xlsx (12 hojas: Total/Doméstica/Importada x
+Sector/Subsector/Rama/Clase) y un datos/Parametros*.xlsx.
+"""
+
+import posixpath
+import re
+import sys
+import unicodedata
+import zipfile
+from datetime import datetime
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from openpyxl import Workbook, load_workbook
+from openpyxl.chart import BarChart, Reference
+from openpyxl.chart.label import DataLabelList
+from openpyxl.chart.legend import Legend
+from openpyxl.chart.text import RichText
+from openpyxl.drawing.text import CharacterProperties, Font as FontGrafica, Paragraph, ParagraphProperties
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import column_index_from_string
+
+# ------------------- CONFIG (la fija ejecutar.py antes de llamar al motor) -------------------
+ARCHIVO_MIP_COMPLETO = "MIP18Completa.xlsx"
+ARCHIVO_PARAMETROS = "Parametros_4_Industrias.xlsx"
+
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import lector_mip as base  # MIPMatrix + es_comercio (lector validado de la MIP)
+
+# ------------------- formato -------------------
+F_N = Font(name="Arial", size=12)
+F_B = Font(name="Arial", size=12, bold=True)
+FILL_H = PatternFill("solid", start_color="DCE6F1")
+# NINGUNA celda lleva "ajustar texto" (pedido de la responsable del proyecto, ago 2026: con el
+# ajuste activado los textos se apilaban en varios renglones y se veían raros).
+# Lo que no cabe se resuelve con el ancho de la columna, no partiendo el texto:
+# ver _anchos_auto.
+AL_L = Alignment(horizontal="left", vertical="center")
+AL_R = Alignment(horizontal="right", vertical="center")
+AL_C = Alignment(horizontal="center", vertical="center")
+AL_T = Alignment(horizontal="left", vertical="center")
+BORDE_HDR = Border(bottom=Side(style="thin", color="7F7F7F"))
+FMT_PCT = "0.0"
+FMT_ABS = "#,##0.0"
+
+# --- gráficas (prompt "PROMPT_graficas_excel") ---
+COLOR_NACIONAL = "7030A0"      # relleno de barras (Gproveedores, Gclientes y serie Nacional)
+COLOR_IMPORTADA = "D0ACBB"     # relleno de la serie Importada en Gorigen
+HOJA_DATOS_GORIGEN = "DatosGorigen"   # hoja auxiliar OCULTA con los datos de Gorigen
+HOJAS_GRAFICAS = ["Gproveedores", "Gorigen", "Gclientes"]
+
+
+def _celda(ws, r, c, v, *, bold=False, header=False, num=None, align=None):
+    cell = ws.cell(r, c, v)
+    cell.font = F_B if (bold or header) else F_N
+    if header:
+        cell.fill = FILL_H
+        cell.alignment = AL_C
+        cell.border = BORDE_HDR
+    elif align == "r":
+        cell.alignment = AL_R
+    elif bold or align == "titulo":
+        # títulos de hoja/bloque y notas: sin ajuste de texto (se extienden
+        # sobre las celdas vacías de al lado en vez de apilarse en renglones)
+        cell.alignment = AL_T
+    else:
+        cell.alignment = AL_L
+    if num:
+        cell.number_format = num
+    return cell
+
+
+def _anchos(ws, anchos):
+    from openpyxl.utils import get_column_letter
+    for i, w in enumerate(anchos, 1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+
+
+# Tope de ancho, en caracteres del texto: los nombres SCIAN llegan a 145
+# caracteres y una columna así vuelve la hoja imposible de leer e imprimir.
+# Con 90 se ve completo el 97% de los nombres; los poquísimos más largos
+# quedan cortados en pantalla (el texto completo sigue en la celda).
+TOPE_CARACTERES = 90
+# La unidad de ancho de columna cuenta caracteres de la fuente por omisión;
+# Arial 12 es más ancha, de ahí el factor (y +2 de holgura por los márgenes).
+FACTOR_ARIAL12 = 1.15
+ANCHO_MINIMO = 12
+
+
+def _ancho_de(texto):
+    return min(round(len(texto) * FACTOR_ARIAL12) + 2,
+               round(TOPE_CARACTERES * FACTOR_ARIAL12) + 2)
+
+
+def _anchos_auto(ws, base):
+    """Ancho de cada columna según lo ya escrito en la hoja.
+
+    Sin "ajustar texto" una celda solo se ve completa si puede desbordarse
+    sobre celdas vacías, así que cada columna se ensancha hasta el contenido
+    más largo que NO puede hacerlo: el que tiene algo escrito a su derecha,
+    los números (que si no caben muestran ######) y los encabezados (con
+    relleno, que se vería más angosto que su texto). Los títulos y las notas,
+    únicos en su renglón, sí se extienden sobre las celdas vacías de al lado
+    y por eso no piden ancho. `base` son los anchos mínimos de la hoja."""
+    anchos = list(base)
+    fusionadas = {c for rango in ws.merged_cells.ranges for c in rango.cells}
+    for fila in ws.iter_rows():
+        llenas = [c for c in fila if c.value not in (None, "")]
+        for i, celda in enumerate(llenas):
+            if (celda.row, celda.column) in fusionadas:
+                continue          # el texto se reparte entre las celdas combinadas
+            if isinstance(celda.value, str):
+                if i == len(llenas) - 1 and celda.fill.patternType is None:
+                    continue      # texto suelto al final del renglón: se desborda
+                texto = celda.value
+            elif isinstance(celda.value, float):
+                texto = f"{celda.value:,.1f}"
+            else:
+                texto = str(celda.value)
+            col = celda.column - 1
+            # una columna fuera de `base` arranca en el mínimo, nunca en 0:
+            # con ancho 0 Excel la ocultaría
+            anchos += [ANCHO_MINIMO] * (col + 1 - len(anchos))
+            anchos[col] = max(anchos[col], _ancho_de(texto))
+    _anchos(ws, anchos)
+
+
+# ------------------- parámetros e industrias -------------------
+
+
+def limpiar_codigo(x):
+    s = str(x).strip()
+    if s.endswith(".0"):
+        s = s[:-2]
+    return s
+
+
+def nivel_de(cod):
+    c = limpiar_codigo(cod)
+    if re.match(r"^\d{2}-\d{2}$", c) or len(c) == 2:
+        return "Sector"
+    return {3: "Subsector", 4: "Rama", 6: "Clase"}.get(len(c))
+
+
+def leer_parametros_industrias(path):
+    """Lee el archivo de parámetros y agrupa por industria (nombre_corto).
+
+    Acepta dos esquemas:
+      - Sectores/subsectores/ramas: hoja 'Parametros' con columnas
+        codigo_scian, nombre_completo_ref, nombre_corto.
+      - Clases SCIAN (lote): hoja 'ClasesObjetivo' con columnas
+        codigo_clase, nombre_clase, titulo_clase, nombre_corto.
+        Si existe 'titulo_clase' se usa como industria (agrupa todas las
+        clases con el mismo título); si no, se infiere del nombre_corto.
+
+    Devuelve dict ordenado {industria: [(codigo, nombre_completo, nombre_corto)]}"""
+    wb = load_workbook(path, data_only=True)
+    for candidata in ("Parametros", "ClasesObjetivo"):
+        if candidata in wb.sheetnames:
+            ws = wb[candidata]
+            break
+    else:
+        ws = wb[wb.sheetnames[0]]
+    hdr = {}
+    for c in range(1, ws.max_column + 1):
+        v = str(ws.cell(1, c).value or "").strip().lower()
+        if v:
+            hdr[v] = c
+    col_cod = hdr.get("codigo_scian") or hdr.get("codigo_clase")
+    col_nom = hdr.get("nombre_completo_ref") or hdr.get("nombre_clase")
+    col_corto = hdr.get("nombre_corto")
+    col_titulo = hdr.get("titulo_clase")
+    faltan = []
+    if col_cod is None:
+        faltan.append("codigo_scian|codigo_clase")
+    if col_nom is None:
+        faltan.append("nombre_completo_ref|nombre_clase")
+    if col_corto is None:
+        faltan.append("nombre_corto")
+    if faltan:
+        raise ValueError(f"Al archivo de parámetros le faltan columnas: {faltan}")
+    industrias = {}
+    for r in range(2, ws.max_row + 1):
+        cod = ws.cell(r, col_cod).value
+        if cod is None or not str(cod).strip():
+            continue
+        cod = limpiar_codigo(cod)
+        nombre = str(ws.cell(r, col_nom).value or "").strip()
+        corto = str(ws.cell(r, col_corto).value or "").strip()
+        if not corto:
+            corto = f"{nombre}_{cod}"
+        if col_titulo is not None:
+            titulo = str(ws.cell(r, col_titulo).value or "").strip()
+            industria = titulo or corto
+        else:
+            # regla de agrupación: nombre común; si trae "Prefijo 1234", agrupar por el prefijo
+            m = re.match(r"^(.*?)[\s_]+\d{2,6}$", corto)
+            industria = (m.group(1) if m else corto).strip()
+        industrias.setdefault(industria, []).append((cod, nombre, corto))
+    return industrias
+
+
+# ------------------- matrices por nivel (carga perezosa) -------------------
+class ErrorEstructural(RuntimeError):
+    """Falla global (faltan hojas completas de un nivel en la MIP): detiene la
+    corrida del lote en lugar de tratarse como error de una sola industria."""
+
+
+_HOJAS_MIP = None
+_CACHE = {}
+
+
+def _sin_acentos(s):
+    return "".join(ch for ch in unicodedata.normalize("NFD", s) if not unicodedata.combining(ch)).lower()
+
+
+def matrices(nivel):
+    """(total, domestica, importada) del nivel; carga una sola vez por nivel."""
+    global _HOJAS_MIP
+    if nivel in _CACHE:
+        return _CACHE[nivel]
+    if _HOJAS_MIP is None:
+        wb = load_workbook(ARCHIVO_MIP_COMPLETO, read_only=True)
+        _HOJAS_MIP = wb.sheetnames
+        wb.close()
+    def hoja(tipo):
+        for h in _HOJAS_MIP:
+            hn = _sin_acentos(h)
+            if tipo in hn and nivel.lower() in hn:
+                return h
+        return None
+    h_t, h_d, h_i = hoja("total"), hoja("domestica"), hoja("importada")
+    if not (h_t and h_d and h_i):
+        raise ErrorEstructural(f"Faltan hojas de nivel {nivel} en {ARCHIVO_MIP_COMPLETO} "
+                               f"(Total={h_t}, Doméstica={h_d}, Importada={h_i})")
+    print(f"    cargando matrices nivel {nivel}...")
+    trio = (base.MIPMatrix(ARCHIVO_MIP_COMPLETO, hoja=h_t),
+            base.MIPMatrix(ARCHIVO_MIP_COMPLETO, hoja=h_d),
+            base.MIPMatrix(ARCHIVO_MIP_COMPLETO, hoja=h_i))
+    _CACHE[nivel] = trio
+    return trio
+
+
+def filas_va(mat, code):
+    """Lee las filas B.1bV (VAB) y P.1 (Producción) de la columna del código.
+    Tolera prefijos de formato en las etiquetas (p. ej. '__cB.1bV - ...')."""
+    col = mat.column_for(code)
+    out = {"VAB": None, "PB": None}
+    for r in range(mat.closure_row + 1, len(mat.grid)):
+        lbl = base._norm(mat.grid[r][mat.concept_col])
+        if not lbl:
+            continue
+        if "B.1bV" in lbl:
+            out["VAB"] = mat._num(r, col)
+        elif re.search(r"P\.1\s*-", lbl) and "B.1b" not in lbl:
+            out["PB"] = mat._num(r, col)
+    return out
+
+
+def codigo_absorbido(cod, nivel):
+    """Un código ausente de la MIP no siempre es un dato faltante.
+
+    La MIP18 no desagrega todas las actividades: hay subsectores publicados en
+    UNA sola columna, etiquetada con el primer código del grupo en cada nivel.
+    Verificado en autotransporte de carga, donde Subsector 484, Rama 4841 y
+    Clase 484111 son la misma columna (insumos 378,485.995; VAB 855,057.105;
+    P.1 1,246,249.597). Como en SCIAN el subsector 484 = 4841 + 4842, lo que la
+    MIP reporta bajo 4841 ya incluye a 4842.
+
+    Devuelve el código hermano que absorbe a 'cod', o None si de verdad falta.
+    """
+    c = limpiar_codigo(cod)
+    if len(c) < 4:
+        return None                      # sector/subsector: no hay hermano mayor
+    sub = c[:3]
+    try:
+        den_sub = matrices("Subsector")[0].denominador(sub)
+        tot = matrices(nivel)[0]
+    except Exception:
+        return None
+    if not den_sub:
+        return None
+    for h in sorted(x for x in tot.col_by_code if x != c and x.startswith(sub)):
+        try:
+            if abs(tot.denominador(h) - den_sub) < 1e-6:
+                return h                 # ese hermano vale el subsector completo
+        except Exception:
+            continue
+    return None
+
+
+def componentes_df(ag):
+    """Mapea los componentes de demanda final por sigla/etiqueta."""
+    out = {"CP": 0.0, "CG": 0.0, "P51b": 0.0, "P52": 0.0, "P6": 0.0}
+    for sigla, etiqueta, valor in ag["componentes"]:
+        s = f"{sigla} {etiqueta}".upper()
+        if "P.51B" in s or "FBKF" in s or "FORMACION BRUTA" in _sin_acentos(s).upper():
+            out["P51b"] = valor or 0.0
+        elif "P.52" in s or "EXISTENCIA" in _sin_acentos(s).upper():
+            out["P52"] = valor or 0.0
+        elif "P.6" in s and "P.61" not in s and "P.62" not in s:
+            out["P6"] = valor or 0.0
+        elif re.search(r"\bCP\b", s) or "CONSUMO PRIVADO" in _sin_acentos(s).upper():
+            out["CP"] = valor or 0.0
+        elif re.search(r"\bCG\b", s) or "GOBIERNO" in _sin_acentos(s).upper():
+            out["CG"] = valor or 0.0
+    return out
+
+
+def pct(v, den):
+    return round(v / den * 100, 1) if den else None
+
+
+# ------------------- cálculo por unidad -------------------
+def calcular_unidad(cod, nombre, nivel):
+    tot, dom, imp = matrices(nivel)
+    u = {"cod": cod, "nombre": nombre, "nivel": nivel}
+
+    # --- InsTot (matriz Total; denominador UETONI - comercio proveedor positivo)
+    prov = tot.insumos(cod)
+    den0 = tot.denominador(cod)
+    com_prov_det = [(c, v) for c, _n, v in prov if base.es_comercio(c) and v > 0]
+    com_prov = sum(v for _c, v in com_prov_det)
+    den_aj = den0 - com_prov
+    ranking = sorted([p for p in prov if not (base.es_comercio(p[0]) and p[2] > 0)],
+                     key=lambda p: -abs(p[2]))
+    top_vals = ranking[:10]
+    top10 = [(c, n, pct(v, den_aj)) for c, n, v in top_vals]
+    # Resto = 100 - suma de los porcentajes YA REDONDEADOS, igual que Clientes.
+    # Es la convención del tutor: en su hoja Clientes de lavanderías el cálculo
+    # quedó a la vista (suma 93.6 en una celda y Resto = 100 - 93.6), y su
+    # InsTot de lavanderías da 21.4 por lo mismo. Así la columna cierra en 100
+    # exacto; el residual desde absolutos daría 21.2 y la dejaría en 99.8.
+    u["instot"] = {"den0": den0, "com": com_prov, "com_det": com_prov_det,
+                   "den": den_aj, "top": top10,
+                   "resto": round(100 - sum(p for _c, _n, p in top10), 1)}
+
+    # --- Origen (Total/Doméstica/Importada; totales sin comercio)
+    den_d0, den_i0 = dom.denominador(cod), imp.denominador(cod)
+    com_d = sum(v for c, _n, v in dom.insumos(cod) if base.es_comercio(c) and v > 0)
+    com_i = sum(v for c, _n, v in imp.insumos(cod) if base.es_comercio(c) and v > 0)
+    gen_sc, dom_sc, imp_sc = den_aj, den_d0 - com_d, den_i0 - com_i
+    top15 = []
+    for c, n, v in ranking[:15]:
+        vd, vi = dom.valor_proveedor(c, cod), imp.valor_proveedor(c, cod)
+        top15.append((c, n, v, pct(vd, v), pct(vi, v)))
+    u["origen"] = {"gen0": den0, "gen": gen_sc, "dom0": den_d0, "dom": dom_sc,
+                   "imp0": den_i0, "imp": imp_sc, "com_d": com_d, "com_i": com_i,
+                   "nac_pct": pct(dom_sc, gen_sc), "imp_pct": pct(imp_sc, gen_sc),
+                   "top": top15}
+
+    # --- Demandas (matriz DOMÉSTICA, valores originales, SIN ajuste de comercio)
+    # Validado contra la referencia 03_Demandas: el universo del bloque
+    # principal es DI + Consumo + Exportaciones (sin FBKF ni VarExist) de la
+    # matriz Doméstica; la columna "UTPB" de la matriz Total es idéntica a PB
+    # en esta MIP y NO reproduce la referencia.
+    ag_d = dom.agregados_fila(cod)
+    comps = componentes_df(ag_d)
+    u["dem_abs"] = {"UPPB": ag_d["denom"], "DI": ag_d["di"], **comps}
+
+    # --- Clientes (matriz DOMÉSTICA; DI dom - comercio cliente positivo)
+    dem = dom.clientes(cod)
+    di_dom = dom.agregados_fila(cod)["di"]
+    com_cli_det = [(c, v) for c, _n, v in dem if base.es_comercio(c) and v > 0]
+    com_cli = sum(v for _c, v in com_cli_det)
+    di_aj = di_dom - com_cli if com_cli > 0 else di_dom
+    rank_cli = sorted([p for p in dem if not (base.es_comercio(p[0]) and p[2] > 0)],
+                      key=lambda p: -abs(p[2]))
+    top_cli = [(c, n, pct(v, di_aj)) for c, n, v in rank_cli[:10]]
+    # No rellenar el Top 10 con clientes que redondean a 0.0%: se corta en el
+    # último cliente con porcentaje mayor a cero.
+    top_cli = [t for t in top_cli if t[2] is not None and t[2] > 0]
+    u["clientes"] = {"di0": di_dom, "com": com_cli, "com_det": com_cli_det,
+                     "di": di_aj, "top": top_cli,
+                     "resto": round(100 - sum(p for _c, _n, p in top_cli), 1)}
+
+    # --- VAB (matriz Total, valores originales)
+    # VBP = Insumos + VAB, misma base que el denominador de los porcentajes
+    # (convención de la referencia VAB.xlsx del tutor: 5,570.213 + 10,341.773 =
+    # 15,911.986 = 100 %). NO se usa la fila P.1 de la MIP (15,939.183 en 8122),
+    # que incluye impuestos netos sobre los productos; se guarda aparte para
+    # documentarla en Validacion.
+    va = filas_va(tot, cod)
+    u["vab"] = {"Insumos": den0, "VAB": va["VAB"],
+                "VBP": (den0 or 0) + (va["VAB"] or 0)}
+    u["pb_mip"] = va["PB"]
+
+    # Valores crudos para el bloque "Agregado de industria" (suma de absolutos)
+    u["_prov_tot"] = prov
+    u["_prov_dom"] = dom.insumos(cod)
+    u["_prov_imp"] = imp.insumos(cod)
+    u["_cli_dom"] = dem
+    return u
+
+
+# ------------------- hojas -------------------
+def hoja_instot(ws, unidades):
+    """Devuelve (fila_inicial, fila_final) del Top 10 + Resto del ÚLTIMO bloque
+    (el agregado de industria si hay 2+ unidades), fuente de Gproveedores."""
+    _celda(ws, 1, 1, "InsTot — Estructura porcentual de insumos totales (denominador sin comercio)", bold=True)
+    r = 3
+    rango_graf = None
+    for u in unidades:
+        _celda(ws, r, 1, f"{u['cod']} - {u['nombre']}" if u.get("cod") else u["nombre"], bold=True); r += 1
+        for c, h in enumerate(["Codigo SCIAN", "Concepto", "%"], 1):
+            _celda(ws, r, c, h, header=True)
+        r += 1
+        _celda(ws, r, 2, "Total"); _celda(ws, r, 3, 100.0, num=FMT_PCT, align="r"); r += 1
+        r_ini = r
+        for c, n, p in u["instot"]["top"]:
+            _celda(ws, r, 1, c); _celda(ws, r, 2, n)
+            _celda(ws, r, 3, p, num=FMT_PCT, align="r"); r += 1
+        _celda(ws, r, 2, "Resto de las actividades")
+        _celda(ws, r, 3, u["instot"]["resto"], num=FMT_PCT, align="r")
+        rango_graf = (r_ini, r)
+        r += 2
+    _anchos_auto(ws, [16, 58, 10])
+    return rango_graf
+
+
+def hoja_origen(ws, unidades):
+    """Devuelve [(concepto, nacional_pct, importada_pct), ...] del ÚLTIMO bloque
+    (Total ajustado + Top 15), datos de la gráfica divergente Gorigen."""
+    _celda(ws, 1, 1, "Origen — Composición del origen de los insumos principales (sin comercio)", bold=True)
+    r = 3
+    datos_graf = None
+    for u in unidades:
+        _celda(ws, r, 1, f"{u['cod']} - {u['nombre']}" if u.get("cod") else u["nombre"], bold=True); r += 1
+        for c, h in enumerate(["Codigo SCIAN", "Concepto", "Total", "Nacional %", "Importada %"], 1):
+            _celda(ws, r, c, h, header=True)
+        r += 1
+        o = u["origen"]
+        _celda(ws, r, 2, "Total ajustado (sin comercio)", bold=True)
+        _celda(ws, r, 3, o["gen"], num=FMT_ABS, align="r")
+        _celda(ws, r, 4, o["nac_pct"], num=FMT_PCT, align="r")
+        _celda(ws, r, 5, o["imp_pct"], num=FMT_PCT, align="r"); r += 1
+        datos_graf = [("Total ajustado (sin comercio)", o["nac_pct"], o["imp_pct"])]
+        for c, n, v, nd, ni in o["top"]:
+            _celda(ws, r, 1, c); _celda(ws, r, 2, n)
+            _celda(ws, r, 3, v, num=FMT_ABS, align="r")
+            _celda(ws, r, 4, nd, num=FMT_PCT, align="r")
+            _celda(ws, r, 5, ni, num=FMT_PCT, align="r"); r += 1
+            datos_graf.append((n, nd, ni))
+        r += 1
+    _anchos_auto(ws, [16, 54, 16, 13, 13])
+    return datos_graf
+
+
+def hoja_demandas(ws, unidades, agregado):
+    _celda(ws, 1, 1, "Demandas — Composición de la demanda (matriz Doméstica, valores originales, sin ajuste de comercio)", bold=True)
+    filas = unidades + [agregado]
+
+    def bloque(r, titulo, cols, fn):
+        _celda(ws, r, 1, titulo, bold=True); r += 1
+        for c, h in enumerate(["Unidad SCIAN"] + cols, 1):
+            _celda(ws, r, c, h, header=True)
+        r += 1
+        for u in filas:
+            d = u["dem_abs"]
+            nombre = u.get("cod") and f"{u['cod']} - {u['nombre']}" or u["nombre"]
+            _celda(ws, r, 1, nombre, bold=(u is agregado))
+            for c, val in enumerate(fn(d), 2):
+                _celda(ws, r, c, val, num=FMT_PCT, align="r", bold=(u is agregado))
+            r += 1
+        return r + 1
+
+    # Universo del bloque principal (validado contra la referencia 03_Demandas):
+    # DI + Consumo + Exportaciones, sin FBKF ni VarExist.
+    uni = lambda d: d["DI"] + d["CP"] + d["CG"] + d["P6"]
+    df = lambda d: d["CP"] + d["CG"] + d["P51b"] + d["P52"] + d["P6"]
+    r = 3
+    r = bloque(r, "A. Sin FBKF ni VarExist — sobre el universo DI + Consumo + Exportaciones",
+               ["Demanda intermedia", "Demanda final", "Consumo Privado", "Exportaciones"],
+               lambda d: [pct(d["DI"], uni(d)), pct(d["CP"] + d["CG"] + d["P6"], uni(d)),
+                          pct(d["CP"] + d["CG"], uni(d)), pct(d["P6"], uni(d))])
+    r = bloque(r, "B. Con FBKF y VarExist — sobre la utilización de la producción (UPPB)",
+               ["Demanda intermedia", "Demanda final", "Consumo Privado", "FBKF", "VarExist", "Exportaciones"],
+               lambda d: [pct(d["DI"], d["UPPB"]), pct(df(d), d["UPPB"]), pct(d["CP"] + d["CG"], d["UPPB"]),
+                          pct(d["P51b"], d["UPPB"]), pct(d["P52"], d["UPPB"]), pct(d["P6"], d["UPPB"])])
+    r = bloque(r, "C. Composición interna de la demanda final (con FBKF y VarExist)",
+               ["Consumo Privado", "FBKF", "VarExist", "Exportaciones"],
+               lambda d: [pct(d["CP"] + d["CG"], df(d)), pct(d["P51b"], df(d)),
+                          pct(d["P52"], df(d)), pct(d["P6"], df(d))])
+    bloque(r, "D. Composición simplificada de la demanda final (sin FBKF ni VarExist)",
+           ["Consumo Privado", "Exportaciones"],
+           lambda d: [pct(d["CP"] + d["CG"], d["CP"] + d["CG"] + d["P6"]),
+                      pct(d["P6"], d["CP"] + d["CG"] + d["P6"])])
+    _anchos_auto(ws, [44, 22, 22, 22, 22, 22, 22])
+
+
+def hoja_clientes(ws, unidades):
+    """Devuelve (fila_inicial, fila_final) del Top 10 + Resto del ÚLTIMO bloque
+    (el agregado de industria si hay 2+ unidades), fuente de Gclientes."""
+    _celda(ws, 1, 1, "Clientes — Principales demandantes por Demanda Intermedia "
+                     "(matriz Doméstica; DI ajustada sin comercio)", bold=True)
+    r = 3
+    rango_graf = None
+    for u in unidades:
+        _celda(ws, r, 1, f"{u['cod']} - {u['nombre']}" if u.get("cod") else u["nombre"], bold=True); r += 1
+        for c, h in enumerate(["Denominacion", "%"], 1):
+            _celda(ws, r, c, h, header=True)
+        r += 1
+        _celda(ws, r, 1, "DI - Demanda intermedia ajustada")
+        _celda(ws, r, 2, 100.0, num=FMT_PCT, align="r"); r += 1
+        r_ini = r
+        for c, n, p in u["clientes"]["top"]:
+            _celda(ws, r, 1, f"{c} - {n}")
+            _celda(ws, r, 2, p, num=FMT_PCT, align="r"); r += 1
+        _celda(ws, r, 1, "Resto de las actividades")
+        _celda(ws, r, 2, u["clientes"]["resto"], num=FMT_PCT, align="r")
+        rango_graf = (r_ini, r)
+        r += 2
+    _anchos_auto(ws, [66, 10])
+    return rango_graf
+
+
+def hoja_vab(ws, unidades, agregado):
+    _celda(ws, 1, 1, "VAB — Estructura productiva (valores originales de la MIP)", bold=True)
+    _celda(ws, 2, 1, "Nota: VBP = Insumos + VAB y los porcentajes se normalizan sobre esa base "
+                     "(convención de la referencia). No se usa la fila P.1 de la MIP, que incluye "
+                     "impuestos netos sobre los productos (su valor queda documentado en Validacion).",
+           align="titulo")
+    cols = unidades + [agregado]
+    den_iv = lambda u: (u["vab"]["Insumos"] or 0) + (u["vab"]["VAB"] or 0)
+    r = 3
+    for titulo, fmt, fn in [
+        ("A. Valores absolutos", FMT_ABS, lambda v, u: v),
+        ("B. Porcentajes (sobre VBP = Insumos + VAB)", FMT_PCT, lambda v, u: pct(v, den_iv(u))),
+    ]:
+        _celda(ws, r, 1, titulo, bold=True); r += 1
+        _celda(ws, r, 1, "Denominacion", header=True)
+        for i, u in enumerate(cols, 2):
+            nombre = u.get("cod") and f"{u['cod']} - {u['nombre']}" or u["nombre"]
+            _celda(ws, r, i, nombre, header=True)
+        r += 1
+        for fila in ("Insumos", "VAB", "VBP"):
+            _celda(ws, r, 1, fila)
+            for i, u in enumerate(cols, 2):
+                v = u["vab"][fila]
+                _celda(ws, r, i, fn(v, u), num=fmt, align="r", bold=(u is agregado))
+            r += 1
+        r += 1
+    _anchos_auto(ws, [18] + [24] * len(cols))
+
+
+# ------------------- gráficas (Chartsheets nativas) -------------------
+# Reglas del prompt "PROMPT_graficas_excel": cada gráfica vive en una
+# Chartsheet nativa (no incrustada en una hoja de datos), sin título, con el
+# eje de valores oculto y con etiquetas de valor; textos en Arial 12; barras
+# moradas 7030A0 sin borde. Los rangos B7:B17 / B6:B21 del prompt describen su
+# maqueta de una unidad; aquí se resuelven dinámicamente porque el layout del
+# programa corre los bloques (título + encabezados) y una industria puede
+# graficarse por su agregado. El contenido es el que fija el prompt del
+# reporte: Top 10 + Resto (InsTot y Clientes) y Total ajustado + Top 15 (Origen).
+
+
+def _texto_arial12():
+    """Propiedades de texto Arial 12 para ejes, etiquetas y leyenda."""
+    prop = CharacterProperties(latin=FontGrafica(typeface="Arial"), sz=1200)
+    return RichText(p=[Paragraph(pPr=ParagraphProperties(defRPr=prop))])
+
+
+def _barras_base():
+    """Barras horizontales: sin título, sin leyenda, eje de valores (las "X")
+    oculto y sin rejilla, categorías en Arial 12 con el ranking de mayor
+    (arriba) a menor (abajo), etiquetas de valor tomando el formato de celda."""
+    ch = BarChart()
+    ch.type = "bar"
+    ch.title = None
+    ch.legend = None
+    ch.y_axis.delete = True            # eje de valores oculto (regla del prompt)
+    ch.y_axis.majorGridlines = None
+    ch.x_axis.delete = False
+    ch.x_axis.txPr = _texto_arial12()
+    ch.x_axis.scaling.orientation = "maxMin"   # el mayor arriba, como el ranking
+    ch.dataLabels = DataLabelList(showVal=True)
+    ch.dataLabels.txPr = _texto_arial12()
+    return ch
+
+
+def _serie_sin_borde(serie, color):
+    serie.graphicalProperties.solidFill = color
+    serie.graphicalProperties.line.noFill = True
+
+
+def _chartsheet_tras(wb, nombre, hoja_previa, chart):
+    """Chartsheet nativa colocada justo después de su hoja de datos, con la
+    gráfica asignada directamente (equivalente openpyxl del set_chart() que
+    pide el prompt: la Chartsheet nace con su gráfica, nunca en blanco)."""
+    cs = wb.create_chartsheet(nombre, wb.sheetnames.index(hoja_previa) + 1)
+    cs.add_chart(chart)
+    return cs
+
+
+def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
+    """Crea Gproveedores, Gorigen y Gclientes. Devuelve las descripciones que
+    se documentan en la hoja Validacion. Se grafica el último bloque de cada
+    hoja: el agregado de industria cuando hay 2+ unidades, la unidad si no."""
+    descripciones = []
+
+    # --- Gproveedores: barras del Top 10 + Resto de InsTot (columnas B y C)
+    r0, r1 = rng_ins
+    ch = _barras_base()
+    ch.add_data(Reference(ws_ins, min_col=3, min_row=r0, max_row=r1), titles_from_data=False)
+    ch.set_categories(Reference(ws_ins, min_col=2, min_row=r0, max_row=r1))
+    _serie_sin_borde(ch.series[0], COLOR_NACIONAL)
+    _chartsheet_tras(wb, "Gproveedores", "InsTot", ch)
+    descripciones.append(f"Gproveedores <- InsTot!B{r0}:C{r1} (Top 10 + Resto)")
+
+    # --- Gorigen: divergente Nacional/Importada desde la hoja auxiliar oculta.
+    # La hoja Origen NO se toca: la auxiliar copia las categorías, guarda
+    # Nacional multiplicada por -1 (barras hacia la izquierda) e Importada en
+    # positivo (hacia la derecha); el formato "0.0;0.0" muestra las etiquetas
+    # de la serie Nacional sin el signo.
+    aux = wb.create_sheet(HOJA_DATOS_GORIGEN)
+    aux.sheet_state = "hidden"
+    aux.cell(1, 1, "Concepto"); aux.cell(1, 2, "Nacional"); aux.cell(1, 3, "Importada")
+    for i, (concepto, nac, imp) in enumerate(datos_org, 2):
+        aux.cell(i, 1, concepto)
+        aux.cell(i, 2, -nac if nac is not None else None).number_format = "0.0;0.0"
+        aux.cell(i, 3, imp).number_format = "0.0"
+    fin = len(datos_org) + 1
+    ch = _barras_base()
+    ch.add_data(Reference(aux, min_col=2, max_col=3, min_row=1, max_row=fin), titles_from_data=True)
+    ch.set_categories(Reference(aux, min_col=1, min_row=2, max_row=fin))
+    ch.overlap = 100                    # superposición 100 % (regla del prompt)
+    ch.gapWidth = 30                    # ancho del intervalo 30 %
+    ch.x_axis.tickLblPos = "low"        # categorías al lado izquierdo de la gráfica
+    _serie_sin_borde(ch.series[0], COLOR_NACIONAL)
+    _serie_sin_borde(ch.series[1], COLOR_IMPORTADA)
+    ch.legend = Legend(legendPos="b")
+    ch.legend.txPr = _texto_arial12()
+    _chartsheet_tras(wb, "Gorigen", "Origen", ch)
+    descripciones.append(f"Gorigen <- {HOJA_DATOS_GORIGEN} (oculta; copia de Origen: "
+                         f"Total ajustado + Top 15, Nacional x -1)")
+
+    # --- Gclientes: barras del Top 10 + Resto de Clientes (columnas A y B)
+    r0, r1 = rng_cli
+    ch = _barras_base()
+    ch.add_data(Reference(ws_cli, min_col=2, min_row=r0, max_row=r1), titles_from_data=False)
+    ch.set_categories(Reference(ws_cli, min_col=1, min_row=r0, max_row=r1))
+    _serie_sin_borde(ch.series[0], COLOR_NACIONAL)
+    _chartsheet_tras(wb, "Gclientes", "Clientes", ch)
+    descripciones.append(f"Gclientes <- Clientes!A{r0}:B{r1} (Top 10 + Resto)")
+    return descripciones
+
+
+def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
+    """Hoja Validacion rediseñada (pedido de la responsable del proyecto, ago 2026): solo lo
+    que un lector necesita para confiar en los números y reproducirlos.
+    Cuatro secciones: qué se corrió, cómo se calculó, el ajuste de comercio
+    con cifras, y gráficas/avisos. Fuera la jerga interna del desarrollo."""
+    _celda(ws, 1, 1, f"Validacion — {industria}", bold=True)
+    _celda(ws, 2, 1, "Cómo se generaron estos resultados y cómo comprobarlos.", align="titulo")
+    r = 4
+
+    def linea(k, v=""):
+        nonlocal r
+        _celda(ws, r, 1, k)
+        # el valor se extiende sobre las celdas vacías de al lado (sin ajuste)
+        _celda(ws, r, 2, str(v), align="titulo")
+        r += 1
+
+    def seccion(titulo):
+        nonlocal r
+        _celda(ws, r, 1, titulo, bold=True)
+        r += 1
+
+    # ---- 1. Qué se corrió -------------------------------------------------
+    seccion("1. Qué se corrió")
+    niveles = ", ".join(sorted({u["nivel"] for u in unidades}))
+    linea("Fecha de generación", f"{datetime.now():%Y-%m-%d %H:%M}")
+    linea("Industria", industria)
+    linea("Archivo MIP utilizado", Path(ARCHIVO_MIP_COMPLETO).name)
+    linea("Codigos SCIAN procesados y nivel",
+          (", ".join(u["cod"] for u in unidades) + f" — {niveles}") if unidades
+          else "ninguno (ver avisos y errores en la sección 4)")
+    linea("Hojas de la MIP consultadas",
+          ", ".join(f"Total{n} / Doméstica{n} / Importada{n}"
+                    for n in sorted({u["nivel"] for u in unidades})) or "ninguna")
+    if not str(ARCHIVO_PARAMETROS).startswith("(no aplica"):
+        linea("Archivo de parámetros", Path(ARCHIVO_PARAMETROS).name)
+    else:
+        linea("Unidades SCIAN tomadas de", str(ARCHIVO_PARAMETROS)[11:].strip(": )").strip())
+    r += 1
+
+    # ---- 2. Cómo se calculó ----------------------------------------------
+    seccion("2. Cómo se calculó — decisiones metodológicas ratificadas por la responsable del proyecto")
+    linea("InsTot y Origen", "Porcentajes sobre los insumos totales SIN comercio: al total se le "
+          "resta el comercio con valor positivo (sectores SCIAN 43 y 46) y esos códigos se "
+          "excluyen del ranking de proveedores.")
+    linea("Clientes", "Matriz DOMÉSTICA (a quién le vende la producción nacional). Denominador: "
+          "demanda intermedia doméstica menos el comercio positivo.")
+    linea("Demandas", "Matriz DOMÉSTICA con valores originales; el ajuste de comercio no aplica "
+          "en esta hoja.")
+    pb_txt = ", ".join(f"{u['cod']} = {u['pb_mip']:,.3f}" for u in unidades
+                       if u.get("pb_mip") is not None)
+    linea("VAB", "Porcentajes sobre VBP = Insumos + VAB; el ajuste de comercio no aplica. "
+          "NO se usa la fila P.1 de la MIP porque incluye impuestos netos sobre los productos"
+          + (f" (P.1 de referencia: {pb_txt})." if pb_txt else "."))
+    linea("Redondeo", "Un decimal. 'Resto de las actividades' = 100 menos la suma de los "
+          "porcentajes ya redondeados, para que cada bloque cierre en 100.0 exacto.")
+    r += 1
+
+    # ---- 3. Ajuste de comercio, con números -------------------------------
+    seccion("3. Ajuste de comercio, con números")
+    _celda(ws, r, 1, "Con estas cifras se reproducen a mano los porcentajes: cada % de InsTot y "
+                     "Origen se calcula sobre los insumos ajustados; cada % de Clientes, sobre la "
+                     "demanda intermedia ajustada.", align="titulo"); r += 2
+    # encabezado en dos filas: grupos combinados arriba, columnas abajo
+    for c0, c1, titulo in [(2, 6, "Insumos totales — InsTot y Origen (matriz Total)"),
+                           (7, 9, "Demanda intermedia — Clientes (matriz Doméstica)")]:
+        for c in range(c0, c1 + 1):
+            _celda(ws, r, c, titulo if c == c0 else "", header=True)
+        ws.merge_cells(start_row=r, start_column=c0, end_row=r, end_column=c1)
+    _celda(ws, r, 1, "Codigo SCIAN", header=True)
+    ws.merge_cells(start_row=r, start_column=1, end_row=r + 1, end_column=1)
+    r += 1
+    for c, h in enumerate(["", "Originales", "Comercio restado", "Ajustados",
+                           "Nacionales*", "Importados*",
+                           "Original", "Comercio restado", "Ajustada"], 1):
+        if h:
+            _celda(ws, r, c, h, header=True)
+    r += 1
+    for u in unidades:
+        vals = [u["instot"]["den0"], u["instot"]["com"], u["instot"]["den"],
+                u["origen"]["dom"], u["origen"]["imp"],
+                u["clientes"]["di0"], u["clientes"]["com"], u["clientes"]["di"]]
+        _celda(ws, r, 1, u["cod"])
+        for c, v in enumerate(vals, 2):
+            _celda(ws, r, c, round(v, 3) if isinstance(v, float) else v,
+                   num=FMT_ABS, align="r")
+        r += 1
+    if not unidades:
+        _celda(ws, r, 1, "(sin unidades procesadas: ver la sección 4)"); r += 1
+    _celda(ws, r, 1, "* Nacionales + Importados = Ajustados: son los numeradores de los "
+                     "porcentajes de la hoja Origen.", align="titulo"); r += 2
+    for u in unidades:
+        det_p = "; ".join(f"{c} = {v:,.1f}" for c, v in u["instot"]["com_det"]) \
+                or "ninguno (sin comercio positivo)"
+        det_c = "; ".join(f"{c} = {v:,.1f}" for c, v in u["clientes"]["com_det"]) \
+                or "ninguno (sin comercio positivo)"
+        linea(f"{u['cod']} — comercio restado a proveedores", det_p)
+        linea(f"{u['cod']} — comercio restado a clientes", det_c)
+    r += 1
+
+    # ---- 4. Gráficas y avisos ---------------------------------------------
+    seccion("4. Gráficas y avisos")
+    for g in graficas:
+        nombre, _, fuente = g.partition(" <- ")
+        linea(f"Gráfica {nombre}", fuente)
+    if graficas:
+        linea("Bloque graficado", "Agregado de industria (suma de sus unidades SCIAN)"
+              if len(unidades) > 1 else "Unidad única de la industria")
+    for e in errores:
+        # Los AVISO documentan cobertura (código incluido en otra columna de la
+        # MIP), no fallas; se etiquetan distinto para que no se lean como errores.
+        es_aviso = str(e).startswith("AVISO:")
+        linea("AVISO DE COBERTURA" if es_aviso else "ERROR/ADVERTENCIA",
+              str(e)[6:].strip() if es_aviso else e)
+    if not errores:
+        linea("Errores o advertencias", "Ninguno")
+    _anchos_auto(ws, [42] + [20] * 8)
+
+
+# ------------------- industria completa -------------------
+def safe_name(s):
+    s = _sin_acentos(s)
+    return re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_") or "industria"
+
+
+def agregado_bloques(unidades):
+    """Pseudo-unidad 'Agregado de industria' para InsTot, Origen y Clientes:
+    suma los valores ABSOLUTOS de las unidades y calcula los % al final
+    (nunca promedia porcentajes). Mismas reglas de comercio que por unidad."""
+    def suma(listas):
+        vals, nombres = {}, {}
+        for lst in listas:
+            for c, n, v in lst:
+                vals[c] = vals.get(c, 0.0) + v
+                nombres.setdefault(c, n)
+        return vals, nombres
+
+    # InsTot: proveedores agregados (matriz Total), denominador = suma de ajustados
+    vals, nombres = suma([u["_prov_tot"] for u in unidades])
+    den = sum(u["instot"]["den"] for u in unidades)
+    ranking = sorted([(c, nombres[c], v) for c, v in vals.items()
+                      if not (base.es_comercio(c) and v > 0)], key=lambda p: -abs(p[2]))
+    top_vals = ranking[:10]
+    top_agg = [(c, n, pct(v, den)) for c, n, v in top_vals]
+    instot = {"den0": sum(u["instot"]["den0"] for u in unidades),
+              "com": sum(u["instot"]["com"] for u in unidades), "com_det": [],
+              "den": den, "top": top_agg,
+              "resto": round(100 - sum(p for _c, _n, p in top_agg), 1)}
+
+    # Origen: totales ajustados sumados; Nacional/Importada por proveedor agregado
+    vd, _ = suma([u["_prov_dom"] for u in unidades])
+    vi, _ = suma([u["_prov_imp"] for u in unidades])
+    gen = sum(u["origen"]["gen"] for u in unidades)
+    dom_t = sum(u["origen"]["dom"] for u in unidades)
+    imp_t = sum(u["origen"]["imp"] for u in unidades)
+    origen = {"gen0": sum(u["origen"]["gen0"] for u in unidades), "gen": gen,
+              "dom0": sum(u["origen"]["dom0"] for u in unidades), "dom": dom_t,
+              "imp0": sum(u["origen"]["imp0"] for u in unidades), "imp": imp_t,
+              "com_d": sum(u["origen"]["com_d"] for u in unidades),
+              "com_i": sum(u["origen"]["com_i"] for u in unidades),
+              "nac_pct": pct(dom_t, gen), "imp_pct": pct(imp_t, gen),
+              "top": [(c, n, v, pct(vd.get(c, 0.0), v), pct(vi.get(c, 0.0), v))
+                      for c, n, v in ranking[:15]]}
+
+    # Clientes: demandantes agregados (matriz Doméstica), DI = suma de ajustadas
+    cv, cn = suma([u["_cli_dom"] for u in unidades])
+    di = sum(u["clientes"]["di"] for u in unidades)
+    rank_cli = sorted([(c, cn[c], v) for c, v in cv.items()
+                       if not (base.es_comercio(c) and v > 0)], key=lambda p: -abs(p[2]))
+    top_cli = [(c, n, pct(v, di)) for c, n, v in rank_cli[:10]]
+    top_cli = [t for t in top_cli if t[2] is not None and t[2] > 0]
+    clientes = {"di0": sum(u["clientes"]["di0"] for u in unidades),
+                "com": sum(u["clientes"]["com"] for u in unidades), "com_det": [],
+                "di": di, "top": top_cli,
+                "resto": round(100 - sum(p for _c, _n, p in top_cli), 1)}
+
+    return {"cod": "", "nombre": "Agregado de industria",
+            "instot": instot, "origen": origen, "clientes": clientes}
+
+
+def agregar_industria(unidades):
+    """Agregado: suma de absolutos de las unidades; los % se calculan después."""
+    agg = {"nombre": "Agregado de industria", "cod": None,
+           "dem_abs": {k: sum(u["dem_abs"][k] for u in unidades) for k in unidades[0]["dem_abs"]},
+           "vab": {k: sum((u["vab"][k] or 0) for u in unidades) for k in ("Insumos", "VAB", "VBP")}}
+    return agg
+
+
+def build_industria(industria, registros, out_dir="."):
+    """registros: [(codigo, nombre_completo, nombre_corto)] -> ruta del Excel."""
+    errores = []
+    unidades = []
+    for cod, nombre, _corto in registros:
+        nivel = nivel_de(cod)
+        if not nivel:
+            errores.append(f"Código '{cod}': longitud no válida para nivel SCIAN; se omite.")
+            continue
+        try:
+            unidades.append(calcular_unidad(cod, nombre, nivel))
+        except ErrorEstructural:
+            raise
+        except Exception as e:
+            # Un código ausente puede estar incluido en la columna de un
+            # hermano (la MIP18 publica algunos subsectores completos en una
+            # sola columna). Eso es un aviso, no un error: no falta información.
+            absorbe = codigo_absorbido(cod, nivel)
+            if absorbe:
+                errores.append(
+                    f"AVISO: código '{cod}' ({nombre}) no se publica por separado en la "
+                    f"MIP18; su información YA ESTÁ incluida en la columna '{absorbe}', "
+                    f"que vale el subsector {limpiar_codigo(cod)[:3]} completo. "
+                    f"No falta información; la industria se reporta con {absorbe}.")
+            else:
+                errores.append(f"Código '{cod}' ({nivel}): {e}")
+    wb = Workbook()
+    ws = wb.active; ws.title = "InsTot"
+    hojas = {"Origen": None, "Demandas": None, "Clientes": None, "VAB": None, "Validacion": None}
+    for h in hojas:
+        hojas[h] = wb.create_sheet(h)
+    if unidades:
+        agg = agregar_industria(unidades)
+        # Bloque "Agregado de industria" en InsTot/Origen/Clientes solo cuando
+        # la industria tiene 2+ unidades (con una sola sería un duplicado).
+        ext = unidades + [agregado_bloques(unidades)] if len(unidades) > 1 else unidades
+        rng_ins = hoja_instot(ws, ext)
+        datos_org = hoja_origen(hojas["Origen"], ext)
+        hoja_demandas(hojas["Demandas"], unidades, agg)
+        rng_cli = hoja_clientes(hojas["Clientes"], ext)
+        hoja_vab(hojas["VAB"], unidades, agg)
+        graficas = agregar_graficas(wb, ws, hojas["Clientes"], rng_ins, datos_org, rng_cli)
+    else:
+        agg = None
+        graficas = []
+        for nombre_h, wsx in [("InsTot", ws)] + list(hojas.items()):
+            if nombre_h != "Validacion":
+                _celda(wsx, 1, 1, f"No se generaron cálculos para '{industria}': "
+                                  "error de localización o estructura (ver Validacion).", bold=True)
+    hoja_validacion(hojas["Validacion"], industria, unidades, agg, errores, graficas)
+    ruta = Path(out_dir) / f"MIP_{safe_name(industria)}_Resultados.xlsx"
+    wb.save(ruta)
+    return str(ruta), unidades, errores
+
+
+HOJAS_OBLIGATORIAS = ["InsTot", "Origen", "Demandas", "Clientes", "VAB", "Validacion"]
+# Orden completo del Excel normal: cada Chartsheet va después de su hoja de
+# datos y la hoja auxiliar oculta de Gorigen queda al final.
+ORDEN_CON_GRAFICAS = ["InsTot", "Gproveedores", "Origen", "Gorigen", "Demandas",
+                      "Clientes", "Gclientes", "VAB", "Validacion", HOJA_DATOS_GORIGEN]
+CODIGOS_COMERCIO_PREFIJOS = ("43", "46")
+RE_NOMBRE_MIP = re.compile(r"^MIP_.+_Resultados\.xlsx$")
+RE_RANGO_GRAF = re.compile(r"^'?([^'!]+)'?!\$([A-Z]+)\$(\d+):\$([A-Z]+)\$(\d+)$")
+
+_NS_C = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+_NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+_NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_NS_S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+
+
+def _rels_de(z, parte):
+    """dict rId -> ruta destino (normalizada) de la parte dada del XLSX."""
+    carpeta = posixpath.dirname(parte)
+    ruta = f"{carpeta}/_rels/{posixpath.basename(parte)}.rels"
+    out = {}
+    if ruta not in z.namelist():
+        return out
+    for rel in ET.fromstring(z.read(ruta)):
+        destino = rel.get("Target")
+        # openpyxl escribe algunos destinos absolutos ("/xl/...") y otros
+        # relativos a la carpeta de la parte: se aceptan los dos.
+        out[rel.get("Id")] = (destino.lstrip("/") if destino.startswith("/")
+                              else posixpath.normpath(posixpath.join(carpeta, destino)))
+    return out
+
+
+def _valores_rango(wb, formula):
+    """Valores de un rango tipo 'Hoja'!$C$6:$C$16 leídos del propio Excel."""
+    m = RE_RANGO_GRAF.match(formula or "")
+    if not m or m.group(1) not in wb.sheetnames:
+        return None
+    ws = wb[m.group(1)]
+    c1, c2 = column_index_from_string(m.group(2)), column_index_from_string(m.group(4))
+    r1, r2 = int(m.group(3)), int(m.group(5))
+    return [ws.cell(r, c).value for r in range(r1, r2 + 1) for c in range(c1, c2 + 1)]
+
+
+def _verificar_graficas(ruta, wb):
+    """Sigue la cadena real del XLSX (workbook -> chartsheet -> drawing ->
+    chart) y confirma que cada gráfica tiene series apuntando a rangos con
+    números, colores, etiquetas y eje de valores oculto. La regla del prompt
+    de gráficas prohíbe dar por buena una Chartsheet 'registrada' pero vacía;
+    la comprobación visual final se hace abriendo el archivo en Excel."""
+    problemas = []
+    c, a = f"{{{_NS_C}}}", f"{{{_NS_A}}}"
+    r_id = f"{{{_NS_R}}}id"
+    with zipfile.ZipFile(ruta) as z:
+        rels_wb = _rels_de(z, "xl/workbook.xml")
+        partes = {sh.get("name"): rels_wb.get(sh.get(r_id))
+                  for sh in ET.fromstring(z.read("xl/workbook.xml")).iter(f"{{{_NS_S}}}sheet")}
+        for nombre in HOJAS_GRAFICAS:
+            parte_cs = partes.get(nombre)
+            if not parte_cs or "chartsheets" not in parte_cs:
+                problemas.append(f"gráfica {nombre}: no existe como Chartsheet nativa")
+                continue
+            dib = ET.fromstring(z.read(parte_cs)).find(f"{{{_NS_S}}}drawing")
+            parte_dib = _rels_de(z, parte_cs).get(dib.get(r_id)) if dib is not None else None
+            if not parte_dib:
+                problemas.append(f"gráfica {nombre}: Chartsheet sin dibujo (hoja de gráfico en blanco)")
+                continue
+            ref = ET.fromstring(z.read(parte_dib)).find(f".//{c}chart")
+            parte_ch = _rels_de(z, parte_dib).get(ref.get(r_id)) if ref is not None else None
+            if not parte_ch:
+                problemas.append(f"gráfica {nombre}: dibujo sin gráfica asignada")
+                continue
+            chx = ET.fromstring(z.read(parte_ch))
+            barras = chx.find(f".//{c}barChart")
+            if barras is None:
+                problemas.append(f"gráfica {nombre}: no es una gráfica de barras")
+                continue
+            series = barras.findall(f"{c}ser")
+            esperadas = 2 if nombre == "Gorigen" else 1
+            if len(series) != esperadas:
+                problemas.append(f"gráfica {nombre}: {len(series)} series (se esperaban {esperadas})")
+            colores = []
+            for s in series:
+                f_val = s.find(f"{c}val//{c}f")
+                vals = _valores_rango(wb, f_val.text if f_val is not None else None)
+                if not [v for v in (vals or []) if isinstance(v, (int, float))]:
+                    problemas.append(f"gráfica {nombre}: serie sin datos numéricos en "
+                                     f"{f_val.text if f_val is not None else '(sin rango)'}")
+                srgb = s.find(f"{c}spPr/{a}solidFill/{a}srgbClr")
+                colores.append(srgb.get("val") if srgb is not None else None)
+            if nombre == "Gorigen":
+                if colores != [COLOR_NACIONAL, COLOR_IMPORTADA]:
+                    problemas.append(f"gráfica Gorigen: colores {colores}; se esperaban "
+                                     f"['{COLOR_NACIONAL}', '{COLOR_IMPORTADA}']")
+                for etq, val in (("overlap", "100"), ("gapWidth", "30")):
+                    nodo = barras.find(f"{c}{etq}")
+                    if nodo is None or nodo.get("val") != val:
+                        problemas.append(f"gráfica Gorigen: {etq} debe ser {val}")
+            elif colores and any(col != COLOR_NACIONAL for col in colores):
+                problemas.append(f"gráfica {nombre}: color {colores}; se esperaba '{COLOR_NACIONAL}'")
+            if chx.find(f".//{c}title") is not None:
+                problemas.append(f"gráfica {nombre}: trae título (la regla es sin título)")
+            val_ax = chx.find(f".//{c}valAx")
+            borrado = val_ax.find(f"{c}delete") if val_ax is not None else None
+            if borrado is None or borrado.get("val") not in ("1", "true"):
+                problemas.append(f"gráfica {nombre}: el eje de valores no está oculto")
+            etiquetas = barras.find(f"{c}dLbls/{c}showVal")
+            if etiquetas is None or etiquetas.get("val") not in ("1", "true"):
+                problemas.append(f"gráfica {nombre}: sin etiqueta de valores")
+    if HOJA_DATOS_GORIGEN in wb.sheetnames and wb[HOJA_DATOS_GORIGEN].sheet_state != "hidden":
+        problemas.append(f"la hoja {HOJA_DATOS_GORIGEN} debe permanecer oculta")
+    return problemas
+
+
+def _es_comercio_codigo(v):
+    """Comercio SCIAN por prefijo (43 mayoreo, 46 menudeo). Reimplementado
+    aquí a propósito para que el auto-chequeo no dependa del detector del
+    motor: si el motor tiene un bug de detección, este verificador lo debe
+    exponer, no reproducir."""
+    if v is None:
+        return False
+    c = str(v).strip()
+    if c.endswith(".0") and c[:-2].isdigit():
+        c = c[:-2]
+    return len(c) >= 2 and c[:2].isdigit() and c[:2] in CODIGOS_COMERCIO_PREFIJOS
+
+
+def verificar_excel(ruta):
+    """Auto-chequeo previo al ZIP (regla 14 del prompt): reabre el Excel y
+    verifica hojas, contenido y códigos limpios. Devuelve lista de problemas.
+
+    No sustituye a la auditoría independiente descrita en PROMPT_AUDITORIA.md:
+    es un smoke test barato que corre en cada corrida para atrapar regresiones
+    obvias antes de empaquetar el ZIP."""
+    problemas = []
+    wb = load_workbook(ruta, data_only=True)
+
+    # §16 — nombre de archivo respeta el patrón MIP_[Industria]_Resultados.xlsx
+    if not RE_NOMBRE_MIP.match(Path(ruta).name):
+        problemas.append(f"nombre de archivo fuera de patrón: {Path(ruta).name}")
+
+    # §14.1-3 — hojas correctas y no vacías. El Excel normal lleva además las
+    # tres Chartsheets y la hoja auxiliar oculta; el de una industria con error
+    # (hojas con nota, sin cálculos) no lleva gráficas.
+    sin_calculos = ("InsTot" in wb.sheetnames and
+                    str(wb["InsTot"].cell(1, 1).value or "").startswith("No se generaron"))
+    esperadas = HOJAS_OBLIGATORIAS if sin_calculos else ORDEN_CON_GRAFICAS
+    if wb.sheetnames != esperadas:
+        problemas.append(f"hojas = {wb.sheetnames}; se esperaban {esperadas}")
+    if not sin_calculos:
+        problemas += _verificar_graficas(ruta, wb)
+    for h in HOJAS_OBLIGATORIAS:
+        if h not in wb.sheetnames:
+            continue
+        celdas = sum(1 for row in wb[h].iter_rows() for c in row if c.value is not None)
+        if celdas == 0:
+            problemas.append(f"hoja {h} vacía")
+
+    # §14.4 — ningún código SCIAN termina en ".0" en NINGUNA hoja (antes solo
+    # se revisaban tres; la regresión de un ".0" en Demandas o VAB también cuenta).
+    for h in HOJAS_OBLIGATORIAS:
+        if h not in wb.sheetnames:
+            continue
+        for row in wb[h].iter_rows():
+            for cell in row:
+                v = cell.value
+                if isinstance(v, str) and v.endswith(".0") and v[:-2].isdigit():
+                    problemas.append(f"hoja {h}!{cell.coordinate}: código con .0: {v}")
+
+    # §5.2 y §5.3 — los códigos de comercio positivos se restan del denominador
+    # y se excluyen del ranking. Si aparecen en la columna A de InsTot, Origen
+    # o Clientes junto a un valor numérico, el filtro se rompió.
+    for h in ("InsTot", "Origen", "Clientes"):
+        if h not in wb.sheetnames:
+            continue
+        for row in wb[h].iter_rows(min_row=2):
+            cod = row[0].value
+            if not _es_comercio_codigo(cod):
+                continue
+            tiene_num = any(isinstance(c.value, (int, float)) for c in row[1:])
+            if tiene_num:
+                problemas.append(f"hoja {h}!{row[0].coordinate}: comercio en ranking: {cod}")
+
+    # Rankings Top ordenados descendentemente en InsTot y Clientes. Tolerancia
+    # amplia (0.5 pp) para no marcar por redondeo; una regresión del sort produce
+    # saltos de varios puntos, no de décimas.
+    for h, col_pct in (("InsTot", 3), ("Clientes", 2)):
+        if h not in wb.sheetnames:
+            continue
+        bloque, en_bloque = [], False
+        for row in wb[h].iter_rows(min_row=2):
+            v = row[col_pct - 1].value if len(row) >= col_pct else None
+            txt = str(row[0].value or "") + " " + (str(row[1].value or "") if len(row) > 1 else "")
+            if isinstance(v, (int, float)) and v == 100.0 and ("Total" in txt or "DI -" in txt):
+                bloque, en_bloque = [], True
+            elif en_bloque and "Resto" in txt:
+                for i in range(1, len(bloque)):
+                    if bloque[i] > bloque[i - 1] + 0.5:
+                        problemas.append(
+                            f"hoja {h}: ranking no descendente "
+                            f"({bloque[i-1]:.1f} antes de {bloque[i]:.1f})"
+                        )
+                        break
+                bloque, en_bloque = [], False
+            elif en_bloque and isinstance(v, (int, float)):
+                bloque.append(v)
+
+    # Sumas de control (regla 5.4): Top + Resto = 100 y Nacional + Importada = 100,
+    # con tolerancia 0.1 por redondeo. Si el Excel es de una industria con error
+    # (hojas con nota, sin bloques), estos chequeos simplemente no aplican.
+    for h, col in (("InsTot", 3), ("Clientes", 2)):
+        if h not in wb.sheetnames:
+            continue
+        bloque, en_bloque = [], False
+        for row in wb[h].iter_rows(min_row=2):
+            v = row[col - 1].value
+            txt = str(row[0].value or "") + str(row[1].value if len(row) > 1 else "")
+            if isinstance(v, (int, float)):
+                if v == 100.0 and ("Total" in txt or "DI -" in txt):
+                    bloque, en_bloque = [], True     # inicia bloque tras la fila Total/DI
+                elif en_bloque:
+                    bloque.append(v)
+            if "Resto" in txt and en_bloque:
+                s = sum(bloque)
+                # El Resto se calcula como 100 - suma de los % redondeados, así
+                # que el bloque debe cerrar en 100.0 exacto. Tolerancia mínima
+                # solo por aritmética de punto flotante.
+                tol = 0.1
+                if round(abs(s - 100.0), 2) > tol:
+                    problemas.append(f"hoja {h}: un bloque suma {s:.2f} en vez de 100.0 (tolerancia {tol:.2f})")
+                bloque, en_bloque = [], False
+    if "Origen" in wb.sheetnames:
+        for row in wb["Origen"].iter_rows(min_row=2):
+            if "Total ajustado" in str(row[1].value or ""):
+                nac, imp = row[3].value, row[4].value
+                if isinstance(nac, (int, float)) and isinstance(imp, (int, float)) \
+                        and round(abs(nac + imp - 100.0), 2) > 0.1:
+                    problemas.append(f"hoja Origen: Nacional {nac} + Importada {imp} != 100.0")
+    if "VAB" in wb.sheetnames:
+        en_pct, fila_ins = False, None
+        for row in wb["VAB"].iter_rows():
+            t = str(row[0].value or "")
+            if t.startswith("B. Porcentajes"):
+                en_pct = True
+            elif en_pct and t == "Insumos":
+                fila_ins = [c.value for c in row[1:]]
+            elif en_pct and t == "VAB" and fila_ins is not None:
+                for i, c in enumerate(row[1:]):
+                    a, b = fila_ins[i] if i < len(fila_ins) else None, c.value
+                    if isinstance(a, (int, float)) and isinstance(b, (int, float)) \
+                            and round(abs(a + b - 100.0), 2) > 0.1:
+                        problemas.append(f"hoja VAB: Insumos% {a} + VAB% {b} != 100.0")
+            elif en_pct and t == "VBP":
+                # VBP es la base de los porcentajes: su renglón debe dar 100.0
+                # exacto. Si aparece 100.2 es que se volvió a usar la fila P.1.
+                for c in row[1:]:
+                    if isinstance(c.value, (int, float)) \
+                            and round(abs(c.value - 100.0), 2) > 0.1:
+                        problemas.append(f"hoja VAB: VBP% {c.value} != 100.0 "
+                                         f"(¿se está usando P.1 en vez de Insumos + VAB?)")
+    # Demandas: DI + DF = 100 +-0.1 en todos los renglones de los bloques que
+    # traen ambas columnas (criterio de aceptación de la referencia).
+    if "Demandas" in wb.sheetnames:
+        col_di = col_df = None
+        for row in wb["Demandas"].iter_rows():
+            celdas = [str(c.value or "") for c in row]
+            if "Demanda intermedia" in celdas and "Demanda final" in celdas:
+                col_di, col_df = celdas.index("Demanda intermedia"), celdas.index("Demanda final")
+                continue
+            if col_di is not None:
+                if not celdas[0].strip():
+                    col_di = col_df = None
+                    continue
+                di, df = row[col_di].value, row[col_df].value
+                if isinstance(di, (int, float)) and isinstance(df, (int, float)) \
+                        and round(abs(di + df - 100.0), 2) > 0.1:
+                    problemas.append(f"hoja Demandas ({celdas[0][:30]}): DI {di} + DF {df} != 100.0")
+
+    # §14.7-8 — Validacion documenta los elementos mínimos (archivo MIP,
+    # industria, códigos y nivel, ajuste de comercio con cifras, gráficas).
+    # No verifica el contenido, solo la presencia de la etiqueta; el texto se
+    # normaliza sin acentos porque la hoja está redactada en español.
+    if "Validacion" in wb.sheetnames:
+        texto = _sin_acentos(" ".join(str(c.value or "")
+                             for row in wb["Validacion"].iter_rows() for c in row))
+        etiquetas = ("archivo mip", "industria", "codigos scian", "nivel",
+                     "ajuste de comercio", "comercio restado", "graficas")
+        for etiqueta in etiquetas:
+            if etiqueta not in texto:
+                problemas.append(f"hoja Validacion: sin documentar '{etiqueta}'")
+
+    # Ninguna celda con "ajustar texto" (pedido de la responsable del proyecto, ago 2026): si
+    # alguien reactiva el ajuste al tocar los estilos, la corrida lo avisa.
+    for h in HOJAS_OBLIGATORIAS:
+        if h not in wb.sheetnames:
+            continue
+        con_ajuste = [c.coordinate for row in wb[h].iter_rows() for c in row
+                      if c.value is not None and c.alignment.wrap_text]
+        if con_ajuste:
+            problemas.append(f"hoja {h}: {len(con_ajuste)} celdas con 'ajustar texto' "
+                             f"(p. ej. {', '.join(con_ajuste[:3])})")
+    wb.close()
+    return problemas
