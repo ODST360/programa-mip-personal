@@ -1,0 +1,10 @@
+# Textos por industria para reporte_mip.py (PLAN_EQUIPO.md, sección 7).
+# Una etiqueta por línea, CLAVE=texto. Las líneas que empiezan con # se ignoran.
+# El nombre del archivo debe coincidir con el de MIP_<industria>_Resultados.xlsx
+# (aquí: MIP_cerveza_Resultados.xlsx -> cerveza.txt). Si falta una etiqueta, el
+# Word escribe la oración genérica y deja el hueco marcado [REDACTAR].
+NOMBRE_INDUSTRIA=la industria de la cerveza
+NOMBRE_CORTO=cerveza
+USO_DEMANDA_INTERMEDIA=el de bares y restaurantes, donde forma parte del proceso productivo
+CONSUMO_PRIVADO=la compra de cerveza a través de los canales de venta de botella cerrada, como tiendas de abarrotes y de conveniencia
+CLIENTES_DESCRIPCION=el consumo de cerveza en servicios como bares y restaurantes, donde se incorpora como parte de la oferta al consumidor
