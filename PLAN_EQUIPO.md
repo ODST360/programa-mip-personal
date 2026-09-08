@@ -41,6 +41,7 @@ no lo hace por su cuenta.
 | `prompts/04_Auditoria.md`                                      | COMPARTIDO: la parte Excel el EQUIPO EXCEL, la sección 7.2 el EQUIPO WORD |
 | `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`  | COMPARTIDOS: se editan al final y avisando |
 | `PLAN_EQUIPO.md` (este archivo)                                | COMPARTIDO: cualquiera lo edita, siempre anotando en la Bitácora |
+| `CLAUDE.md` (reglas para la IA de cada equipo)                  | COMPARTIDO: se edita avisando |
 | `MEJORAR MAQUETA/`                                             | Referencia de la responsable. No se modifica. |
 
 ## 4. Ramas y forma de trabajo en git
@@ -222,4 +223,5 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-08 | WORD   | Primera versión del plan (borrador).     |
 | 2026-09-08 | WORD   | Se sube la maqueta de referencia (docx + xlsx); 9.1 resuelto. |
 | 2026-09-08 | WORD   | Sección 7: texto 100% adaptativo, sin archivos por industria. |
+| 2026-09-08 | WORD   | CLAUDE.md en la raíz (adaptado del COPILOT.md de la tutora); el resto de esa carpeta se descartó por duplicar prompts/01 y LEEME. |
 | 2026-09-08 | WORD   | Carpeta prompts/ unificada con los prompts de la tutora (01-04); pendientes P-1 a P-10 en cada prompt y 9.9/9.10 aquí. |

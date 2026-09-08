@@ -207,6 +207,10 @@ DOCUMENTACION COMPLETA
      ratificadas y replicacion desde cero.
   README.md
      Decisiones metodologicas y como lanzar la auditoria.
+  CLAUDE.md
+     Reglas permanentes para cualquier IA que trabaje en el repositorio
+     (archivos rectores, reparto por equipos, que verificar antes de
+     terminar).
   PLAN_EQUIPO.md
      Reparto de trabajo entre el lado Excel y el lado Word, contrato de
      hojas y de imagenes, pendientes y bitacora. Leerlo antes de tocar
