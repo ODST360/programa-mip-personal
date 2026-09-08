@@ -56,7 +56,7 @@ from openpyxl.utils import column_index_from_string
 
 # ------------------- CONFIG (la fija ejecutar.py antes de llamar al motor) -------------------
 ARCHIVO_MIP_COMPLETO = "MIP18Completa.xlsx"
-ARCHIVO_PARAMETROS = "Parametros_4_Industrias.xlsx"
+ARCHIVO_PARAMETROS = "Parametros_Industrias.xlsx"
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))

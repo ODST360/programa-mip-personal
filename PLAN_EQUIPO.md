@@ -224,6 +224,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-08 | WORD   | Primera versión del plan (borrador).     |
 | 2026-09-08 | WORD   | Se sube la maqueta de referencia (docx + xlsx); 9.1 resuelto. |
 | 2026-09-08 | WORD   | Sección 7: texto 100% adaptativo, sin archivos por industria. |
+| 2026-09-08 | WORD   | Validacion_Programa.xlsx (validación contra las versiones a mano, ago 2026) pasa a documentos/ y se versiona. Por indicación del dueño del repo se corrigió en motores/mip_por_industria.py el valor por omisión ARCHIVO_PARAMETROS ("Parametros_Industrias.xlsx"); aviso al EQUIPO EXCEL. |
 | 2026-09-08 | WORD   | Depuración: empaquetar.py incluye documentos/ (el manual ya no está en la raíz); nombres nuevos de prompts en el manual. |
 | 2026-09-08 | WORD   | MEJORAR MAQUETA/ se disuelve: sus dos archivos pasan a prompts/referencias/. |
 | 2026-09-08 | WORD   | CLAUDE.md en la raíz (adaptado del COPILOT.md de la tutora); el resto de esa carpeta se descartó por duplicar prompts/01 y LEEME. |

@@ -205,6 +205,9 @@ DOCUMENTACION COMPLETA
   documentos/Manual_de_Uso_y_Replicacion.docx
      Manual completo: instalacion, uso, metodologia, decisiones
      ratificadas y replicacion desde cero.
+  documentos/Validacion_Programa.xlsx
+     Evidencia de validacion (ago 2026): resultados del programa
+     contra las versiones hechas a mano, indicador por indicador.
   README.md
      Decisiones metodologicas y como lanzar la auditoria.
   CLAUDE.md
