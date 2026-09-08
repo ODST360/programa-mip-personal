@@ -131,7 +131,7 @@ from docx.oxml.ns import qn
 # §3 — Constantes de diseño del prompt
 # ----------------------------------------------------------------------
 # Morado y rosa idénticos a las Chartsheets del Excel (prompt
-# "PROMPT_graficas_excel"); el reporte debe verse igual que las del Excel.
+# prompts/02_Graficas_Excel.md); el reporte debe verse igual que las del Excel.
 MORADO = "#7030A0"
 ROSA = "#D0ACBB"
 GRIS_HDR = "#D9D9D9"

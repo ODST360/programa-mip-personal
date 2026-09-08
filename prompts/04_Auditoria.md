@@ -1,3 +1,8 @@
+| **Etapa**       | Auditoria independiente (aplica a las tres etapas)                     |
+|-----------------|------------------------------------------------------------------------|
+| **Version**     | 2.0 unificada, 8 de septiembre de 2026 (referencias actualizadas a 01/02/03 y seccion 7.2 a la maqueta) |
+| **Responsable** | COMPARTIDO: la parte Excel la revisa el EQUIPO EXCEL, la 7.2 el EQUIPO WORD |
+
 # PROMPT AUTONOMO DE AUDITORIA MIP POR INDUSTRIA
 
 Version base profesional para auditar de forma independiente los resultados MIP entregados por el programa.
@@ -7,7 +12,7 @@ Version base profesional para auditar de forma independiente los resultados MIP 
 | **Insumo principal** | Excel dentro de `resultados/**/MIP/` o del ZIP `ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip` |
 |---|---|
 | **Insumo de contraste** | `MIP18Completa.xlsx` |
-| **Insumo metodologico** | `PROMPT_MIP_POR_INDUSTRIA.md` (las 13 reglas del prompt de generacion), `PROMPT_graficas_excel.docx` (graficas del Excel) y `Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx` (reporte Word) |
+| **Insumo metodologico** | `01_Motor_MIP_por_Industria.md` (contrato de calculo), `02_Graficas_Excel.md` (graficas del Excel, hoja Comparativos y PNG) y `03_Reporte_Word.md` (reporte Word) |
 | **Archivo de parametros** | `Parametros_*.xlsx` (mismo que uso el motor) |
 | **Entregable unico** | `resultados/AUDITORIA.md` sobrescrito con la fecha y el dictamen de esta corrida |
 
@@ -32,7 +37,7 @@ Version base profesional para auditar de forma independiente los resultados MIP 
 
 # 0. REGLA SUPERIOR
 
-Tu tarea es **auditar** los Excel MIP que produjo el programa, contrastandolos contra `MIP18Completa.xlsx` y las 13 reglas de `PROMPT_MIP_POR_INDUSTRIA.md`, y entregar un dictamen escrito en `resultados/AUDITORIA.md`.
+Tu tarea es **auditar** los Excel MIP que produjo el programa, contrastandolos contra `MIP18Completa.xlsx` y las reglas de `01_Motor_MIP_por_Industria.md`, y entregar un dictamen escrito en `resultados/AUDITORIA.md`.
 
 - No modificar los Excel auditados.
 - No modificar `MIP18Completa.xlsx`.
@@ -57,7 +62,7 @@ La auditoria pierde su valor si comparte codigo con el motor auditado.
 **Permitido:**
 
 - Leer los Excel con `openpyxl` (o equivalente) desde cero.
-- Usar `PROMPT_MIP_POR_INDUSTRIA.md` como especificacion de referencia (es el contrato, no el codigo).
+- Usar `01_Motor_MIP_por_Industria.md` como especificacion de referencia (es el contrato, no el codigo).
 - Consultar `MIP18Completa.xlsx` y el archivo de parametros como fuentes de verdad.
 - Escribir tu propio detector de codigos de comercio, tu propio localizador de filas/columnas y tu propio agregador.
 
@@ -75,7 +80,7 @@ Si detectas que estas replicando la logica del motor de memoria, deten la corrid
 
 - `datos/MIP18Completa.xlsx` (obligatorio; sin este archivo no hay auditoria valida).
 - `datos/Parametros_*.xlsx` que uso la corrida (identificable por `resultados/registro.txt` si existe).
-- `PROMPT_MIP_POR_INDUSTRIA.md` como contrato metodologico.
+- `01_Motor_MIP_por_Industria.md` como contrato metodologico.
 
 **Reglas de manejo:**
 
@@ -150,7 +155,7 @@ En bloques con `Resto` residual desde absolutos, la tolerancia por bloque puede 
 
 # 5. VERIFICACIONES METODOLOGICAS (AJUSTE DE COMERCIO)
 
-Comparar contra las reglas 5.1 a 5.4 del `PROMPT_MIP_POR_INDUSTRIA.md`.
+Comparar contra la seccion "Ajuste de comercio" de `01_Motor_MIP_por_Industria.md`.
 
 **Hojas donde SI debe aplicarse ajuste de comercio:**
 
@@ -158,7 +163,7 @@ Comparar contra las reglas 5.1 a 5.4 del `PROMPT_MIP_POR_INDUSTRIA.md`.
 
 **Hojas donde NO debe aplicarse:**
 
-- `Demandas` y `VAB` deben usar UTPB y PB **originales**.
+- `Demandas` y `VAB` deben usar valores **originales**: Demandas con la matriz Domestica y UPPB; VAB con VBP = Insumos + VAB.
 
 Verificaciones concretas por industria auditada:
 
@@ -167,8 +172,8 @@ Verificaciones concretas por industria auditada:
    - Comercio cliente: columnas del bloque DI de la matriz Domestica, contra la fila de la unidad SCIAN objetivo.
 2. **Solo se resta comercio positivo.** Comercio negativo o cero no se resta.
 3. **Los codigos de comercio restados no aparecen** en los rankings Top de `InsTot`, `Origen` ni `Clientes`.
-4. **Demandas sin ajuste.** Recalcular `DI / UTPB * 100` con UTPB original y comparar contra el Excel. Un valor que solo cuadre restando comercio al denominador es hallazgo con severidad **Critica**.
-5. **VAB sin ajuste.** Recalcular `VAB / PB * 100` con PB original y comparar. Igual regla.
+4. **Demandas sin ajuste.** Recalcular `DI / UPPB * 100` (matriz Domestica) con UPPB original y comparar contra el Excel. Un valor que solo cuadre restando comercio al denominador es hallazgo con severidad **Critica**.
+5. **VAB sin ajuste.** Recalcular `VAB / (Insumos + VAB) * 100` con valores originales y comparar. Igual regla. P.1 es informativo, no base.
 6. **Denominadores por hoja de origen.**
    - `UETONI` de Total = `UON` de Domestica + `UOIET` de Importada, con tolerancia `1e-6`.
 
@@ -179,7 +184,7 @@ Aplicar al menos a la industria Rama y a la industria Clase del alcance minimo. 
 Para cada hoja del Excel auditado:
 
 1. Identificar la celda entregada, su valor y su ubicacion.
-2. Reconstruir el valor desde `MIP18Completa.xlsx` con el lector independiente, usando la formula que corresponde segun la seccion del `PROMPT_MIP_POR_INDUSTRIA.md`.
+2. Reconstruir el valor desde `MIP18Completa.xlsx` con el lector independiente, usando la formula que corresponde segun la seccion de `01_Motor_MIP_por_Industria.md`.
 3. Comparar con tolerancia 0.1 puntos porcentuales para porcentajes con un decimal, o `1e-6` para valores absolutos.
 4. Registrar diferencia por celda; si supera la tolerancia, es hallazgo.
 
@@ -208,7 +213,7 @@ Si la corrida produjo paquetes `PAQUETE_[Industria]_CE_y_MIP.zip` (modo 3 del `e
 
 # 7.1 VERIFICACIONES DE LAS GRAFICAS DEL EXCEL (CHARTSHEETS)
 
-Aplicar a todos los Excel auditados que tengan calculos. Contrato de referencia: `prompts/PROMPT_graficas_excel.docx`.
+Aplicar a todos los Excel auditados que tengan calculos. Contrato de referencia: `prompts/02_Graficas_Excel.md`.
 
 Las graficas no se auditan "de vista" ni preguntandole a la hoja `Validacion`. Hay que abrir el `.xlsx` como ZIP y seguir la cadena real de partes: `xl/workbook.xml` -> la parte de la Chartsheet -> su `_rels` -> el dibujo -> la grafica. Una Chartsheet registrada en el libro pero sin dibujo, o un dibujo sin grafica asignada, es una hoja de grafico **en blanco** y es hallazgo `Critica` aunque el nombre de la hoja aparezca.
 
@@ -228,16 +233,19 @@ Las graficas no se auditan "de vista" ni preguntandole a la hoja `Validacion`. H
 
 # 7.2 VERIFICACIONES DEL REPORTE WORD (PASO 2)
 
-Aplica si `resultados/Reportes_Word/` contiene archivos `[industria]_MIP2018_Reporte_graficas_estilo_Automotriz.docx`, generados por `reporte_mip.py`. Contrato de referencia: `prompts/Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx`.
+Aplica si `resultados/Reportes_Word/` contiene archivos `[industria]_MIP2018_Reporte_graficas_estilo_Automotriz.docx`, generados por `reporte_mip.py`. Contrato de referencia: `prompts/03_Reporte_Word.md` y la maqueta `MEJORAR MAQUETA/ModeloMaqueta_2.docx`.
 
-**Regla central:** `reporte_mip.py` es solo recoleccion y formato; no calcula nada. Por lo tanto **toda cifra del Word tiene que existir identica en el Excel MIP de esa industria** (tolerancia 0.1 en el decimal mostrado). Una cifra del Word que no aparezca en el Excel es hallazgo `Critica`: significaria que el reporte esta generando datos por su cuenta.
+**Regla central:** `reporte_mip.py` es solo recoleccion y formato; no calcula nada. Por lo tanto **toda cifra del Word tiene que existir identica en el Excel MIP de esa industria** (tolerancia 0.1 en el decimal mostrado), incluidas las sumas que el texto presenta (por ejemplo "el 67.7% ... proviene de" es la suma de los cuatro primeros proveedores de InsTot). Una cifra del Word que no se reproduzca desde el Excel es hallazgo `Critica`.
 
 1. Hay un Word por cada industria con Excel MIP. Las industrias con `MIP PENDIENTE` no deben tener Word.
-2. Estructura: portada mas una pagina por grafica, con el encabezado `Cadenas de valor - MIP 2018` y, al pie de cada pagina de grafica, exactamente `Fuente: Elaborado con base en la MIP, base 2018.`
-3. Cada grafica del Word usa el **mismo bloque** que la Chartsheet equivalente del Excel (el ultimo de cada hoja). Si el Word grafica una unidad SCIAN donde el Excel grafica el agregado de industria, es hallazgo `Mayor`.
-4. Sin placeholders ni filas inventadas. Una fila sin desglose debe aparecer marcada `n.d.` con su nota, nunca como `0.0` sin barra.
-5. Codigos SCIAN sin `.0` y porcentajes con un decimal, igual que en el Excel.
-6. Si falta una hoja en el Excel, el Word omite esa pagina **y lo explica** en el texto; no la rellena.
+2. Estructura: sin portada; ocho secciones en el orden de `03_Reporte_Word.md`, cada una en su pagina, con encabezado de seccion, titulo de grafica, linea de unidades y, bajo cada grafica, exactamente `Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto, 2018.`
+3. Cada grafica y cada oracion usan el **mismo bloque** que la Chartsheet equivalente del Excel (el ultimo de cada hoja). Si el Word usa una unidad SCIAN donde el Excel grafica el agregado de industria, es hallazgo `Mayor`.
+4. Oraciones adaptativas: los proveedores citados son los cuatro primeros de InsTot; los "100% nacionales" son exactamente las filas de Origen con 100.0 (o, si no hay, las tres de mayor Nacional); los clientes citados son los dos y tres primeros de Clientes; las oraciones comparativas ("mayor a ... y menor a ...") se reproducen desde la hoja Comparativos. Una afirmacion que no se sostenga con esas filas es hallazgo `Mayor`.
+5. Graficas: si existe `graficas/<nombre>.png` junto al Excel, la imagen del Word debe ser ese archivo (mismo contenido); si no existe, el Word trae su dibujo propio y la nota "gráfica provisional". Una nota provisional con PNG presente, o un PNG ausente sin nota, es hallazgo `Menor`.
+6. Marcadores: `[PENDIENTE: ...]` solo puede aparecer cuando falta la hoja `Comparativos` (o la hoja de datos que se indica); el marcador del mapa aparece siempre mientras el mapa este fuera de alcance. Cualquier otro texto entre corchetes, fila inventada o `0.0` sin dato es hallazgo `Critica`. Una fila sin desglose debe aparecer como `n.d.` con su nota.
+7. Codigos SCIAN sin `.0` y porcentajes con un decimal, igual que en el Excel.
+8. Si falta una hoja en el Excel, el Word omite esa grafica **y lo marca**; no la rellena.
+9. La consola de `reporte_mip.py` (o `resultados/registro.txt` si se redirige) lista graficas provisionales y paginas pendientes; deben coincidir con lo que trae el Word.
 
 Si no se dispone de una libreria para leer `.docx`, registrar la seccion completa en "No se pudo verificar". No aprobar el reporte sin haberlo leido.
 
@@ -254,7 +262,7 @@ La estructura, en este orden:
 4. **Hallazgos**: tabla `Severidad | Hoja | Celda o rango | Valor entregado | Valor recalculado | Diferencia | Causa probable`. Severidades permitidas: `Critica`, `Mayor`, `Menor`. Si no hay hallazgos, dejar la tabla con encabezado y una linea `Sin hallazgos.`; **no inventar filas**.
 5. **Verificaciones correctas**: lista numerada de los chequeos que pasaron, con evidencia numerica cuando aplique.
 6. **No se pudo verificar**: lista de elementos que la auditoria no pudo probar y por que.
-7. **Firma de corrida** (ultimas lineas): fecha ISO, hash SHA-256 del ZIP auditado (o de cada Excel auditado si no hay ZIP), version de `PROMPT_MIP_POR_INDUSTRIA.md` (primera linea del archivo o hash SHA-256), y identificador del agente que ejecuto la auditoria.
+7. **Firma de corrida** (ultimas lineas): fecha ISO, hash SHA-256 del ZIP auditado (o de cada Excel auditado si no hay ZIP), version de `01_Motor_MIP_por_Industria.md` (tabla de version o hash SHA-256), y identificador del agente que ejecuto la auditoria.
 
 Reglas de redaccion:
 

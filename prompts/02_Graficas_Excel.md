@@ -1,0 +1,98 @@
+| **Etapa**       | 2 de 3: visualización en Excel                                         |
+|-----------------|------------------------------------------------------------------------|
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más el PROMPT_graficas_excel.docx original de la responsable y el contrato de PLAN_EQUIPO.md) |
+| **Programa**    | `motores/mip_por_industria.py` (las Chartsheets se crean en la misma corrida de `ejecutar.py`) |
+| **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
+
+# Propósito
+
+Añadir a los resultados de la etapa 1 las gráficas editables y compatibles con Microsoft Excel, sin recalcular ni alterar ningún valor. Desde septiembre de 2026 esta etapa también entrega lo que el Word (etapa 3) necesita para replicar la maqueta de la responsable: la hoja `Comparativos` y las imágenes PNG de las gráficas.
+
+# Contrato de compatibilidad
+
+- Entrada: el `MIP_[Industria]_Resultados.xlsx` de la etapa 1 con InsTot, Origen, Demandas, Clientes, VAB y Validacion.
+- Conservar las seis hojas de datos con sus valores, fórmulas y formatos. Se permiten hojas auxiliares únicamente si permanecen ocultas.
+- Crear Chartsheets nativas mediante un motor compatible (XlsxWriter o equivalente) y asignar cada gráfica con `set_chart()`. No usar hojas convencionales como sustituto ni gráficos incrustados. Una Chartsheet registrada pero sin dibujo es una hoja en blanco y es falla.
+- Salida en el programa actual: el MISMO archivo, con diez hojas en este orden: InsTot, Gproveedores, Origen, Gorigen, Demandas, Clientes, Gclientes, VAB, Validacion, DatosGorigen (oculta). Ver pendiente P-1 de 01_Motor_MIP_por_Industria.md sobre si se pasa a un archivo aparte.
+
+# Detección dinámica de datos
+
+- No usar rangos fijos. Detectar los bloques por título SCIAN, encabezados y las filas Total, Total ajustado, DI ajustada, Resto, Insumos, VAB y VBP.
+- Bloque graficado: el ÚLTIMO de cada hoja, que es el "Agregado de industria" cuando hay dos o más unidades SCIAN y la unidad única cuando hay una. Registrarlo en Validacion. Ver pendiente P-3.
+- Las gráficas de Demandas y VAB leen los porcentajes ya calculados por la etapa 1. No reconstruir porcentajes.
+- En Clientes, graficar únicamente las filas visibles de la etapa 1, que pueden ser menos de 10 por el corte de 0.1.
+
+# Gráficas obligatorias (Chartsheets)
+
+## Gproveedores
+
+- Fuente: Top visible y Resto del último bloque de InsTot; excluir Total.
+- Barras horizontales, una serie "Participación", color #7030A0, sin borde, etiquetas de valor con un decimal, sin título ni escala visible del eje de valores.
+- Categorías completas en Arial 12, sin cortes. Orden descendente según la hoja.
+
+## Gorigen
+
+- Fuente: Total ajustado y proveedores visibles del último bloque de Origen.
+- Gráfica divergente horizontal alimentada por la hoja auxiliar oculta DatosGorigen: mismas categorías, Nacional multiplicada por −1 e Importada positiva. No modificar Origen. El valor absoluto de cada dato de DatosGorigen debe coincidir con Origen (tolerancia 0.1).
+- Nacional a la izquierda, #7030A0; Importada a la derecha, #D0ACBB. Sin bordes; superposición 100 %; ancho del intervalo 30 %; etiquetas con la magnitud positiva y un decimal. Categorías independientes a la izquierda y leyenda clara.
+
+## Gclientes
+
+- Fuente: clientes visibles y Resto del último bloque de Clientes; excluir "DI - Demanda intermedia ajustada".
+- Barras horizontales, serie "Participación en la demanda intermedia", #7030A0, sin borde, etiquetas con un decimal, sin título ni escala visible.
+
+## Gráficas recomendadas (tutora) y su destino
+
+La tutora recomienda además Gdemandas (bloque B de Demandas: DI frente a DF), GdemFinal (bloque D: Consumo frente a Exportaciones) y Gvab (Insumos y VAB del bloque porcentual, sin VBP como barra). En el programa esas tres gráficas no existen como Chartsheets: el Word las necesita como imágenes (sección siguiente). Ver pendiente P-4 sobre si también se crean como Chartsheets.
+
+# Entregables nuevos para el Word (PLAN_EQUIPO.md, 5.2 y 5.3)
+
+## Hoja `Comparativos`
+
+Dentro del mismo Excel, con dos bloques y los mismos cinco conceptos en cada uno:
+
+    A3  A. Origen de los insumos (porcentaje de los insumos totales)
+    A4  Concepto | Insumos nacionales | Insumos importados
+    A5  Industrias manufactureras
+    A6  Economía nacional
+    A7  <nombre de la industria, el mismo del último bloque de InsTot>
+    A8  Servicios
+    A9  Comercios
+
+    A11 B. Componentes del valor de la producción (porcentaje del VBP)
+    A12 Concepto | Insumos totales | Valor agregado bruto
+    A13 … las mismas cinco filas en el mismo orden
+
+- Un decimal; cada fila suma 100.0; orden de filas fijo; celda vacía (nunca 0) si un agregado no se puede calcular.
+- Qué sectores SCIAN forman "Industrias manufactureras", "Servicios", "Comercios" y "Economía nacional" lo decide y documenta el EQUIPO EXCEL en Validacion (pendiente 9.3 de PLAN_EQUIPO.md).
+- Referencia con los valores de cerveza: `MEJORAR MAQUETA/Componentes_VBP_Cerv.xlsx` (bloque B) y la maqueta (bloque A).
+
+## Carpeta `graficas/` con PNG
+
+Junto a cada `MIP_[Industria]_Resultados.xlsx`, una carpeta `graficas/` con archivos de nombre fijo:
+
+| Archivo | Contenido (bloque de la maqueta) |
+|---|---|
+| proveedores.png | Tabla Clase SCIAN / Concepto / % (Total + Top 10 + Resto) |
+| origen.png | Tabla Clase SCIAN / Concepto / Total / Nal / Imp |
+| origen_comparativo.png | Barras apiladas horizontales, 5 conceptos (Comparativos A) |
+| vbp_insumos.png | Columnas "Insumos totales", 5 conceptos (Comparativos B) |
+| vbp_vab.png | Columnas "Valor agregado bruto", 5 conceptos (Comparativos B) |
+| demanda_intermedia_final.png | Pastel DI frente a DF (bloque B de Demandas) |
+| demanda_final_componentes.png | Pastel Consumo privado frente a Exportaciones (bloque D) |
+| clientes.png | Tabla Clase SCIAN / Actividad / % (Total + Top + Resto) |
+
+- PNG, fondo blanco, 200 ppp o más, SIN título ni fuente dentro de la imagen (los pone el Word).
+- Cómo se exportan (Excel automatizado, captura, matplotlib u otro) lo decide el EQUIPO EXCEL (pendiente 9.2 de PLAN_EQUIPO.md). Mientras falte un PNG, el Word dibuja una versión provisional y lo anota.
+
+# Calidad técnica y visual
+
+- No considerar suficiente que la Chartsheet o el XML existan. Abrir o renderizar el libro y comprobar visualmente cada gráfica: no vacía, series apuntando a los rangos correctos, etiquetas legibles, categorías sin cortes, sin superposición indebida.
+- Confirmar que el archivo abre en Microsoft Excel sin "reparar", que las gráficas son editables y que las hojas auxiliares permanecen ocultas.
+- Registrar en Validacion las Chartsheets creadas, rangos fuente, series, hojas auxiliares y resultado de la revisión visual; y, cuando existan, la hoja Comparativos y los PNG exportados.
+
+# Pendientes por decidir en equipo (8 sep 2026)
+
+- **P-3. Una gráfica por unidad SCIAN o solo el agregado.** La tutora pide un juego de Chartsheets por unidad (Gprov_312120, Gorig_…, Gcli_…) más el agregado. El programa grafica solo el último bloque (agregado o unidad única), igual que el Word. Decidir con la responsable.
+- **P-4. Chartsheets adicionales.** Si además de los PNG se quieren Gdemandas, GdemFinal y Gvab como Chartsheets editables.
+- **P-5. Aspecto de la maqueta frente a la paleta morada.** Este prompt y las Chartsheets usan #7030A0 / #D0ACBB; la maqueta de la responsable usa tablas con encabezado azul (#94DCF8) y rosa (#E49EDD), pasteles naranja/azul y comparativos azul claro/durazno. Definir qué paleta manda en los PNG que van al Word.

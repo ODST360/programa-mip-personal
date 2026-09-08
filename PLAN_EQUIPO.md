@@ -35,9 +35,10 @@ no lo hace por su cuenta.
 | Archivo / carpeta                                             | Dueño        |
 |---------------------------------------------------------------|--------------|
 | `ejecutar.py`, `motores/` (los tres módulos)                   | EQUIPO EXCEL |
-| `datos/`, `prompts/PROMPT_graficas_excel.docx`, `prompts/PROMPT_MIP_POR_INDUSTRIA.md` | EQUIPO EXCEL |
+| `datos/`, `prompts/01_Motor_MIP_por_Industria.md`, `prompts/02_Graficas_Excel.md` | EQUIPO EXCEL |
 | `reporte_mip.py` y cualquier módulo nuevo que use solo el Word | EQUIPO WORD  |
-| `prompts/Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx`   | EQUIPO WORD  |
+| `prompts/03_Reporte_Word.md`                                   | EQUIPO WORD  |
+| `prompts/04_Auditoria.md`                                      | COMPARTIDO: la parte Excel el EQUIPO EXCEL, la sección 7.2 el EQUIPO WORD |
 | `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`  | COMPARTIDOS: se editan al final y avisando |
 | `PLAN_EQUIPO.md` (este archivo)                                | COMPARTIDO: cualquiera lo edita, siempre anotando en la Bitácora |
 | `MEJORAR MAQUETA/`                                             | Referencia de la responsable. No se modifica. |
@@ -210,6 +211,8 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [ ] 9.5 Origen: la maqueta muestra Total + Top 10 y llama "Total" a lo que el programa llama "Total ajustado (sin comercio)". ¿Se cambia el rótulo o la nota? — EQUIPO EXCEL.
 - [ ] 9.6 Preguntar a la responsable: en la maqueta, el mapa dice Consumo privado 43.8 % y Exportaciones 56.3 %, pero el texto y la gráfica dicen 41.7 % y 58.3 %. Y la nota de demanda final termina con "SUGIERO REPENSAR ESTO".
 - [ ] 9.7 Nombre definitivo de la rama del EQUIPO EXCEL (`Modificar-gráficos` o `excel-maqueta`).
+- [ ] 9.9 Prompts unificados (8 sep 2026): revisar en equipo los "Pendientes por decidir" al final de cada prompt. Resumen: P-1 gráficas en el mismo Excel o en archivo aparte (`_con_Graficas.xlsx`); P-2 nombre limpio de industria desde la etapa 1; P-3 y P-7 gráficas y subsecciones por unidad SCIAN o solo agregado; P-4 Chartsheets Gdemandas/GdemFinal/Gvab; P-5 paleta morada frente a colores de la maqueta; P-6 marcadores transitorios; P-9 página final de nota metodológica y nombre del archivo Word; P-10 mapa.
+- [ ] 9.10 EQUIPO EXCEL: los comentarios de `ejecutar.py`, `empaquetar.py` y `motores/mip_por_industria.py` todavía citan los nombres viejos de los prompts (PROMPT_AUDITORIA.md, PROMPT_graficas_excel); actualizarlos cuando toquen esos archivos.
 - [ ] 9.8 Preguntar a la responsable si aceptan los nombres adaptativos de industria ("la industria Calzado", "la industria de elaboración de cerveza") o prefiere nombres fijos (sección 7).
 
 ## 10. Bitácora de cambios al acuerdo
@@ -219,3 +222,4 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-08 | WORD   | Primera versión del plan (borrador).     |
 | 2026-09-08 | WORD   | Se sube la maqueta de referencia (docx + xlsx); 9.1 resuelto. |
 | 2026-09-08 | WORD   | Sección 7: texto 100% adaptativo, sin archivos por industria. |
+| 2026-09-08 | WORD   | Carpeta prompts/ unificada con los prompts de la tutora (01-04); pendientes P-1 a P-10 en cada prompt y 9.9/9.10 aquí. |

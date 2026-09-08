@@ -214,19 +214,21 @@ DOCUMENTACION COMPLETA
   MEJORAR MAQUETA/
      Maqueta de la responsable (ModeloMaqueta_2.docx, industria cerveza)
      y Excel del comparativo de VBP: son la referencia del Word.
-  prompts/PROMPT_MIP_POR_INDUSTRIA.md
-     Especificacion metodologica de la MIP (formulas de cada hoja).
-  prompts/PROMPT_AUDITORIA.md
+  prompts/01_Motor_MIP_por_Industria.md
+     Contrato metodologico de la MIP (formulas de cada hoja). Etapa 1.
+  prompts/02_Graficas_Excel.md
+     Graficas del Excel MIP (Chartsheets), hoja Comparativos y PNG para
+     el Word. Etapa 2.
+  prompts/03_Reporte_Word.md
+     Especificacion del reporte Word segun la maqueta. Etapa 3.
+  prompts/04_Auditoria.md
      Contrato para auditar los resultados de forma independiente.
      El dictamen se escribe en resultados/AUDITORIA.md.
-  prompts/PROMPT_graficas_excel.docx
-     Especificacion de la responsable del proyecto para las graficas del Excel MIP
-     (Chartsheets Gproveedores, Gorigen y Gclientes).
-  prompts/Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx
-     Especificacion del reporte Word (estilo Automotriz).
-  prompts/TextilConfPublicado.pdf
-     Referencia visual: reporte publicado por INEGI con el estilo
-     que replican las graficas.
+  prompts/referencias/TextilConfPublicado.pdf
+     Referencia visual: reporte publicado por INEGI.
+  Los cuatro prompts unifican (8 sep 2026) los originales de la
+  responsable y los prompts optimizados de la tutora; al final de cada
+  uno hay una lista "Pendientes por decidir en equipo".
 
 =======================================================================
   Proyecto academico supervisado. Ultima revision: agosto de 2026.

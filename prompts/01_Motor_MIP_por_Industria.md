@@ -1,0 +1,132 @@
+| **Etapa**       | 1 de 3: cálculo                                                        |
+|-----------------|------------------------------------------------------------------------|
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original) |
+| **Programa**    | `ejecutar.py` + `motores/mip_por_industria.py` + `motores/lector_mip.py` |
+| **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
+
+# Propósito
+
+Ejecutar el procesamiento completo de la Matriz de Insumo-Producto por industria a partir de MIP18Completa.xlsx y un archivo de parámetros SCIAN. Esta etapa es la única fuente de cálculo. Las etapas 2 (gráficas Excel) y 3 (Word) consumen sus resultados sin recalcularlos.
+
+Este documento es el contrato metodológico: el motor se contrasta contra él y la auditoría (04_Auditoria.md) lo usa como especificación de referencia.
+
+# Contrato de entrada y salida
+
+| **Entrada** | **Especificación** |
+|----|----|
+| MIP | `datos/MIP18Completa.xlsx` |
+| Parámetros | `datos/Parametros*.xlsx`: hoja Parametros o primera hoja; columnas codigo_scian, nombre_completo_ref, nombre_corto |
+| Salida | Un `MIP_[Industria]_Resultados.xlsx` por industria y, cuando se corren todas, `ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip` |
+| Hojas de datos exactas | InsTot, Origen, Demandas, Clientes, VAB, Validacion |
+| Hojas de gráfica | En el programa actual las Chartsheets de la etapa 2 (Gproveedores, Gorigen, Gclientes) y su auxiliar oculta DatosGorigen van DENTRO del mismo archivo. Ver 02_Graficas_Excel.md y el pendiente P-1 al final. |
+
+# Reglas rectoras
+
+- Abrir los archivos completos. No solicitar ni usar modelos; no inventar ni estimar datos; no generar Producto E, hojas auxiliares visibles, archivos vacíos ni ZIP individuales por industria.
+- Regla de implementación: si falta lógica, se implementa; si hay herramientas de ejecución, se ejecuta. No se entregan diagnósticos ni esqueletos en lugar del archivo.
+- Leer codigo_scian como texto y quitar únicamente un sufijo `.0`. Conservar ceros y códigos especiales. Ningún código termina en `.0` en las tablas finales.
+- Agrupar por nombre_corto. Si está vacío, usar nombre_completo_ref + "_" + codigo_scian. Para nombres con prefijo común y código al final (Automotriz 3361, Automotriz 3362…), agrupar por el prefijo.
+- Cuando una industria contenga varias unidades SCIAN, sumar valores absolutos antes de calcular porcentajes. Nunca promediar porcentajes.
+- Si la misma industria aparece en dos bases de entrada, detenerse y pedir que quede solo la vigente; no sumar dos veces.
+
+# Detección SCIAN y matrices
+
+| **Nivel** | **Regla** | **Hojas** |
+|----|----|----|
+| Sector | 2 dígitos o 31-33 / 48-49 | TotalSector, DomésticaSector, ImportadaSector |
+| Subsector | 3 dígitos | TotalSubsector, DomésticaSubsector, ImportadaSubsector |
+| Rama | 4 dígitos | TotalRama, DomésticaRama, ImportadaRama |
+| Clase | 6 dígitos | TotalClase, DomésticaClase, ImportadaClase |
+
+- Aceptar como alias nombres de hoja con o sin acento ("Doméstica" / "Domestica"), pero registrar en Validacion el nombre real usado.
+- Validar que las tres hojas del nivel existan antes de procesar. Si falta una hoja estructural completa, detener la corrida: no generar resultados falsos.
+- Detectar dinámicamente, nunca por posición fija: fila inferior de encabezados con códigos SCIAN; fila superior con UTPB, UPPB, UIPB, DI, DA, DF; columna Concepto; bloques SCIAN en filas y en columnas; UETONI (Total), UON (Doméstica), UOIET (Importada); columnas CP, CG, P.51b, P.52, P.6, P.7 y YA0 cuando existan; filas B.1bV - Valor agregado bruto y P.1 - Producción.
+- La coincidencia SCIAN se hace por código al inicio del texto ("3361 - Fabricación de automóviles y camiones"), no por posición ni solo por denominación. Si el código no se encuentra, no se generan resultados falsos.
+
+# Ajuste de comercio
+
+| **Nivel** | **Códigos** |
+|-----------|-----------------------------------------------------|
+| Sector    | 43 y 46 |
+| Subsector | 431 y 461 |
+| Rama      | 431 y 461; si no existen, códigos con esos prefijos (4311, 4611) |
+| Clase     | 431110 y 461110 |
+
+- Aplicar el ajuste únicamente en InsTot, Origen y Clientes. Demandas y VAB usan valores originales.
+- Identificar comercio por código, no por texto libre. Coincidencia exacta cuando exista; si no, todos los códigos disponibles con el prefijo. Restar solo comercio positivo.
+- Proveedor (InsTot y Origen): buscar comercio en las filas de la matriz contra la columna de la unidad objetivo; si es positivo, restarlo del denominador y excluirlo del Top y del Resto.
+- Cliente (Clientes): buscar comercio en las columnas del bloque DI contra la fila de la unidad objetivo; si es positivo, restarlo de DI_total y excluirlo del Top y del Resto. Si no hay comercio positivo, usar DI_total sin ajuste.
+- Documentar en Validacion los códigos detectados, sus valores, si fueron positivos y si se excluyeron.
+
+Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
+- InsTot: denominador ajustado = UETONI − comercio proveedor positivo; Top 10 + Resto = 100.0.
+- Origen: total general, doméstico e importado se ajustan por separado; Nacional + Importada = 100.0.
+- Clientes: DI ajustada = DI original − comercio cliente positivo; Top + Resto = 100.0.
+
+# Especificación de las hojas
+
+## InsTot
+
+- Un bloque horizontal por unidad SCIAN, con título `[codigo] - [nombre]` y columnas Código SCIAN, Concepto, %. Si hay dos o más unidades, un bloque final "Agregado de industria" (suma de absolutos).
+- Total = 100.0; Top 10 proveedores en orden descendente; Resto de las actividades = ROUND(100 − SUM(porcentajes listados), 1).
+- % = ROUND(valor / (UETONI − comercio proveedor positivo) × 100, 1).
+
+## Origen
+
+- Un bloque vertical por unidad: Código SCIAN, Concepto, Total, Nacional %, Importada %.
+- Fila "Total ajustado (sin comercio)" y Top 15 proveedores por valor total, sin comercio positivo.
+- Por proveedor: Nacional = ROUND(doméstico / total × 100, 1); Importada = ROUND(importado / total × 100, 1). Un proveedor sin desglose queda con celdas vacías, nunca 0.0 inventado.
+- Fila Total: ajustar por separado total general, UON y UOIET. Nacional + Importada cierra en 100.0 con tolerancia 0.1.
+
+## Demandas
+
+- Fuente obligatoria: matriz Doméstica, valores originales, denominador UPPB (no UTPB: mezcla el uso de importaciones y produce DI mayores a 100 en algunas unidades). Sin ajuste de comercio. Convención validada contra la referencia 03_Demandas y ratificada por la responsable (ago 2026).
+- Cuatro bloques en este orden:
+  - A. Sin FBKF ni VarExist, sobre DI + CP + CG + P.6. Columnas: Demanda intermedia, Demanda final (= CP + CG + P.6), Consumo Privado (= CP + CG), Exportaciones (= P.6).
+  - B. Con FBKF y VarExist, sobre UPPB. Columnas: Demanda intermedia, Demanda final (= CP + CG + P.51b + P.52 + P.6), Consumo Privado, FBKF, VarExist, Exportaciones.
+  - C. Composición interna de la demanda final, sobre CP + CG + P.51b + P.52 + P.6: Consumo Privado, FBKF, VarExist, Exportaciones.
+  - D. Composición simplificada, sobre CP + CG + P.6: Consumo Privado, Exportaciones.
+- Cada bloque incluye una fila por unidad SCIAN y una fila final "Agregado de industria". Fórmula general: ROUND(componente / base × 100, 1).
+
+## Clientes
+
+- Solo Demanda Intermedia. Un bloque horizontal por unidad: Denominación (`[codigo] - [nombre]`) y %.
+- Fila inicial "DI - Demanda intermedia ajustada" = 100.0.
+- Ordenar por valor de DI y mostrar hasta 10 clientes con porcentaje redondeado ≥ 0.1. Los positivos que redondean a 0.0 no se listan y quedan íntegros en Resto. Es criterio de presentación: no altera sumas de control.
+- Resto de las actividades = ROUND(100 − SUM(porcentajes visibles), 1).
+- No incluir CP, CG, P.51b, P.52, P.6, P.7 ni YA0.
+
+## VAB
+
+- Sin ajuste de comercio. Dos bloques: A. Valores absolutos y B. Porcentajes. Columnas: Denominación, una por unidad SCIAN y una final "Agregado de industria".
+- Filas: Insumos (= UETONI), VAB (= B.1bV), VBP (= Insumos + VAB).
+- Insumos % = ROUND(Insumos / VBP × 100, 1); VAB % = ROUND(VAB / VBP × 100, 1); VBP % = 100.0.
+- NO usar P.1 - Producción como base: incluye impuestos netos sobre los productos y sus porcentajes no cierran en 100. P.1 se documenta en Validacion como informativo. Convención de la referencia VAB.xlsx, ratificada por la responsable (ago 2026).
+
+## Validacion
+
+Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
+
+1. Qué se corrió: fecha, industria, archivo MIP, códigos SCIAN y nivel, hojas reales consultadas, de dónde salieron las unidades SCIAN.
+2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados).
+3. Ajuste de comercio con números: por unidad, insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; qué códigos de comercio se restaron y por cuánto.
+4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
+
+La hoja Validacion es lo que el motor DICE que hizo; la auditoría lo demuestra desde MIP18Completa.xlsx.
+
+# Formato
+
+- Arial 12; encabezados en negrita, centrados, fondo #DCE6F1; porcentajes 0.0; absolutos #,##0.0; texto a la izquierda y números a la derecha; ajustar texto y anchos.
+- Sin filas ni columnas ocultas en las hojas de datos ni bordes negros internos. La única hoja oculta permitida es DatosGorigen (etapa 2).
+
+# Validaciones finales, errores y entrega
+
+- Abrir cada Excel antes de empaquetar: hojas exactas y pobladas, fórmulas sin errores, cierres con tolerancia 0.1, códigos sin `.0`, ZIP con solo Excel y sin ZIP anidados.
+- Si falla una industria (código no localizado, denominador faltante, estructura inconsistente): crear sus seis hojas con una nota clara, documentar el error en Validacion y continuar con las demás. Si falta la MIP o una matriz estructural requerida: detener la corrida.
+- Una industria cuyas clases SCIAN no existen en la MIP 2018 (Tequila y Mezcal, SCIAN 2023) queda como "MIP PENDIENTE": no es falla, su paquete se llama PAQUETE_..._solo_CE.zip.
+- Respuesta final: industrias procesadas, códigos, nombres de los Excel generados y ruta del ZIP.
+
+# Pendientes por decidir en equipo (8 sep 2026)
+
+- **P-1. ¿Gráficas dentro del mismo Excel o en un archivo aparte?** El prompt de la tutora separa la etapa 2 en `MIP_[Industria]_Resultados_con_Graficas.xlsx`. El programa actual, la auditoría (sección 3 de 04_Auditoria.md) y el Word esperan un solo archivo con 10 hojas. Decidir con la responsable y el EQUIPO EXCEL; si se separa, cambian ejecutar.py, 02, 03 y 04.
+- **P-2. Nombre de industria en Validacion.** Hoy se guarda el nombre de la carpeta ("1Juguete", "TextilConfecc"). El Word lo usa para la prosa ("la industria Textil Confecc"). Si se quiere un nombre limpio ("Industria textil y de la confección"), la etapa 1 debería escribirlo en Validacion o en Parametros (columna nueva). Ver también 03, pendiente P-8.

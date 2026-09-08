@@ -37,11 +37,11 @@ en los Excel del paso 1 y le da formato de reporte.
 | `motores/generar_indicadores_SELECTOR.py` | Motor de los 12 indicadores CE (biblioteca; la llama `ejecutar.py`) |
 | `motores/mip_por_industria.py` | Motor de la MIP: por industria, un Excel con 6 hojas de datos, las 3 Chartsheets (`Gproveedores`, `Gorigen`, `Gclientes`) y la auxiliar oculta `DatosGorigen`; incluye el auto-chequeo que verifica las gráficas dentro del propio XLSX |
 | `motores/lector_mip.py` | Lector validado de `MIP18Completa.xlsx` (`MIPMatrix`) y regla de comercio; detecta la estructura por contenido, nunca por posición fija |
-| `prompts/PROMPT_MIP_POR_INDUSTRIA.md` | Especificación metodológica de la MIP (documento de la responsable del proyecto); el motor se contrasta contra este archivo |
-| `prompts/PROMPT_graficas_excel.docx` | Especificación de la responsable del proyecto para las gráficas del Excel MIP |
-| `prompts/Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx` | Especificación del reporte Word del paso 2 |
-| `prompts/TextilConfPublicado.pdf` | Referencia visual: reporte publicado por INEGI con el estilo que se replica |
-| `prompts/PROMPT_AUDITORIA.md` | Prompt para auditar de forma independiente los resultados (contrato de auditoría); al ejecutarlo se genera `resultados/AUDITORIA.md`, que no viene en la entrega porque depende de la corrida |
+| `prompts/01_Motor_MIP_por_Industria.md` | Contrato metodológico de la MIP (etapa 1; unifica el prompt de la responsable y el optimizado de la tutora); el motor se contrasta contra este archivo |
+| `prompts/02_Graficas_Excel.md` | Gráficas del Excel MIP (etapa 2), hoja Comparativos y PNG para el Word |
+| `prompts/03_Reporte_Word.md` | Especificación del reporte Word (etapa 3) según la maqueta de la responsable |
+| `prompts/referencias/TextilConfPublicado.pdf` | Referencia visual: reporte publicado por INEGI |
+| `prompts/04_Auditoria.md` | Prompt para auditar de forma independiente los resultados (contrato de auditoría); al ejecutarlo se genera `resultados/AUDITORIA.md`, que no viene en la entrega porque depende de la corrida |
 | `Manual_de_Uso_y_Replicacion.docx` | Referencia completa de uso, metodología y replicación (en la raíz de la carpeta) |
 
 Ninguno de los motores se ejecuta por su cuenta: el único punto de entrada es
@@ -58,7 +58,7 @@ los dictámenes de auditoría.
 ## Auditoría bajo demanda
 
 El proyecto trae un contrato de auditoría independiente en
-`prompts/PROMPT_AUDITORIA.md`. Cualquier agente (Codex, otro LLM u operador
+`prompts/04_Auditoria.md`. Cualquier agente (Codex, otro LLM u operador
 humano) puede ejecutarlo para regenerar `resultados/AUDITORIA.md` con dictamen,
 hallazgos y firma SHA-256. Requiere que `resultados/` ya tenga Excel MIP
 (corre `python3 ejecutar.py` primero). El contrato cubre también las gráficas
@@ -68,19 +68,19 @@ existir idéntica en el Excel).
 
 **Auditar todas las industrias entregadas:**
 
-> Ejecuta la auditoría descrita en `prompts/PROMPT_AUDITORIA.md` contra los
+> Ejecuta la auditoría descrita en `prompts/04_Auditoria.md` contra los
 > Excel actuales de `resultados/`. Sobrescribe `resultados/AUDITORIA.md` con el
 > dictamen firmado.
 
 **Auditar una sola industria** (más rápido cuando sólo tocaste esa):
 
-> Ejecuta la auditoría descrita en `prompts/PROMPT_AUDITORIA.md` únicamente
+> Ejecuta la auditoría descrita en `prompts/04_Auditoria.md` únicamente
 > para la industria **Cerveza** (archivo `MIP_cerveza_Resultados.xlsx`).
 > Sobrescribe `resultados/AUDITORIA.md`.
 
 El reporte se sobrescribe en cada corrida; la trazabilidad la da la firma
 SHA-256 al final del archivo (del ZIP, de cada Excel y del
-`prompts/PROMPT_MIP_POR_INDUSTRIA.md`). Ojo: las firmas de un dictamen valen
+`prompts/01_Motor_MIP_por_Industria.md`). Ojo: las firmas de un dictamen valen
 para los Excel de ESA corrida; si regeneras resultados, hay que re-auditar.
 
 ## Decisiones metodológicas (resueltas con la responsable del proyecto)
