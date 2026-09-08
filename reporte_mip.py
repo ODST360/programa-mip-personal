@@ -30,7 +30,7 @@ Uso (desde la raíz del proyecto, después de correr ejecutar.py):
         (opcionales: --industria Cerveza --outdir .)
 
 ESTRUCTURA DEL WORD (sep 2026: réplica de la maqueta de la responsable,
-MEJORAR MAQUETA/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
+prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
   Ocho secciones, una por página, con encabezado, párrafos de análisis
   llenados con los datos del Excel, título de gráfica centrado, línea de
   unidades ("Porcentaje..."), gráfica, fuente y notas al pie:

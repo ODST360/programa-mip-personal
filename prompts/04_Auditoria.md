@@ -233,7 +233,7 @@ Las graficas no se auditan "de vista" ni preguntandole a la hoja `Validacion`. H
 
 # 7.2 VERIFICACIONES DEL REPORTE WORD (PASO 2)
 
-Aplica si `resultados/Reportes_Word/` contiene archivos `[industria]_MIP2018_Reporte_graficas_estilo_Automotriz.docx`, generados por `reporte_mip.py`. Contrato de referencia: `prompts/03_Reporte_Word.md` y la maqueta `MEJORAR MAQUETA/ModeloMaqueta_2.docx`.
+Aplica si `resultados/Reportes_Word/` contiene archivos `[industria]_MIP2018_Reporte_graficas_estilo_Automotriz.docx`, generados por `reporte_mip.py`. Contrato de referencia: `prompts/03_Reporte_Word.md` y la maqueta `prompts/referencias/ModeloMaqueta_2.docx`.
 
 **Regla central:** `reporte_mip.py` es solo recoleccion y formato; no calcula nada. Por lo tanto **toda cifra del Word tiene que existir identica en el Excel MIP de esa industria** (tolerancia 0.1 en el decimal mostrado), incluidas las sumas que el texto presenta (por ejemplo "el 67.7% ... proviene de" es la suma de los cuatro primeros proveedores de InsTot). Una cifra del Word que no se reproduzca desde el Excel es hallazgo `Critica`.
 

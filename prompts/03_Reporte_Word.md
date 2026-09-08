@@ -1,6 +1,6 @@
 | **Etapa**       | 3 de 3: reporte Word                                                   |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (formato del prompt optimizado de la tutora, 1 sep 2026; contenido según la maqueta `MEJORAR MAQUETA/ModeloMaqueta_2.docx`; sustituye al Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (formato del prompt optimizado de la tutora, 1 sep 2026; contenido según la maqueta `prompts/referencias/ModeloMaqueta_2.docx`; sustituye al Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx) |
 | **Programa**    | `reporte_mip.py`                                                        |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 

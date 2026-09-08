@@ -14,5 +14,5 @@ _charts_tmp/
 Documentacion_del_Desarrollo.docx
 Presentacion_del_Desarrollo.pptx
 
-# Referencia de la responsable del proyecto (PLAN_EQUIPO.md, 9.1): sí se versiona
-!MEJORAR MAQUETA/*.xlsx
+# Referencias de la responsable del proyecto (PLAN_EQUIPO.md, 9.1): sí se versionan
+!prompts/referencias/*.xlsx

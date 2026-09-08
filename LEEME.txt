@@ -23,7 +23,7 @@ industria:
 
   3) El reporte Word de cadenas de valor, generado por el segundo
      programa (reporte_mip.py) a partir de los Excel MIP del punto 2,
-     con la estructura de la maqueta de la responsable (MEJORAR MAQUETA/
+     con la estructura de la maqueta de la responsable (prompts/referencias/
      ModeloMaqueta_2.docx): ocho secciones con texto de analisis armado
      con los datos, una grafica por seccion, fuente y notas al pie.
      Ese programa NO calcula nada: solo recolecta y da formato.
@@ -215,24 +215,6 @@ DOCUMENTACION COMPLETA
      Reparto de trabajo entre el lado Excel y el lado Word, contrato de
      hojas y de imagenes, pendientes y bitacora. Leerlo antes de tocar
      archivos del otro lado.
-  MEJORAR MAQUETA/
-     Maqueta de la responsable (ModeloMaqueta_2.docx, industria cerveza)
-     y Excel del comparativo de VBP: son la referencia del Word.
-  prompts/01_Motor_MIP_por_Industria.md
-     Contrato metodologico de la MIP (formulas de cada hoja). Etapa 1.
-  prompts/02_Graficas_Excel.md
-     Graficas del Excel MIP (Chartsheets), hoja Comparativos y PNG para
-     el Word. Etapa 2.
-  prompts/03_Reporte_Word.md
-     Especificacion del reporte Word segun la maqueta. Etapa 3.
-  prompts/04_Auditoria.md
-     Contrato para auditar los resultados de forma independiente.
-     El dictamen se escribe en resultados/AUDITORIA.md.
-  prompts/referencias/TextilConfPublicado.pdf
-     Referencia visual: reporte publicado por INEGI.
-  Los cuatro prompts unifican (8 sep 2026) los originales de la
-  responsable y los prompts optimizados de la tutora; al final de cada
-  uno hay una lista "Pendientes por decidir en equipo".
 
 =======================================================================
   Proyecto academico supervisado. Ultima revision: agosto de 2026.

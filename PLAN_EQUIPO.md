@@ -7,7 +7,7 @@ pégale este archivo completo al inicio de la sesión y dile a qué equipo perte
 ## 1. Objetivo
 
 Que el reporte Word de cada industria quede como la maqueta de la responsable del
-proyecto: `MEJORAR MAQUETA/ModeloMaqueta_2.docx` (ejemplo: industria de la cerveza).
+proyecto: `prompts/referencias/ModeloMaqueta_2.docx` (ejemplo: industria de la cerveza).
 La maqueta es un capítulo narrativo estilo publicación INEGI: encabezados, párrafos de
 análisis, una gráfica o tabla por bloque, notas al pie y una fuente bajo cada gráfica.
 
@@ -42,7 +42,7 @@ no lo hace por su cuenta.
 | `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`  | COMPARTIDOS: se editan al final y avisando |
 | `PLAN_EQUIPO.md` (este archivo)                                | COMPARTIDO: cualquiera lo edita, siempre anotando en la Bitácora |
 | `CLAUDE.md` (reglas para la IA de cada equipo)                  | COMPARTIDO: se edita avisando |
-| `MEJORAR MAQUETA/`                                             | Referencia de la responsable. No se modifica. |
+| `prompts/referencias/`                                             | Referencia de la responsable. No se modifica. |
 
 ## 4. Ramas y forma de trabajo en git
 
@@ -78,7 +78,7 @@ alguno de estos anclajes el Word deja de leer y hay que anotarlo en la Bitácora
 
 La maqueta tiene dos gráficas que hoy no existen en ningún Excel del programa:
 el comparativo de origen de insumos y el comparativo de componentes del VBP, ambos
-contra cuatro agregados de la economía. El archivo `MEJORAR MAQUETA/Componentes_VBP_Cerv.xlsx`
+contra cuatro agregados de la economía. El archivo `prompts/referencias/Componentes_VBP_Cerv.xlsx`
 es el ejemplo del segundo bloque. Propuesta de hoja, dentro de cada
 `MIP_<industria>_Resultados.xlsx`:
 
@@ -205,7 +205,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 
 ## 9. Pendientes por decidir
 
-- [x] 9.1 RESUELTO (2026-09-08): `MEJORAR MAQUETA/` se versiona completa; se agregó la excepción `!MEJORAR MAQUETA/*.xlsx` al .gitignore.
+- [x] 9.1 RESUELTO (2026-09-08): la maqueta y su Excel se versionan en `prompts/referencias/` (excepción `!prompts/referencias/*.xlsx` en .gitignore). La carpeta MEJORAR MAQUETA desapareció.
 - [ ] 9.2 Gráficas al Word: PNG exportados por EQUIPO EXCEL (opción A) o especificación para que dibuje EQUIPO WORD (opción B).
 - [ ] 9.3 Definición de los agregados "Industrias manufactureras", "Servicios", "Comercios", "Economía nacional" (sectores SCIAN) — EQUIPO EXCEL.
 - [ ] 9.4 Clientes: la maqueta muestra Top 14 + Resto (3.7); el programa hoy da Top 10 + Resto. ¿Cuál se queda? — EQUIPO EXCEL decide, EQUIPO WORD lee lo que venga.
@@ -223,5 +223,6 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-08 | WORD   | Primera versión del plan (borrador).     |
 | 2026-09-08 | WORD   | Se sube la maqueta de referencia (docx + xlsx); 9.1 resuelto. |
 | 2026-09-08 | WORD   | Sección 7: texto 100% adaptativo, sin archivos por industria. |
+| 2026-09-08 | WORD   | MEJORAR MAQUETA/ se disuelve: sus dos archivos pasan a prompts/referencias/. |
 | 2026-09-08 | WORD   | CLAUDE.md en la raíz (adaptado del COPILOT.md de la tutora); el resto de esa carpeta se descartó por duplicar prompts/01 y LEEME. |
 | 2026-09-08 | WORD   | Carpeta prompts/ unificada con los prompts de la tutora (01-04); pendientes P-1 a P-10 en cada prompt y 9.9/9.10 aquí. |

@@ -23,7 +23,7 @@ no normalizan, no corrigen cifras.
 3. `prompts/03_Reporte_Word.md` — el Word según la maqueta de la responsable.
 4. `prompts/04_Auditoria.md` — cómo se audita todo lo anterior.
 5. `PLAN_EQUIPO.md` — reparto de trabajo, contratos entre equipos, pendientes.
-6. `MEJORAR MAQUETA/ModeloMaqueta_2.docx` — referencia visual del Word.
+6. `prompts/referencias/ModeloMaqueta_2.docx` — referencia visual del Word.
 
 Cada prompt termina con "Pendientes por decidir en equipo". No los resuelvas por tu
 cuenta: son decisiones de las personas.
@@ -43,7 +43,7 @@ cuenta: son decisiones de las personas.
 - Códigos SCIAN siempre como texto; quitar únicamente un sufijo `.0`.
 - Detección dinámica de hojas, encabezados, filas, columnas y bloques. Nunca rangos
   ni posiciones fijas. Aceptar nombres de hoja con o sin acento ("Doméstica").
-- No modificar nunca nada de `datos/` ni de `MEJORAR MAQUETA/`.
+- No modificar nunca nada de `datos/` ni de `prompts/referencias/`.
 - Los resultados van solo a `resultados/` (está en .gitignore; nunca se versionan).
 - Nunca inventar, estimar ni rellenar cifras. Si falta un dato, se omite y se avisa
   en consola y en el documento; el Word usa marcadores resaltados solo en los casos

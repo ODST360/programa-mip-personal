@@ -65,7 +65,7 @@ Dentro del mismo Excel, con dos bloques y los mismos cinco conceptos en cada uno
 
 - Un decimal; cada fila suma 100.0; orden de filas fijo; celda vacía (nunca 0) si un agregado no se puede calcular.
 - Qué sectores SCIAN forman "Industrias manufactureras", "Servicios", "Comercios" y "Economía nacional" lo decide y documenta el EQUIPO EXCEL en Validacion (pendiente 9.3 de PLAN_EQUIPO.md).
-- Referencia con los valores de cerveza: `MEJORAR MAQUETA/Componentes_VBP_Cerv.xlsx` (bloque B) y la maqueta (bloque A).
+- Referencia con los valores de cerveza: `prompts/referencias/Componentes_VBP_Cerv.xlsx` (bloque B) y la maqueta (bloque A).
 
 ## Carpeta `graficas/` con PNG
 
