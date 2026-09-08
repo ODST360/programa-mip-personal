@@ -138,9 +138,10 @@ que convertirlo en imagen. Propuesta:
 - Regla en el Word: si el PNG existe, se inserta tal cual; si no existe, el Word usa
   provisionalmente su dibujo actual (matplotlib) y lo marca con una nota "gráfica
   provisional". Así el EQUIPO WORD puede probar todo el documento desde hoy.
-- Alternativa si exportar PNG resulta difícil: EQUIPO EXCEL entrega la especificación
-  exacta (tipo de gráfica, colores, tipografía) y EQUIPO WORD la dibuja. Se decide en
-  el pendiente 9.2.
+- Decisión (8 sep 2026): se trabaja solo con esta opción, PNG exportados por el
+  EQUIPO EXCEL. Es lo mismo que hace la responsable a mano en su maqueta: gráficas y
+  tablas de Excel pegadas como imagen en el Word. El dibujo provisional del Word es
+  solo una red de seguridad mientras falta un PNG, no una alternativa.
 
 ## 6. Tareas de cada equipo
 
@@ -166,6 +167,24 @@ EQUIPO WORD
 6. Prueba con las 10 industrias que ya tienen Excel MIP; comparación contra la
    maqueta de cerveza.
 7. Actualizar LEEME/README al final (PR aparte).
+
+EQUIPO WORD, después de que el EQUIPO EXCEL entregue Comparativos y graficas/
+(en una rama corta, p. ej. `word-integracion`, y a main por PR):
+1. Traer su entrega y correr `python3 reporte_mip.py` con TODAS las industrias. La
+   consola dice qué gráfica sigue provisional y qué página sigue pendiente.
+2. Revisar las advertencias de Comparativos (cinco conceptos, filas que sumen 100,
+   nombre de la industria igual al de InsTot). Si la hoja se desvía del layout de
+   5.2, acordar quién ajusta.
+3. Ajustar los anchos de imagen a las proporciones reales de los PNG y confirmar
+   que cada sección sigue cabiendo en una página.
+4. Comprobar que desaparecen todas las notas "gráfica provisional" y los
+   [PENDIENTE]; decidir con la responsable si el dibujo provisional se conserva
+   como red de seguridad o se retira del código.
+5. Cerrar con la responsable los pendientes 9.6, 9.8 y los P-6, P-9 y P-10 del
+   prompt 03 (marcadores, nota metodológica y nombre del archivo, mapa).
+6. Actualizar el manual (9.11) y el LEEME con el flujo completo.
+7. Regenerar los Word de cerveza y de una industria agregada (p. ej. calzado),
+   compararlos contra la maqueta y entregarlos a la responsable para visto bueno.
 
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
@@ -206,7 +225,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 ## 9. Pendientes por decidir
 
 - [x] 9.1 RESUELTO (2026-09-08): la maqueta y su Excel se versionan en `prompts/referencias/` (excepción `!prompts/referencias/*.xlsx` en .gitignore). La carpeta MEJORAR MAQUETA desapareció.
-- [ ] 9.2 Gráficas al Word: PNG exportados por EQUIPO EXCEL (opción A) o especificación para que dibuje EQUIPO WORD (opción B).
+- [ ] 9.2 Gráficas al Word: PNG exportados por el EQUIPO EXCEL (única opción; ver 5.3). Pendiente solo que el EQUIPO EXCEL defina cómo los exporta y entregue el primer juego (cerveza) para probar.
 - [ ] 9.3 Definición de los agregados "Industrias manufactureras", "Servicios", "Comercios", "Economía nacional" (sectores SCIAN) — EQUIPO EXCEL.
 - [ ] 9.4 Clientes: la maqueta muestra Top 14 + Resto (3.7); el programa hoy da Top 10 + Resto. ¿Cuál se queda? — EQUIPO EXCEL decide, EQUIPO WORD lee lo que venga.
 - [ ] 9.5 Origen: la maqueta muestra Total + Top 10 y llama "Total" a lo que el programa llama "Total ajustado (sin comercio)". ¿Se cambia el rótulo o la nota? — EQUIPO EXCEL.
@@ -228,4 +247,5 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-08 | WORD   | CLAUDE.md en la raíz (adaptado del COPILOT.md de la tutora); el resto de esa carpeta se descartó por duplicar prompts/01 y LEEME. |
 | 2026-09-08 | WORD   | MEJORAR MAQUETA/ se disuelve: sus dos archivos pasan a prompts/referencias/. |
 | 2026-09-08 | WORD   | Depuración: empaquetar.py incluye documentos/ (el manual ya no está en la raíz); nombres nuevos de prompts en el manual. |
+| 2026-09-08 | WORD   | 9.2 cerrado a una sola opción: PNG exportados por el EQUIPO EXCEL. Sección 6: tareas del EQUIPO WORD después de la entrega Excel. |
 | 2026-09-08 | WORD   | Validacion_Programa.xlsx (validación contra las versiones a mano, ago 2026) pasa a documentos/ y se versiona. Por indicación del dueño del repo se corrigió en motores/mip_por_industria.py el valor por omisión ARCHIVO_PARAMETROS ("Parametros_Industrias.xlsx"); aviso al EQUIPO EXCEL. |

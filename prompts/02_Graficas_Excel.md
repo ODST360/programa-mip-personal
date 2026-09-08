@@ -83,7 +83,7 @@ Junto a cada `MIP_[Industria]_Resultados.xlsx`, una carpeta `graficas/` con arch
 | clientes.png | Tabla Clase SCIAN / Actividad / % (Total + Top + Resto) |
 
 - PNG, fondo blanco, 200 ppp o más, SIN título ni fuente dentro de la imagen (los pone el Word).
-- Cómo se exportan (Excel automatizado, captura, matplotlib u otro) lo decide el EQUIPO EXCEL (pendiente 9.2 de PLAN_EQUIPO.md). Mientras falte un PNG, el Word dibuja una versión provisional y lo anota.
+- Cómo se exportan (Excel automatizado, captura u otro) lo decide el EQUIPO EXCEL (pendiente 9.2 de PLAN_EQUIPO.md). Es la única vía acordada para llevar las gráficas al Word; mientras falte un PNG, el Word dibuja una versión provisional y lo anota.
 
 # Calidad técnica y visual
 
