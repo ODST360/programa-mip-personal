@@ -210,7 +210,7 @@ tal cual, iguales para todas las industrias.
 
 ## 9. Pendientes por decidir
 
-- [ ] 9.1 ¿Se versiona `MEJORAR MAQUETA/` en el repo? Hoy la regla `*.xlsx` deja fuera el Excel de la maqueta.
+- [x] 9.1 RESUELTO (2026-09-08): `MEJORAR MAQUETA/` se versiona completa; se agregó la excepción `!MEJORAR MAQUETA/*.xlsx` al .gitignore.
 - [ ] 9.2 Gráficas al Word: PNG exportados por EQUIPO EXCEL (opción A) o especificación para que dibuje EQUIPO WORD (opción B).
 - [ ] 9.3 Definición de los agregados "Industrias manufactureras", "Servicios", "Comercios", "Economía nacional" (sectores SCIAN) — EQUIPO EXCEL.
 - [ ] 9.4 Clientes: la maqueta muestra Top 14 + Resto (3.7); el programa hoy da Top 10 + Resto. ¿Cuál se queda? — EQUIPO EXCEL decide, EQUIPO WORD lee lo que venga.
@@ -224,3 +224,4 @@ tal cual, iguales para todas las industrias.
 | Fecha      | Equipo | Cambio                                   |
 |------------|--------|------------------------------------------|
 | 2026-09-08 | WORD   | Primera versión del plan (borrador).     |
+| 2026-09-08 | WORD   | Se sube la maqueta de referencia (docx + xlsx); 9.1 resuelto. |
