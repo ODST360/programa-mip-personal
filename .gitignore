@@ -17,3 +17,7 @@ Presentacion_del_Desarrollo.pptx
 # Referencias de la responsable del proyecto (PLAN_EQUIPO.md, 9.1): sí se versionan
 !prompts/referencias/*.xlsx
 !documentos/*.xlsx
+
+# Archivos temporales de Word/Excel mientras un documento esta abierto
+~$*
+**/~$*
