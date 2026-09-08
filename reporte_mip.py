@@ -29,13 +29,25 @@ Uso (desde la raíz del proyecto, después de correr ejecutar.py):
         Con ruta: genera solo ese reporte
         (opcionales: --industria Cerveza --outdir .)
 
-ESPECIFICACIÓN OPERATIVA (auto-prompt), sobre el prompt original:
-  §2  Estructura: portada + 6 páginas, una gráfica por página, con
-      texto interpretativo,
-      título en negritas, "(Porcentaje)", gráfica y fuente al pie EXACTA:
-      "Fuente: Elaborado con base en la MIP, base 2018."
-  §3  Carta vertical, márgenes 0.65", Arial; morado #7A2E8E, grises
-      #D9D9D9 / #BFBFBF, azul portada #17365D.
+ESTRUCTURA DEL WORD (sep 2026: réplica de la maqueta de la responsable,
+MEJORAR MAQUETA/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
+  Ocho secciones, una por página, con encabezado, párrafos de análisis
+  llenados con los datos del Excel, título de gráfica centrado, línea de
+  unidades ("Porcentaje..."), gráfica, fuente y notas al pie:
+    1 Encadenamientos productivos (mapa: solo el marcador, fuera de alcance)
+    2 Proveedores estratégicos          3 Integración nacional e importada
+    4 Comparativo de origen (Comparativos A)
+    5 Generación de valor agregado (Comparativos B, dos columnas)
+    6 Demanda final e intermedia        7 Componentes de la demanda final
+    8 Clientes estratégicos
+  Las gráficas se toman de graficas/<nombre>.png junto al Excel (las deja el
+  EQUIPO EXCEL, PLAN_EQUIPO.md 5.3); si faltan, se dibujan aquí de forma
+  PROVISIONAL y se anota. Todo el texto es ADAPTATIVO: se arma con los
+  datos del Excel (proveedores, origen, clientes, demandas); no hay
+  archivos de texto por industria. Nunca se inventan cifras.
+  Carta vertical, márgenes 0.5", Arial 12; fuente EXACTA bajo cada gráfica:
+  "Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto, 2018."
+ESPECIFICACIÓN ORIGINAL de las gráficas propias (siguen vigentes como respaldo):
   §5  InsTot: mismo contenido que la Chartsheet Gproveedores (Top 10 +
       "Resto de las actividades" del último bloque); tabla-gráfica
       [Nivel SCIAN | Denominación | Porcentaje], barras moradas,
@@ -111,8 +123,8 @@ from openpyxl import load_workbook
 
 from docx import Document
 from docx.shared import Pt, Inches, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
-from docx.enum.section import WD_SECTION
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_COLOR_INDEX
+from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
 
 # ----------------------------------------------------------------------
@@ -126,11 +138,10 @@ GRIS_HDR = "#D9D9D9"
 GRIS_BARRA = "#BFBFBF"
 AZUL_PORTADA = "17365D"
 GRIS_SUB = "444444"
-FUENTE_PIE = "Fuente: Elaborado con base en la MIP, base 2018."
+FUENTE_PIE = "Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto, 2018."
 NIVEL_SCIAN = {2: "Sector", 3: "Subsector", 4: "Rama", 5: "Subrama", 6: "Clase"}
 
 DPI = 200
-ANCHO_IMG_IN = 7.2  # 8.5 - 2*0.65
 
 
 def elegir_fuente():
@@ -618,54 +629,289 @@ def chart_vab(path, componentes, total, con_pesos):
 
 
 # ----------------------------------------------------------------------
-# Word (§§2–3)
+# Hoja "Comparativos" (PLAN_EQUIPO.md, 5.2) — la produce el EQUIPO EXCEL.
+# Bloque A: origen de los insumos (nacional / importado) para la industria y
+# cuatro agregados; bloque B: componentes del VBP (insumos / VAB) para los
+# mismos cinco conceptos. Si la hoja no existe, las páginas que la usan
+# quedan marcadas como pendientes: nunca se inventan cifras.
+# ----------------------------------------------------------------------
+AGREGADOS = {
+    "industrias manufactureras": "las industrias manufactureras",
+    "economía nacional": "la economía nacional",
+    "economia nacional": "la economía nacional",
+    "servicios": "los servicios",
+    "comercios": "los comercios",
+}
+
+
+def parse_comparativos(ws):
+    """{"A": [(concepto, nac, imp)], "B": [(concepto, insumos, vab)]}.
+    Cada bloque: título en col A ("A. ... origen" / "B. ... valor de la
+    producción"), fila de encabezados y una fila por concepto hasta la
+    primera vacía. Celda vacía → None (el agregado no se pudo calcular)."""
+    filas = hoja_a_filas(ws)
+    out = {}
+    for clave, patron in (("A", r"^A\..*origen"),
+                          ("B", r"^B\..*valor\s+de\s+la\s+producci")):
+        i = _buscar_bloque(filas, patron)
+        if i is None:
+            continue
+        datos = []
+        for r in filas[i + 2:]:
+            con = _celda_txt(r, 0)
+            if not con:
+                break
+            v1 = r[1] if len(r) > 1 else None
+            v2 = r[2] if len(r) > 2 else None
+            datos.append((con, float(v1) if es_num(v1) else None,
+                          float(v2) if es_num(v2) else None))
+        if datos:
+            out[clave] = datos
+    return out
+
+
+def comparar_con_agregados(filas, idx):
+    """(mayores, menores): agregados a los que la industria supera / no
+    alcanza en la columna idx (1 o 2). La fila de la industria es la que no
+    es ninguno de los cuatro agregados. None si no se puede comparar."""
+    agg, ind = {}, None
+    for con, *vals in filas:
+        v = vals[idx - 1]
+        nombre = AGREGADOS.get(con.strip().lower())
+        if nombre:
+            agg[nombre] = v
+        else:
+            ind = v
+    if ind is None:
+        return None
+    mayores = [n for n, v in agg.items() if v is not None and ind > v]
+    menores = [n for n, v in agg.items() if v is not None and ind < v]
+    return mayores, menores
+
+
+def lista_y(items):
+    """'a, b, c y d' (con "e" si el último empieza con i/hi: 'agua e industria')."""
+    items = [str(i) for i in items if i]
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    ult = items[-1].strip().lower()
+    conj = " e " if re.match(r"^(i|hi)(?![aeo])", ult) else " y "
+    return ", ".join(items[:-1]) + conj + items[-1]
+
+
+# Colores de la maqueta para los respaldos provisionales de los comparativos
+AZUL_CLARO = "#BDE3F5"
+DURAZNO = "#F8CBAD"
+
+
+def chart_apiladas_h(path, filas):
+    """Respaldo PROVISIONAL del comparativo de origen (PLAN_EQUIPO.md 5.3):
+    barras apiladas horizontales nacional + importado, la mayor arriba."""
+    filas = sorted([f for f in filas if f[1] is not None and f[2] is not None],
+                   key=lambda f: f[1])
+    fig, ax = plt.subplots(figsize=(9, 0.9 + 0.95 * len(filas)), dpi=DPI)
+    y = list(range(len(filas)))
+    nac = [f[1] for f in filas]
+    imp = [f[2] for f in filas]
+    ax.barh(y, nac, color=AZUL_CLARO, height=0.72)
+    ax.barh(y, imp, left=nac, color=DURAZNO, height=0.72)
+    for i, (n, m) in enumerate(zip(nac, imp)):
+        if n > 6:
+            ax.text(n / 2, i, f1(n), ha="center", va="center", fontsize=14)
+        if m > 6:
+            ax.text(n + m / 2, i, f1(m), ha="center", va="center", fontsize=14)
+    ax.set_yticks(y)
+    ax.set_yticklabels([f[0] for f in filas], fontsize=14)
+    ax.set_xlim(0, 100)
+    ax.set_xticks([])
+    ax.tick_params(axis="y", length=0)
+    for s in ("top", "right", "bottom"):
+        ax.spines[s].set_visible(False)
+    ax.spines["left"].set_color("#BFBFBF")
+    ax.legend(["Insumos nacionales", "Insumos importados"], loc="upper center",
+              bbox_to_anchor=(0.5, -0.02), ncol=2, frameon=False, fontsize=13)
+    fig.savefig(path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def chart_columnas(path, filas, idx, color):
+    """Respaldo PROVISIONAL de los componentes del VBP: columnas de un
+    componente (idx 1 = insumos totales, 2 = VAB) para los cinco conceptos."""
+    filas = [f for f in filas if f[idx] is not None]
+    fig, ax = plt.subplots(figsize=(7.4, 4.8), dpi=DPI)
+    x = list(range(len(filas)))
+    vals = [f[idx] for f in filas]
+    ax.bar(x, vals, color=color, width=0.68)
+    for i, v in enumerate(vals):
+        ax.text(i, v + 1.5, f1(v), ha="center", va="bottom", fontsize=15)
+    ax.set_xticks(x)
+    ax.set_xticklabels(["\n".join(textwrap.wrap(f[0], 13, break_long_words=False))
+                        for f in filas], fontsize=11)
+    ax.set_ylim(0, (max(vals) if vals else 100) * 1.18)
+    ax.set_yticks([])
+    ax.tick_params(axis="x", length=0)
+    for s in ("top", "right", "left"):
+        ax.spines[s].set_visible(False)
+    ax.spines["bottom"].set_color("#BFBFBF")
+    fig.savefig(path, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+# ----------------------------------------------------------------------
+# Nombre de la industria para la prosa (adaptativo, sin archivos por
+# industria): una sola unidad SCIAN → la actividad ("la elaboración de
+# cerveza"); agregado → "la industria Calzado" (nombre de la carpeta, sin
+# el número de orden y separando las mayúsculas: "TextilConfecc" →
+# "Textil Confecc").
+# ----------------------------------------------------------------------
+def nombre_industria(nombre_act, es_agregado, industria_legible):
+    if not es_agregado and nombre_act:
+        return "la industria de " + nombre_act[0].lower() + nombre_act[1:]
+    base = re.sub(r"^\d+", "", industria_legible).strip() or industria_legible
+    base = re.sub(r"(?<=[a-záéíóú])(?=[A-ZÁÉÍÓÚ])", " ", base)
+    return f"la industria {base[0].upper() + base[1:]}"
+
+
+def nombre_desde_validacion(wb):
+    """Nombre de la industria tal como lo escribió ejecutar.py en la hoja
+    Validacion (fila "Industria"): conserva mayúsculas y acentos de la
+    carpeta ("TextilConfecc", "4Lavanderías"), que el nombre del archivo
+    pierde. None si no está."""
+    if "Validacion" not in wb.sheetnames:
+        return None
+    for r in wb["Validacion"].iter_rows(values_only=True):
+        if r and isinstance(r[0], str) and r[0].strip().lower() == "industria" \
+                and len(r) > 1 and isinstance(r[1], str) and r[1].strip():
+            return r[1].strip()
+    return None
+
+
+def sin_codigo(denominacion):
+    """'721111 - Hoteles con otros servicios integrados' → 'hoteles con...'."""
+    d = re.sub(r"^\d{2,6}\s*[-–—]\s*", "", denominacion).strip()
+    return d[0].lower() + d[1:] if d else d
+
+
+# Notas al pie fijas de la maqueta (iguales para todas las industrias)
+NOTA_MIP = ("* Las cadenas de valor se identifican en la Matriz de Insumo-Producto "
+            "(MIP), las cuales permiten conocer las interacciones económicas entre los "
+            "distintos sectores de una economía, muestran cómo la producción de un "
+            "sector es utilizada como insumo en otros sectores. Es una herramienta "
+            "fundamental para el análisis de la estructura productiva de un país y para "
+            "estudiar el impacto de cambios en la demanda o la oferta de un sector en el "
+            "resto de la economía. La MIP también se utiliza para calcular indicadores "
+            "económicos clave, como el valor agregado, los multiplicadores económicos y "
+            "las cadenas de valor. La MIP se actualiza cada cinco años para reflejar los "
+            "cambios en la estructura productiva de una economía.")
+NOTA_VAB = ("* El valor agregado bruto es el valor que se añade a los bienes o servicios "
+            "durante el proceso productivo y se utiliza para pagar las remuneraciones, "
+            "las ganancias (excedente bruto de operación) y los impuestos a la "
+            "producción (impuestos netos de subsidios).")
+NOTA_DI = ("** La demanda intermedia se refiere a aquellos bienes o servicios que se "
+           "incorporan a otros procesos de producción, en los cuales experimentan "
+           "cambios en su estado, composición, forma o simplemente se integran a otros "
+           "bienes o servicios, con el fin de crear un nuevo producto.")
+NOTA_DF = ("* La demanda final está integrada por los gastos de las familias, el "
+           "gobierno, las exportaciones, la variación de existencias y la formación "
+           "bruta de capital fijo.")
+
+
+# ----------------------------------------------------------------------
+# Word — estructura de la maqueta (PLAN_EQUIPO.md, 6)
 # ----------------------------------------------------------------------
 def set_arial(doc):
     st = doc.styles["Normal"]
     st.font.name = "Arial"
-    st.font.size = Pt(11)
+    st.font.size = Pt(12)
     st.element.rPr.rFonts.set(qn("w:eastAsia"), "Arial")
 
 
-def p_texto(doc, texto, pt, bold=False, color=None, italic=False,
-            align=WD_ALIGN_PARAGRAPH.LEFT, space_after=6):
+def parrafo(doc, texto, pt=12, bold=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+            space_after=8, color=None):
+    """Párrafo Arial. Cualquier tramo entre corchetes ([PENDIENTE: ...],
+    [Aquí va ...]) se resalta en amarillo: son huecos que alguien tiene que
+    llenar, y así no pasan desapercibidos."""
     p = doc.add_paragraph()
     p.alignment = align
     p.paragraph_format.space_after = Pt(space_after)
-    r = p.add_run(texto)
-    r.font.name = "Arial"
-    r.font.size = Pt(pt)
-    r.bold = bold
-    r.italic = italic
-    if color:
-        r.font.color.rgb = RGBColor.from_string(color)
+    for trozo in re.split(r"(\[[^\]]+\])", texto):
+        if not trozo:
+            continue
+        r = p.add_run(trozo)
+        r.font.name = "Arial"
+        r.font.size = Pt(pt)
+        r.bold = bold
+        if color:
+            r.font.color.rgb = RGBColor.from_string(color)
+        if trozo.startswith("[") and trozo.endswith("]"):
+            r.font.highlight_color = WD_COLOR_INDEX.YELLOW
     return p
+
+
+def encabezado(doc, texto):
+    return parrafo(doc, texto, 14, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT,
+                   space_after=10)
+
+
+def titulo_grafica(doc, titulo, unidades="Porcentaje"):
+    parrafo(doc, titulo, 12, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
+            space_after=0)
+    if unidades:
+        parrafo(doc, unidades, 12, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=4)
+
+
+def fuente(doc):
+    parrafo(doc, FUENTE_PIE, 10, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=8)
+
+
+def nota_pie(doc, texto):
+    parrafo(doc, texto, 10, space_after=4)
+
+
+def pendiente(doc, motivo):
+    parrafo(doc, f"[PENDIENTE: {motivo}]", 12, align=WD_ALIGN_PARAGRAPH.CENTER,
+            space_after=8)
 
 
 def salto_pagina(doc):
     doc.paragraphs[-1].add_run().add_break(WD_BREAK.PAGE)
 
 
-def pagina_grafica(doc, interpretativo, titulo, img, notas=(),
-                   unidades="(Porcentaje)"):
-    p_texto(doc, interpretativo, 11, space_after=10)
-    p_texto(doc, titulo, 15, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
-            space_after=2)
-    p_texto(doc, unidades, 10, align=WD_ALIGN_PARAGRAPH.CENTER,
-            space_after=8)
-    if img and Path(img).exists():
-        doc.add_picture(str(img), width=Inches(ANCHO_IMG_IN))
-        doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
-    for nota in notas:
-        p_texto(doc, nota, 8.5, color="595959", space_after=2)
-    p_texto(doc, FUENTE_PIE, 9, space_after=0)
+# PLAN_EQUIPO.md 5.3: nombre fijo del PNG que deja el EQUIPO EXCEL en la
+# carpeta graficas/ junto al Excel MIP. Si existe, el Word lo inserta tal
+# cual; si no, usa el dibujo propio y lo marca como provisional.
+IMAGENES_EXCEL = {
+    "instot": "proveedores.png",
+    "origen": "origen.png",
+    "origen_comp": "origen_comparativo.png",
+    "vbp_ins": "vbp_insumos.png",
+    "vbp_vab": "vbp_vab.png",
+    "dem_a": "demanda_intermedia_final.png",
+    "dem_b": "demanda_final_componentes.png",
+    "clientes": "clientes.png",
+}
 
 
-def pagina_omitida(doc, titulo, motivo):
-    """§11: hoja faltante → se omite la gráfica y se explica."""
-    p_texto(doc, titulo, 15, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
-            space_after=8)
-    p_texto(doc, f"No se incluyó esta gráfica: {motivo}", 11, italic=True)
+def imagen_para(clave, xls, imgs):
+    """(ruta, provisional): el PNG del Excel si existe; si no, el respaldo."""
+    png = xls.parent / "graficas" / IMAGENES_EXCEL[clave]
+    if png.exists() and png.stat().st_size > 1000:
+        return png, False
+    return imgs.get(clave), True
+
+
+def foto(parrafo_destino, ruta, ancho):
+    parrafo_destino.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    parrafo_destino.add_run().add_picture(str(ruta), width=Inches(ancho))
+
+
+def nota_provisional(doc, claves):
+    nombres = ", ".join(IMAGENES_EXCEL[c] for c in claves)
+    parrafo(doc, "Nota provisional: gráfica dibujada por reporte_mip.py; se "
+            f"sustituirá por graficas/{nombres} del Excel MIP (PLAN_EQUIPO.md, 5.3).",
+            8.5, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2, color="7F7F7F")
 
 
 # ----------------------------------------------------------------------
@@ -708,6 +954,23 @@ def validar(res):
             w.append(f"Clientes: top 10 + Resto = {s:.1f} % (≠ 100).")
     for c in res.get("origen_nd", []):
         w.append(f"Origen: sin desglose nacional/importado para «{c}» (se marcó n.d.).")
+    # Hoja Comparativos (PLAN_EQUIPO.md 5.2): cinco conceptos, filas que
+    # cierren en 100 y ningún agregado desconocido
+    comp = res.get("comparativos") or {}
+    for clave, nombre in (("A", "origen"), ("B", "VBP")):
+        filas = comp.get(clave)
+        if not filas:
+            continue
+        conocidos = [f[0] for f in filas if f[0].strip().lower() in AGREGADOS]
+        otros = [f[0] for f in filas if f[0].strip().lower() not in AGREGADOS]
+        if len(conocidos) != 4 or len(otros) != 1:
+            w.append(f"Comparativos {clave} ({nombre}): se esperaban los 4 agregados "
+                     f"+ la industria; hay agregados={conocidos} y otros={otros}.")
+        for con, v1, v2 in filas:
+            if v1 is None or v2 is None:
+                w.append(f"Comparativos {clave} ({nombre}) «{con}»: celda vacía, no se compara.")
+            elif abs(v1 + v2 - 100) > 0.2:
+                w.append(f"Comparativos {clave} ({nombre}) «{con}»: suma {v1 + v2:.1f} % (≠ 100).")
     return w
 
 
@@ -821,9 +1084,6 @@ def generar_reporte(xls, outdir, industria_arg=None):
             chart_tabla(imgs["instot"], tabla, True, nivel)
     if nombre_act is None:
         nombre_act = industria_arg or industria_legible
-    # "art" va después de "de la ...": sin artículo inicial y con minúscula
-    art = re.sub(r"^la\s+", "", nombre_act, flags=re.I)
-    art = art[0].lower() + art[1:] if art else industria_legible
     nota_agregado = ("Nota: los datos corresponden al agregado de la industria "
                      "(suma de sus unidades SCIAN).") if es_agregado else None
     notas_base = [nota_agregado] if nota_agregado else []
@@ -895,140 +1155,284 @@ def generar_reporte(xls, outdir, industria_arg=None):
                        pct.get("VBP", 100.0)),
                       con_pesos)
 
-    # ---- Word (§2)
+    # ---- Comparativos (PLAN_EQUIPO.md 5.2) — hoja del EQUIPO EXCEL. Si no
+    # existe, las dos páginas que la usan quedan marcadas como pendientes.
+    comp = parse_comparativos(wb["Comparativos"]) if "Comparativos" in hojas else {}
+    res["comparativos"] = comp
+    if comp.get("A"):
+        imgs["origen_comp"] = tmp / "07_origen_comparativo.png"
+        chart_apiladas_h(imgs["origen_comp"], comp["A"])
+    if comp.get("B"):
+        imgs["vbp_ins"] = tmp / "08_vbp_insumos.png"
+        imgs["vbp_vab"] = tmp / "09_vbp_vab.png"
+        chart_columnas(imgs["vbp_ins"], comp["B"], 1, AZUL_CLARO)
+        chart_columnas(imgs["vbp_vab"], comp["B"], 2, DURAZNO)
+
+    # ---- Nombre para la prosa (PLAN_EQUIPO.md 7: texto adaptativo)
+    IND = nombre_industria(nombre_act, es_agregado,
+                           nombre_desde_validacion(wb) or industria_legible)
+    IND_C = IND[0].upper() + IND[1:]
+    # clientes sin código, para las oraciones de las secciones 6 y 8
+    cl_nombres = [sin_codigo(d) for d, _p in res.get("clientes_filas", [])]
+    cl_con_pct = [f"{sin_codigo(d)} ({f1(p)}%)" for d, p in res.get("clientes_filas", [])]
+
+    # ---- Word: estructura de la maqueta (PLAN_EQUIPO.md 6, tarea 1)
     doc = Document()
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Inches(8.5), Inches(11)
     for m_ in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
-        setattr(sec, m_, Inches(0.65))
+        setattr(sec, m_, Inches(0.5))
     set_arial(doc)
+    provisionales, pendientes = [], []
 
-    # Portada
-    p_texto(doc, "", 11, space_after=120)
-    p_texto(doc, nombre_act, 20, bold=True, color=AZUL_PORTADA,
-            align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
-    p_texto(doc, "Gráficas de cadenas de valor con base en la MIP 2018", 13,
-            color=GRIS_SUB, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=28)
-    p_texto(doc,
-            f"Este documento replica, con datos de {xls.name}, el estilo de "
-            "las gráficas de cadenas de valor del documento de referencia de "
-            "la industria automotriz. Se presentan proveedores de insumos, "
-            "composición por origen, destino de la producción, clientes y "
-            "estructura productiva.", 11)
+    def grafica(clave, ancho):
+        """Inserta el PNG del Excel o el respaldo propio. True si fue respaldo."""
+        ruta, prov = imagen_para(clave, xls, imgs)
+        if not ruta:
+            return None
+        foto(doc.add_paragraph(), ruta, ancho)
+        if prov:
+            provisionales.append(clave)
+        return prov
 
-    def nueva_pagina():
-        salto_pagina(doc)
+    def cierre(prov, claves):
+        fuente(doc)
+        if prov:
+            nota_provisional(doc, claves)
 
-    # P2 — Proveedores (§5)
-    nueva_pagina()
-    if "instot" in imgs:
-        f_ = res["instot_filas"]
-        interp = (f"La gráfica presenta las actividades proveedoras de insumos "
-                  f"para {nombre_act}. Destaca {f_[0][1]} con {f1(f_[0][2])} %, "
-                  f"seguida por {f_[1][1]} y {f_[2][1]}, con {f1(f_[1][2])} y "
-                  f"{f1(f_[2][2])} %, respectivamente.")
-        pagina_grafica(doc, interp,
-                       f"Principales proveedores de insumos de la {art}",
-                       imgs["instot"], notas_base)
-        incluidas.append("Proveedores de insumos")
+    def marcar_pendiente(motivo):
+        pendientes.append(motivo)
+        pendiente(doc, motivo)
+
+    SIN_COMP = ("requiere la hoja «Comparativos» del Excel MIP, que produce el "
+                "EQUIPO EXCEL; ver PLAN_EQUIPO.md, 5.2")
+
+    # 1. Encadenamientos productivos + mapa (fuera de alcance: solo el marcador)
+    encabezado(doc, "Encadenamientos productivos y generación de valor")
+    parrafo(doc, f"Las cadenas de valor* se refieren a las interacciones productivas "
+            f"que tiene {IND} con otras actividades económicas, es decir, muestran "
+            "cómo la producción de una industria es utilizada como insumo en otras "
+            "industrias, lo cual permite analizar la estructura productiva, la "
+            "composición de insumos nacionales e importados y el destino de la "
+            "producción.")
+    parrafo(doc, "A continuación, se presenta un diagrama del proceso de producción "
+            f"de {IND}, donde la columna izquierda muestra los principales proveedores "
+            "de insumos y la columna derecha, sus principales clientes. Es importante "
+            f"señalar que, dentro de las actividades que conforman {IND} se compran y "
+            "se venden insumos entre ellas para sus procesos de producción.")
+    titulo_grafica(doc, "Mapa de encadenamientos de la industria", None)
+    parrafo(doc, "[Aquí va el mapa de encadenamientos de la industria]", 12,
+            align=WD_ALIGN_PARAGRAPH.CENTER, space_after=8)
+    fuente(doc)
+    nota_pie(doc, NOTA_MIP)
+    salto_pagina(doc)
+
+    # 2. Proveedores estratégicos
+    encabezado(doc, "Proveedores estratégicos")
+    parrafo(doc, f"El proceso productivo de {IND} requiere diversos insumos clave. A "
+            "continuación, se identifican las principales actividades económicas que "
+            "abastecen a la industria y la concentración de proveedores estratégicos "
+            "vinculados a su cadena de valor.")
+    if res.get("instot_filas"):
+        top = res["instot_filas"][:4]
+        parrafo(doc, f"El {f1(sum(p for *_, p in top))}% del total de insumos "
+                "requeridos para su producción proviene de las siguientes "
+                f"actividades: {lista_y(d for _, d, _ in top)}.")
+        titulo_grafica(doc, f"Proveedores estratégicos de {IND}")
+        cierre(grafica("instot", 7.0), ["instot"])
+        for n in notas_base:
+            nota_pie(doc, n)
+        incluidas.append("Proveedores estratégicos")
     else:
-        pagina_omitida(doc, f"Principales proveedores de insumos de la {art}",
-                       "falta la hoja InsTot en el Excel.")
+        marcar_pendiente("falta la hoja InsTot en el Excel MIP")
+    salto_pagina(doc)
 
-    # P3 — Origen (§6)
-    nueva_pagina()
-    if "origen" in imgs:
-        tot_o = res["origen_filas"][0]
-        if es_num(tot_o[3]) and es_num(tot_o[4]):
-            interp = (f"Del total de insumos de {nombre_act}, el {f1(tot_o[3])} % "
-                      f"es de origen nacional y el {f1(tot_o[4])} % es importado. "
-                      "La gráfica muestra esa composición para los principales "
-                      "insumos.")
+    # 3. Integración nacional e importada
+    encabezado(doc, "Integración nacional e importada de insumos")
+    fo = res.get("origen_filas")
+    di = df = None
+    if fo:
+        tot = fo[0]
+        txt = ""
+        if es_num(tot[3]) and es_num(tot[4]):
+            txt = (f"De los insumos totales requeridos por {IND}, el {f1(tot[3])}% "
+                   f"fueron de origen nacional y el {f1(tot[4])}% importados.")
+
+        def con_nivel(cod, con, extra=""):
+            nivel = NIVEL_SCIAN.get(len(cod), "Código SCIAN")
+            return f"{con[0].lower() + con[1:]} ({nivel} {cod}{extra})"
+        cien = [(c, con) for c, con, _t, n, _i in fo[1:11] if es_num(n) and n >= 99.95]
+        if cien:
+            txt += (" Destacan por ser 100% insumos nacionales: "
+                    + lista_y(con_nivel(c, con) for c, con in cien) + ".")
         else:
-            interp = ("La composición por origen de los insumos permite "
-                      "distinguir la participación nacional e importada dentro "
-                      f"de los principales proveedores de {nombre_act}.")
-        notas = list(notas_base)
+            mejores = sorted([f for f in fo[1:11] if es_num(f[3])],
+                             key=lambda f: -f[3])[:3]
+            if mejores:
+                txt += (" Destacan por su mayor contenido nacional: "
+                        + lista_y(con_nivel(c, con, f", {f1(n)}%")
+                                  for c, con, _t, n, _i in mejores) + ".")
+        parrafo(doc, txt.strip())
+        titulo_grafica(doc, f"Integración nacional e importada de insumos de {IND}")
+        cierre(grafica("origen", 7.0), ["origen"])
         if res.get("origen_nd"):
-            notas.append("n.d.: la fuente no reporta desglose nacional/"
-                         "importado para esa actividad.")
-        pagina_grafica(doc, interp,
-                       f"Principales insumos nacionales e importados de la {art}",
-                       imgs["origen"], notas)
+            nota_pie(doc, "n.d.: la fuente no reporta desglose nacional/importado "
+                     "para esa actividad.")
         incluidas.append("Insumos nacionales e importados")
     else:
-        pagina_omitida(doc,
-                       f"Principales insumos nacionales e importados de la {art}",
-                       "falta la hoja Origen en el Excel.")
+        marcar_pendiente("falta la hoja Origen en el Excel MIP")
+    salto_pagina(doc)
 
-    # P4 — Demanda intermedia y final (§7A)
-    nueva_pagina()
-    A = res.get("demandas_A")
-    if A and "dem_a" in imgs:
-        di, df = A["Demanda intermedia"], A["Demanda final"]
-        destino = "la demanda final" if df >= di else "la demanda intermedia"
-        interp = (f"La producción de {nombre_act} se orienta principalmente a "
-                  f"{destino}: la demanda final representa {f1(df)} % y la "
-                  f"demanda intermedia {f1(di)} %.")
-        pagina_grafica(doc, interp,
-                       f"Demanda intermedia y final de la {art}", imgs["dem_a"],
-                       notas_base)
-        incluidas.append("Demanda intermedia y final")
+    # 4. Comparativo de origen contra los agregados (hoja Comparativos, A)
+    cmpA = comparar_con_agregados(comp["A"], 1) if comp.get("A") else None
+    if cmpA and "origen_comp" in imgs:
+        mayores, menores = cmpA
+        if mayores and menores:
+            rel = (f"mayor a la que generaron {lista_y(mayores)} y menor a la de "
+                   f"{lista_y(menores)}")
+        elif mayores:
+            rel = f"mayor a la que generaron {lista_y(mayores)}"
+        elif menores:
+            rel = f"menor a la que generaron {lista_y(menores)}"
+        else:
+            rel = "similar a la de los agregados de referencia"
+        parrafo(doc, f"La participación de los insumos nacionales que requirió {IND} "
+                f"fue {rel} en sus procesos de producción.")
+        titulo_grafica(doc, "Comparativo de insumos: nacionales e importados")
+        cierre(grafica("origen_comp", 5.5), ["origen_comp"])
+        incluidas.append("Comparativo de origen")
     else:
-        pagina_omitida(doc, f"Demanda intermedia y final de la {art}",
-                       "falta la hoja Demandas o su bloque A.")
+        titulo_grafica(doc, "Comparativo de insumos: nacionales e importados")
+        marcar_pendiente(f"comparativo de origen; {SIN_COMP}")
+    salto_pagina(doc)
 
-    # P5 — Componentes de la demanda final (§7B)
-    nueva_pagina()
-    B = res.get("demandas_B")
-    if B and "dem_b" in imgs:
-        interp = ("En la composición simplificada de la demanda final, el "
-                  f"consumo privado representa {f1(B['Consumo privado'])} % y "
-                  f"las exportaciones {f1(B['Exportaciones'])} %.")
-        pagina_grafica(doc, interp,
-                       f"Componentes de la demanda final de la {art}",
-                       imgs["dem_b"], notas_base)
-        incluidas.append("Componentes de la demanda final")
-    else:
-        pagina_omitida(doc, f"Componentes de la demanda final de la {art}",
-                       "falta la hoja Demandas o un bloque comparable.")
-
-    # P6 — Clientes (§8)
-    nueva_pagina()
-    if "clientes" in imgs:
-        c_ = res["clientes_filas"]
-        interp = ("Entre los principales clientes de la demanda intermedia "
-                  f"destacan {c_[0][0]} ({f1(c_[0][1])} %), seguido de "
-                  f"{c_[1][0]} ({f1(c_[1][1])} %).")
-        pagina_grafica(doc, interp,
-                       f"Principales clientes de la {art} (demanda intermedia)",
-                       imgs["clientes"], notas_base)
-        incluidas.append("Principales clientes")
-    else:
-        pagina_omitida(doc,
-                       f"Principales clientes de la {art} (demanda intermedia)",
-                       "falta la hoja Clientes en el Excel.")
-
-    # P7 — Componentes del valor de la producción (§9)
-    nueva_pagina()
+    # 5. Generación de valor agregado (hoja Comparativos, B)
+    encabezado(doc, "Generación de valor agregado")
+    parrafo(doc, f"Otra forma de analizar el impacto económico de {IND}, a partir de "
+            "la información contenida en la Matriz Insumo-Producto (MIP), consiste en "
+            "calcular el valor total de la producción. Este se obtiene al sumar el "
+            "valor de los insumos utilizados —tanto nacionales como importados— al "
+            "valor agregado bruto generado por la actividad productiva de esta "
+            "industria.")
+    parrafo(doc, "El valor agregado bruto representa la riqueza que se genera durante "
+            "el proceso de producción, y se distribuye en tres componentes "
+            "principales: remuneraciones al trabajo, excedente bruto de operación "
+            "(ganancias empresariales) e impuestos a la producción, netos de "
+            "subsidios.")
+    parrafo(doc, "Valor de la producción = Demanda intermedia (insumos nacionales e "
+            "importados) + Valor agregado", bold=True,
+            align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
+    parrafo(doc, "Valor agregado = Remuneraciones + Ganancias (excedente bruto de "
+            "operación) + Impuestos netos de subsidios", bold=True,
+            align=WD_ALIGN_PARAGRAPH.CENTER)
     pct = res.get("vab_pct", {})
-    titulo_vab = f"Componentes del valor de la producción de la {art}"
-    if "vab" in imgs:
-        interp = ("La estructura productiva muestra que los insumos "
-                  f"representan {f1(pct['Insumos'])} % del valor de la "
-                  f"producción y el valor agregado bruto representa "
-                  f"{f1(pct['VAB'])} %.")
-        vbp = res.get("vab_vbp_mdp")
-        if vbp:
-            interp += (f" En conjunto, el valor de la producción de la {art} "
-                       f"sumó {vbp:,.1f} millones de pesos.")
-        pagina_grafica(doc, interp, titulo_vab, imgs["vab"], notas_base,
-                       unidades=("(Millones de pesos y porcentaje)" if vbp
-                                 else "(Porcentaje)"))
+    txt = ""
+    if {"Insumos", "VAB"} <= pct.keys():
+        txt = (f"En {IND}, los insumos representaron el {f1(pct['Insumos'])}% del "
+               f"valor de la producción y el valor agregado bruto* el {f1(pct['VAB'])}%.")
+    cmpB = comparar_con_agregados(comp["B"], 2) if comp.get("B") else None
+    if cmpB:
+        mayores, menores = cmpB
+        if mayores and menores:
+            rel = f"mayor al que generaron {lista_y(mayores)} y menor al de {lista_y(menores)}"
+        elif mayores:
+            rel = f"mayor al que generaron {lista_y(mayores)}"
+        elif menores:
+            rel = f"menor al que generaron {lista_y(menores)}"
+        else:
+            rel = "similar al de los agregados de referencia"
+        txt += f" El valor agregado que produjo {IND} fue {rel} en sus procesos de producción."
+    if txt:
+        parrafo(doc, txt.strip())
+    titulo_grafica(doc, "Componentes del Valor de la producción",
+                   "Porcentaje respecto al total del valor de la producción")
+    if comp.get("B") and {"vbp_ins", "vbp_vab"} <= imgs.keys():
+        t = doc.add_table(rows=1, cols=2)
+        t.style = "Table Grid"
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        prov_t = []
+        for celda, (enc, clave) in zip(t.rows[0].cells,
+                                       [("Insumos totales", "vbp_ins"),
+                                        ("Valor agregado", "vbp_vab")]):
+            p = celda.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            r = p.add_run(enc)
+            r.bold, r.font.name, r.font.size = True, "Arial", Pt(11)
+            ruta, prov = imagen_para(clave, xls, imgs)
+            foto(celda.add_paragraph(), ruta, 3.4)
+            if prov:
+                prov_t.append(clave)
+        provisionales.extend(prov_t)
+        cierre(bool(prov_t), prov_t or ["vbp_ins"])
         incluidas.append("Componentes del valor de la producción")
     else:
-        pagina_omitida(doc, titulo_vab,
-                       "falta la hoja VAB o su bloque de porcentajes.")
+        marcar_pendiente(f"componentes del valor de la producción; {SIN_COMP}")
+    nota_pie(doc, NOTA_VAB)
+    salto_pagina(doc)
+
+    # 6. Encadenamientos hacia adelante: demanda final e intermedia
+    encabezado(doc, "Encadenamientos hacia adelante: destino de la producción")
+    A = res.get("demandas_A")
+    if A and None not in A.values():
+        di, df = A["Demanda intermedia"], A["Demanda final"]
+        parrafo(doc, f"{IND_C} distribuye sus productos a distintos tipos de clientes. "
+                f"Por una parte, el {f1(df)}% de su producción se destina al consumo "
+                f"final, es decir, directamente al consumidor. Por otra, el {f1(di)}% "
+                "se comercializa como insumo para otras actividades económicas, lo que "
+                "se conoce como demanda intermedia**."
+                + (f" En este último caso, su producción se utiliza en actividades "
+                   f"como {lista_y(cl_nombres[:2])}, como se detallará más adelante."
+                   if cl_nombres else ""))
+        titulo_grafica(doc, f"Demanda final e intermedia de {IND}",
+                       "Porcentaje respecto a la producción total")
+        cierre(grafica("dem_a", 5.0), ["dem_a"])
+        incluidas.append("Demanda final e intermedia")
+    else:
+        marcar_pendiente("falta la hoja Demandas o su bloque B en el Excel MIP")
+    nota_pie(doc, NOTA_DI)
+    salto_pagina(doc)
+
+    # 7. Componentes de la demanda final
+    encabezado(doc, "Componentes de la demanda final")
+    B = res.get("demandas_B")
+    if B and None not in B.values() and df is not None:
+        exp, cp = B["Exportaciones"], B["Consumo privado"]
+        if exp < 0.05:
+            reparto = "correspondió en su totalidad al consumo privado de los hogares"
+        elif cp < 0.05:
+            reparto = "correspondió en su totalidad a las exportaciones"
+        else:
+            reparto = (f"esta se distribuyó en {f1(exp)}% a las exportaciones y "
+                       f"{f1(cp)}% al consumo privado de los hogares")
+        parrafo(doc, "Como se mostró en la gráfica anterior, la demanda final* fue de "
+                f"{f1(df)}% y {reparto}.")
+        parrafo(doc, "El consumo privado se refiere al consumo que realizan las familias "
+                "de manera directa en los hogares, mientras que las exportaciones son "
+                "las ventas de la producción nacional al resto del mundo.")
+        titulo_grafica(doc, f"Componentes de la demanda final de {IND}",
+                       "Porcentaje respecto al total de la demanda final")
+        cierre(grafica("dem_b", 5.0), ["dem_b"])
+        incluidas.append("Componentes de la demanda final")
+    else:
+        marcar_pendiente("falta la hoja Demandas o su bloque de composición simplificada")
+    nota_pie(doc, NOTA_DF)
+    salto_pagina(doc)
+
+    # 8. Clientes estratégicos
+    encabezado(doc, "Clientes estratégicos de la demanda intermedia")
+    if res.get("clientes_filas"):
+        parte = (f"destinando el {f1(di)}% de su producción a la demanda intermedia"
+                 if di is not None else "destinando parte de su producción a la demanda intermedia")
+        parrafo(doc, f"Como se mencionó anteriormente, {IND} también participa como "
+                f"proveedora de insumos para otras actividades económicas, {parte}. "
+                f"Este porcentaje corresponde principalmente a {lista_y(cl_con_pct[:3])}. "
+                "La distribución de esta demanda se presenta en la siguiente tabla.")
+        titulo_grafica(doc, f"Clientes estratégicos de {IND}",
+                       "Porcentaje respecto al total de la demanda intermedia")
+        cierre(grafica("clientes", 7.0), ["clientes"])
+        incluidas.append("Clientes estratégicos")
+    else:
+        marcar_pendiente("falta la hoja Clientes en el Excel MIP")
 
     salida = outdir / f"{industria}_MIP2018_Reporte_graficas_estilo_Automotriz.docx"
     doc.save(salida)
@@ -1045,6 +1449,12 @@ def generar_reporte(xls, outdir, industria_arg=None):
     print("3. Gráficas incluidas: " + "; ".join(incluidas) + ".")
     print(f"4. Archivo: {salida.name}")
     print(f"5. Ruta: {salida.resolve()}")
+    print(f"6. Nombre usado en la prosa: {IND}")
+    if provisionales:
+        print("7. Gráficas PROVISIONALES (no hay PNG del Excel en graficas/): "
+              + ", ".join(IMAGENES_EXCEL[c] for c in dict.fromkeys(provisionales)))
+    if pendientes:
+        print("8. Páginas PENDIENTES: " + " | ".join(pendientes))
     avisos = validar(res)
     if avisos:
         print("-" * 64)

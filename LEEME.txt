@@ -21,10 +21,12 @@ industria:
      copiarse al reporte. Gorigen usa una hoja auxiliar oculta
      (DatosGorigen); no hay que tocarla.
 
-  3) El reporte Word con las graficas de cadenas de valor (estilo
-     Automotriz), generado por el segundo programa (reporte_mip.py)
-     a partir de los Excel MIP del punto 2. Ese programa NO calcula
-     nada: solo recolecta y da formato.
+  3) El reporte Word de cadenas de valor, generado por el segundo
+     programa (reporte_mip.py) a partir de los Excel MIP del punto 2,
+     con la estructura de la maqueta de la responsable (MEJORAR MAQUETA/
+     ModeloMaqueta_2.docx): ocho secciones con texto de analisis armado
+     con los datos, una grafica por seccion, fuente y notas al pie.
+     Ese programa NO calcula nada: solo recolecta y da formato.
 
 No hay que programar ni configurar nada. El flujo son dos pasos:
   Paso 1:  python3 ejecutar.py      (calculos + graficas en Excel)
@@ -91,6 +93,22 @@ COMO SE EJECUTA — PASO 2 (reporte Word por industria)
   quedan en resultados/Reportes_Word/. Tambien acepta una ruta
   directa:
        python3 reporte_mip.py resultados/MIP_por_industria/MIP_cerveza_Resultados.xlsx
+
+  El Word toma del Excel MIP dos cosas mas, ambas opcionales mientras
+  el lado Excel las prepara (el reparto esta en PLAN_EQUIPO.md):
+    - La hoja "Comparativos" (industria contra manufacturas, economia
+      nacional, servicios y comercios). Si no existe, las dos paginas
+      que la usan salen con un aviso [PENDIENTE] resaltado en amarillo.
+    - La carpeta graficas/ junto al Excel, con los PNG de las graficas
+      hechas en Excel (nombres fijos: proveedores.png, origen.png,
+      origen_comparativo.png, vbp_insumos.png, vbp_vab.png,
+      demanda_intermedia_final.png, demanda_final_componentes.png,
+      clientes.png). Si falta un PNG, el Word dibuja una version
+      provisional y lo anota debajo de la fuente.
+  El mapa de encadenamientos de la primera pagina queda como marcador
+  en amarillo: todavia no se genera.
+  Al final imprime que nombre uso para la industria, que graficas
+  fueron provisionales y que paginas quedaron pendientes.
 
 QUE PRODUCE Y DONDE QUEDA
 -------------------------
@@ -189,6 +207,13 @@ DOCUMENTACION COMPLETA
      ratificadas y replicacion desde cero.
   README.md
      Decisiones metodologicas y como lanzar la auditoria.
+  PLAN_EQUIPO.md
+     Reparto de trabajo entre el lado Excel y el lado Word, contrato de
+     hojas y de imagenes, pendientes y bitacora. Leerlo antes de tocar
+     archivos del otro lado.
+  MEJORAR MAQUETA/
+     Maqueta de la responsable (ModeloMaqueta_2.docx, industria cerveza)
+     y Excel del comparativo de VBP: son la referencia del Word.
   prompts/PROMPT_MIP_POR_INDUSTRIA.md
      Especificacion metodologica de la MIP (formulas de cada hoja).
   prompts/PROMPT_AUDITORIA.md
