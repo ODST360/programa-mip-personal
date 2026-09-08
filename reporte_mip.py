@@ -42,9 +42,9 @@ MEJORAR MAQUETA/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
     8 Clientes estratégicos
   Las gráficas se toman de graficas/<nombre>.png junto al Excel (las deja el
   EQUIPO EXCEL, PLAN_EQUIPO.md 5.3); si faltan, se dibujan aquí de forma
-  PROVISIONAL y se anota. Los párrafos cualitativos vienen de
-  textos_industrias/<industria>.txt; lo que falte queda como hueco
-  [REDACTAR] resaltado. Nunca se inventan cifras.
+  PROVISIONAL y se anota. Todo el texto es ADAPTATIVO: se arma con los
+  datos del Excel (proveedores, origen, clientes, demandas); no hay
+  archivos de texto por industria. Nunca se inventan cifras.
   Carta vertical, márgenes 0.5", Arial 12; fuente EXACTA bajo cada gráfica:
   "Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto, 2018."
 ESPECIFICACIÓN ORIGINAL de las gráficas propias (siguen vigentes como respaldo):
@@ -690,11 +690,15 @@ def comparar_con_agregados(filas, idx):
 
 
 def lista_y(items):
-    """'a, b, c y d'."""
+    """'a, b, c y d' (con "e" si el último empieza con i/hi: 'agua e industria')."""
     items = [str(i) for i in items if i]
     if not items:
         return ""
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " y " + items[-1]
+    if len(items) == 1:
+        return items[0]
+    ult = items[-1].strip().lower()
+    conj = " e " if re.match(r"^(i|hi)(?![aeo])", ult) else " y "
+    return ", ".join(items[:-1]) + conj + items[-1]
 
 
 # Colores de la maqueta para los respaldos provisionales de los comparativos
@@ -756,33 +760,38 @@ def chart_columnas(path, filas, idx, color):
 
 
 # ----------------------------------------------------------------------
-# Textos por industria (PLAN_EQUIPO.md, 7): textos_industrias/<industria>.txt
-# con una etiqueta por línea (CLAVE=texto). Lo que no venga se escribe con
-# una oración genérica y un hueco [REDACTAR: ...] resaltado en amarillo.
+# Nombre de la industria para la prosa (adaptativo, sin archivos por
+# industria): una sola unidad SCIAN → la actividad ("la elaboración de
+# cerveza"); agregado → "la industria Calzado" (nombre de la carpeta, sin
+# el número de orden y separando las mayúsculas: "TextilConfecc" →
+# "Textil Confecc").
 # ----------------------------------------------------------------------
-CLAVES_TEXTO = ("NOMBRE_INDUSTRIA", "NOMBRE_CORTO", "USO_DEMANDA_INTERMEDIA",
-                "CONSUMO_PRIVADO", "CLIENTES_DESCRIPCION")
+def nombre_industria(nombre_act, es_agregado, industria_legible):
+    if not es_agregado and nombre_act:
+        return "la industria de " + nombre_act[0].lower() + nombre_act[1:]
+    base = re.sub(r"^\d+", "", industria_legible).strip() or industria_legible
+    base = re.sub(r"(?<=[a-záéíóú])(?=[A-ZÁÉÍÓÚ])", " ", base)
+    return f"la industria {base[0].upper() + base[1:]}"
 
 
-def cargar_textos(raiz, industria):
-    """(dict de textos, ruta del archivo o None)."""
-    carpeta = raiz / "textos_industrias"
-    ruta = None
-    if carpeta.is_dir():
-        for cand in sorted(carpeta.glob("*.txt")):
-            if cand.stem.lower() == industria.lower():
-                ruta = cand
-                break
-    textos = {}
-    if ruta:
-        for linea in ruta.read_text(encoding="utf-8").splitlines():
-            linea = linea.strip()
-            if not linea or linea.startswith("#") or "=" not in linea:
-                continue
-            k, v = linea.split("=", 1)
-            if v.strip():
-                textos[k.strip().upper()] = v.strip()
-    return textos, ruta
+def nombre_desde_validacion(wb):
+    """Nombre de la industria tal como lo escribió ejecutar.py en la hoja
+    Validacion (fila "Industria"): conserva mayúsculas y acentos de la
+    carpeta ("TextilConfecc", "4Lavanderías"), que el nombre del archivo
+    pierde. None si no está."""
+    if "Validacion" not in wb.sheetnames:
+        return None
+    for r in wb["Validacion"].iter_rows(values_only=True):
+        if r and isinstance(r[0], str) and r[0].strip().lower() == "industria" \
+                and len(r) > 1 and isinstance(r[1], str) and r[1].strip():
+            return r[1].strip()
+    return None
+
+
+def sin_codigo(denominacion):
+    """'721111 - Hoteles con otros servicios integrados' → 'hoteles con...'."""
+    d = re.sub(r"^\d{2,6}\s*[-–—]\s*", "", denominacion).strip()
+    return d[0].lower() + d[1:] if d else d
 
 
 # Notas al pie fijas de la maqueta (iguales para todas las industrias)
@@ -821,9 +830,9 @@ def set_arial(doc):
 
 def parrafo(doc, texto, pt=12, bold=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
             space_after=8, color=None):
-    """Párrafo Arial. Cualquier tramo entre corchetes ([REDACTAR: ...],
-    [PENDIENTE: ...], [Aquí va ...]) se resalta en amarillo: son huecos que
-    alguien tiene que llenar, y así no pasan desapercibidos."""
+    """Párrafo Arial. Cualquier tramo entre corchetes ([PENDIENTE: ...],
+    [Aquí va ...]) se resalta en amarillo: son huecos que alguien tiene que
+    llenar, y así no pasan desapercibidos."""
     p = doc.add_paragraph()
     p.alignment = align
     p.paragraph_format.space_after = Pt(space_after)
@@ -1142,21 +1151,13 @@ def generar_reporte(xls, outdir, industria_arg=None):
         chart_columnas(imgs["vbp_ins"], comp["B"], 1, AZUL_CLARO)
         chart_columnas(imgs["vbp_vab"], comp["B"], 2, DURAZNO)
 
-    # ---- Textos por industria (PLAN_EQUIPO.md 7)
-    raiz = Path(__file__).resolve().parent
-    textos, ruta_textos = cargar_textos(raiz, industria)
-    nombre_base = re.sub(r"^\d+", "", industria_legible).strip() or industria_legible
-    IND = textos.get("NOMBRE_INDUSTRIA") or f"la industria de {nombre_base}"
+    # ---- Nombre para la prosa (PLAN_EQUIPO.md 7: texto adaptativo)
+    IND = nombre_industria(nombre_act, es_agregado,
+                           nombre_desde_validacion(wb) or industria_legible)
     IND_C = IND[0].upper() + IND[1:]
-    CORTO = textos.get("NOMBRE_CORTO") or nombre_base.lower()
-
-    def hueco(clave, descripcion, tras_a=False):
-        """Texto de la etiqueta o hueco marcado. Con tras_a=True el texto va
-        después de la preposición "a": "a el consumo" se contrae a "al"."""
-        t = textos.get(clave) or f"[REDACTAR: {descripcion}]"
-        if tras_a:
-            return ("l " + t[3:]) if t.lower().startswith("el ") else " " + t
-        return t
+    # clientes sin código, para las oraciones de las secciones 6 y 8
+    cl_nombres = [sin_codigo(d) for d, _p in res.get("clientes_filas", [])]
+    cl_con_pct = [f"{sin_codigo(d)} ({f1(p)}%)" for d, p in res.get("clientes_filas", [])]
 
     # ---- Word: estructura de la maqueta (PLAN_EQUIPO.md 6, tarea 1)
     doc = Document()
@@ -1218,7 +1219,7 @@ def generar_reporte(xls, outdir, industria_arg=None):
     if res.get("instot_filas"):
         top = res["instot_filas"][:4]
         parrafo(doc, f"El {f1(sum(p for *_, p in top))}% del total de insumos "
-                f"requeridos para la producción de {CORTO} proviene de las siguientes "
+                "requeridos para su producción proviene de las siguientes "
                 f"actividades: {lista_y(d for _, d, _ in top)}.")
         titulo_grafica(doc, f"Proveedores estratégicos de {IND}")
         cierre(grafica("instot", 7.0), ["instot"])
@@ -1361,10 +1362,10 @@ def generar_reporte(xls, outdir, industria_arg=None):
                 f"Por una parte, el {f1(df)}% de su producción se destina al consumo "
                 f"final, es decir, directamente al consumidor. Por otra, el {f1(di)}% "
                 "se comercializa como insumo para otras actividades económicas, lo que "
-                "se conoce como demanda intermedia**. En este último caso, la "
-                f"producción de {CORTO} se utiliza en actividades como "
-                f"{hueco('USO_DEMANDA_INTERMEDIA', 'actividades en las que se usa como insumo')}, "
-                "como se detallará más adelante.")
+                "se conoce como demanda intermedia**."
+                + (f" En este último caso, su producción se utiliza en actividades "
+                   f"como {lista_y(cl_nombres[:2])}, como se detallará más adelante."
+                   if cl_nombres else ""))
         titulo_grafica(doc, f"Demanda final e intermedia de {IND}",
                        "Porcentaje respecto a la producción total")
         cierre(grafica("dem_a", 5.0), ["dem_a"])
@@ -1378,14 +1379,19 @@ def generar_reporte(xls, outdir, industria_arg=None):
     encabezado(doc, "Componentes de la demanda final")
     B = res.get("demandas_B")
     if B and None not in B.values() and df is not None:
-        parrafo(doc, f"Como se mostró en la gráfica anterior, la demanda final* fue de "
-                f"{f1(df)}% y esta se distribuyó en {f1(B['Exportaciones'])}% a las "
-                f"exportaciones y {f1(B['Consumo privado'])}% al consumo privado de los "
-                "hogares.")
+        exp, cp = B["Exportaciones"], B["Consumo privado"]
+        if exp < 0.05:
+            reparto = "correspondió en su totalidad al consumo privado de los hogares"
+        elif cp < 0.05:
+            reparto = "correspondió en su totalidad a las exportaciones"
+        else:
+            reparto = (f"esta se distribuyó en {f1(exp)}% a las exportaciones y "
+                       f"{f1(cp)}% al consumo privado de los hogares")
+        parrafo(doc, "Como se mostró en la gráfica anterior, la demanda final* fue de "
+                f"{f1(df)}% y {reparto}.")
         parrafo(doc, "El consumo privado se refiere al consumo que realizan las familias "
-                "de manera directa en los hogares y, en el caso de esta industria, "
-                "este consumo corresponde a"
-                f"{hueco('CONSUMO_PRIVADO', 'canales por los que las familias compran el producto', tras_a=True)}.")
+                "de manera directa en los hogares, mientras que las exportaciones son "
+                "las ventas de la producción nacional al resto del mundo.")
         titulo_grafica(doc, f"Componentes de la demanda final de {IND}",
                        "Porcentaje respecto al total de la demanda final")
         cierre(grafica("dem_b", 5.0), ["dem_b"])
@@ -1402,8 +1408,7 @@ def generar_reporte(xls, outdir, industria_arg=None):
                  if di is not None else "destinando parte de su producción a la demanda intermedia")
         parrafo(doc, f"Como se mencionó anteriormente, {IND} también participa como "
                 f"proveedora de insumos para otras actividades económicas, {parte}. "
-                "Este porcentaje corresponde principalmente a"
-                f"{hueco('CLIENTES_DESCRIPCION', 'descripción de los principales clientes', tras_a=True)}. "
+                f"Este porcentaje corresponde principalmente a {lista_y(cl_con_pct[:3])}. "
                 "La distribución de esta demanda se presenta en la siguiente tabla.")
         titulo_grafica(doc, f"Clientes estratégicos de {IND}",
                        "Porcentaje respecto al total de la demanda intermedia")
@@ -1427,12 +1432,7 @@ def generar_reporte(xls, outdir, industria_arg=None):
     print("3. Gráficas incluidas: " + "; ".join(incluidas) + ".")
     print(f"4. Archivo: {salida.name}")
     print(f"5. Ruta: {salida.resolve()}")
-    print("6. Textos por industria: " + (f"{ruta_textos.relative_to(raiz)}"
-          if ruta_textos else "NO HAY archivo en textos_industrias/ para "
-          f"'{industria}'; los huecos van marcados [REDACTAR]."))
-    faltan = [k for k in CLAVES_TEXTO if k not in textos]
-    if ruta_textos and faltan:
-        print("   Etiquetas sin texto: " + ", ".join(faltan))
+    print(f"6. Nombre usado en la prosa: {IND}")
     if provisionales:
         print("7. Gráficas PROVISIONALES (no hay PNG del Excel en graficas/): "
               + ", ".join(IMAGENES_EXCEL[c] for c in dict.fromkeys(provisionales)))

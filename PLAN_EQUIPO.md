@@ -38,7 +38,6 @@ no lo hace por su cuenta.
 | `datos/`, `prompts/PROMPT_graficas_excel.docx`, `prompts/PROMPT_MIP_POR_INDUSTRIA.md` | EQUIPO EXCEL |
 | `reporte_mip.py` y cualquier módulo nuevo que use solo el Word | EQUIPO WORD  |
 | `prompts/Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx`   | EQUIPO WORD  |
-| `textos_industrias/` (nueva, párrafos por industria; sección 7) | EQUIPO WORD |
 | `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`  | COMPARTIDOS: se editan al final y avisando |
 | `PLAN_EQUIPO.md` (este archivo)                                | COMPARTIDO: cualquiera lo edita, siempre anotando en la Bitácora |
 | `MEJORAR MAQUETA/`                                             | Referencia de la responsable. No se modifica. |
@@ -157,8 +156,8 @@ EQUIPO WORD
    "Porcentaje" en renglón aparte y fuente "Fuente: INEGI. Elaborado con base en la
    Matriz de Insumo-Producto, 2018." bajo cada gráfica. Mismo orden de bloques que la
    maqueta.
-2. Textos: plantillas llenadas con datos, oraciones comparativas calculadas, y
-   párrafos por industria desde `textos_industrias/` (sección 7).
+2. Textos: plantillas llenadas con datos y oraciones comparativas calculadas;
+   todo adaptativo, sin archivos por industria (sección 7).
 3. Lector de la hoja `Comparativos` con omisión y aviso si no existe.
 4. Inserción de los PNG de `graficas/` con el respaldo provisional.
 5. Marcador de texto en lugar del mapa de encadenamientos (sección 8).
@@ -166,40 +165,34 @@ EQUIPO WORD
    maqueta de cerveza.
 7. Actualizar LEEME/README al final (PR aparte).
 
-## 7. Textos del Word: qué se automatiza y qué no
+## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
-En la maqueta hay tres tipos de párrafo:
+Decisión (2026-09-08): el texto se arma SOLO con los datos del Excel MIP; no hay
+archivos de texto por industria. En la maqueta hay tres tipos de párrafo y así se
+resuelve cada uno:
 
-- Tipo A, numéricos: se llenan solos con los datos del Excel. Ejemplo: "El 67.7% del
-  total de insumos ... proviene de: Fabricación de envases..., Elaboración de malta y
-  Cultivo de cebada grano" (suma de los cuatro primeros proveedores). "De los insumos
-  totales..., el 67.2% fueron de origen nacional y el 32.8% importados. Destacan por
-  ser 100% nacionales: ..." (filas de Origen con 100.0).
-- Tipo B, comparativos: se calculan cuando exista la hoja `Comparativos`. Ejemplo: "La
-  participación de los insumos nacionales ... fue mayor al que generaron la economía
-  nacional y las industrias manufactureras y menor a los servicios y los comercios".
-- Tipo C, cualitativos: hablan de la industria con conocimiento del negocio, no de
-  cifras. Ejemplo: "este consumo corresponde a la compra de cerveza a través de los
-  canales de venta de botella cerrada, como tiendas de abarrotes y de conveniencia";
-  "la cerveza se utiliza en actividades como el de bares y restaurantes". Ningún
-  programa puede escribir eso para calzado, cemento o lavanderías.
+- Numéricos: se llenan con los datos. Ejemplo: "El 67.7% del total de insumos ...
+  proviene de: Fabricación de envases..., Elaboración de malta y Cultivo de cebada
+  grano" (suma de los cuatro primeros proveedores). "el 67.2% fueron de origen
+  nacional y el 32.8% importados. Destacan por ser 100% nacionales: ..." (filas de
+  Origen con 100.0; si no hay ninguna, las tres de mayor contenido nacional).
+- Comparativos: se calculan con la hoja `Comparativos`. Ejemplo: "fue mayor a la que
+  generaron la economía nacional y las industrias manufactureras y menor a la de los
+  servicios y los comercios".
+- Los que en la maqueta eran cualitativos ("botella cerrada en tiendas de
+  abarrotes", "bares y restaurantes") se sustituyen por la misma idea dicha con
+  datos: "su producción se utiliza en actividades como <dos primeros clientes>" y
+  "corresponde principalmente a <tres primeros clientes con su %>". La oración del
+  consumo privado queda como definición general, sin ejemplo por industria.
 
-Propuesta para el tipo C: una carpeta `textos_industrias/` con un archivo por
-industria (por ejemplo `cerveza.txt`) que trae, con una etiqueta por línea, los
-huecos que la maqueta necesita:
+Nombre de la industria en la prosa, también adaptativo: una sola unidad SCIAN →
+"la industria de elaboración de cerveza" (nombre de la actividad); agregado →
+"la industria Calzado" (nombre de la carpeta, tomado de la hoja Validacion, sin
+número de orden). Si la responsable quiere nombres más pulidos, se decide después
+(pendiente 9.8).
 
-    NOMBRE_INDUSTRIA=la industria de la cerveza
-    NOMBRE_CORTO=cerveza
-    ADJETIVO=cervecera                (para "Industria cervecera"; opcional)
-    USO_DEMANDA_INTERMEDIA=el de bares y restaurantes, donde forma parte del proceso productivo
-    CONSUMO_PRIVADO=la compra de cerveza a través de los canales de venta de botella cerrada, como tiendas de abarrotes y de conveniencia
-    CLIENTES_DESCRIPCION=el consumo de cerveza en servicios como bares y restaurantes, donde se incorpora como parte de la oferta al consumidor
-
-Si el archivo de una industria no existe o le falta una etiqueta, el Word escribe una
-oración genérica sin el ejemplo y deja el hueco marcado en amarillo con
-"[REDACTAR]" para que la responsable lo complete. Los textos fijos de la maqueta
-(definiciones de MIP, de valor agregado, de demanda intermedia y final) se copian
-tal cual, iguales para todas las industrias.
+Los textos fijos de la maqueta (definiciones de MIP, valor agregado, demanda
+intermedia y demanda final) se copian tal cual, iguales para todas las industrias.
 
 ## 8. Fuera de alcance por ahora
 
@@ -217,7 +210,7 @@ tal cual, iguales para todas las industrias.
 - [ ] 9.5 Origen: la maqueta muestra Total + Top 10 y llama "Total" a lo que el programa llama "Total ajustado (sin comercio)". ¿Se cambia el rótulo o la nota? — EQUIPO EXCEL.
 - [ ] 9.6 Preguntar a la responsable: en la maqueta, el mapa dice Consumo privado 43.8 % y Exportaciones 56.3 %, pero el texto y la gráfica dicen 41.7 % y 58.3 %. Y la nota de demanda final termina con "SUGIERO REPENSAR ESTO".
 - [ ] 9.7 Nombre definitivo de la rama del EQUIPO EXCEL (`Modificar-gráficos` o `excel-maqueta`).
-- [ ] 9.8 Quién redacta los textos tipo C de cada industria (sección 7).
+- [ ] 9.8 Preguntar a la responsable si aceptan los nombres adaptativos de industria ("la industria Calzado", "la industria de elaboración de cerveza") o prefiere nombres fijos (sección 7).
 
 ## 10. Bitácora de cambios al acuerdo
 
@@ -225,3 +218,4 @@ tal cual, iguales para todas las industrias.
 |------------|--------|------------------------------------------|
 | 2026-09-08 | WORD   | Primera versión del plan (borrador).     |
 | 2026-09-08 | WORD   | Se sube la maqueta de referencia (docx + xlsx); 9.1 resuelto. |
+| 2026-09-08 | WORD   | Sección 7: texto 100% adaptativo, sin archivos por industria. |
