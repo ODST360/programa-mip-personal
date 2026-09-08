@@ -214,6 +214,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [ ] 9.7 Nombre definitivo de la rama del EQUIPO EXCEL (`Modificar-gráficos` o `excel-maqueta`).
 - [ ] 9.9 Prompts unificados (8 sep 2026): revisar en equipo los "Pendientes por decidir" al final de cada prompt. Resumen: P-1 gráficas en el mismo Excel o en archivo aparte (`_con_Graficas.xlsx`); P-2 nombre limpio de industria desde la etapa 1; P-3 y P-7 gráficas y subsecciones por unidad SCIAN o solo agregado; P-4 Chartsheets Gdemandas/GdemFinal/Gvab; P-5 paleta morada frente a colores de la maqueta; P-6 marcadores transitorios; P-9 página final de nota metodológica y nombre del archivo Word; P-10 mapa.
 - [ ] 9.10 EQUIPO EXCEL: los comentarios de `ejecutar.py`, `empaquetar.py` y `motores/mip_por_industria.py` todavía citan los nombres viejos de los prompts (PROMPT_AUDITORIA.md, PROMPT_graficas_excel); actualizarlos cuando toquen esos archivos.
+- [ ] 9.11 COMPARTIDO, al final: `documentos/Manual_de_Uso_y_Replicacion.docx` no describe el paso 2 (reporte Word) ni la maqueta, Comparativos ni graficas/. Actualizarlo cuando el flujo completo esté cerrado.
 - [ ] 9.8 Preguntar a la responsable si aceptan los nombres adaptativos de industria ("la industria Calzado", "la industria de elaboración de cerveza") o prefiere nombres fijos (sección 7).
 
 ## 10. Bitácora de cambios al acuerdo
@@ -223,6 +224,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-08 | WORD   | Primera versión del plan (borrador).     |
 | 2026-09-08 | WORD   | Se sube la maqueta de referencia (docx + xlsx); 9.1 resuelto. |
 | 2026-09-08 | WORD   | Sección 7: texto 100% adaptativo, sin archivos por industria. |
+| 2026-09-08 | WORD   | Depuración: empaquetar.py incluye documentos/ (el manual ya no está en la raíz); nombres nuevos de prompts en el manual. |
 | 2026-09-08 | WORD   | MEJORAR MAQUETA/ se disuelve: sus dos archivos pasan a prompts/referencias/. |
 | 2026-09-08 | WORD   | CLAUDE.md en la raíz (adaptado del COPILOT.md de la tutora); el resto de esa carpeta se descartó por duplicar prompts/01 y LEEME. |
 | 2026-09-08 | WORD   | Carpeta prompts/ unificada con los prompts de la tutora (01-04); pendientes P-1 a P-10 en cada prompt y 9.9/9.10 aquí. |

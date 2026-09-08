@@ -202,7 +202,7 @@ ANTES DE ENTREGAR RESULTADOS A LA RESPONSABLE DEL PROYECTO
 
 DOCUMENTACION COMPLETA
 ----------------------
-  Manual_de_Uso_y_Replicacion.docx
+  documentos/Manual_de_Uso_y_Replicacion.docx
      Manual completo: instalacion, uso, metodologia, decisiones
      ratificadas y replicacion desde cero.
   README.md

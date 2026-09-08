@@ -7,7 +7,7 @@ Origen, Demandas, Clientes, VAB, Validación—, 3 hojas de gráfica nativas
 Word con las gráficas de cadenas de valor.
 
 > **¿Solo quieres correrlo?** Empieza por `LEEME.txt` (guía rápida en texto
-> plano) o por `Manual_de_Uso_y_Replicacion.docx` (referencia
+> plano) o por `documentos/Manual_de_Uso_y_Replicacion.docx` (referencia
 > completa). Este README documenta las decisiones metodológicas y la auditoría.
 
 ## Cómo se usa
@@ -42,7 +42,7 @@ en los Excel del paso 1 y le da formato de reporte.
 | `prompts/03_Reporte_Word.md` | Especificación del reporte Word (etapa 3) según la maqueta de la responsable |
 | `prompts/referencias/TextilConfPublicado.pdf` | Referencia visual: reporte publicado por INEGI |
 | `prompts/04_Auditoria.md` | Prompt para auditar de forma independiente los resultados (contrato de auditoría); al ejecutarlo se genera `resultados/AUDITORIA.md`, que no viene en la entrega porque depende de la corrida |
-| `Manual_de_Uso_y_Replicacion.docx` | Referencia completa de uso, metodología y replicación (en la raíz de la carpeta) |
+| `documentos/Manual_de_Uso_y_Replicacion.docx` | Referencia completa de uso, metodología y replicación |
 
 Ninguno de los motores se ejecuta por su cuenta: el único punto de entrada es
 `ejecutar.py`.

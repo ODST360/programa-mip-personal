@@ -49,14 +49,14 @@ RAIZ_INTERNA = "Programa-INEGI"
 # ---------------------------------------------------------------------
 # QUÉ SE ENTREGA (lista blanca)
 # ---------------------------------------------------------------------
-# Decisión del usuario (ago 2026): el manual .docx va en la RAÍZ, no en una
-# carpeta documentacion/. La carpeta auditorias/ no se entrega: solo viaja el
-# contrato prompts/PROMPT_AUDITORIA.md, para que quien reciba el programa audite
-# por su cuenta.
+# El manual .docx viaja dentro de documentos/ (sep 2026; antes iba en la raíz).
+# La carpeta auditorias/ no se entrega: solo viaja el contrato
+# prompts/04_Auditoria.md, para que quien reciba el programa audite por su
+# cuenta. CLAUDE.md y PLAN_EQUIPO.md son del equipo de desarrollo, no de la
+# entrega.
 ARCHIVOS_RAIZ = [
     "LEEME.txt",
     "README.md",
-    "Manual_de_Uso_y_Replicacion.docx",
     "ejecutar.py",
     "reporte_mip.py",
     "requirements.txt",
@@ -66,7 +66,7 @@ ARCHIVOS_RAIZ = [
     "empaquetar.py",
 ]
 
-CARPETAS = ["datos", "motores", "prompts"]
+CARPETAS = ["datos", "motores", "prompts", "documentos"]
 
 # ---------------------------------------------------------------------
 # ENTRADAS QUE NO PUEDEN FALTAR
