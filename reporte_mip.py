@@ -954,6 +954,23 @@ def validar(res):
             w.append(f"Clientes: top 10 + Resto = {s:.1f} % (≠ 100).")
     for c in res.get("origen_nd", []):
         w.append(f"Origen: sin desglose nacional/importado para «{c}» (se marcó n.d.).")
+    # Hoja Comparativos (PLAN_EQUIPO.md 5.2): cinco conceptos, filas que
+    # cierren en 100 y ningún agregado desconocido
+    comp = res.get("comparativos") or {}
+    for clave, nombre in (("A", "origen"), ("B", "VBP")):
+        filas = comp.get(clave)
+        if not filas:
+            continue
+        conocidos = [f[0] for f in filas if f[0].strip().lower() in AGREGADOS]
+        otros = [f[0] for f in filas if f[0].strip().lower() not in AGREGADOS]
+        if len(conocidos) != 4 or len(otros) != 1:
+            w.append(f"Comparativos {clave} ({nombre}): se esperaban los 4 agregados "
+                     f"+ la industria; hay agregados={conocidos} y otros={otros}.")
+        for con, v1, v2 in filas:
+            if v1 is None or v2 is None:
+                w.append(f"Comparativos {clave} ({nombre}) «{con}»: celda vacía, no se compara.")
+            elif abs(v1 + v2 - 100) > 0.2:
+                w.append(f"Comparativos {clave} ({nombre}) «{con}»: suma {v1 + v2:.1f} % (≠ 100).")
     return w
 
 
