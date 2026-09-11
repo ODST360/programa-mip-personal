@@ -230,11 +230,12 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [ ] 9.4 Clientes: la maqueta muestra Top 14 + Resto (3.7); el programa hoy da Top 10 + Resto. ¿Cuál se queda? — EQUIPO EXCEL decide, EQUIPO WORD lee lo que venga.
 - [ ] 9.5 Origen: la maqueta muestra Total + Top 10 y llama "Total" a lo que el programa llama "Total ajustado (sin comercio)". ¿Se cambia el rótulo o la nota? — EQUIPO EXCEL.
 - [ ] 9.6 Preguntar a la responsable: en la maqueta, el mapa dice Consumo privado 43.8 % y Exportaciones 56.3 %, pero el texto y la gráfica dicen 41.7 % y 58.3 %. Y la nota de demanda final termina con "SUGIERO REPENSAR ESTO".
-- [ ] 9.7 Nombre definitivo de la rama del EQUIPO EXCEL (`Modificar-gráficos` o `excel-maqueta`).
+- [x] 9.7 RESUELTO (2026-09-11): la rama del EQUIPO EXCEL fue `alejandro/graficas-excel`, fusionada a main por PR #3. `Modificar-gráficos` quedó obsoleta y se borra.
 - [ ] 9.8 Preguntar a la responsable si aceptan los nombres adaptativos de industria ("la industria Calzado", "la industria de elaboración de cerveza") o prefiere nombres fijos (sección 7).
 - [ ] 9.9 Prompts unificados (8 sep 2026): revisar en equipo los "Pendientes por decidir" al final de cada prompt. Resumen: P-1 gráficas en el mismo Excel o en archivo aparte (`_con_Graficas.xlsx`); P-2 nombre limpio de industria desde la etapa 1; P-3 y P-7 gráficas y subsecciones por unidad SCIAN o solo agregado; P-4 Chartsheets Gdemandas/GdemFinal/Gvab; P-5 paleta morada frente a colores de la maqueta; P-6 marcadores transitorios; P-9 página final de nota metodológica y nombre del archivo Word; P-10 mapa.
 - [ ] 9.10 EQUIPO EXCEL: los comentarios de `ejecutar.py`, `empaquetar.py` y `motores/mip_por_industria.py` todavía citan los nombres viejos de los prompts (PROMPT_AUDITORIA.md, PROMPT_graficas_excel); actualizarlos cuando toquen esos archivos.
 - [ ] 9.11 COMPARTIDO, al final: `documentos/Manual_de_Uso_y_Replicacion.docx` no describe el paso 2 (reporte Word) ni la maqueta, Comparativos ni graficas/. Actualizarlo cuando el flujo completo esté cerrado.
+- [ ] 9.12 EQUIPO EXCEL: la responsable no quiere números pegados al nombre de la industria ("1Juguete", "5Hule"). Vienen del nombre de hoja del Excel CE y `ejecutar.py` los usa tal cual para la carpeta `resultados/<hoja>/`, el ZIP `PAQUETE_<hoja>_...`, el archivo `MIP_<hoja>_Resultados.xlsx` y la fila Industria de `Validacion`. Quitar el número de orden al inicio del nombre de hoja (el Word ya lo quita de su lado desde 2026-09-11, en el archivo de salida y en la prosa).
 
 ## 10. Bitácora de cambios al acuerdo
 
@@ -249,3 +250,4 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-08 | WORD   | Depuración: empaquetar.py incluye documentos/ (el manual ya no está en la raíz); nombres nuevos de prompts en el manual. |
 | 2026-09-08 | WORD   | 9.2 cerrado a una sola opción: PNG exportados por el EQUIPO EXCEL. Sección 6: tareas del EQUIPO WORD después de la entrega Excel. |
 | 2026-09-08 | WORD   | Validacion_Programa.xlsx (validación contra las versiones a mano, ago 2026) pasa a documentos/ y se versiona. Por indicación del dueño del repo se corrigió en motores/mip_por_industria.py el valor por omisión ARCHIVO_PARAMETROS ("Parametros_Industrias.xlsx"); aviso al EQUIPO EXCEL. |
+| 2026-09-11 | WORD   | PR #3 del EQUIPO EXCEL (gráficas) fusionado a main; 9.7 resuelto. Rama `word-nombres-industria`: el Word limpia el nombre de industria (sin número de orden, sin guiones bajos) en la prosa y en el nombre del archivo; regla anotada en el prompt 03. Nuevo pendiente 9.12 para el EQUIPO EXCEL (números en carpetas, ZIP, Excel y Validacion). |
