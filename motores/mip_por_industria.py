@@ -608,7 +608,7 @@ def _barras_base():
     ch.x_axis.delete = False
     ch.x_axis.txPr = _texto_arial12()
     ch.x_axis.scaling.orientation = "maxMin"   # el mayor arriba, como el ranking
-    ch.dataLabels = DataLabelList(showVal=True)
+    ch.dataLabels = DataLabelList(showVal=True, showSerName=False, showCatName=False, showLegendKey=False, showPercent=False, showBubbleSize=False, numFmt="0.0;0.0")
     ch.dataLabels.txPr = _texto_arial12()
     return ch
 
@@ -616,15 +616,34 @@ def _barras_base():
 def _serie_sin_borde(serie, color):
     serie.graphicalProperties.solidFill = color
     serie.graphicalProperties.line.noFill = True
+    serie.invertIfNegative = False
 
 
 def _chartsheet_tras(wb, nombre, hoja_previa, chart):
-    """Chartsheet nativa colocada justo después de su hoja de datos, con la
-    gráfica asignada directamente (equivalente openpyxl del set_chart() que
-    pide el prompt: la Chartsheet nace con su gráfica, nunca en blanco)."""
+    """Crea una Chartsheet nativa con dimensiones explícitas."""
+    from openpyxl.drawing.spreadsheet_drawing import AbsoluteAnchor
+    from openpyxl.drawing.xdr import XDRPoint2D, XDRPositiveSize2D
+    from openpyxl.utils.units import cm_to_EMU
+
     cs = wb.create_chartsheet(nombre, wb.sheetnames.index(hoja_previa) + 1)
+    from openpyxl.worksheet.page import PrintPageSetup, PageMargins
+
+    cs.pageSetup = PrintPageSetup(
+        paperSize="9", orientation="landscape", usePrinterDefaults=False
+    )
+    cs.pageMargins = PageMargins(
+        left=0.25, right=0.25, top=0.25, bottom=0.25, header=0, footer=0
+    )
+    cs.sheetViews.sheetView[0].zoomToFit = True
+    cs.sheetViews.sheetView[0].zoomScale = 100
     cs.add_chart(chart)
+    # add_chart crea un anclaje sin tamaño; asignarlo después evita gráficas diminutas.
+    chart.anchor = AbsoluteAnchor(
+        pos=XDRPoint2D(x=0, y=0),
+        ext=XDRPositiveSize2D(cx=cm_to_EMU(32), cy=cm_to_EMU(22)),
+    )
     return cs
+
 
 
 def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
@@ -663,7 +682,10 @@ def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
     ch.x_axis.tickLblPos = "low"        # categorías al lado izquierdo de la gráfica
     _serie_sin_borde(ch.series[0], COLOR_NACIONAL)
     _serie_sin_borde(ch.series[1], COLOR_IMPORTADA)
-    ch.legend = Legend(legendPos="b")
+    ch.legend = Legend()
+    ch.legend.position = "b"
+    ch.legend.overlay = False           # la leyenda no se encima sobre las barras
+    ch.legend.layout = None             # sin layout manual: Excel reserva el espacio
     ch.legend.txPr = _texto_arial12()
     _chartsheet_tras(wb, "Gorigen", "Origen", ch)
     descripciones.append(f"Gorigen <- {HOJA_DATOS_GORIGEN} (oculta; copia de Origen: "
