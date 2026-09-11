@@ -36,7 +36,7 @@ Cada gráfica lleva: título centrado en negrita, línea de unidades ("Porcentaj
 - Origen debe cerrar en 100.0 con tolerancia 0.1. Si no cierra, no normalizar en silencio: advertir en consola y marcar la fila como n.d. con nota.
 - Clientes puede traer menos de 10 filas por el corte de 0.1. Respetar exactamente las filas del Excel.
 - Comparativos: cinco conceptos (cuatro agregados + la industria), filas que sumen 100, sin celdas vacías; cualquier desviación se advierte en consola y la fila afectada no se compara.
-- Nombre de la industria en la prosa: una unidad SCIAN → "la industria de <actividad>"; agregado → "la industria <Nombre>" tomado de la fila Industria de Validacion. Ver pendiente P-8.
+- Nombre de la industria en la prosa: una unidad SCIAN → "la industria de <actividad>"; agregado → "la industria <Nombre>" tomado de la fila Industria de Validacion (o del nombre del archivo), limpiado: sin número de orden al inicio ("4Lavanderías" → "Lavanderías"), guiones bajos como espacios ("textil_y_confeccion" → "Textil y confeccion") y mayúsculas pegadas separadas ("TextilConfecc" → "Textil Confecc"). Solo se limpia, nunca se agregan acentos ni se cambian palabras. El nombre del archivo Word tampoco lleva el número de orden. Ver pendiente P-8.
 
 # Gráficas: de dónde salen
 

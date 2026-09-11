@@ -762,16 +762,27 @@ def chart_columnas(path, filas, idx, color):
 # ----------------------------------------------------------------------
 # Nombre de la industria para la prosa (adaptativo, sin archivos por
 # industria): una sola unidad SCIAN → la actividad ("la elaboración de
-# cerveza"); agregado → "la industria Calzado" (nombre de la carpeta, sin
-# el número de orden y separando las mayúsculas: "TextilConfecc" →
-# "Textil Confecc").
+# cerveza"); agregado → "la industria Calzado" (nombre de la carpeta o del
+# archivo de parámetros, limpiado con nombre_limpio).
 # ----------------------------------------------------------------------
+def nombre_limpio(texto):
+    """Quita lo que no es nombre: el número de orden pegado al inicio
+    ("4Lavanderías" → "Lavanderías"), los guiones bajos del archivo de
+    parámetros ("textil_y_confeccion" → "Textil y confeccion") y las
+    mayúsculas pegadas ("TextilConfecc" → "Textil Confecc"). Solo limpia:
+    no agrega acentos ni cambia palabras (pendiente 9.8 / P-8)."""
+    t = re.sub(r"^\s*\d+[\s._-]*", "", str(texto)).replace("_", " ")
+    t = re.sub(r"(?<=[a-záéíóúñ])(?=[A-ZÁÉÍÓÚÑ])", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    if not t:
+        return str(texto).strip()
+    return t[0].upper() + t[1:]
+
+
 def nombre_industria(nombre_act, es_agregado, industria_legible):
     if not es_agregado and nombre_act:
         return "la industria de " + nombre_act[0].lower() + nombre_act[1:]
-    base = re.sub(r"^\d+", "", industria_legible).strip() or industria_legible
-    base = re.sub(r"(?<=[a-záéíóú])(?=[A-ZÁÉÍÓÚ])", " ", base)
-    return f"la industria {base[0].upper() + base[1:]}"
+    return f"la industria {nombre_limpio(industria_legible)}"
 
 
 def nombre_desde_validacion(wb):
@@ -1059,7 +1070,10 @@ def generar_reporte(xls, outdir, industria_arg=None):
     # (MIP_<industria>_Resultados.xlsx) o del nombre simple (Cerveza_MIP2018).
     m = re.match(r"MIP[_ ](.+?)[_ ]Resultados", xls.stem, re.I)
     industria = industria_arg or (m.group(1) if m else re.split(r"[_\-]", xls.stem)[0])
-    industria_legible = industria.replace("_", " ").strip()
+    # Sin el número de orden de la hoja CE ("1juguete" → "juguete"): la
+    # responsable no quiere números pegados al nombre en nada que se entregue.
+    industria = re.sub(r"^\d+[\s._-]*", "", industria) or industria
+    industria_legible = nombre_limpio(industria)
 
     # ---- InsTot (§5)
     actividad, es_agregado, nombre_act = None, False, None
