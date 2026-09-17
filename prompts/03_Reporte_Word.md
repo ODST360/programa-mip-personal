@@ -1,6 +1,6 @@
 | **Etapa**       | 3 de 3: reporte Word                                                   |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (formato del prompt optimizado de la tutora, 1 sep 2026; contenido según la maqueta `prompts/referencias/ModeloMaqueta_2.docx`; sustituye al Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (formato del prompt optimizado de la tutora, 1 sep 2026; contenido según la maqueta `prompts/referencias/ModeloMaqueta_2.docx`; sustituye al Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx; 2.1, 15 de septiembre de 2026: mapa de encadenamientos generado por el Word) |
 | **Programa**    | `reporte_mip.py`                                                        |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -16,7 +16,7 @@ Generar, por industria, el capítulo "Encadenamientos productivos y generación 
 
 # Estructura del reporte (una sección por página, en este orden)
 
-1. **Encadenamientos productivos y generación de valor.** Dos párrafos de introducción; título "Mapa de encadenamientos de la industria"; el mapa queda como marcador resaltado "[Aquí va el mapa de encadenamientos de la industria]" (fuera de alcance por ahora); fuente; nota al pie sobre la MIP.
+1. **Encadenamientos productivos y generación de valor.** Dos párrafos de introducción; título "Mapa de encadenamientos de la industria"; el mapa, esquema de tres columnas que dibuja el Word (ver "Mapa de encadenamientos" más abajo); fuente; nota al pie sobre la MIP. Si falta InsTot o Clientes, en lugar del mapa va un marcador [PENDIENTE] resaltado.
 2. **Proveedores estratégicos.** Párrafo fijo + "El X% del total de insumos requeridos para su producción proviene de: <cuatro primeros proveedores>". Gráfica: tabla de proveedores (InsTot, último bloque).
 3. **Integración nacional e importada de insumos.** "el X% fueron de origen nacional y el Y% importados. Destacan por ser 100% insumos nacionales: <filas de Origen con 100.0, con su clase SCIAN>"; si no hay ninguna, las tres de mayor contenido nacional. Gráfica: tabla de origen (Origen, último bloque).
 4. **Comparativo de insumos: nacionales e importados.** Oración comparativa calculada con Comparativos A ("mayor a la que generaron … y menor a la de …"). Gráfica: barras apiladas de los cinco conceptos.
@@ -43,12 +43,23 @@ Cada gráfica lleva: título centrado en negrita, línea de unidades ("Porcentaj
 - Si existe `graficas/<nombre>.png` junto al Excel (tabla de 02_Graficas_Excel.md), se inserta tal cual. El aspecto de las gráficas es del EQUIPO EXCEL.
 - Si falta un PNG, el Word dibuja una versión provisional fiel a los mismos valores (matplotlib) y añade bajo la fuente una nota gris "gráfica provisional". Ninguna imagen se inventa: sin datos no hay gráfica.
 - Si falta la hoja Comparativos, las secciones 4 y 5 conservan su texto y llevan un marcador "[PENDIENTE: …]" resaltado en amarillo en lugar de la gráfica. Ver pendiente P-6.
+- El mapa de encadenamientos es la excepción: no viene de `graficas/`, lo dibuja siempre el Word y nunca lleva nota provisional (sección siguiente).
+
+# Mapa de encadenamientos (sección 1)
+
+Decisión de la tutora (15 sep 2026): el Word contiene el mapa. Es un esquema de tres columnas, como el de la maqueta, armado únicamente con cifras que ya están en el Excel MIP y que aparecen en otras páginas del mismo Word:
+
+- **Proveedores** (columna izquierda): las mismas filas que la tabla de la sección 2 (InsTot, último bloque, Top 10, sin "Resto"), con código SCIAN, denominación y porcentaje de los insumos totales.
+- **Actividad principal** (centro): el nombre de la industria usado en la prosa; la lista de sus unidades SCIAN (títulos de bloque de InsTot, detectados por su forma "código - nombre"); y un resumen con tres pares de cifras: Insumos / Valor agregado (VAB, bloque B, sección 5), Nacionales / Importados (Origen, fila "Total ajustado", sección 3) y Demanda intermedia / Demanda final (Demandas, bloque B, sección 6). Un par que no esté en el Excel se omite y se avisa en consola.
+- **Clientes** (columna derecha): las mismas filas que la tabla de la sección 8 (Clientes, último bloque, Top 10, sin "Resto"), con su porcentaje de la demanda intermedia. Debajo, en una tira rotulada "Componentes de la demanda final", Consumo privado y Exportaciones del bloque D de Demandas (los mismos de la sección 7).
+- Imagen de 7.0" de ancho y hasta 4.9" de alto, Arial, paleta morada de las Chartsheets, flechas proveedores → actividad → clientes. El tamaño de letra de cada fila se ajusta para que el nombre quepa sin encimarse; si ni con la letra mínima cabe, se recorta con puntos suspensivos (el nombre completo está en las tablas de las secciones 2 y 8).
+- Lo que en el mapa de la maqueta era cualitativo (ilustración de la fábrica, íconos por actividad, descripción de la actividad) no se genera: no sale del Excel.
 
 # Diseño editorial
 
 - Carta vertical, márgenes de 0.5 pulgadas, fondo blanco, Arial 12 en todo el documento. Sin portada ni encabezado de página.
 - Encabezados de sección 14 pt negrita; párrafos justificados; títulos de gráfica 12 pt negrita centrados; fuente 10 pt centrada; notas al pie 10 pt.
-- Anchos de imagen: tablas 7.0", pasteles 5.0", comparativo 5.5", columnas del VBP 3.4" cada una.
+- Anchos de imagen: tablas 7.0", pasteles 5.0", comparativo 5.5", columnas del VBP 3.4" cada una, mapa 7.0".
 
 # Texto interpretativo
 
@@ -62,7 +73,8 @@ Cada gráfica lleva: título centrado en negrita, línea de unidades ("Porcentaj
 
 - Abrir el Word y revisar todas las páginas al 100 %: gráficas completas, textos y etiquetas sin recortes, sin superposiciones, coherencia entre narrativa y datos, fuente bajo cada gráfica, cada sección en su página.
 - Toda cifra del Word debe existir idéntica en el Excel MIP (tolerancia 0.1). Una cifra que no esté en el Excel es falla crítica.
-- Los únicos marcadores admitidos son los transitorios del contrato ([PENDIENTE] por hoja faltante, "gráfica provisional" por PNG faltante y el marcador del mapa), siempre resaltados para que no pasen a la entrega final sin resolverse.
+- Los únicos marcadores admitidos son los transitorios del contrato ([PENDIENTE] por hoja faltante y "gráfica provisional" por PNG faltante), siempre resaltados para que no pasen a la entrega final sin resolverse.
+- Las cifras del mapa de encadenamientos son las mismas filas y porcentajes de las secciones 2, 3, 5, 6, 7 y 8; se comprueban contra el Excel igual que ellas.
 - Al final el programa imprime: actividad, secciones incluidas, archivo, nombre usado en la prosa, gráficas provisionales y páginas pendientes, más las advertencias de validación.
 
 # Pendientes por decidir en equipo (8 sep 2026)
@@ -71,4 +83,4 @@ Cada gráfica lleva: título centrado en negrita, línea de unidades ("Porcentaj
 - **P-7. Una subsección por unidad SCIAN.** La tutora pide subsección por unidad más síntesis agregada. El programa y la maqueta trabajan solo con el agregado. Decidir con la responsable (relacionado con P-3).
 - **P-8. Nombres de industria.** Confirmar si se aceptan los adaptativos ("la industria Calzado", "la industria de elaboración de cerveza") o se quiere un nombre pulido por industria, que tendría que venir de la etapa 1 (P-2).
 - **P-9. Página final "Nota metodológica y fuente".** La tutora la propone, tomada de Validacion. La maqueta no la tiene. Preguntar a la responsable. Y decidir si se renombra el archivo de salida (hoy conserva "estilo_Automotriz").
-- **P-10. Mapa de encadenamientos.** Fuera de alcance: esquema generado, ilustración de la responsable u omitirlo.
+- **P-10. Mapa de encadenamientos.** RESUELTO (15 sep 2026): la tutora pidió que el Word lo contenga y se genera como esquema (sección "Mapa de encadenamientos"). Queda por confirmar con la responsable si el diseño le sirve o prefiere sustituirlo por su propia ilustración (PLAN_EQUIPO.md, 9.14).
