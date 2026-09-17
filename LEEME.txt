@@ -105,8 +105,10 @@ COMO SE EJECUTA — PASO 2 (reporte Word por industria)
       demanda_intermedia_final.png, demanda_final_componentes.png,
       clientes.png). Si falta un PNG, el Word dibuja una version
       provisional y lo anota debajo de la fuente.
-  El mapa de encadenamientos de la primera pagina queda como marcador
-  en amarillo: todavia no se genera.
+  El mapa de encadenamientos de la primera pagina lo dibuja el programa
+  (desde sep 2026) con los mismos datos de las tablas de proveedores y
+  clientes y las cifras de origen, valor agregado y demandas; no viene
+  de graficas/ y no lleva nota provisional.
   Al final imprime que nombre uso para la industria, que graficas
   fueron provisionales y que paginas quedaron pendientes.
 
