@@ -30,10 +30,10 @@ Validación con Elaboración de cerveza (312120) contra la referencia:
     Economía nacional          45.1 / 54.9   coincide
     Elaboración de cerveza     44.8 / 55.2   coincide
     Comercios                  21.6 / 78.4   coincide
-    Servicios                  28.2 / 71.8   referencia 28.1 / 71.9
+    Servicios                  28.1 / 71.9   coincide
 
-La décima de Servicios se aceptó como diferencia de redondeo: este programa
-suma absolutos y redondea al final, que es la regla del proyecto.
+La diferencia de 0.1 que antes tenía Servicios no era redondeo: venía de la
+agrupación (incluía el sector 22 y excluía el 93). Corregida en sep 2026.
 
 AGRUPACIONES SCIAN (pendiente 9.3 de PLAN_EQUIPO.md)
 -----------------------------------------------------
@@ -54,19 +54,21 @@ import mip_por_industria as motor
 
 SECTOR_MANUFACTURERAS = ["31"]
 SECTORES_COMERCIOS = ["43", "46"]
-# Servicios: incluye electricidad/agua/gas (22) y transportes (48);
-# NO incluye gobierno (93).
-SECTORES_SERVICIOS = ["22", "48", "51", "52", "53", "54", "55",
-                      "56", "61", "62", "71", "72", "81"]
+# Servicios = actividades terciarias sin comercio: transportes (48, que la
+# MIP publica como 48-49), 51 a 81 y gobierno (93). NO incluye el 22, que
+# es actividad secundaria. Validado sep 2026: Bloque A 77.4/22.6 (maqueta)
+# y Bloque B 28.1/71.9 (Componentes_VBP_Cerv.xlsx).
+SECTORES_SERVICIOS = ["48", "51", "52", "53", "54", "55", "56",
+                      "61", "62", "71", "72", "81", "93"]
 
 # Texto que se documenta en Validacion (pendiente 9.3)
 DOC_AGRUPACIONES = (
     "Industrias manufactureras = sector 31 (la MIP18 publica 31-33 completo en "
     "esa columna); Economía nacional = suma de todos los sectores publicados; "
-    "Servicios = 22, 48, 51, 52, 53, 54, 55, 56, 61, 62, 71, 72 y 81 (sin "
-    "gobierno 93); Comercios = 43 y 46. Validadas contra "
-    "Componentes_VBP_Cerv.xlsx: 4 de 5 filas coinciden exactamente y Servicios "
-    "difiere 0.1 por redondeo."
+    "Servicios = 48, 51, 52, 53, 54, 55, 56, 61, 62, 71, 72, 81 y 93 "
+    "(actividades terciarias sin comercio; sin el 22, que es secundaria); "
+    "Comercios = 43 y 46. Validadas contra Componentes_VBP_Cerv.xlsx: "
+    "5 de 5 filas coinciden."
 )
 
 
@@ -77,7 +79,9 @@ HOJA_PREVIA = "VAB"                 # la hoja va justo después de VAB
 CHART_INSUMOS = "Gvbpinsumos"
 CHART_VAB = "Gvbpvab"
 
-FILA_BLOQUE_A = 3                   # A3: título del bloque A (reservado)
+FILA_BLOQUE_A = 3                   # A3: título del bloque A
+FILA_HDR_A = 4                      # A4: encabezados
+FILA_INI_A = 5                      # A5..A9: los cinco conceptos
 FILA_BLOQUE_B = 11                  # A11: título del bloque B
 FILA_HDR_B = 12                     # A12: encabezados
 FILA_INI_B = 13                     # A13..A17: los cinco conceptos
@@ -89,6 +93,12 @@ FILA_INI_B = 13                     # A13..A17: los cinco conceptos
 # se cambian estas dos constantes y nada más.
 COLOR_INSUMOS = "BDD7EE"            # azul claro (maqueta)
 COLOR_VAB = "F8CBAD"                # durazno (maqueta)
+# PNG para el Word (02_Graficas_Excel.md): nombre fijo, 200 ppp, fondo
+# blanco, sin título ni fuente (los pone el Word).
+CARPETA_PNG = "graficas"
+ARCHIVO_PNG_A = "origen_comparativo.png"
+DPI_PNG = 200
+
 
 
 # ------------------- cálculo -------------------
@@ -182,49 +192,158 @@ def calcular_bloque_b(unidades, industria_nombre):
         agregado("Comercios", SECTORES_COMERCIOS),
     ], avisos
 
+# ------------------- cálculo del bloque A -------------------
 
+def _origen_original(codigo, nivel="Sector"):
+    """Insumos ORIGINALES (sin ajuste de comercio) de una columna de la MIP
+    en las tres matrices: (total, domestica, importada).
+
+    Usa denominador(), la misma función con la que calcular_unidad() obtiene
+    den0, den_d0 y den_i0 para la hoja Origen.
+    """
+    total, domestica, importada = motor.matrices(nivel)
+    return (total.denominador(codigo),
+            domestica.denominador(codigo),
+            importada.denominador(codigo))
+
+
+def _fila_origen(nombre, total, nacional, importado, avisos):
+    """Absolutos -> (concepto, nacional %, importado %), un decimal.
+
+    Controles: Nacional + Importado debe cuadrar con el Total y la fila
+    debe cerrar en 100.0; si no, se registra un aviso.
+    """
+    if not total:
+        avisos.append(f"Comparativos A — {nombre}: total cero, celdas vacías")
+        return (nombre, None, None)
+    if abs(nacional + importado - total) > 0.01:
+        avisos.append(f"Comparativos A — {nombre}: Nacional + Importado "
+                      f"({nacional + importado:,.3f}) no cuadra con el "
+                      f"Total ({total:,.3f})")
+    p_nac = motor.pct(nacional, total)
+    p_imp = motor.pct(importado, total)
+    if round(p_nac + p_imp, 1) != 100.0:
+        avisos.append(f"Comparativos A — {nombre}: {p_nac} + {p_imp} "
+                      f"no suma 100.0 (redondeo)")
+    return (nombre, p_nac, p_imp)
+
+
+def calcular_bloque_a(unidades, industria_nombre):
+    """Las cinco filas del bloque A, en el orden fijo del prompt.
+
+    Metodología (validada sep 2026 contra la maqueta de cerveza y
+    ratificada por la tutora):
+      - Referentes (manufactureras, economía nacional, servicios y
+        comercios): insumos ORIGINALES de la MIP, sin ajuste de comercio.
+      - Industria analizada: insumos AJUSTADOS sin comercio, los mismos de
+        la hoja Origen (u["origen"]: gen, dom, imp), sumando sus unidades.
+    En todos los casos se suman absolutos y el porcentaje se calcula al final.
+
+    Devuelve ([(concepto, nacional_pct, importado_pct), ...], avisos).
+    Si falta un código de un agregado, la fila queda en None (celda vacía),
+    nunca con una suma parcial.
+    """
+    avisos = []
+
+    def agregado(nombre, codigos, nivel="Sector"):
+        if not codigos:
+            avisos.append(f"Comparativos A — {nombre}: sin códigos que sumar")
+            return (nombre, None, None)
+        total = nacional = importado = 0.0
+        faltantes = []
+        for cod in codigos:
+            try:
+                t, d, i = _origen_original(cod, nivel)
+            except Exception:
+                faltantes.append(cod)
+                continue
+            if t is None or d is None or i is None:
+                faltantes.append(cod)
+                continue
+            total += t
+            nacional += d
+            importado += i
+        if faltantes:
+            avisos.append(f"Comparativos A — {nombre}: no se encontraron en la "
+                          f"MIP los códigos {', '.join(faltantes)}; celdas vacías")
+            return (nombre, None, None)
+        return _fila_origen(nombre, total, nacional, importado, avisos)
+
+    # Industria analizada: ajustados sin comercio, igual que la hoja Origen
+    if unidades:
+        fila_industria = _fila_origen(
+            industria_nombre,
+            sum(u["origen"]["gen"] for u in unidades),
+            sum(u["origen"]["dom"] for u in unidades),
+            sum(u["origen"]["imp"] for u in unidades),
+            avisos)
+    else:
+        avisos.append("Comparativos A — industria: sin unidades calculadas")
+        fila_industria = (industria_nombre, None, None)
+
+    # Orden fijo del prompt (la gráfica se ordena aparte)
+    return [
+        agregado("Industrias manufactureras", SECTOR_MANUFACTURERAS),
+        agregado("Economía nacional", _sectores_publicados()),
+        fila_industria,
+        agregado("Servicios", SECTORES_SERVICIOS),
+        agregado("Comercios", SECTORES_COMERCIOS),
+    ], avisos
 # ------------------- hoja -------------------
 
-def hoja_comparativos(ws, filas):
-    """Escribe el bloque B en las celdas fijas del prompt y reserva el A.
+def _escribir_bloque(ws, fila_titulo, titulo, encabezados, fila_ini, filas):
+    """Título, encabezados y las cinco filas de un bloque.
 
     Devuelve (fila_inicial, fila_final) de los cinco conceptos.
     """
-    motor._celda(ws, 1, 1, "Comparativos — cinco conceptos", bold=True)
-
-    # Bloque A: reservado, todavía no implementado. Se deja el hueco para que
-    # al agregarlo el bloque B no se recorra.
-    motor._celda(ws, FILA_BLOQUE_A, 1,
-                 "A. Origen de los insumos (porcentaje de los insumos totales) "
-                 "— PENDIENTE: bloque no implementado en esta versión",
-                 align="titulo")
-
-    # Bloque B
-    motor._celda(ws, FILA_BLOQUE_B, 1,
-                 "B. Componentes del valor de la producción (porcentaje del VBP)",
-                 bold=True)
-    for col, texto in enumerate(
-            ["Concepto", "Insumos totales", "Valor agregado bruto"], 1):
-        motor._celda(ws, FILA_HDR_B, col, texto, header=True)
-
-    r = FILA_INI_B
-    for nombre, p_ins, p_vab in filas:
+    motor._celda(ws, fila_titulo, 1, titulo, bold=True)
+    for col, texto in enumerate(encabezados, 1):
+        motor._celda(ws, fila_titulo + 1, col, texto, header=True)
+    r = fila_ini
+    for nombre, p1, p2 in filas:
         motor._celda(ws, r, 1, nombre)
         # celda vacía (None), nunca 0, cuando el agregado no se pudo calcular
-        motor._celda(ws, r, 2, p_ins, num=motor.FMT_PCT, align="r")
-        motor._celda(ws, r, 3, p_vab, num=motor.FMT_PCT, align="r")
+        motor._celda(ws, r, 2, p1, num=motor.FMT_PCT, align="r")
+        motor._celda(ws, r, 3, p2, num=motor.FMT_PCT, align="r")
         r += 1
-    fin = r - 1
+    return fila_ini, r - 1
 
+
+def hoja_comparativos(ws, filas_a, filas_b):
+    """Escribe los bloques A y B en las celdas fijas del prompt.
+
+    Devuelve ((ini_a, fin_a), (ini_b, fin_b)).
+    """
+    motor._celda(ws, 1, 1, "Comparativos — cinco conceptos", bold=True)
+
+    rango_a = _escribir_bloque(
+        ws, FILA_BLOQUE_A,
+        "A. Origen de los insumos (porcentaje de los insumos totales)",
+        ["Concepto", "Insumos nacionales", "Insumos importados"],
+        FILA_INI_A, filas_a)
+
+    rango_b = _escribir_bloque(
+        ws, FILA_BLOQUE_B,
+        "B. Componentes del valor de la producción (porcentaje del VBP)",
+        ["Concepto", "Insumos totales", "Valor agregado bruto"],
+        FILA_INI_B, filas_b)
+
+    fin = rango_b[1]
     motor._celda(ws, fin + 2, 1,
-                 "Valores originales de la MIP, sin ajuste de comercio. "
-                 "Porcentajes sobre VBP = Insumos + VAB; cada fila suma 100.0. "
+                 "Bloque A: los cuatro referentes usan valores originales de la "
+                 "MIP; la industria usa insumos sin comercio (igual que la hoja "
+                 "Origen). Cada fila calculada suma 100.0.",
+                 align="titulo")
+    motor._celda(ws, fin + 3, 1,
+                 "Bloque B: valores originales de la MIP, sin ajuste de comercio. "
+                 "Porcentajes sobre VBP = Insumos + VAB; cada fila suma 100.0.",
+                 align="titulo")
+    motor._celda(ws, fin + 4, 1,
                  "Agrupaciones SCIAN documentadas en Validacion.",
                  align="titulo")
 
     motor._anchos_auto(ws, [30, 20, 24])
-    return FILA_INI_B, fin
-
+    return rango_a, rango_b
 
 # ------------------- gráficas -------------------
 
@@ -250,15 +369,17 @@ def _columnas_verticales():
     return ch
 
 
-def agregar_comparativos(wb, unidades, industria_nombre):
+def agregar_comparativos(wb, unidades, industria_nombre, carpeta_png=None):
     """Punto de entrada. Crea la hoja Comparativos y sus dos Chartsheets.
 
     Devuelve (descripciones, avisos) para documentarlos en Validacion.
     """
-    filas, avisos = calcular_bloque_b(unidades, industria_nombre)
+    filas_a, avisos = calcular_bloque_a(unidades, industria_nombre)
+    filas_b, avisos_b = calcular_bloque_b(unidades, industria_nombre)
+    avisos += avisos_b
 
     ws = wb.create_sheet(NOMBRE_HOJA, wb.sheetnames.index(HOJA_PREVIA) + 1)
-    r0, r1 = hoja_comparativos(ws, filas)
+    rango_a, (r0, r1) = hoja_comparativos(ws, filas_a, filas_b)
 
     descripciones = []
     previa = NOMBRE_HOJA
@@ -278,6 +399,65 @@ def agregar_comparativos(wb, unidades, industria_nombre):
             f"{nombre_chart} <- {NOMBRE_HOJA}!{letra}{r0}:{letra}{r1} "
             f"({etiqueta}, 5 conceptos)")
 
-    avisos.append("AVISO: Comparativos bloque A (origen de los insumos) no "
-                  "está implementado; sus filas quedan reservadas y vacías.")
+    if carpeta_png is not None:
+        ruta_png, aviso_png = png_origen_comparativo(filas_a, carpeta_png)
+        if aviso_png:
+            avisos.append(aviso_png)
+        else:
+            descripciones.append(
+                f"{ARCHIVO_PNG_A} <- {NOMBRE_HOJA}!A{rango_a[0]}:C{rango_a[1]} "
+                f"(bloque A, barras apiladas al 100 %, mayor arriba)")
+       
     return descripciones, avisos
+
+# ------------------- PNG del bloque A para el Word -------------------
+
+def png_origen_comparativo(filas, carpeta):
+    """Barras apiladas horizontales del bloque A -> graficas/origen_comparativo.png.
+
+    Mismos datos que la hoja: no se recalcula nada. Las filas incompletas
+    (celda vacía) no se dibujan y las barras van de mayor a menor
+    participación nacional, como la maqueta. Devuelve (ruta, aviso).
+    """
+    datos = sorted([f for f in filas if f[1] is not None and f[2] is not None],
+                   key=lambda f: f[1])
+    if not datos:
+        return None, ("Comparativos A: ninguna fila completa; no se generó "
+                      f"{ARCHIVO_PNG_A}")
+    try:
+        import matplotlib
+        matplotlib.use("Agg")           # sin ventana: solo genera el archivo
+        import matplotlib.pyplot as plt
+    except Exception as e:
+        return None, f"Comparativos A: no se pudo usar matplotlib ({e}); sin PNG"
+
+    azul, durazno = "#" + COLOR_INSUMOS, "#" + COLOR_VAB
+    fig, ax = plt.subplots(figsize=(9, 0.9 + 0.95 * len(datos)), dpi=DPI_PNG)
+    y = list(range(len(datos)))
+    nacionales = [f[1] for f in datos]
+    importados = [f[2] for f in datos]
+    ax.barh(y, nacionales, color=azul, height=0.72)
+    ax.barh(y, importados, left=nacionales, color=durazno, height=0.72)
+    for i, (n, m) in enumerate(zip(nacionales, importados)):
+        if n > 6:                        # etiqueta solo si cabe dentro de la barra
+            ax.text(n / 2, i, f"{n:.1f}", ha="center", va="center", fontsize=14)
+        if m > 6:
+            ax.text(n + m / 2, i, f"{m:.1f}", ha="center", va="center", fontsize=14)
+    ax.set_yticks(y)
+    ax.set_yticklabels([f[0] for f in datos], fontsize=14)
+    ax.set_xlim(0, 100)
+    ax.set_xticks([])
+    ax.tick_params(axis="y", length=0)
+    for s in ("top", "right", "bottom"):
+        ax.spines[s].set_visible(False)
+    ax.spines["left"].set_color("#BFBFBF")
+    ax.legend(["Insumos nacionales", "Insumos importados"], loc="upper center",
+              bbox_to_anchor=(0.5, -0.02), ncol=2, frameon=False, fontsize=13)
+
+    from pathlib import Path
+    destino = Path(carpeta) / CARPETA_PNG
+    destino.mkdir(parents=True, exist_ok=True)
+    ruta = destino / ARCHIVO_PNG_A
+    fig.savefig(ruta, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    return ruta, None
