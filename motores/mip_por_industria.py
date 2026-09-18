@@ -756,6 +756,13 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
     linea("VAB", "Porcentajes sobre VBP = Insumos + VAB; el ajuste de comercio no aplica. "
           "NO se usa la fila P.1 de la MIP porque incluye impuestos netos sobre los productos"
           + (f" (P.1 de referencia: {pb_txt})." if pb_txt else "."))
+    linea("Comparativos — bloque A (origen de los insumos)",
+          "Porcentajes sobre los insumos totales. Los cuatro referentes usan los "
+          "valores ORIGINALES de la MIP (Doméstica e Importada sobre el Total); la "
+          "industria usa los insumos AJUSTADOS sin comercio, los mismos de la hoja "
+          "Origen. Se suman los valores absolutos de cada grupo y el porcentaje se "
+          "calcula al final. Validado contra la maqueta de cerveza: 5 de 5 filas.")
+    linea("Comparativos — agrupaciones SCIAN", comp.DOC_AGRUPACIONES)
     linea("Redondeo", "Un decimal. 'Resto de las actividades' = 100 menos la suma de los "
           "porcentajes ya redondeados, para que cada bloque cierre en 100.0 exacto.")
     r += 1
@@ -932,7 +939,8 @@ def build_industria(industria, registros, out_dir="."):
         rng_cli = hoja_clientes(hojas["Clientes"], ext)
         hoja_vab(hojas["VAB"], unidades, agg)
         graficas = agregar_graficas(wb, ws, hojas["Clientes"], rng_ins, datos_org, rng_cli)
-        desc_comp, avisos_comp = comp.agregar_comparativos(wb, unidades, unidades[0]["nombre"])
+        desc_comp, avisos_comp = comp.agregar_comparativos(
+            wb, unidades, unidades[0]["nombre"], carpeta_png=out_dir)
         graficas += desc_comp
         errores += avisos_comp
     else:
@@ -1248,5 +1256,27 @@ def verificar_excel(ruta):
         if con_ajuste:
             problemas.append(f"hoja {h}: {len(con_ajuste)} celdas con 'ajustar texto' "
                              f"(p. ej. {', '.join(con_ajuste[:3])})")
+    # Comparativos: los dos bloques, cinco conceptos, cada fila cierra en 100.0
+    if "Comparativos" in wb.sheetnames:
+        ws_c = wb["Comparativos"]
+        for clave, patron in (("A", "A. Origen"), ("B", "B. Componentes")):
+            fila = next((c.row for c in ws_c["A"]
+                         if str(c.value or "").startswith(patron)), None)
+            if fila is None:
+                problemas.append(f"hoja Comparativos: falta el bloque {clave}")
+                continue
+            for r in range(fila + 2, fila + 7):
+                nombre = ws_c.cell(r, 1).value
+                v1, v2 = ws_c.cell(r, 2).value, ws_c.cell(r, 3).value
+                if not nombre:
+                    problemas.append(f"hoja Comparativos bloque {clave}: "
+                                     f"falta el concepto de la fila {r}")
+                elif isinstance(v1, (int, float)) and isinstance(v2, (int, float)):
+                    if round(abs(v1 + v2 - 100.0), 2) > 0.1:
+                        problemas.append(f"hoja Comparativos!A{r} ({nombre}): "
+                                         f"{v1} + {v2} != 100.0")
+                elif v1 is not None or v2 is not None:
+                    problemas.append(f"hoja Comparativos!A{r} ({nombre}): "
+                                     f"una celda vacía y la otra con valor")
     wb.close()
     return problemas
