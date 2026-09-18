@@ -130,6 +130,7 @@ from docx.shared import Pt, Inches, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_COLOR_INDEX
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
+from docx.oxml import OxmlElement
 
 # ----------------------------------------------------------------------
 # §3 — Constantes de diseño del prompt
@@ -1103,6 +1104,75 @@ def encabezado(doc, texto):
                    space_after=10)
 
 
+def _borde_celda(celda, color, sz="8"):
+    """Borde fino del mismo color en los cuatro lados de la celda."""
+    tcPr = celda._tc.get_or_add_tcPr()
+    borders = OxmlElement("w:tcBorders")
+    for lado in ("top", "left", "bottom", "right"):
+        el = OxmlElement(f"w:{lado}")
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), sz)             # octavos de punto: 8 = 1 pt
+        el.set(qn("w:space"), "0")
+        el.set(qn("w:color"), color)
+        borders.append(el)
+    tcPr.append(borders)
+
+
+def _sombrear_celda(celda, relleno):
+    tcPr = celda._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), relleno)
+    tcPr.append(shd)
+
+
+def _margenes_celda(celda, arriba=100, lados=180):
+    """Aire entre el borde y el texto, en veinteavos de punto (100 = 5 pt)."""
+    tcPr = celda._tc.get_or_add_tcPr()
+    mar = OxmlElement("w:tcMar")
+    for lado, valor in (("top", arriba), ("bottom", arriba), ("left", lados), ("right", lados)):
+        el = OxmlElement(f"w:{lado}")
+        el.set(qn("w:w"), str(valor))
+        el.set(qn("w:type"), "dxa")
+        mar.append(el)
+    tcPr.append(mar)
+
+
+def recuadro(doc, lineas, relleno=None, borde=None, ancho=6.6):
+    """Callout: las líneas van centradas y en negrita dentro de un recuadro
+    sombreado con borde fino, con los mismos colores lavanda del mapa. Se hace
+    con una tabla de una sola celda porque todos los visores (Word, LibreOffice,
+    vista previa del sistema) la dibujan igual; los bordes de párrafo no.
+    Devuelve la tabla."""
+    relleno = (relleno or LAVANDA).lstrip("#")
+    borde = (borde or LAVANDA_BORDE).lstrip("#")
+    t = doc.add_table(rows=1, cols=1)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.autofit = False
+    celda = t.rows[0].cells[0]
+    celda.width = Inches(ancho)
+    _sombrear_celda(celda, relleno)
+    _borde_celda(celda, borde)
+    _margenes_celda(celda)
+    for k, texto in enumerate(lineas):
+        p = celda.paragraphs[0] if k == 0 else celda.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_after = Pt(6 if k < len(lineas) - 1 else 0)   # aire entre fórmulas
+        p.paragraph_format.space_before = Pt(0)
+        r = p.add_run(texto)
+        r.font.name = "Arial"
+        r.font.size = Pt(12)
+        r.bold = True
+    # aire debajo del recuadro antes del siguiente párrafo (una tabla no lleva
+    # espacio posterior propio)
+    sep = doc.add_paragraph()
+    sep.paragraph_format.space_after = Pt(0)
+    sep.paragraph_format.space_before = Pt(0)
+    sep.paragraph_format.line_spacing = Pt(8)
+    return t
+
+
 def titulo_grafica(doc, titulo, unidades="Porcentaje"):
     parrafo(doc, titulo, 12, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
             space_after=0)
@@ -1616,12 +1686,12 @@ def generar_reporte(xls, outdir, industria_arg=None):
             "principales: remuneraciones al trabajo, excedente bruto de operación "
             "(ganancias empresariales) e impuestos a la producción, netos de "
             "subsidios.")
-    parrafo(doc, "Valor de la producción = Demanda intermedia (insumos nacionales e "
-            "importados) + Valor agregado", bold=True,
-            align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
-    parrafo(doc, "Valor agregado = Remuneraciones + Ganancias (excedente bruto de "
-            "operación) + Impuestos netos de subsidios", bold=True,
-            align=WD_ALIGN_PARAGRAPH.CENTER)
+    # Las dos fórmulas van juntas dentro de un recuadro (callout), en el orden
+    # en que el texto las explica: primero la producción, luego el valor agregado.
+    recuadro(doc, ["Valor de la producción = Demanda intermedia (insumos nacionales e "
+                   "importados) + Valor agregado",
+                   "Valor agregado = Remuneraciones + Ganancias (excedente bruto de "
+                   "operación) + Impuestos netos de subsidios"])
     pct = res.get("vab_pct", {})
     txt = ""
     if {"Insumos", "VAB"} <= pct.keys():
