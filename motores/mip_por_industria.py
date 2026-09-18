@@ -62,6 +62,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import lector_mip as base  # MIPMatrix + es_comercio (lector validado de la MIP)
 import comparativos as comp        # hoja Comparativos (bloque B)
+import graficas_png as png         # PNG para el Word (02_Graficas_Excel.md, carpeta graficas/)
 
 # ------------------- formato -------------------
 F_N = Font(name="Arial", size=12)
@@ -943,6 +944,11 @@ def build_industria(industria, registros, out_dir="."):
             wb, unidades, unidades[0]["nombre"], carpeta_png=out_dir)
         graficas += desc_comp
         errores += avisos_comp
+        # Los siete PNG restantes para el Word (02_Graficas_Excel.md): salen de las
+        # hojas ya escritas, no recalculan nada; si falta un dato, aviso y sin PNG.
+        desc_png, avisos_png = png.exportar_graficas(wb, out_dir)
+        graficas += desc_png
+        errores += avisos_png
     else:
         agg = None
         graficas = []

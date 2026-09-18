@@ -163,7 +163,7 @@ EQUIPO WORD
    todo adaptativo, sin archivos por industria (sección 7).
 3. Lector de la hoja `Comparativos` con omisión y aviso si no existe.
 4. Inserción de los PNG de `graficas/` con el respaldo provisional.
-5. Marcador de texto en lugar del mapa de encadenamientos (sección 8).
+5. Mapa de encadenamientos dibujado por el Word (sección 8; hecho el 15 sep 2026).
 6. Prueba con las 10 industrias que ya tienen Excel MIP; comparación contra la
    maqueta de cerveza.
 7. Actualizar LEEME/README al final (PR aparte).
@@ -180,8 +180,9 @@ EQUIPO WORD, después de que el EQUIPO EXCEL entregue Comparativos y graficas/
 4. Comprobar que desaparecen todas las notas "gráfica provisional" y los
    [PENDIENTE]; decidir con la responsable si el dibujo provisional se conserva
    como red de seguridad o se retira del código.
-5. Cerrar con la responsable los pendientes 9.6, 9.8 y los P-6, P-9 y P-10 del
-   prompt 03 (marcadores, nota metodológica y nombre del archivo, mapa).
+5. Cerrar con la responsable los pendientes 9.6, 9.8, 9.14 y los P-6 y P-9 del
+   prompt 03 (marcadores, nota metodológica y nombre del archivo). P-10 (mapa)
+   quedó resuelto el 15 sep 2026.
 6. Actualizar el manual (9.11) y el LEEME con el flujo completo.
 7. Regenerar los Word de cerveza y de una industria agregada (p. ej. calzado),
    compararlos contra la maqueta y entregarlos a la responsable para visto bueno.
@@ -217,24 +218,34 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 
 ## 8. Fuera de alcance por ahora
 
-- Mapa de encadenamientos (ilustración de la primera página de la maqueta). El Word
-  deja en su lugar el título "Mapa de encadenamientos de la industria" y un texto
-  marcado: "[Aquí va el mapa de encadenamientos de la industria]". Se decidirá
-  después si se hace un esquema o lo elabora la responsable.
+- Mapa de encadenamientos: YA NO está fuera de alcance. Desde el 15 sep 2026, a
+  petición de la tutora, `reporte_mip.py` lo dibuja como esquema de tres columnas
+  (proveedores de InsTot → actividad principal → clientes de Clientes, más Consumo
+  privado y Exportaciones del bloque D de Demandas y un resumen con las cifras de
+  VAB, Origen y Demandas). Contrato en el prompt 03, sección "Mapa de
+  encadenamientos". No viene de `graficas/`. Visto bueno de la responsable: 9.14.
+- Lo cualitativo del mapa de la maqueta (ilustración de la fábrica, íconos por
+  actividad, descripción de la actividad): no sale del Excel y no se genera.
 
 ## 9. Pendientes por decidir
 
 - [x] 9.1 RESUELTO (2026-09-08): la maqueta y su Excel se versionan en `prompts/referencias/` (excepción `!prompts/referencias/*.xlsx` en .gitignore). La carpeta MEJORAR MAQUETA desapareció.
-- [ ] 9.2 Gráficas al Word: PNG exportados por el EQUIPO EXCEL (única opción; ver 5.3). Pendiente solo que el EQUIPO EXCEL defina cómo los exporta y entregue el primer juego (cerveza) para probar.
+- [ ] 9.2 Gráficas al Word: PNG exportados por el EQUIPO EXCEL (única opción; ver 5.3). 2026-09-17: los ocho PNG ya se generan en la corrida de `ejecutar.py` (`comparativos.py` el comparativo; `motores/graficas_png.py` los otros siete, escrito por el EQUIPO WORD con acuerdo del EQUIPO EXCEL, rama `graficas-png`, PR pendiente de revisión de Alejandro). Queda por cerrar: visto bueno de Alejandro al código, paleta (P-5) y que la responsable apruebe el aspecto.
 - [ ] 9.3 Definición de los agregados "Industrias manufactureras", "Servicios", "Comercios", "Economía nacional" (sectores SCIAN) — EQUIPO EXCEL.
 - [ ] 9.4 Clientes: la maqueta muestra Top 14 + Resto (3.7); el programa hoy da Top 10 + Resto. ¿Cuál se queda? — EQUIPO EXCEL decide, EQUIPO WORD lee lo que venga.
 - [ ] 9.5 Origen: la maqueta muestra Total + Top 10 y llama "Total" a lo que el programa llama "Total ajustado (sin comercio)". ¿Se cambia el rótulo o la nota? — EQUIPO EXCEL.
 - [ ] 9.6 Preguntar a la responsable: en la maqueta, el mapa dice Consumo privado 43.8 % y Exportaciones 56.3 %, pero el texto y la gráfica dicen 41.7 % y 58.3 %. Y la nota de demanda final termina con "SUGIERO REPENSAR ESTO".
-- [ ] 9.7 Nombre definitivo de la rama del EQUIPO EXCEL (`Modificar-gráficos` o `excel-maqueta`).
+- [x] 9.7 RESUELTO (2026-09-11): la rama del EQUIPO EXCEL fue `alejandro/graficas-excel`, fusionada a main por PR #3. `Modificar-gráficos` quedó obsoleta y se borra.
 - [ ] 9.8 Preguntar a la responsable si aceptan los nombres adaptativos de industria ("la industria Calzado", "la industria de elaboración de cerveza") o prefiere nombres fijos (sección 7).
-- [ ] 9.9 Prompts unificados (8 sep 2026): revisar en equipo los "Pendientes por decidir" al final de cada prompt. Resumen: P-1 gráficas en el mismo Excel o en archivo aparte (`_con_Graficas.xlsx`); P-2 nombre limpio de industria desde la etapa 1; P-3 y P-7 gráficas y subsecciones por unidad SCIAN o solo agregado; P-4 Chartsheets Gdemandas/GdemFinal/Gvab; P-5 paleta morada frente a colores de la maqueta; P-6 marcadores transitorios; P-9 página final de nota metodológica y nombre del archivo Word; P-10 mapa.
+- [ ] 9.9 Prompts unificados (8 sep 2026): revisar en equipo los "Pendientes por decidir" al final de cada prompt. Resumen: P-1 gráficas en el mismo Excel o en archivo aparte (`_con_Graficas.xlsx`); P-2 nombre limpio de industria desde la etapa 1; P-3 y P-7 gráficas y subsecciones por unidad SCIAN o solo agregado; P-4 Chartsheets Gdemandas/GdemFinal/Gvab; P-5 paleta morada frente a colores de la maqueta; P-6 marcadores transitorios; P-9 página final de nota metodológica y nombre del archivo Word; P-10 mapa (resuelto 2026-09-15).
 - [ ] 9.10 EQUIPO EXCEL: los comentarios de `ejecutar.py`, `empaquetar.py` y `motores/mip_por_industria.py` todavía citan los nombres viejos de los prompts (PROMPT_AUDITORIA.md, PROMPT_graficas_excel); actualizarlos cuando toquen esos archivos.
 - [ ] 9.11 COMPARTIDO, al final: `documentos/Manual_de_Uso_y_Replicacion.docx` no describe el paso 2 (reporte Word) ni la maqueta, Comparativos ni graficas/. Actualizarlo cuando el flujo completo esté cerrado.
+- [ ] 9.12 EQUIPO EXCEL: la responsable no quiere números pegados al nombre de la industria ("1Juguete", "5Hule"). Vienen del nombre de hoja del Excel CE y `ejecutar.py` los usa tal cual para la carpeta `resultados/<hoja>/`, el ZIP `PAQUETE_<hoja>_...`, el archivo `MIP_<hoja>_Resultados.xlsx` y la fila Industria de `Validacion`. Quitar el número de orden al inicio del nombre de hoja (el Word ya lo quita de su lado desde 2026-09-11, en el archivo de salida y en la prosa).
+- [ ] 9.13 ADVERTENCIA DE DATOS (tutora, 2026-09-11): en `datos/VariablesCE_Requeridas_6_Industrias.xlsx`, bloque "UE que utilizaron algún tipo de tecnología digital" (columnas T "Sí" y U "No"), las dos columnas traen el MISMO número en TODAS las filas de las seis industrias (Juguete 21 filas, Tequila 7, Mezcal 7, Lavanderías 7, Hule 34, Restaurantes 28). Ejemplo Juguete total: 1055 UE, Sí = 194, No = 194; Restaurantes total: 722 635 UE, Sí = 119 903, No = 119 903. Eso es imposible: Sí + No debe dar el total de UE (columna D) y aquí no da en ninguna fila. En `VariablesCE Requeridas_02NOV25.xlsx` el mismo bloque sí cuadra (Calzado: 9123 = 1810 + 7313) en todas las filas de las seis industrias. NO se corrige en el programa ni se toca `datos/`: es un error de captura en la base y lo tiene que resolver la tutora o quien la preparó (probablemente una columna quedó copiada sobre la otra; no sabemos cuál de las dos es la buena). Impacto: el indicador `02_Uso_de_TICs` (motor `generar_indicadores_SELECTOR.py`, columna "digital_si") y cualquier gráfica o párrafo del Word que hable de uso de tecnología digital para esas seis industrias quedan bajo sospecha hasta que llegue la base corregida. Observación menor vista de paso: en 02NOV25, hoja Cerveza, la columna AF "No realizaron ventas por internet" está vacía en las 7 filas.
+  - STAND-BY acordado (tutora, 2026-09-11): la base `VariablesCE_Requeridas_6_Industrias.xlsx` se deja de usar hasta que llegue la versión corregida. Cómo: cada integrante mueve su copia local a `datos/en_espera/` (el programa solo busca `VariablesCE*.xlsx` directamente en `datos/`, así que ahí ya no la ve; `datos/*.xlsx` no está en git, por eso lo hace cada quien). Comando desde la raíz del repo: `mkdir -p datos/en_espera && mv "datos/VariablesCE_Requeridas_6_Industrias.xlsx" datos/en_espera/`. Cuando llegue la corregida, se copia a `datos/` con el mismo prefijo `VariablesCE` y se borra la de `en_espera/`. Efectos mientras dure: (a) `ejecutar.py` solo ofrece las 6 industrias de 02NOV25; (b) `empaquetar.py` avisará "se esperaban 2 y hay 1" porque exige dos bases CE (COMPARTIDO: decidir si se baja el mínimo a 1 mientras tanto o se acepta el aviso); (c) lo que ya exista en `resultados/` de Juguete, Tequila, Mezcal, Lavanderías, Hule y Restaurantes no se regenera y el Word lo seguiría viendo en su menú; no entregar esos indicadores CE ni sus Word. La parte MIP de esas industrias (MIP18 + Parametros) no depende de esta base y no está afectada.
+- [ ] 9.14 Mapa de encadenamientos (2026-09-15): la tutora pidió que el Word lo contenga y el EQUIPO WORD lo genera desde `reporte_mip.py` (rama `word-mapa-encadenamientos`). Preguntar a la responsable si el esquema le sirve tal cual o prefiere su propia ilustración; en ese caso habría que acordar con el EQUIPO EXCEL un PNG en `graficas/` (prompt 02) que el Word insertaría en lugar del suyo. Relacionado con 9.6: en la maqueta el mapa dice 43.8 % / 56.3 % y el Word usa el bloque D de Demandas (41.7 % / 58.3 %), igual que la sección 7.
+- [ ] 9.15 Auditoría independiente (2026-09-17, EQUIPO WORD): se ejecutó el prompt 04 sobre las 6 industrias de 02NOV25 (recálculo celda por celda desde `MIP18Completa.xlsx` con lector propio, sin usar `motores/`): 2 959 celdas, 0 hallazgos, APROBADO CON OBSERVACIONES; el reporte queda en `resultados/AUDITORIA.md` (no se versiona). Confirma que 'Servicios' = 48-49, 51 a 81 y 93 (sin el 22) reproduce exacto la maqueta y `Componentes_VBP_Cerv.xlsx`, y que con el 22 y sin el 93 no; con eso se puede cerrar 9.3. Decisión (2026-09-18): NO se versiona un programa de auditoría (la rama `auditoria-independiente` y su PR #10 se cerraron sin fusionar y se conservan por si se retoma); la auditoría se corre con el prompt 04 cada vez que se pida. Pendientes que deja: (a) el prompt 04, sección 3, lista diez hojas y el Excel trae trece desde Comparativos; (b) el porcentaje "El X% … proviene de las siguientes actividades" del Word es una suma que hace `reporte_mip.py` (cuatro primeros de InsTot), admitida en 04 7.2 pero contraria a la regla de que el Word no calcula: decidir si la etapa 1 la escribe en InsTot.
+- [ ] 9.16 Revisión de optimización (EQUIPO WORD, 2026-09-17), medida con cProfile sobre las 6 industrias de 02NOV25: `ejecutar.py` opción 3 tarda 9.3 s y `reporte_mip.py` 9.7 s con 17 Excel (0.3 s por Word). De los 9.3 s, 5.6 s son leer las 12 hojas de MIP18Completa.xlsx (5.0 s solo las tres de Clase) en `motores/lector_mip.py`, una vez por nivel; 3.4 s son los 12 Excel CE por industria (`generar_indicadores_SELECTOR.py`: 1.5 s de estilos por celda y 0.8 s de `validate_workbooks`, que vuelve a abrir los 12 archivos recién escritos). Para el EQUIPO EXCEL, si lo considera útil: (a) caché en disco de las hojas ya leídas (pickle en una carpeta ignorada por git, invalidada por tamaño y fecha del archivo MIP): la prueba fuera del repo pasa de 5.6 s a 0.05 s y ocupa 8 MB; (b) validar los libros CE en memoria antes de guardarlos en vez de reabrirlos. El resto no vale la pena tocarlo. En el Word no hay nada que optimizar.
 
 ## 10. Bitácora de cambios al acuerdo
 
@@ -249,3 +260,9 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-08 | WORD   | Depuración: empaquetar.py incluye documentos/ (el manual ya no está en la raíz); nombres nuevos de prompts en el manual. |
 | 2026-09-08 | WORD   | 9.2 cerrado a una sola opción: PNG exportados por el EQUIPO EXCEL. Sección 6: tareas del EQUIPO WORD después de la entrega Excel. |
 | 2026-09-08 | WORD   | Validacion_Programa.xlsx (validación contra las versiones a mano, ago 2026) pasa a documentos/ y se versiona. Por indicación del dueño del repo se corrigió en motores/mip_por_industria.py el valor por omisión ARCHIVO_PARAMETROS ("Parametros_Industrias.xlsx"); aviso al EQUIPO EXCEL. |
+| 2026-09-11 | WORD   | PR #3 del EQUIPO EXCEL (gráficas) fusionado a main; 9.7 resuelto. Rama `word-nombres-industria`: el Word limpia el nombre de industria (sin número de orden, sin guiones bajos) en la prosa y en el nombre del archivo; regla anotada en el prompt 03. Nuevo pendiente 9.12 para el EQUIPO EXCEL (números en carpetas, ZIP, Excel y Validacion). |
+| 2026-09-11 | WORD   | Advertencia de la tutora documentada como pendiente 9.13: en `6_Industrias.xlsx` las columnas Sí/No de tecnología digital son idénticas en las seis industrias (error en la base, no se corrige aquí). Afecta al indicador 02_Uso_de_TICs y a lo que el Word diga de tecnología digital para esas industrias. |
+| 2026-09-11 | WORD   | Stand-by de la base `6_Industrias.xlsx` por indicación de la tutora (detalle en 9.13): se mueve localmente a `datos/en_espera/`, sin cambios de código. Pendiente compartido: mínimo de 2 bases CE en `empaquetar.py`. |
+| 2026-09-15 | WORD   | Rama `word-mapa-encadenamientos`: el Word dibuja el mapa de encadenamientos (petición de la tutora); P-10 resuelto; sección 8 y prompt 03 actualizados. Archivos compartidos tocados: prompt 04 (puntos 3, 5 y 6 de la sección del Word) y LEEME (párrafo del mapa). Nuevo pendiente 9.14. |
+| 2026-09-17 | WORD   | Rama `graficas-png` (con acuerdo del EQUIPO EXCEL): nuevo `motores/graficas_png.py` y tres líneas en `build_industria` para exportar los siete PNG que faltaban en `graficas/`; prompt 02 actualizado (cómo se exportan y paleta). Verificado: 6 industrias, 0 errores; Word sin notas provisionales; auditoría 0 hallazgos y 48 PNG insertados tal cual. |
+| 2026-09-18 | WORD   | Auditoría del prompt 04 ejecutada sobre las 6 industrias (0 hallazgos; confirma la agrupación de Servicios del PR #8) y revisión de optimización con cProfile: detalle en 9.15 y 9.16. Sin código nuevo: el programa de auditoría (PR #10) se cerró sin fusionar por decisión del equipo. |
