@@ -46,6 +46,7 @@ en la hoja Validacion, como pide el pendiente 9.3.
 
 from openpyxl.chart import BarChart, Reference
 from openpyxl.chart.label import DataLabelList
+from openpyxl.chart.legend import Legend
 
 import mip_por_industria as motor
 
@@ -78,6 +79,8 @@ NOMBRE_HOJA = "Comparativos"
 HOJA_PREVIA = "VAB"                 # la hoja va justo después de VAB
 CHART_INSUMOS = "Gvbpinsumos"
 CHART_VAB = "Gvbpvab"
+CHART_ORIGEN_A = "Gorigencomp"
+HOJA_DATOS_A = "DatosGorigencomp"
 
 FILA_BLOQUE_A = 3                   # A3: título del bloque A
 FILA_HDR_A = 4                      # A4: encabezados
@@ -369,6 +372,60 @@ def _columnas_verticales():
     return ch
 
 
+def _barras_apiladas():
+    """Barras horizontales apiladas al 100 % para el bloque A: sin título,
+    eje de valores oculto, etiquetas con un decimal y leyenda abajo."""
+    ch = BarChart()
+    ch.type = "bar"
+    ch.grouping = "stacked"
+    ch.overlap = 100
+    ch.gapWidth = 40
+    ch.title = None
+    ch.y_axis.delete = True
+    ch.y_axis.majorGridlines = None
+    ch.x_axis.delete = False
+    ch.x_axis.txPr = motor._texto_arial12()
+    ch.x_axis.scaling.orientation = "maxMin"     # la mayor arriba
+    ch.dataLabels = DataLabelList(showVal=True, showSerName=False,
+                                  showCatName=False, showLegendKey=False,
+                                  showPercent=False, showBubbleSize=False,
+                                  numFmt="0.0")
+    ch.dataLabels.txPr = motor._texto_arial12()
+    ch.legend = Legend()
+    ch.legend.position = "b"
+    ch.legend.overlay = False
+    ch.legend.layout = None
+    ch.legend.txPr = motor._texto_arial12()
+    return ch
+
+
+def _chart_bloque_a(wb, filas):
+    """Chartsheet del bloque A desde una hoja auxiliar OCULTA con los mismos
+    datos de la hoja, ordenados de mayor a menor % nacional (como la maqueta).
+    La hoja Comparativos no se toca. Devuelve cuántos conceptos se graficaron."""
+    datos = sorted([f for f in filas if f[1] is not None and f[2] is not None],
+                   key=lambda f: -f[1])
+    if not datos:
+        return None
+    aux = wb.create_sheet(HOJA_DATOS_A)
+    aux.sheet_state = "hidden"
+    aux.cell(1, 1, "Concepto")
+    aux.cell(1, 2, "Insumos nacionales")
+    aux.cell(1, 3, "Insumos importados")
+    for i, (nombre, nac, imp) in enumerate(datos, 2):
+        aux.cell(i, 1, nombre)
+        aux.cell(i, 2, nac).number_format = "0.0"
+        aux.cell(i, 3, imp).number_format = "0.0"
+    fin = len(datos) + 1
+    ch = _barras_apiladas()
+    ch.add_data(Reference(aux, min_col=2, max_col=3, min_row=1, max_row=fin),
+                titles_from_data=True)
+    ch.set_categories(Reference(aux, min_col=1, min_row=2, max_row=fin))
+    motor._serie_sin_borde(ch.series[0], COLOR_INSUMOS)
+    motor._serie_sin_borde(ch.series[1], COLOR_VAB)
+    motor._chartsheet_tras(wb, CHART_ORIGEN_A, NOMBRE_HOJA, ch)
+    return len(datos)
+
 def agregar_comparativos(wb, unidades, industria_nombre, carpeta_png=None):
     """Punto de entrada. Crea la hoja Comparativos y sus dos Chartsheets.
 
@@ -383,6 +440,13 @@ def agregar_comparativos(wb, unidades, industria_nombre, carpeta_png=None):
 
     descripciones = []
     previa = NOMBRE_HOJA
+    if _chart_bloque_a(wb, filas_a):
+        descripciones.append(
+            f"{CHART_ORIGEN_A} <- {HOJA_DATOS_A} (oculta; bloque A ordenado de "
+            f"mayor a menor % nacional)")
+        previa = CHART_ORIGEN_A
+
+
     # columna B = Insumos totales, columna C = Valor agregado bruto
     for col, nombre_chart, color, etiqueta in (
             (2, CHART_INSUMOS, COLOR_INSUMOS, "Insumos totales"),
