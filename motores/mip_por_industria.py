@@ -961,7 +961,8 @@ HOJAS_OBLIGATORIAS = ["InsTot", "Origen", "Demandas", "Clientes", "VAB", "Valida
 # datos y la hoja auxiliar oculta de Gorigen queda al final.
 ORDEN_CON_GRAFICAS = ["InsTot", "Gproveedores", "Origen", "Gorigen", "Demandas",
                       "Clientes", "Gclientes", "VAB", "Comparativos",
-                      "Gvbpinsumos", "Gvbpvab", "Validacion", HOJA_DATOS_GORIGEN]
+                      "Gorigencomp", "Gvbpinsumos", "Gvbpvab", "Validacion",
+                      HOJA_DATOS_GORIGEN, "DatosGorigencomp"]
 CODIGOS_COMERCIO_PREFIJOS = ("43", "46")
 RE_NOMBRE_MIP = re.compile(r"^MIP_.+_Resultados\.xlsx$")
 RE_RANGO_GRAF = re.compile(r"^'?([^'!]+)'?!\$([A-Z]+)\$(\d+):\$([A-Z]+)\$(\d+)$")
