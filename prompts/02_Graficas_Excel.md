@@ -83,7 +83,7 @@ Junto a cada `MIP_[Industria]_Resultados.xlsx`, una carpeta `graficas/` con arch
 | clientes.png | Tabla Clase SCIAN / Actividad / % (Total + Top + Resto) |
 
 - PNG, fondo blanco, 200 ppp o más, SIN título ni fuente dentro de la imagen (los pone el Word).
-- Cómo se exportan (Excel automatizado, captura u otro) lo decide el EQUIPO EXCEL (pendiente 9.2 de PLAN_EQUIPO.md). Es la única vía acordada para llevar las gráficas al Word; mientras falte un PNG, el Word dibuja una versión provisional y lo anota.
+- Cómo se exportan: con matplotlib, en la misma corrida de `ejecutar.py`. `motores/comparativos.py` genera `origen_comparativo.png` y `motores/graficas_png.py` los otros siete, leyendo el último bloque de cada hoja ya escrita (nunca recalculan). Aspecto de la maqueta: tablas con encabezado azul (#94DCF8, insumos) o rosa (#E49EDD, clientes) y letra Arial, pasteles azul (#1F6E8C) y naranja (#ED7D31), columnas #BDD7EE y #F8CBAD; los colores son constantes al inicio de cada archivo (pendiente P-5). Tamaños iguales a los del dibujo provisional del Word para no mover la paginación. Es la única vía acordada para llevar las gráficas al Word; si falta un dato, no se genera ese PNG, se avisa en Validacion y el Word dibuja una versión provisional y lo anota.
 
 # Calidad técnica y visual
 
