@@ -284,7 +284,131 @@ def _tabla(ruta, encabezados, filas, color_hdr, anchos, alinea, negritas=()):
     fig.savefig(ruta, facecolor="white")
     plt.close(fig)
 
+def _barras_horizontales(ruta, filas, color):
+    """Barras horizontales para proveedores y clientes.
+    filas = [(etiqueta, porcentaje)].
+    No recalcula valores: solo representa los porcentajes ya escritos en el Excel.
+    """
+    plt = _plt()
 
+    datos = [(str(etq), float(v)) for etq, v in filas if _es_num(v)]
+    if not datos:
+        return
+
+    etiquetas = [d[0] for d in datos]
+    vals = [d[1] for d in datos]
+
+    alto = max(4.8, 0.52 * len(datos) + 1.0)
+    fig, ax = plt.subplots(figsize=(11.0, alto), dpi=DPI_PNG)
+
+    y = list(range(len(datos)))
+    ax.barh(y, vals, color="#" + color, height=0.68)
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(
+        ["\n".join(textwrap.wrap(e, 42, break_long_words=False)) for e in etiquetas],
+        fontsize=11,
+    )
+    ax.invert_yaxis()
+
+    maximo = max(vals) if vals else 100.0
+    margen = max(3.0, maximo * 0.18)
+    ax.set_xlim(0, maximo + margen)
+
+    for k, v in enumerate(vals):
+        ax.text(
+            v + maximo * 0.015,
+            k,
+            f"{v:.1f}",
+            ha="left",
+            va="center",
+            fontsize=11,
+        )
+
+    ax.set_xticks([])
+    ax.tick_params(axis="y", length=0)
+
+    for lado in ("top", "right", "bottom", "left"):
+        ax.spines[lado].set_visible(False)
+
+    fig.savefig(ruta, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def _barras_divergentes(ruta, filas, color_nacional, color_importada):
+    """Barras divergentes Nacional / Importada.
+    filas = [(etiqueta, nacional, importada)].
+    Nacional se dibuja a la izquierda solo para visualización;
+    las etiquetas conservan la magnitud positiva.
+    """
+    plt = _plt()
+
+    datos = [
+        (str(etq), float(nac), float(imp))
+        for etq, nac, imp in filas
+        if _es_num(nac) and _es_num(imp)
+    ]
+    if not datos:
+        return
+
+    etiquetas = [d[0] for d in datos]
+    nac = [d[1] for d in datos]
+    imp = [d[2] for d in datos]
+    nac_graf = [-v for v in nac]
+
+    alto = max(5.0, 0.52 * len(datos) + 1.4)
+    fig, ax = plt.subplots(figsize=(11.0, alto), dpi=DPI_PNG)
+
+    y = list(range(len(datos)))
+    ax.barh(y, nac_graf, color="#" + color_nacional, height=0.68, label="Nacional")
+    ax.barh(y, imp, color="#" + color_importada, height=0.68, label="Importada")
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(
+        ["\n".join(textwrap.wrap(e, 38, break_long_words=False)) for e in etiquetas],
+        fontsize=11,
+    )
+    ax.invert_yaxis()
+
+    maximo = max(nac + imp) if (nac or imp) else 100.0
+    limite = maximo * 1.20
+    ax.set_xlim(-limite, limite)
+
+    for k, (vn, vi) in enumerate(zip(nac, imp)):
+        ax.text(
+            -vn - limite * 0.015,
+            k,
+            f"{vn:.1f}",
+            ha="right",
+            va="center",
+            fontsize=10.5,
+        )
+        ax.text(
+            vi + limite * 0.015,
+            k,
+            f"{vi:.1f}",
+            ha="left",
+            va="center",
+            fontsize=10.5,
+        )
+
+    ax.axvline(0, color="#BFBFBF", linewidth=0.8)
+    ax.set_xticks([])
+    ax.tick_params(axis="y", length=0)
+
+    for lado in ("top", "right", "bottom", "left"):
+        ax.spines[lado].set_visible(False)
+
+    ax.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.08),
+        ncol=2,
+        frameon=False,
+        fontsize=11,
+    )
+
+    fig.savefig(ruta, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
 def _pastel(ruta, items):
     """Pastel de dos rebanadas como el de la maqueta: empieza arriba, gira en el
     sentido del reloj, nombre y porcentaje dentro de la rebanada.
@@ -322,6 +446,8 @@ def _columnas(ruta, filas, idx, color):
     conceptos, como la gráfica de la maqueta: valor encima, sin ejes."""
     plt = _plt()
     filas = [f for f in filas if f[idx] is not None]
+    filas = sorted(filas, key=lambda f: f[idx], reverse=(idx == 1))
+
     fig, ax = plt.subplots(figsize=TAMANO_COLUMNAS, dpi=DPI_PNG)
     x = list(range(len(filas)))
     vals = [f[idx] for f in filas]
@@ -357,46 +483,74 @@ def exportar_graficas(wb, carpeta):
     def bloque_txt(titulo):
         return "agregado de industria" if titulo.lower().startswith("agregado") else "unidad única"
 
-    # 1) proveedores.png: último bloque de InsTot, Total + Top 10 + Resto
+   # 1) proveedores.png: último bloque de InsTot, Total + Top 10 + Resto
     b = _ultimo_bloque_ranking(wb["InsTot"]) if "InsTot" in hojas else None
     if b and b["filas"]:
-        filas = [["", "Total", _f1(b["inicial"] if b["inicial"] is not None else 100.0)]]
-        filas += [[c, n, _f1(p)] for c, n, p in b["filas"]]
-        if b["resto"] is not None:
-            filas.append(["", "Resto de las actividades", _f1(b["resto"])])
-        _tabla(destino / ARCHIVOS["proveedores"], [_nivel([c for c, _n, _p in b["filas"]]), "Concepto", "%"],
-               filas, ENCABEZADO_INSUMOS, [0.14, 0.70, 0.16], ["l", "l", "r"], negritas=(0,))
-        descripciones.append(f"{ARCHIVOS['proveedores']} <- InsTot!A{b['ini'] + 1}:C{b['fin'] + 1} "
-                             f"(Total + Top 10 + Resto, {bloque_txt(b['titulo'])})")
-    else:
-        avisos.append(f"PNG {ARCHIVOS['proveedores']}: InsTot sin bloque legible; no se generó")
+        filas = [(n, p) for _c, n, p in b["filas"]]
 
-    # 2) origen.png: último bloque de Origen, Total (100.0 / Nal / Imp) + Top 15
+        if b["resto"] is not None:
+            filas.append(("Resto de las actividades", b["resto"]))
+
+        _barras_horizontales(
+            destino / ARCHIVOS["proveedores"],
+            filas,
+            "7030A0"
+        )
+
+        descripciones.append(
+            f"{ARCHIVOS['proveedores']} <- InsTot!A{b['ini'] + 1}:C{b['fin'] + 1} "
+            f"(Top 10 + Resto, {bloque_txt(b['titulo'])})"
+        )
+    else:
+        avisos.append(
+            f"PNG {ARCHIVOS['proveedores']}: InsTot sin bloque legible; no se generó"
+        )
+
+    # 2) origen.png: último bloque de Origen, Total ajustado + Top 15
     b = _ultimo_bloque_origen(wb["Origen"]) if "Origen" in hojas else None
     if b and b["filas"] and b["total"]:
-        filas = [["", "Total", "100.0", _f1(b["total"][0]), _f1(b["total"][1])]]
-        for c, n, nac, imp in b["filas"]:
-            filas.append([c, n, "100.0", _f1(nac), _f1(imp)])
-        _tabla(destino / ARCHIVOS["origen"], [_nivel([c for c, _n, _a, _b in b["filas"]]), "Concepto", "Total", "Nal", "Imp"],
-               filas, ENCABEZADO_INSUMOS, [0.13, 0.57, 0.10, 0.10, 0.10], ["l", "l", "r", "r", "r"], negritas=(0,))
-        descripciones.append(f"{ARCHIVOS['origen']} <- Origen!A{b['ini'] + 1}:E{b['fin'] + 1} "
-                             f"(Total ajustado + Top 15, {bloque_txt(b['titulo'])})")
-    else:
-        avisos.append(f"PNG {ARCHIVOS['origen']}: Origen sin bloque legible; no se generó")
+        filas = [("Total ajustado", b["total"][0], b["total"][1])]
+        for _c, n, nac, imp in b["filas"]:
+            filas.append((n, nac, imp))
 
-    # 3) clientes.png: último bloque de Clientes, Total + clientes visibles + Resto
+        _barras_divergentes(
+            destino / ARCHIVOS["origen"],
+            filas,
+            "7030A0",
+            "D0ACBB"
+        )
+
+        descripciones.append(
+            f"{ARCHIVOS['origen']} <- Origen!A{b['ini'] + 1}:E{b['fin'] + 1} "
+            f"(Total ajustado + Top 15, {bloque_txt(b['titulo'])})"
+        )
+    else:
+        avisos.append(
+            f"PNG {ARCHIVOS['origen']}: Origen sin bloque legible; no se generó"
+        )
+
+    # 3) clientes.png: último bloque de Clientes, Total + Resto
     b = _ultimo_bloque_ranking(wb["Clientes"]) if "Clientes" in hojas else None
     if b and b["filas"]:
-        filas = [["", "Total", _f1(b["inicial"] if b["inicial"] is not None else 100.0)]]
-        filas += [[c, n, _f1(p)] for c, n, p in b["filas"]]
+        filas = [(n, p) for _c, n, p in b["filas"]]
+
         if b["resto"] is not None:
-            filas.append(["", "Resto de las actividades", _f1(b["resto"])])
-        _tabla(destino / ARCHIVOS["clientes"], [_nivel([c for c, _n, _p in b["filas"]]), "Actividad", "%"],
-               filas, ENCABEZADO_CLIENTES, [0.14, 0.70, 0.16], ["l", "l", "r"], negritas=(0,))
-        descripciones.append(f"{ARCHIVOS['clientes']} <- Clientes!A{b['ini'] + 1}:B{b['fin'] + 1} "
-                             f"(Total + Top + Resto, {bloque_txt(b['titulo'])})")
+            filas.append(("Resto de las actividades", b["resto"]))
+
+        _barras_horizontales(
+            destino / ARCHIVOS["clientes"],
+            filas,
+            "7030A0"
+        )
+
+        descripciones.append(
+            f"{ARCHIVOS['clientes']} <- Clientes!A{b['ini'] + 1}:B{b['fin'] + 1} "
+            f"(Top + Resto, {bloque_txt(b['titulo'])})"
+        )
     else:
-        avisos.append(f"PNG {ARCHIVOS['clientes']}: Clientes sin bloque legible; no se generó")
+        avisos.append(
+            f"PNG {ARCHIVOS['clientes']}: Clientes sin bloque legible; no se generó"
+        )
 
     # 4) y 5) pasteles: bloque B (DI / DF) y bloque D (Consumo privado / Exportaciones)
     if "Demandas" in hojas:
