@@ -46,7 +46,11 @@ prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
   la excepción: no viene de graficas/, lo dibuja siempre este programa con
   las mismas filas de InsTot y Clientes y los mismos porcentajes de
   Demandas, Origen y VAB que usan las demás páginas (petición de la
-  tutora, 15 sep 2026). Todo el texto es ADAPTATIVO: se arma con los
+  tutora, 15 sep 2026). Su columna derecha separa en dos bloques, cada
+  uno con su base rotulada, a los clientes (porcentaje de la demanda
+  intermedia) y a los componentes de la demanda final (porcentaje de la
+  demanda final), para que no se lean como una sola lista que suma 100
+  (responsable, 24 sep 2026). Todo el texto es ADAPTATIVO: se arma con los
   datos del Excel (proveedores, origen, clientes, demandas); no hay
   archivos de texto por industria. Nunca se inventan cifras.
   Carta vertical, márgenes 0.5", Arial 12; fuente EXACTA bajo cada gráfica:
@@ -127,7 +131,7 @@ from openpyxl import load_workbook
 
 from docx import Document
 from docx.shared import Pt, Inches, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_COLOR_INDEX
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
@@ -145,6 +149,7 @@ AZUL_PORTADA = "17365D"
 GRIS_SUB = "444444"
 FUENTE_PIE = "Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto, 2018."
 NIVEL_SCIAN = {2: "Sector", 3: "Subsector", 4: "Rama", 5: "Subrama", 6: "Clase"}
+NUMERO_EN_LETRA = {1: "una", 2: "dos", 3: "tres", 4: "cuatro"}
 
 DPI = 200
 
@@ -838,24 +843,38 @@ def _alto_texto(fig, t):
     return t.get_window_extent(fig.canvas.get_renderer()).height / fig.dpi
 
 
-def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen):
+def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
+               destino=None):
     """Mapa de encadenamientos de la industria (sección 1).
     proveedores: [(codigo, denominacion, pct)] de InsTot, Top 10 sin Resto.
     actividad: (titulo, [unidades SCIAN "codigo - nombre"], nivel).
     clientes: [(codigo, denominacion, pct)] de Clientes, Top 10 sin Resto.
     demanda_final: [(etiqueta, pct)] del bloque D de Demandas, o [] si falta.
     resumen: [(etiqueta, texto)] con las cifras de VAB, Origen y Demandas que
-    haya en el Excel; puede venir vacío. Las columnas laterales reparten el
-    alto disponible entre sus filas; la letra se ajusta para que cada nombre
-    quepa sin encimarse (regla de calidad visual del prompt 03)."""
+    haya en el Excel; puede venir vacío.
+    destino: (demanda_intermedia, demanda_final) del bloque B de Demandas, en
+    porcentaje de la producción, o None si no está en el Excel.
+
+    La columna derecha lleva DOS bloques con base distinta, y cada uno la dice
+    en su encabezado: CLIENTES (porcentaje de la demanda intermedia, que a su
+    vez es el X% de la producción) y DEMANDA FINAL (porcentaje de la demanda
+    final, que es el Y% de la producción). Van separados y con encabezado y
+    color propios —morado los clientes, rosa la demanda final, los mismos
+    colores de las Chartsheets— para que el lector no los lea como una sola
+    lista ni sume porcentajes de bases distintas (responsable, 24 sep 2026).
+    Las columnas laterales reparten el alto disponible entre sus filas y la
+    letra se ajusta para que cada nombre quepa sin encimarse (regla de calidad
+    visual del prompt 03)."""
     titulo_act, unidades, nivel = actividad
     n_p, n_c = len(proveedores), len(clientes)
     W = MAPA_ANCHO
     W_LADO, GAP = 2.25, 0.30
     W_CEN = W - 2 * W_LADO - 2 * GAP
     X_IZQ, X_CEN, X_DER = 0.0, W_LADO + GAP, W_LADO + GAP + W_CEN + GAP
-    H_HDR, H_CAP, H_TIRA, H_DF, MARGEN, RH = 0.34, 0.15, 0.15, 0.26, 0.03, 0.36
-    extra_der = (H_TIRA + len(demanda_final) * H_DF) if demanda_final else 0.0
+    H_HDR, H_CAP, H_DF, SEP, MARGEN, RH = 0.34, 0.15, 0.24, 0.08, 0.03, 0.36
+    H_HDR_DF = 0.30                     # encabezado del bloque de demanda final
+    extra_der = ((SEP + H_HDR_DF + H_CAP + len(demanda_final) * H_DF)
+                 if demanda_final else 0.0)
     fijo = 2 * MARGEN + H_HDR + H_CAP
     cuerpo = min(max(n_p * RH, n_c * RH + extra_der), MAPA_ALTO_MAX - fijo)
     H = fijo + cuerpo
@@ -878,27 +897,37 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen):
             (x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}",
             facecolor=relleno, edgecolor=borde, lw=0.6, zorder=z))
 
-    def encabezado_col(x, w, texto, subtitulo, relleno, color_txt):
-        caja(x, y_top - H_HDR, w, H_HDR, relleno, relleno)
-        ax.text(x + w / 2, y_top - H_HDR / 2, texto, ha="center", va="center",
-                fontsize=9, fontweight="bold", color=color_txt, zorder=3)
+    def encabezado_col(x, w, y_sup, alto, texto, base, subtitulo, relleno, color_txt):
+        """Encabezado de un bloque: el nombre en negrita y, si se da `base`,
+        debajo y dentro del mismo recuadro, qué parte de la producción es ese
+        bloque; fuera del recuadro, el subtítulo dice de qué son los
+        porcentajes de sus filas."""
+        caja(x, y_sup - alto, w, alto, relleno, relleno)
+        if base:
+            ax.text(x + w / 2, y_sup - alto * 0.36, texto, ha="center", va="center",
+                    fontsize=8.5, fontweight="bold", color=color_txt, zorder=3)
+            ax.text(x + w / 2, y_sup - alto * 0.74, base, ha="center", va="center",
+                    fontsize=6.3, color=color_txt, zorder=3)
+        else:
+            ax.text(x + w / 2, y_sup - alto / 2, texto, ha="center", va="center",
+                    fontsize=9, fontweight="bold", color=color_txt, zorder=3)
         if subtitulo:
-            ax.text(x + w / 2, y_top - H_HDR - H_CAP / 2, subtitulo,
-                    ha="center", va="center", fontsize=6.3, color="#444444",
-                    zorder=3)
+            ax.text(x + w / 2, y_sup - alto - H_CAP / 2, subtitulo, ha="center",
+                    va="center", fontsize=6.3, color="#444444", zorder=3)
 
-    def fila(x, w, y_sup, alto, cod, den, pct):
-        """Una fila lateral: recuadro, nombre con su código y el porcentaje
-        en una burbuja morada (misma idea que las tablas del Excel)."""
+    def fila(x, w, y_sup, alto, cod, den, pct, relleno=MORADO, color_txt="white"):
+        """Una fila lateral: recuadro, nombre con su código y el porcentaje en
+        una burbuja del color del bloque (morado clientes y proveedores, rosa
+        demanda final)."""
         pad = 0.025
         caja(x + pad, y_sup - alto + pad, w - 2 * pad, alto - 2 * pad,
              "white", LAVANDA_BORDE)
         b_w, b_h = 0.42, min(0.19, alto - 0.10)
         bx = x + w - pad - 0.04 - b_w
-        caja(bx, y_sup - alto / 2 - b_h / 2, b_w, b_h, MORADO, MORADO,
+        caja(bx, y_sup - alto / 2 - b_h / 2, b_w, b_h, relleno, relleno,
              r=0.06, z=2)
         ax.text(bx + b_w / 2, y_sup - alto / 2, f"{f1(pct)}%", ha="center",
-                va="center", fontsize=7, fontweight="bold", color="white",
+                va="center", fontsize=7, fontweight="bold", color=color_txt,
                 zorder=3)
         x_txt = x + pad + 0.06
         lineas, pt = _texto_en_caja(ax, fig, f"{cod}  {den}" if cod else den,
@@ -909,29 +938,29 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen):
                 zorder=3)
 
     # ---- Columna izquierda: proveedores (InsTot)
-    encabezado_col(X_IZQ, W_LADO, "PROVEEDORES",
+    encabezado_col(X_IZQ, W_LADO, y_top, H_HDR, "PROVEEDORES", None,
                    "Porcentaje de los insumos totales", MORADO, "white")
     for i, (cod, den, pct) in enumerate(proveedores):
         fila(X_IZQ, W_LADO, y_cuerpo - i * rh_izq, rh_izq, cod, den, pct)
 
-    # ---- Columna derecha: clientes (Clientes) y demanda final (Demandas D)
-    encabezado_col(X_DER, W_LADO, "CLIENTES",
+    # ---- Columna derecha, bloque 1: clientes (Clientes; % de la demanda intermedia)
+    di, df = destino if destino else (None, None)
+    encabezado_col(X_DER, W_LADO, y_top, H_HDR, "CLIENTES",
+                   (f"Demanda intermedia: {f1(di)}% de la producción"
+                    if di is not None else None),
                    "Porcentaje de la demanda intermedia", MORADO, "white")
     for i, (cod, den, pct) in enumerate(clientes):
         fila(X_DER, W_LADO, y_cuerpo - i * rh_der, rh_der, cod, den, pct)
+
+    # ---- Columna derecha, bloque 2: demanda final (Demandas D; % de la demanda final)
     if demanda_final:
-        y = y_cuerpo - n_c * rh_der
-        # tira gris: avisa que cambia la base del porcentaje
-        ax.add_patch(Rectangle((X_DER + 0.025, y - H_TIRA + 0.02),
-                               W_LADO - 0.05, H_TIRA - 0.04, color=GRIS_HDR,
-                               zorder=1))
-        ax.text(X_DER + W_LADO / 2, y - H_TIRA / 2,
-                "Componentes de la demanda final (porcentaje)", ha="center",
-                va="center", fontsize=6.3, fontweight="bold", color=TINTA,
-                zorder=3)
-        y -= H_TIRA
+        y = y_cuerpo - n_c * rh_der - SEP
+        encabezado_col(X_DER, W_LADO, y, H_HDR_DF, "DEMANDA FINAL",
+                       f"{f1(df)}% de la producción" if df is not None else None,
+                       "Porcentaje de la demanda final", ROSA, TINTA)
+        y -= H_HDR_DF + H_CAP
         for j, (etq, pct) in enumerate(demanda_final):
-            fila(X_DER, W_LADO, y - j * H_DF, H_DF, "", etq, pct)
+            fila(X_DER, W_LADO, y - j * H_DF, H_DF, "", etq, pct, ROSA, TINTA)
 
     # ---- Columna central: la actividad, sus unidades SCIAN y su resumen
     if len(unidades) > 1:
@@ -940,7 +969,8 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen):
         sub_cen = f"Unidad SCIAN ({nivel})"
     else:
         sub_cen = ""
-    encabezado_col(X_CEN, W_CEN, "ACTIVIDAD PRINCIPAL", sub_cen, GRIS_HDR, TINTA)
+    encabezado_col(X_CEN, W_CEN, y_top, H_HDR, "ACTIVIDAD PRINCIPAL", None,
+                   sub_cen, GRIS_HDR, TINTA)
     caja(X_CEN + 0.025, y_piso + 0.025, W_CEN - 0.05, cuerpo - 0.05,
          "white", LAVANDA_BORDE)
     x_c, ancho_c = X_CEN + 0.10, W_CEN - 0.20
@@ -984,7 +1014,7 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen):
                     linespacing=1.15, color=TINTA, zorder=3)
             y -= alto_u
 
-    # ---- Flechas: proveedores → actividad → clientes
+    # ---- Flechas: proveedores → actividad → clientes y demanda final
     y_mid = y_cuerpo - cuerpo / 2
     for x0, x1 in [(X_IZQ + W_LADO + 0.02, X_CEN - 0.02),
                    (X_CEN + W_CEN + 0.02, X_DER - 0.02)]:
@@ -1043,6 +1073,44 @@ def sin_codigo(denominacion):
     return d[0].lower() + d[1:] if d else d
 
 
+# Sección 3: qué proveedores se destacan por su contenido nacional. La
+# responsable pidió (24 sep 2026) que esa oración hable de los insumos y la
+# maquinaria y no del suministro de personal. Por eso la oración se arma con
+# los BIENES de los diez proveedores principales de la tabla de Origen
+# (agricultura 11, minería 21, energía y agua 22 y manufacturas 31-33, donde
+# está la maquinaria), de mayor a menor contenido nacional; los servicios solo
+# completan la terna si hay menos de tres bienes, y los servicios de empleo
+# (SCIAN 5613: agencias de empleo, suministro de personal temporal y
+# permanente) nunca se mencionan. La tabla y la gráfica no se tocan.
+RE_SERVICIOS_EMPLEO = re.compile(r"^5613")
+SECTORES_BIENES = ("11", "21", "22", "31", "32", "33")
+
+
+def es_suministro_personal(cod, concepto):
+    c = concepto.strip().lower()
+    return (bool(RE_SERVICIOS_EMPLEO.match(str(cod))) or "suministro de personal" in c
+            or c.startswith("servicios de empleo") or c.startswith("agencias de empleo"))
+
+
+def es_bien(cod):
+    return str(cod)[:2] in SECTORES_BIENES
+
+
+def proveedores_destacados(filas_origen, cuantos=3):
+    """Hasta `cuantos` proveedores de las filas de Origen que se le pasan (los
+    diez principales, sin la fila Total): primero los bienes, de mayor a menor
+    contenido nacional, y después los servicios, también por contenido
+    nacional; a igual porcentaje se respeta el orden de la tabla (por valor).
+    Fuera: los servicios de empleo y las filas sin desglose (n.d.).
+    Devuelve [(codigo, concepto, nacional_pct)]. No calcula nada: solo elige
+    filas que ya están en el Excel."""
+    cand = [(c, con, n) for c, con, _t, n, _i in filas_origen
+            if es_num(n) and not es_suministro_personal(c, con)]
+    bienes = sorted([f for f in cand if es_bien(f[0])], key=lambda f: -f[2])
+    servicios = sorted([f for f in cand if not es_bien(f[0])], key=lambda f: -f[2])
+    return (bienes + servicios)[:cuantos]
+
+
 # Notas al pie fijas de la maqueta (iguales para todas las industrias)
 NOTA_MIP = ("* Las cadenas de valor se identifican en la Matriz de Insumo-Producto "
             "(MIP), las cuales permiten conocer las interacciones económicas entre los "
@@ -1070,11 +1138,36 @@ NOTA_DF = ("* La demanda final está integrada por los gastos de las familias, e
 # ----------------------------------------------------------------------
 # Word — estructura de la maqueta (PLAN_EQUIPO.md, 6)
 # ----------------------------------------------------------------------
-def set_arial(doc):
+def estilo_base(doc, titulo):
+    """Formato base de todo el documento (encuadre profesional, 24 sep 2026):
+    Arial 12, interlineado sencillo como la maqueta (la plantilla de
+    python-docx trae 1.15 y 10 pt entre párrafos, con lo que la primera
+    página se pasaba en algunas industrias), 8 pt entre párrafos, español de
+    México (si no, Word subraya todo como si fuera inglés) y control de líneas
+    viudas y huérfanas. Las propiedades del archivo (título, autor) también se
+    fijan aquí: si no, el autor queda como "python-docx"."""
     st = doc.styles["Normal"]
     st.font.name = "Arial"
     st.font.size = Pt(12)
-    st.element.rPr.rFonts.set(qn("w:eastAsia"), "Arial")
+    rpr = st.element.get_or_add_rPr()
+    rpr.rFonts.set(qn("w:eastAsia"), "Arial")
+    lang = rpr.find(qn("w:lang"))
+    if lang is None:
+        lang = OxmlElement("w:lang")
+        rpr.append(lang)
+    lang.set(qn("w:val"), "es-MX")
+    pf = st.paragraph_format
+    pf.line_spacing = 1.0
+    pf.space_before = Pt(0)
+    pf.space_after = Pt(8)
+    pf.widow_control = True
+    cp = doc.core_properties
+    cp.title = titulo
+    cp.subject = "Encadenamientos productivos y generación de valor (MIP 2018)"
+    cp.author = "Programa MIP"
+    cp.last_modified_by = "Programa MIP"
+    cp.language = "es-MX"
+    cp.comments = "Generado por reporte_mip.py a partir del Excel MIP de la industria."
 
 
 def parrafo(doc, texto, pt=12, bold=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
@@ -1085,6 +1178,11 @@ def parrafo(doc, texto, pt=12, bold=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
     p = doc.add_paragraph()
     p.alignment = align
     p.paragraph_format.space_after = Pt(space_after)
+    if getattr(doc, "_salto_pendiente", False):
+        # el salto de página es propiedad del primer párrafo de la sección
+        # (ver salto_pagina), no un carácter suelto al final de la anterior
+        p.paragraph_format.page_break_before = True
+        doc._salto_pendiente = False
     for trozo in re.split(r"(\[[^\]]+\])", texto):
         if not trozo:
             continue
@@ -1100,8 +1198,10 @@ def parrafo(doc, texto, pt=12, bold=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
 
 
 def encabezado(doc, texto):
-    return parrafo(doc, texto, 14, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT,
-                   space_after=10)
+    p = parrafo(doc, texto, 14, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT,
+                space_after=10)
+    p.paragraph_format.keep_with_next = True   # nunca queda solo al pie de página
+    return p
 
 
 def _borde_celda(celda, color, sz="8"):
@@ -1152,6 +1252,7 @@ def recuadro(doc, lineas, relleno=None, borde=None, ancho=6.6):
     t.autofit = False
     celda = t.rows[0].cells[0]
     celda.width = Inches(ancho)
+    t.columns[0].width = Inches(ancho)
     _sombrear_celda(celda, relleno)
     _borde_celda(celda, borde)
     _margenes_celda(celda)
@@ -1174,10 +1275,15 @@ def recuadro(doc, lineas, relleno=None, borde=None, ancho=6.6):
 
 
 def titulo_grafica(doc, titulo, unidades="Porcentaje"):
-    parrafo(doc, titulo, 12, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
-            space_after=0)
+    """Título y línea de unidades de una gráfica, pegados a ella: si no
+    cupieran al pie de la página se irían con la imagen a la siguiente."""
+    p = parrafo(doc, titulo, 12, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
+                space_after=0)
+    p.paragraph_format.keep_with_next = True
     if unidades:
-        parrafo(doc, unidades, 12, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=4)
+        p = parrafo(doc, unidades, 12, align=WD_ALIGN_PARAGRAPH.CENTER,
+                    space_after=4)
+        p.paragraph_format.keep_with_next = True
 
 
 def fuente(doc):
@@ -1194,7 +1300,11 @@ def pendiente(doc, motivo):
 
 
 def salto_pagina(doc):
-    doc.paragraphs[-1].add_run().add_break(WD_BREAK.PAGE)
+    """Cierra la sección: el siguiente párrafo que se escriba empezará en una
+    página nueva (propiedad "salto de página anterior" de ese párrafo). Antes
+    se metía un carácter de salto al final de la sección y, si esa página ya
+    iba llena, Word dejaba una hoja casi en blanco entre sección y sección."""
+    doc._salto_pendiente = True
 
 
 # PLAN_EQUIPO.md 5.3: nombre fijo del PNG que deja el EQUIPO EXCEL en la
@@ -1222,6 +1332,8 @@ def imagen_para(clave, xls, imgs):
 
 def foto(parrafo_destino, ruta, ancho):
     parrafo_destino.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    parrafo_destino.paragraph_format.space_after = Pt(6)
+    parrafo_destino.paragraph_format.keep_with_next = True   # la fuente va con su gráfica
     parrafo_destino.add_run().add_picture(str(ruta), width=Inches(ancho))
 
 
@@ -1405,9 +1517,6 @@ def generar_reporte(xls, outdir, industria_arg=None):
             chart_tabla(imgs["instot"], tabla, True, nivel)
     if nombre_act is None:
         nombre_act = industria_arg or industria_legible
-    nota_agregado = ("Nota: los datos corresponden al agregado de la industria "
-                     "(suma de sus unidades SCIAN).") if es_agregado else None
-    notas_base = [nota_agregado] if nota_agregado else []
 
     # ---- Origen (§6) — divergente Nacional/Importada, mismas filas que Gorigen
     if "Origen" in hojas:
@@ -1535,9 +1644,11 @@ def generar_reporte(xls, outdir, industria_arg=None):
                             f"Demanda final {f1(A['Demanda final'])}%"))
         else:
             mapa_sin.append("demanda intermedia y final (Demandas, bloque B)")
+        destino = ((A["Demanda intermedia"], A["Demanda final"])
+                   if A and None not in A.values() else None)
         imgs["mapa"] = tmp / "00_mapa_encadenamientos.png"
         chart_mapa(imgs["mapa"], res["instot_filas"], (IND_C, unidades, nivel_u),
-                   res["clientes_cod"], demanda_final, resumen)
+                   res["clientes_cod"], demanda_final, resumen, destino)
 
     # ---- Word: estructura de la maqueta (PLAN_EQUIPO.md 6, tarea 1)
     doc = Document()
@@ -1545,7 +1656,7 @@ def generar_reporte(xls, outdir, industria_arg=None):
     sec.page_width, sec.page_height = Inches(8.5), Inches(11)
     for m_ in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
         setattr(sec, m_, Inches(0.5))
-    set_arial(doc)
+    estilo_base(doc, f"Encadenamientos productivos y generación de valor: {IND}")
     provisionales, pendientes = [], []
 
     def grafica(clave, ancho):
@@ -1602,13 +1713,15 @@ def generar_reporte(xls, outdir, industria_arg=None):
             "vinculados a su cadena de valor.")
     if res.get("instot_filas"):
         top = res["instot_filas"][:4]
+        # La oración dice cuántas actividades son ("de las siguientes cuatro
+        # actividades"), para que se entienda sola (responsable, 24 sep 2026).
+        cuantas = ("de la siguiente actividad" if len(top) == 1
+                   else f"de las siguientes {NUMERO_EN_LETRA[len(top)]} actividades")
         parrafo(doc, f"El {f1(sum(p for *_, p in top))}% del total de insumos "
-                "requeridos para su producción proviene de las siguientes "
-                f"actividades: {lista_y(d for _, d, _ in top)}.")
+                f"requeridos para su producción proviene {cuantas}: "
+                f"{lista_y(d for _, d, _ in top)}.")
         titulo_grafica(doc, f"Proveedores estratégicos de {IND}")
         cierre(grafica("instot", 7.0), ["instot"])
-        for n in notas_base:
-            nota_pie(doc, n)
         incluidas.append("Proveedores estratégicos")
     else:
         marcar_pendiente("falta la hoja InsTot en el Excel MIP")
@@ -1628,17 +1741,22 @@ def generar_reporte(xls, outdir, industria_arg=None):
         def con_nivel(cod, con, extra=""):
             nivel = NIVEL_SCIAN.get(len(cod), "Código SCIAN")
             return f"{con[0].lower() + con[1:]} ({nivel} {cod}{extra})"
-        cien = [(c, con) for c, con, _t, n, _i in fo[1:11] if es_num(n) and n >= 99.95]
-        if cien:
+        # Tres proveedores de los diez principales de la tabla: bienes por
+        # delante, sin servicios de empleo (ver proveedores_destacados). Si
+        # los tres son 100% nacionales se dice así, como en la maqueta; si no,
+        # cada uno lleva su porcentaje y la oración dice de qué conjunto salen.
+        destacados = proveedores_destacados(fo[1:11])
+        if destacados and all(n >= 99.95 for _c, _con, n in destacados):
             txt += (" Destacan por ser 100% insumos nacionales: "
-                    + lista_y(con_nivel(c, con) for c, con in cien) + ".")
-        else:
-            mejores = sorted([f for f in fo[1:11] if es_num(f[3])],
-                             key=lambda f: -f[3])[:3]
-            if mejores:
-                txt += (" Destacan por su mayor contenido nacional: "
-                        + lista_y(con_nivel(c, con, f", {f1(n)}%")
-                                  for c, con, _t, n, _i in mejores) + ".")
+                    + lista_y(con_nivel(c, con) for c, con, _n in destacados) + ".")
+        elif destacados:
+            sujeto = ("Entre los bienes utilizados como insumos, los de mayor "
+                      "contenido nacional fueron: "
+                      if all(es_bien(c) for c, _con, _n in destacados)
+                      else "Entre sus insumos, los de mayor contenido nacional fueron: ")
+            txt += (" " + sujeto
+                    + lista_y(con_nivel(c, con, f", {f1(n)}%")
+                              for c, con, n in destacados) + ".")
         parrafo(doc, txt.strip())
         titulo_grafica(doc, f"Integración nacional e importada de insumos de {IND}")
         cierre(grafica("origen", 7.0), ["origen"])
@@ -1715,8 +1833,13 @@ def generar_reporte(xls, outdir, industria_arg=None):
                    "Porcentaje respecto al total del valor de la producción")
     if comp.get("B") and {"vbp_ins", "vbp_vab"} <= imgs.keys():
         t = doc.add_table(rows=1, cols=2)
-        t.style = "Table Grid"
+        t.style = "Table Grid"          # con cuadrícula, como la tabla de la maqueta
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        t.autofit = False
+        for col in t.columns:
+            col.width = Inches(3.75)
+        for celda in t.rows[0].cells:
+            celda.width = Inches(3.75)
         prov_t = []
         for celda, (enc, clave) in zip(t.rows[0].cells,
                                        [("Insumos totales", "vbp_ins"),
