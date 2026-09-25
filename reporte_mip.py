@@ -844,27 +844,35 @@ def _alto_texto(fig, t):
 
 
 def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
-               destino=None):
+               destino=None, resto_prov=None, resto_cli=None):
     """Mapa de encadenamientos de la industria (sección 1).
     proveedores: [(codigo, denominacion, pct)] de InsTot, Top 10 sin Resto.
     actividad: (titulo, [unidades SCIAN "codigo - nombre"], nivel).
     clientes: [(codigo, denominacion, pct)] de Clientes, Top 10 sin Resto.
     demanda_final: [(etiqueta, pct)] del bloque D de Demandas, o [] si falta.
-    resumen: [(etiqueta, texto)] con las cifras de VAB, Origen y Demandas que
-    haya en el Excel; puede venir vacío.
+    resumen: [(etiqueta, texto)] con las cifras del Excel; puede venir vacío.
     destino: (demanda_intermedia, demanda_final) del bloque B de Demandas, en
     porcentaje de la producción, o None si no está en el Excel.
+    resto_prov, resto_cli: porcentaje de la fila "Resto de las actividades" de
+    InsTot y de Clientes, que la etapa 1 ya calcula.
 
-    La columna derecha lleva DOS bloques con base distinta, y cada uno la dice
-    en su encabezado: CLIENTES (porcentaje de la demanda intermedia, que a su
-    vez es el X% de la producción) y DEMANDA FINAL (porcentaje de la demanda
-    final, que es el Y% de la producción). Van separados y con encabezado y
-    color propios —morado los clientes, rosa la demanda final, los mismos
-    colores de las Chartsheets— para que el lector no los lea como una sola
-    lista ni sume porcentajes de bases distintas (responsable, 24 sep 2026).
-    Las columnas laterales reparten el alto disponible entre sus filas y la
-    letra se ajusta para que cada nombre quepa sin encimarse (regla de calidad
-    visual del prompt 03)."""
+    CADA BLOQUE CIERRA EN 100 (dueño del repo, 25 sep 2026). Antes el mapa
+    listaba el Top 10 y se callaba el resto: el lector veía diez cifras que
+    sumaban entre 62 y 88 según la industria y no sabía qué faltaba. Ahora cada
+    bloque muestra su fila "Resto de las actividades" y se cierra con una línea
+    "Total 100%".
+
+    Los tres bloques tienen bases distintas y cada uno la dice con sus propias
+    palabras, debajo de su encabezado ("de cada 100 pesos de insumos"…): los
+    porcentajes de un bloque no se comparan con los de otro, y así lo advierte
+    la nota al pie. Las columnas laterales reparten el alto disponible entre sus
+    filas y la letra se ajusta para que cada nombre quepa sin encimarse (regla
+    de calidad visual del prompt 03)."""
+    # Las filas del resto se dibujan como una más, en gris: son parte del 100.
+    if resto_prov is not None:
+        proveedores = list(proveedores) + [("", "Resto de las actividades", resto_prov)]
+    if resto_cli is not None:
+        clientes = list(clientes) + [("", "Resto de las actividades", resto_cli)]
     titulo_act, unidades, nivel = actividad
     n_p, n_c = len(proveedores), len(clientes)
     W = MAPA_ANCHO
@@ -873,12 +881,13 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
     X_IZQ, X_CEN, X_DER = 0.0, W_LADO + GAP, W_LADO + GAP + W_CEN + GAP
     H_HDR, H_CAP, H_DF, SEP, MARGEN, RH = 0.34, 0.15, 0.24, 0.08, 0.03, 0.36
     H_HDR_DF = 0.30                     # encabezado del bloque de demanda final
-    extra_der = ((SEP + H_HDR_DF + H_CAP + len(demanda_final) * H_DF)
+    H_TOT, H_NOTA = 0.17, 0.16          # línea "Total 100%" y nota al pie
+    extra_der = ((SEP + H_HDR_DF + H_CAP + len(demanda_final) * H_DF + H_TOT)
                  if demanda_final else 0.0)
-    fijo = 2 * MARGEN + H_HDR + H_CAP
-    cuerpo = min(max(n_p * RH, n_c * RH + extra_der), MAPA_ALTO_MAX - fijo)
+    fijo = 2 * MARGEN + H_HDR + H_CAP + H_TOT + H_NOTA
+    cuerpo = min(max(n_p * RH + H_TOT, n_c * RH + extra_der), MAPA_ALTO_MAX - fijo)
     H = fijo + cuerpo
-    rh_izq = cuerpo / n_p
+    rh_izq = (cuerpo - H_TOT) / n_p
     rh_der = (cuerpo - extra_der) / n_c
     y_top = H - MARGEN                  # borde superior de los encabezados
     y_cuerpo = y_top - H_HDR - H_CAP    # borde superior de las filas
@@ -915,6 +924,17 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
             ax.text(x + w / 2, y_sup - alto - H_CAP / 2, subtitulo, ha="center",
                     va="center", fontsize=6.3, color="#444444", zorder=3)
 
+    def total(x, w, y_sup, valores, color=MORADO):
+        """Línea de cierre de un bloque con la SUMA de lo que se muestra: si por
+        lo que fuera no diera 100.0, se vería aquí en vez de quedar oculto."""
+        suma = sum(v for v in valores if v is not None)
+        ax.plot([x + 0.06, x + w - 0.06], [y_sup - 0.02, y_sup - 0.02],
+                color=color, lw=0.7, zorder=3)
+        ax.text(x + 0.08, y_sup - H_TOT / 2 - 0.02, "Total", ha="left", va="center",
+                fontsize=6.8, fontweight="bold", color=color, zorder=3)
+        ax.text(x + w - 0.08, y_sup - H_TOT / 2 - 0.02, f"{f1(suma)}%", ha="right",
+                va="center", fontsize=6.8, fontweight="bold", color=color, zorder=3)
+
     def fila(x, w, y_sup, alto, cod, den, pct, relleno=MORADO, color_txt="white"):
         """Una fila lateral: recuadro, nombre con su código y el porcentaje en
         una burbuja del color del bloque (morado clientes y proveedores, rosa
@@ -939,28 +959,36 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
 
     # ---- Columna izquierda: proveedores (InsTot)
     encabezado_col(X_IZQ, W_LADO, y_top, H_HDR, "PROVEEDORES", None,
-                   "Porcentaje de los insumos totales", MORADO, "white")
+                   "De cada 100 pesos de insumos", MORADO, "white")
     for i, (cod, den, pct) in enumerate(proveedores):
-        fila(X_IZQ, W_LADO, y_cuerpo - i * rh_izq, rh_izq, cod, den, pct)
+        es_resto = not cod and str(den).startswith("Resto")
+        fila(X_IZQ, W_LADO, y_cuerpo - i * rh_izq, rh_izq, cod, den, pct,
+             GRIS_BARRA if es_resto else MORADO, TINTA if es_resto else "white")
+    total(X_IZQ, W_LADO, y_cuerpo - n_p * rh_izq, [p for _c, _d, p in proveedores])
 
     # ---- Columna derecha, bloque 1: clientes (Clientes; % de la demanda intermedia)
     di, df = destino if destino else (None, None)
     encabezado_col(X_DER, W_LADO, y_top, H_HDR, "CLIENTES",
                    (f"Demanda intermedia: {f1(di)}% de la producción"
                     if di is not None else None),
-                   "Porcentaje de la demanda intermedia", MORADO, "white")
+                   "De cada 100 pesos que vende a otras industrias", MORADO, "white")
     for i, (cod, den, pct) in enumerate(clientes):
-        fila(X_DER, W_LADO, y_cuerpo - i * rh_der, rh_der, cod, den, pct)
+        es_resto = not cod and str(den).startswith("Resto")
+        fila(X_DER, W_LADO, y_cuerpo - i * rh_der, rh_der, cod, den, pct,
+             GRIS_BARRA if es_resto else MORADO, TINTA if es_resto else "white")
+    total(X_DER, W_LADO, y_cuerpo - n_c * rh_der, [p for _c, _d, p in clientes])
 
     # ---- Columna derecha, bloque 2: demanda final (Demandas D; % de la demanda final)
     if demanda_final:
-        y = y_cuerpo - n_c * rh_der - SEP
+        y = y_cuerpo - n_c * rh_der - H_TOT - SEP
         encabezado_col(X_DER, W_LADO, y, H_HDR_DF, "DEMANDA FINAL",
                        f"{f1(df)}% de la producción" if df is not None else None,
-                       "Porcentaje de la demanda final", ROSA, TINTA)
+                       "De cada 100 pesos de demanda final", ROSA, TINTA)
         y -= H_HDR_DF + H_CAP
         for j, (etq, pct) in enumerate(demanda_final):
             fila(X_DER, W_LADO, y - j * H_DF, H_DF, "", etq, pct, ROSA, TINTA)
+        total(X_DER, W_LADO, y - len(demanda_final) * H_DF,
+              [p for _e, p in demanda_final], ROSA)
 
     # ---- Columna central: la actividad, sus unidades SCIAN y su resumen
     if len(unidades) > 1:
@@ -1022,6 +1050,12 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
             (x0, y_mid), (x1, y_mid), color=MORADO, lw=0, zorder=2,
             arrowstyle="simple,tail_width=0.45,head_width=1.1,head_length=0.6",
             mutation_scale=18))
+
+    # ---- Nota al pie: cada bloque cierra en 100 sobre SU base
+    ax.text(W / 2, MARGEN + H_NOTA / 2,
+            "Cada bloque suma 100% sobre su propia base: los porcentajes de un "
+            "bloque no se comparan con los de otro.",
+            ha="center", va="center", fontsize=6.2, color="#595959", zorder=3)
 
     fig.savefig(path, dpi=DPI, facecolor="white")
     plt.close(fig)
@@ -1659,25 +1693,24 @@ def generar_reporte(xls, outdir, industria_arg=None):
                             f"Valor agregado {f1(pct['VAB'])}%"))
         else:
             mapa_sin.append("insumos y valor agregado (VAB)")
-        fo = res.get("origen_filas")
-        if fo and es_num(fo[0][3]) and es_num(fo[0][4]):
-            resumen.append(("Origen de los insumos",
-                            f"Nacionales {f1(fo[0][3])}%\n"
-                            f"Importados {f1(fo[0][4])}%"))
-        else:
-            mapa_sin.append("origen nacional e importado (Origen)")
+        # El resumen central se queda SOLO con el par que explica la producción
+        # (insumos y valor agregado, los dos sobre el valor de la producción).
+        # El origen nacional/importado y el destino de la producción tienen su
+        # propia página en el documento y aquí solo añadían bases distintas
+        # (dueño del repo, 25 sep 2026).
         A = res.get("demandas_A")
-        if A and None not in A.values():
-            resumen.append(("Destino de la producción",
-                            f"Demanda intermedia {f1(A['Demanda intermedia'])}%\n"
-                            f"Demanda final {f1(A['Demanda final'])}%"))
-        else:
-            mapa_sin.append("demanda intermedia y final (Demandas, bloque B)")
         destino = ((A["Demanda intermedia"], A["Demanda final"])
                    if A and None not in A.values() else None)
         imgs["mapa"] = tmp / "00_mapa_encadenamientos.png"
+        resto_prov = res.get("instot_resto")
+        resto_cli = res.get("clientes_resto")
         chart_mapa(imgs["mapa"], res["instot_filas"], (IND_C, unidades, nivel_u),
-                   res["clientes_cod"], demanda_final, resumen, destino)
+                   res["clientes_cod"], demanda_final, resumen, destino,
+                   resto_prov=resto_prov[1] if resto_prov else None,
+                   resto_cli=resto_cli[1] if resto_cli else None)
+        for etiqueta, valor in (("proveedores", resto_prov), ("clientes", resto_cli)):
+            if not valor:
+                mapa_sin.append(f"la fila Resto de {etiqueta}: el bloque no cierra en 100")
 
     # ---- Word: estructura de la maqueta (PLAN_EQUIPO.md 6, tarea 1)
     doc = Document()
