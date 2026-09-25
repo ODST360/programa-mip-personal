@@ -25,7 +25,7 @@ Uso (desde la raíz del proyecto, después de correr ejecutar.py):
         Sin argumentos (p. ej. botón de play del editor): muestra un menú
         con los Excel MIP de resultados/ y genera el Word de la industria
         elegida (Enter = TODAS) en resultados/Reportes_Word/.
-    python3 reporte_mip.py resultados/MIP_por_industria/MIP_cerveza_Resultados.xlsx
+    python3 reporte_mip.py resultados/MIP_por_industria/cerveza/MIP_cerveza_Resultados.xlsx
         Con ruta: genera solo ese reporte
         (opcionales: --industria Cerveza --outdir .)
 
@@ -1322,10 +1322,29 @@ IMAGENES_EXCEL = {
 }
 
 
-def imagen_para(clave, xls, imgs):
-    """(ruta, provisional): el PNG del Excel si existe; si no, el respaldo."""
+def graficas_compartidas(xls):
+    """True cuando la carpeta graficas/ de ese Excel la comparten VARIAS
+    industrias, es decir, cuando junto a él hay más de un MIP_*_Resultados.xlsx.
+
+    Los PNG llevan nombre fijo (proveedores.png, origen.png...), así que en una
+    carpeta compartida cada industria sobrescribe los de la anterior y solo
+    sobreviven los de la última que se generó. Insertarlos sería poner en este
+    reporte las gráficas de otra industria, que es justo lo que prohíbe el
+    prompt 03: ninguna imagen puede decir algo distinto del Excel de su
+    industria. Pasa con los resultados de la opción 2 anteriores al 24 de
+    septiembre de 2026; desde esa fecha el paso 1 da una carpeta por industria."""
+    try:
+        hermanos = sorted(xls.parent.glob("MIP_*_Resultados.xlsx"))
+    except OSError:
+        return False
+    return len(hermanos) > 1 and (xls.parent / "graficas").is_dir()
+
+
+def imagen_para(clave, xls, imgs, compartidas=False):
+    """(ruta, provisional): el PNG del Excel si existe y es de ESTA industria;
+    si no, el respaldo que dibuja este programa."""
     png = xls.parent / "graficas" / IMAGENES_EXCEL[clave]
-    if png.exists() and png.stat().st_size > 1000:
+    if not compartidas and png.exists() and png.stat().st_size > 1000:
         return png, False
     return imgs.get(clave), True
 
@@ -1337,11 +1356,18 @@ def foto(parrafo_destino, ruta, ancho):
     parrafo_destino.add_run().add_picture(str(ruta), width=Inches(ancho))
 
 
-def nota_provisional(doc, claves):
+def nota_provisional(doc, claves, compartidas=False):
     nombres = ", ".join(IMAGENES_EXCEL[c] for c in claves)
-    parrafo(doc, "Nota provisional: gráfica dibujada por reporte_mip.py; se "
-            f"sustituirá por graficas/{nombres} del Excel MIP (PLAN_EQUIPO.md, 5.3).",
-            8.5, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2, color="7F7F7F")
+    if compartidas:
+        texto = ("Nota provisional: gráfica dibujada por reporte_mip.py con los datos "
+                 f"de esta industria. No se usó graficas/{nombres} porque esa carpeta "
+                 "la comparten varios Excel MIP y sus imágenes son de la última "
+                 "industria generada; vuelve a correr el paso 1 para tener una carpeta "
+                 "por industria.")
+    else:
+        texto = ("Nota provisional: gráfica dibujada por reporte_mip.py; se "
+                 f"sustituirá por graficas/{nombres} del Excel MIP (PLAN_EQUIPO.md, 5.3).")
+    parrafo(doc, texto, 8.5, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2, color="7F7F7F")
 
 
 # ----------------------------------------------------------------------
@@ -1411,7 +1437,10 @@ def elegir_excels(raiz):
     """Sin argumento: busca los Excel MIP generados por ejecutar.py y
     pregunta cuál convertir (menú estilo ejecutar.py). Si la misma
     industria está en dos carpetas, se queda la más reciente."""
-    cands = sorted(raiz.glob("resultados/MIP_por_industria/MIP_*_Resultados.xlsx"))
+    # Opción 2 del paso 1: una carpeta por industria (desde el 24 sep 2026) y,
+    # para corridas anteriores, los Excel sueltos en MIP_por_industria/.
+    cands = sorted(raiz.glob("resultados/MIP_por_industria/*/MIP_*_Resultados.xlsx"))
+    cands += sorted(raiz.glob("resultados/MIP_por_industria/MIP_*_Resultados.xlsx"))
     cands += sorted(raiz.glob("resultados/*/MIP/MIP_*_Resultados.xlsx"))
     por_nombre = {}
     for c in cands:
@@ -1659,9 +1688,13 @@ def generar_reporte(xls, outdir, industria_arg=None):
     estilo_base(doc, f"Encadenamientos productivos y generación de valor: {IND}")
     provisionales, pendientes = [], []
 
+    # Si la carpeta graficas/ es de varias industrias, sus PNG son de otra: se
+    # usan los dibujos propios, que sí traen los datos de ESTA industria.
+    png_compartidos = graficas_compartidas(xls)
+
     def grafica(clave, ancho):
         """Inserta el PNG del Excel o el respaldo propio. True si fue respaldo."""
-        ruta, prov = imagen_para(clave, xls, imgs)
+        ruta, prov = imagen_para(clave, xls, imgs, png_compartidos)
         if not ruta:
             return None
         foto(doc.add_paragraph(), ruta, ancho)
@@ -1672,7 +1705,7 @@ def generar_reporte(xls, outdir, industria_arg=None):
     def cierre(prov, claves):
         fuente(doc)
         if prov:
-            nota_provisional(doc, claves)
+            nota_provisional(doc, claves, png_compartidos)
 
     def marcar_pendiente(motivo):
         pendientes.append(motivo)
@@ -1848,7 +1881,7 @@ def generar_reporte(xls, outdir, industria_arg=None):
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             r = p.add_run(enc)
             r.bold, r.font.name, r.font.size = True, "Arial", Pt(11)
-            ruta, prov = imagen_para(clave, xls, imgs)
+            ruta, prov = imagen_para(clave, xls, imgs, png_compartidos)
             foto(celda.add_paragraph(), ruta, 3.4)
             if prov:
                 prov_t.append(clave)
@@ -1940,7 +1973,15 @@ def generar_reporte(xls, outdir, industria_arg=None):
     print(f"4. Archivo: {salida.name}")
     print(f"5. Ruta: {salida.resolve()}")
     print(f"6. Nombre usado en la prosa: {IND}")
-    if provisionales:
+    if png_compartidos:
+        print("7. ATENCIÓN: la carpeta graficas/ de este Excel la comparten varios "
+              "MIP_*_Resultados.xlsx, así que sus PNG son de la última industria "
+              "generada, no de ésta.")
+        print(f"   Carpeta: {(xls.parent / 'graficas').resolve()}")
+        print("   Este Word usa sus propios dibujos, con los datos correctos, y lo "
+              "anota. Para tener las gráficas del Excel, vuelve a correr "
+              "'python3 ejecutar.py' (opción 2): deja una carpeta por industria.")
+    elif provisionales:
         print("7. Gráficas PROVISIONALES (no hay PNG del Excel en graficas/): "
               + ", ".join(IMAGENES_EXCEL[c] for c in dict.fromkeys(provisionales)))
     if pendientes:

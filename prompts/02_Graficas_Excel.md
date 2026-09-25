@@ -69,7 +69,7 @@ Dentro del mismo Excel, con dos bloques y los mismos cinco conceptos en cada uno
 
 ## Carpeta `graficas/` con PNG
 
-Junto a cada `MIP_[Industria]_Resultados.xlsx`, una carpeta `graficas/` con archivos de nombre fijo:
+Junto a cada `MIP_[Industria]_Resultados.xlsx`, en la MISMA carpeta que ese Excel y solo para esa industria, una carpeta `graficas/` con archivos de nombre fijo. Como los nombres son fijos, dos industrias nunca pueden compartir carpeta: la segunda borraría los PNG de la primera y el Word acabaría insertando gráficas de otra industria (corregido el 24 sep 2026; el Word se defiende y avisa si encuentra una carpeta compartida). Los archivos son:
 
 | Archivo | Contenido (bloque de la maqueta) |
 |---|---|
