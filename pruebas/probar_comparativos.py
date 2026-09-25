@@ -9,7 +9,7 @@ NO modifica ningún archivo: solo imprime en pantalla.
 NO se debe incluir en el commit hasta que las agrupaciones estén confirmadas.
 
 Uso, desde la raíz del proyecto:
-    python probar_comparativos.py
+    python3 pruebas/probar_comparativos.py
 
 ADVERTENCIA IMPORTANTE
 ----------------------
@@ -23,7 +23,7 @@ entregable válido.
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent
+RAIZ = Path(__file__).resolve().parent.parent   # el script vive en pruebas/
 sys.path.insert(0, str(RAIZ / "motores"))
 
 import mip_por_industria as motor

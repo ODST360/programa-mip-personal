@@ -9,12 +9,12 @@ Valida comparativos.calcular_bloque_a() con la MIP real, para cerveza.
      debe quedar en None (se simula agregando un código inexistente).
 
 La referencia se usa SOLO para comparar. No escribe ningún archivo.
-Uso: en la raíz del proyecto ->  python prueba_bloque_a.py
+Uso: desde la raíz del proyecto ->  python3 pruebas/prueba_bloque_a.py
 """
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent
+RAIZ = Path(__file__).resolve().parent.parent   # el script vive en pruebas/
 sys.path.insert(0, str(RAIZ / "motores"))
 import mip_por_industria as motor  # noqa: E402
 import comparativos as comp        # noqa: E402
