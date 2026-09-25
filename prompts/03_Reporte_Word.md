@@ -41,6 +41,7 @@ Cada gráfica lleva: título centrado en negrita, línea de unidades ("Porcentaj
 # Gráficas: de dónde salen
 
 - Si existe `graficas/<nombre>.png` junto al Excel (tabla de 02_Graficas_Excel.md), se inserta tal cual. El aspecto de las gráficas es del EQUIPO EXCEL.
+- Antes de insertar nada se comprueba que esa carpeta `graficas/` sea de UNA sola industria, es decir, que junto al Excel no haya otro `MIP_*_Resultados.xlsx`. Si la comparten varios, sus PNG son los de la última industria generada (los nombres son fijos y se sobrescriben): en ese caso NO se insertan, se usan los dibujos propios con los datos de esta industria, se anota bajo la fuente y se explica en consola cómo rehacer el paso 1. Una imagen de otra industria sería una cifra falsa, que es lo que prohíbe el control de calidad (24 sep 2026).
 - Si falta un PNG, el Word dibuja una versión provisional fiel a los mismos valores (matplotlib) y añade bajo la fuente una nota gris "gráfica provisional". Ninguna imagen se inventa: sin datos no hay gráfica.
 - Si falta la hoja Comparativos, las secciones 4 y 5 conservan su texto y llevan un marcador "[PENDIENTE: …]" resaltado en amarillo en lugar de la gráfica. Ver pendiente P-6.
 - El mapa de encadenamientos es la excepción: no viene de `graficas/`, lo dibuja siempre el Word y nunca lleva nota provisional (sección siguiente).

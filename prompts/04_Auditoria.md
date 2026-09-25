@@ -72,7 +72,7 @@ Si detectas que estas replicando la logica del motor de memoria, deten la corrid
 
 **Excel a auditar:**
 
-- Los Excel `MIP_[Industria]_Resultados.xlsx` presentes en `resultados/`, ya sea sueltos dentro de `resultados/<industria>/MIP/` o empaquetados en `ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip` bajo `resultados/MIP_por_industria/`.
+- Los Excel `MIP_[Industria]_Resultados.xlsx` presentes en `resultados/`, cada uno en su carpeta con su `graficas/` al lado: `resultados/<industria>/MIP/` (opción 3) o `resultados/MIP_por_industria/<industria>/` (opción 2, desde el 24 sep 2026), o empaquetados en `ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip` bajo `resultados/MIP_por_industria/`. Si dos Excel comparten una misma carpeta `graficas/`, las imágenes son de una sola industria y los Word hechos con ellas no son entregables: es hallazgo `Critica`.
 - Si hay varias corridas, auditar la mas reciente por fecha de modificacion.
 - Si existe `resultados/Reportes_Word/`, los `.docx` de esa misma corrida entran al alcance por la seccion 7.2.
 

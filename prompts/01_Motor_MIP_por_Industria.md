@@ -16,7 +16,7 @@ Este documento es el contrato metodológico: el motor se contrasta contra él y 
 |----|----|
 | MIP | `datos/MIP18Completa.xlsx` |
 | Parámetros | `datos/Parametros*.xlsx`: hoja Parametros o primera hoja; columnas codigo_scian, nombre_completo_ref, nombre_corto |
-| Salida | Un `MIP_[Industria]_Resultados.xlsx` por industria y, cuando se corren todas, `ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip` |
+| Salida | Un `MIP_[Industria]_Resultados.xlsx` por industria, cada uno en su propia carpeta (`resultados/MIP_por_industria/<industria>/` en la opción 2, `resultados/<industria>/MIP/` en la 3) junto a su carpeta `graficas/`, y, cuando se corren todas, `ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip`. Una carpeta por industria es obligatoria: los PNG llevan nombre fijo y en una carpeta común se sobrescriben entre industrias (24 sep 2026) |
 | Hojas de datos exactas | InsTot, Origen, Demandas, Clientes, VAB, Validacion |
 | Hojas de gráfica | En el programa actual las Chartsheets de la etapa 2 (Gproveedores, Gorigen, Gclientes) y su auxiliar oculta DatosGorigen van DENTRO del mismo archivo. Ver 02_Graficas_Excel.md y el pendiente P-1 al final. |
 

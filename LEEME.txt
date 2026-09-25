@@ -92,7 +92,7 @@ COMO SE EJECUTA — PASO 2 (reporte Word por industria)
   de cual industria generar el reporte (Enter = TODAS). Los Word
   quedan en resultados/Reportes_Word/. Tambien acepta una ruta
   directa:
-       python3 reporte_mip.py resultados/MIP_por_industria/MIP_cerveza_Resultados.xlsx
+       python3 reporte_mip.py resultados/MIP_por_industria/cerveza/MIP_cerveza_Resultados.xlsx
 
   El Word toma del Excel MIP dos cosas mas, ambas opcionales mientras
   el lado Excel las prepara (el reparto esta en PLAN_EQUIPO.md):
@@ -124,8 +124,9 @@ QUE PRODUCE Y DONDE QUEDA
         PAQUETE_<Industria>_CE_y_MIP.zip   <- esto es lo que se entrega
                           (o PAQUETE_..._solo_CE.zip si la MIP quedo
                           pendiente para esa industria)
-      MIP_por_industria/  solo con la opcion 2: un Excel MIP por
-                          industria, y ZIP_FINAL_MIP_TODAS_LAS_
+      MIP_por_industria/  solo con la opcion 2: una carpeta por
+                          industria con su Excel MIP y su carpeta
+                          graficas/, y ZIP_FINAL_MIP_TODAS_LAS_
                           INDUSTRIAS.zip cuando se corren TODAS
       Reportes_Word/      los reportes Word del paso 2 (reporte_mip.py)
       registro.txt        bitacora: todo lo impreso, con fecha

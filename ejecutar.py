@@ -299,6 +299,31 @@ def _limpiar_mip_obsoleta(dir_ind):
               f"anterior (en ésta no se genera MIP para esta industria).")
 
 
+def _limpiar_mip_plana(salida):
+    """Retira los Excel MIP y la carpeta graficas/ que las corridas anteriores
+    dejaban SUELTOS en resultados/MIP_por_industria/.
+
+    Hasta el 24 de septiembre de 2026 la opción 2 escribía las 15 industrias en
+    esa misma carpeta y todas compartían una sola carpeta graficas/. Como los
+    PNG llevan nombre fijo (proveedores.png, origen.png, clientes.png...), cada
+    industria borraba los de la anterior y al final solo quedaban los de la
+    última procesada: el Word los insertaba en los reportes de TODAS. Ahora cada
+    industria tiene su carpeta; lo que quedó suelto se retira para que nadie lo
+    entregue por equivocación. Se regenera en esta misma corrida."""
+    viejos = sorted(salida.glob("MIP_*_Resultados.xlsx"))
+    graficas = salida / "graficas"
+    if not viejos and not graficas.exists():
+        return
+    for f in viejos:
+        f.unlink()
+    if graficas.exists():
+        shutil.rmtree(graficas)
+    print(f"[LIMPIEZA] se retiraron {len(viejos)} Excel MIP y la carpeta graficas/ "
+          f"que una corrida anterior dejó sueltos en {salida.name}/: ahí todas las "
+          f"industrias compartían las mismas imágenes y se sobrescribían entre sí.")
+    print("           Desde esta corrida va una carpeta por industria.")
+
+
 def nombre_paquete(short, estado_mip):
     """El ZIP se llama como lo que de verdad contiene: si la MIP quedó pendiente,
     no se anuncia un contenido que no está."""
@@ -365,6 +390,7 @@ def correr_mip_lote(archivo_mip, archivo_params):
         sys.exit(1)
     salida = RESULTADOS / "MIP_por_industria"
     salida.mkdir(parents=True, exist_ok=True)
+    _limpiar_mip_plana(salida)
     print(f"[ARCHIVO] Parámetros: {Path(archivo_params).name}")
 
     mpi.ARCHIVO_MIP_COMPLETO = str(archivo_mip)
@@ -394,8 +420,14 @@ def correr_mip_lote(archivo_mip, archivo_params):
                   f"(ninguna de sus clases está en la MIP 2018).")
             pendientes_mip.append(industria)
             continue
+        # Una carpeta por industria, con su Excel y su carpeta graficas/ adentro
+        # (el mismo reparto que ya usa la opción 3). Si todas escriben en la misma
+        # carpeta, los PNG de nombre fijo se pisan y el Word pega las gráficas de
+        # la última industria en los reportes de todas (ver _limpiar_mip_plana).
+        dir_ind = salida / mpi.safe_name(industria)
+        dir_ind.mkdir(parents=True, exist_ok=True)
         try:
-            ruta, unidades, errores = mpi.build_industria(industria, registros, str(salida))
+            ruta, unidades, errores = mpi.build_industria(industria, registros, str(dir_ind))
         except mpi.ErrorEstructural as e:
             print(f"\nERROR estructural: {e}")
             print("Se detiene la corrida; no se generan resultados falsos.")
