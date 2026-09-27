@@ -489,9 +489,11 @@ def png_origen_comparativo(filas, carpeta):
         return None, ("Comparativos A: ninguna fila completa; no se generó "
                       f"{ARCHIVO_PNG_A}")
     try:
-        import matplotlib
-        matplotlib.use("Agg")           # sin ventana: solo genera el archivo
-        import matplotlib.pyplot as plt
+        # Se reutiliza _plt() de graficas_png para que este PNG use la misma
+        # fuente (Arial) que los demás; antes salía con la de matplotlib por
+        # omisión. graficas_png no importa nada del proyecto: sin import circular.
+        import graficas_png
+        plt = graficas_png._plt()
     except Exception as e:
         return None, f"Comparativos A: no se pudo usar matplotlib ({e}); sin PNG"
 

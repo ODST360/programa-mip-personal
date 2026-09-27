@@ -11,9 +11,9 @@ QUÉ HACE
     siete PNG que el Word inserta tal cual (el octavo, origen_comparativo.png, lo
     genera comparativos.py):
 
-        proveedores.png                 tabla Clase SCIAN / Concepto / % (Total + Top 10 + Resto)
-        origen.png                      tabla Clase SCIAN / Concepto / Total / Nal / Imp
-        clientes.png                    tabla Clase SCIAN / Actividad / % (Total + Top + Resto)
+        proveedores.png                 barras horizontales, Top 10 + Resto (último bloque de InsTot, sin Total)
+        origen.png                      barras divergentes Nacional / Importada, Total ajustado + Top 15
+        clientes.png                    barras horizontales, Top + Resto (último bloque de Clientes, sin DI)
         demanda_intermedia_final.png    pastel Demanda intermedia / Demanda final (bloque B de Demandas)
         demanda_final_componentes.png   pastel Consumo privado / Exportaciones (bloque D de Demandas)
         vbp_insumos.png                 columnas "Insumos totales", cinco conceptos (Comparativos B)
@@ -24,12 +24,15 @@ QUÉ HACE
     se redondea nada. Todo se detecta por contenido (títulos, encabezados, filas
     Total / Resto), nunca por posición fija.
 
-    Aspecto: el de la maqueta de la responsable (ModeloMaqueta_2.docx): tablas con
-    encabezado de color y letra Arial, pasteles naranja y azul con el porcentaje
-    dentro de la rebanada, columnas azul claro y durazno. Sin título ni fuente dentro
-    de la imagen (los pone el Word), fondo blanco, 200 ppp. Los tamaños son los mismos
-    con que el Word dibuja sus versiones provisionales, para que la paginación no
-    cambie al sustituirlas.
+    Aspecto: pasteles naranja y azul con el porcentaje dentro de la rebanada y
+    columnas azul claro y durazno, como en la maqueta de la responsable
+    (ModeloMaqueta_2.docx). Proveedores, origen y clientes eran tablas en la
+    maqueta; por observación de la tutora (sep 2026) se dibujan como barras
+    moradas (#7030A0; en origen, #D0ACBB para Importada), la paleta de las
+    Chartsheets. Letra Arial, sin título ni fuente dentro de la imagen (los pone
+    el Word), fondo blanco, 200 ppp. Pasteles y columnas usan los tamaños con que
+    el Word dibuja sus versiones provisionales; las barras calculan su alto según
+    el número de categorías y de renglones de sus etiquetas.
 
     Si a una gráfica le falta su dato, no se genera el PNG y se avisa: el Word usa
     entonces su dibujo provisional y lo marca. Nunca se inventa una cifra.
@@ -54,6 +57,13 @@ FUENTE = ["Arial", "Liberation Sans", "DejaVu Sans"]
 
 CARPETA_PNG = "graficas"
 DPI_PNG = 200
+# Tamaño del texto en proveedores, origen y clientes (pt en el PNG).
+# Word inserta estas imágenes a 17.8 cm de ancho; con bbox "tight" el PNG
+# mide ~31-32 cm, así que el texto se imprime a ~0.56 de este valor.
+# Medido sep 2026 (Cerveza): 11 pt -> ~6.5 pt impresos; 14 pt -> ~7.8-8.0 pt.
+# Subir más rinde poco: las etiquetas ensanchan el PNG y Word lo reduce más.
+TAM_TEXTO_BARRAS = 14
+ALTO_FILA_BARRAS = 0.52   # pulgadas por fila de barra (valor que ya usaba el código)
 ARCHIVOS = {
     "proveedores": "proveedores.png",
     "origen": "origen.png",
@@ -284,6 +294,25 @@ def _tabla(ruta, encabezados, filas, color_hdr, anchos, alinea, negritas=()):
     fig.savefig(ruta, facecolor="white")
     plt.close(fig)
 
+
+def _posiciones_filas(etiquetas):
+    """Centro vertical de cada barra, en unidades de fila.
+
+    Una etiqueta de 1 o 2 renglones ocupa 1 fila (como antes). Cada renglón
+    a partir del tercero agrega el alto de un renglón de texto, para que las
+    etiquetas largas no se encimen con sus vecinas (revisión visual sep 2026).
+    Devuelve (posiciones, total_de_filas).
+    """
+    renglon = TAM_TEXTO_BARRAS * 1.2 / 72 / ALTO_FILA_BARRAS
+    posiciones, acumulado = [], 0.0
+    for e in etiquetas:
+        extra = max(0, e.count("\n") - 1) * renglon
+        acumulado += extra / 2
+        posiciones.append(acumulado)
+        acumulado += 1 + extra / 2
+    return posiciones, acumulado
+
+
 def _barras_horizontales(ruta, filas, color):
     """Barras horizontales para proveedores y clientes.
     filas = [(etiqueta, porcentaje)].
@@ -298,17 +327,16 @@ def _barras_horizontales(ruta, filas, color):
     etiquetas = [d[0] for d in datos]
     vals = [d[1] for d in datos]
 
-    alto = max(4.8, 0.52 * len(datos) + 1.0)
+    partidas = ["\n".join(textwrap.wrap(e, 42, break_long_words=False)) for e in etiquetas]
+    y, total_filas = _posiciones_filas(partidas)
+
+    alto = max(4.8, ALTO_FILA_BARRAS * total_filas + 1.0)
     fig, ax = plt.subplots(figsize=(11.0, alto), dpi=DPI_PNG)
 
-    y = list(range(len(datos)))
     ax.barh(y, vals, color="#" + color, height=0.68)
 
     ax.set_yticks(y)
-    ax.set_yticklabels(
-        ["\n".join(textwrap.wrap(e, 42, break_long_words=False)) for e in etiquetas],
-        fontsize=11,
-    )
+    ax.set_yticklabels(partidas, fontsize=TAM_TEXTO_BARRAS)
     ax.invert_yaxis()
 
     maximo = max(vals) if vals else 100.0
@@ -318,11 +346,11 @@ def _barras_horizontales(ruta, filas, color):
     for k, v in enumerate(vals):
         ax.text(
             v + maximo * 0.015,
-            k,
+            y[k],
             f"{v:.1f}",
             ha="left",
             va="center",
-            fontsize=11,
+            fontsize=TAM_TEXTO_BARRAS,
         )
 
     ax.set_xticks([])
@@ -356,18 +384,16 @@ def _barras_divergentes(ruta, filas, color_nacional, color_importada):
     imp = [d[2] for d in datos]
     nac_graf = [-v for v in nac]
 
-    alto = max(5.0, 0.52 * len(datos) + 1.4)
-    fig, ax = plt.subplots(figsize=(11.0, alto), dpi=DPI_PNG)
+    partidas = ["\n".join(textwrap.wrap(e, 38, break_long_words=False)) for e in etiquetas]
+    y, total_filas = _posiciones_filas(partidas)
 
-    y = list(range(len(datos)))
+    alto = max(5.0, ALTO_FILA_BARRAS * total_filas + 1.4)
+    fig, ax = plt.subplots(figsize=(11.0, alto), dpi=DPI_PNG)
     ax.barh(y, nac_graf, color="#" + color_nacional, height=0.68, label="Nacional")
     ax.barh(y, imp, color="#" + color_importada, height=0.68, label="Importada")
 
     ax.set_yticks(y)
-    ax.set_yticklabels(
-        ["\n".join(textwrap.wrap(e, 38, break_long_words=False)) for e in etiquetas],
-        fontsize=11,
-    )
+    ax.set_yticklabels(partidas, fontsize=TAM_TEXTO_BARRAS)
     ax.invert_yaxis()
 
     maximo = max(nac + imp) if (nac or imp) else 100.0
@@ -377,19 +403,19 @@ def _barras_divergentes(ruta, filas, color_nacional, color_importada):
     for k, (vn, vi) in enumerate(zip(nac, imp)):
         ax.text(
             -vn - limite * 0.015,
-            k,
+            y[k],
             f"{vn:.1f}",
             ha="right",
             va="center",
-            fontsize=10.5,
+            fontsize=TAM_TEXTO_BARRAS - 0.5,
         )
         ax.text(
             vi + limite * 0.015,
-            k,
+            y[k],
             f"{vi:.1f}",
             ha="left",
             va="center",
-            fontsize=10.5,
+            fontsize=TAM_TEXTO_BARRAS - 0.5,
         )
 
     ax.axvline(0, color="#BFBFBF", linewidth=0.8)
@@ -404,7 +430,7 @@ def _barras_divergentes(ruta, filas, color_nacional, color_importada):
         bbox_to_anchor=(0.5, -0.08),
         ncol=2,
         frameon=False,
-        fontsize=11,
+        fontsize=TAM_TEXTO_BARRAS,
     )
 
     fig.savefig(ruta, bbox_inches="tight", facecolor="white")
