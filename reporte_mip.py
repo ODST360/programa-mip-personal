@@ -1311,11 +1311,12 @@ def _margenes_celda(celda, arriba=100, lados=180):
     tcPr.append(mar)
 
 
-def recuadro(doc, lineas, relleno=None, borde=None, ancho=6.6):
+def recuadro(doc, lineas, relleno=None, borde=None, ancho=7.5):
     """Callout: las líneas van centradas y en negrita dentro de un recuadro
     sombreado con borde fino, con los mismos colores lavanda del mapa. Se hace
     con una tabla de una sola celda porque todos los visores (Word, LibreOffice,
-    vista previa del sistema) la dibujan igual; los bordes de párrafo no.
+    vista previa del sistema) la dibujan igual; los bordes de párrafo no. Ocupa
+    todo el ancho de texto del documento (7.5"), de margen a margen.
     Devuelve la tabla."""
     relleno = (relleno or LAVANDA).lstrip("#")
     borde = (borde or LAVANDA_BORDE).lstrip("#")
@@ -1349,8 +1350,9 @@ def recuadro(doc, lineas, relleno=None, borde=None, ancho=6.6):
 def titulo_grafica(doc, titulo, unidades="Porcentaje"):
     """Título y línea de unidades de una gráfica, pegados a ella: si no
     cupieran al pie de la página se irían con la imagen a la siguiente."""
+    # sin línea de unidades el título quedaría pegado a la imagen: se le da aire
     p = parrafo(doc, titulo, 12, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
-                space_after=0)
+                space_after=0 if unidades else 8)
     p.paragraph_format.keep_with_next = True
     if unidades:
         p = parrafo(doc, unidades, 12, align=WD_ALIGN_PARAGRAPH.CENTER,
