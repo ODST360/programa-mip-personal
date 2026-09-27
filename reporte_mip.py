@@ -796,8 +796,17 @@ def chart_columnas(path, filas, idx, color):
 LAVANDA = "#F3EEF8"        # fondo del resumen de cifras de la actividad
 LAVANDA_BORDE = "#C9B8DB"  # borde de los recuadros
 TINTA = "#222222"          # texto de los recuadros
-MAPA_ANCHO = 7.0           # pulgadas: igual al ancho con que va en el Word
-MAPA_ALTO_MAX = 4.9        # pulgadas: para que la sección 1 quepa en su página
+# El mapa se exporta al ancho de texto del documento (carta 8.5" con márgenes de
+# 0.5" = 7.5" = 19.05 cm) y a 300 ppp, sin margen blanco alrededor: el contenido
+# llega a los bordes de la imagen. Como la figura se dibuja en pulgadas reales y
+# se inserta a ese mismo ancho, cada tamaño en puntos es el que se imprime.
+MAPA_ANCHO = 7.5           # pulgadas: ancho de texto del Word (19.05 cm)
+MAPA_DPI = 300             # puntos por pulgada de la imagen del mapa
+PT_HDR_MAPA = 12           # encabezados de columna
+PT_FILA_MAPA = 10          # nombres de actividades y cifras
+PT_SUB_MAPA = 9            # subtítulos de bloque ("De cada 100 pesos…")
+PT_NOTA_MAPA = 8           # nota al pie
+MAPA_ALTO_MAX = 5.2        # pulgadas: tope para que la sección 1 quepa en su página
 
 
 def _texto_en_caja(ax, fig, texto, ancho_in, alto_in, pt_max=7.5, pt_min=6.0):
@@ -868,20 +877,34 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
     la nota al pie. Las columnas laterales reparten el alto disponible entre sus
     filas y la letra se ajusta para que cada nombre quepa sin encimarse (regla
     de calidad visual del prompt 03)."""
-    # Las filas del resto se dibujan como una más, en gris: son parte del 100.
-    if resto_prov is not None:
-        proveedores = list(proveedores) + [("", "Resto de las actividades", resto_prov)]
-    if resto_cli is not None:
-        clientes = list(clientes) + [("", "Resto de las actividades", resto_cli)]
+    # El mapa muestra hasta MAX_FILAS por bloque. Con la letra de 10 pt que pide el
+    # documento impreso y la media página que le toca a la sección 1, más filas
+    # obligarían a recortar los nombres del SCIAN, que son larguísimos: se prefiere
+    # menos filas y nombres enteros. Las que no se muestran se suman a "Resto de las
+    # actividades" (suma de porcentajes ya calculados por la etapa 1, no un cálculo
+    # nuevo), así que el bloque sigue cerrando en 100; las tablas de las secciones 2
+    # y 8 siguen trayendo la lista completa de diez.
+    MAX_FILAS = 6
+
+    def con_resto(filas, resto):
+        if resto is None:
+            return list(filas)
+        visibles = list(filas[:MAX_FILAS])
+        sobra = sum(p for *_x, p in filas[MAX_FILAS:])
+        return visibles + [("", "Resto de las actividades", round(resto + sobra, 1))]
+
+    proveedores = con_resto(proveedores, resto_prov)
+    clientes = con_resto(clientes, resto_cli)
     titulo_act, unidades, nivel = actividad
     n_p, n_c = len(proveedores), len(clientes)
     W = MAPA_ANCHO
-    W_LADO, GAP = 2.25, 0.30
+    # Columnas laterales anchas, central angosta y flechas pegadas a las columnas.
+    W_LADO, GAP = 2.76, 0.13
     W_CEN = W - 2 * W_LADO - 2 * GAP
     X_IZQ, X_CEN, X_DER = 0.0, W_LADO + GAP, W_LADO + GAP + W_CEN + GAP
-    H_HDR, H_CAP, H_DF, SEP, MARGEN, RH = 0.34, 0.15, 0.24, 0.08, 0.03, 0.36
+    H_HDR, H_CAP, H_DF, SEP, MARGEN, RH = 0.46, 0.22, 0.30, 0.10, 0.0, 0.42
     H_HDR_DF = 0.30                     # encabezado del bloque de demanda final
-    H_TOT, H_NOTA = 0.17, 0.16          # línea "Total 100%" y nota al pie
+    H_TOT, H_NOTA = 0.24, 0.24          # línea "Total 100%" y nota al pie
     extra_der = ((SEP + H_HDR_DF + H_CAP + len(demanda_final) * H_DF + H_TOT)
                  if demanda_final else 0.0)
     fijo = 2 * MARGEN + H_HDR + H_CAP + H_TOT + H_NOTA
@@ -895,7 +918,7 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
 
     # El eje ocupa toda la figura y sus unidades son pulgadas: así cada
     # tamaño de letra en puntos es el que se verá en el Word (ancho 7.0").
-    fig = plt.figure(figsize=(W, H), dpi=DPI)
+    fig = plt.figure(figsize=(W, H), dpi=MAPA_DPI)
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, W)
     ax.set_ylim(0, H)
@@ -906,6 +929,13 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
             (x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}",
             facecolor=relleno, edgecolor=borde, lw=0.6, zorder=z))
 
+    def cabe(texto, ancho, pt):
+        """El mayor tamaño (hasta pt) con el que el texto cabe en ese ancho."""
+        t = ax.text(0, 0, texto, fontsize=pt)
+        w_txt = t.get_window_extent(fig.canvas.get_renderer()).width / fig.dpi
+        t.remove()
+        return pt if w_txt <= ancho else max(6.0, pt * ancho / w_txt)
+
     def encabezado_col(x, w, y_sup, alto, texto, base, subtitulo, relleno, color_txt):
         """Encabezado de un bloque: el nombre en negrita y, si se da `base`,
         debajo y dentro del mismo recuadro, qué parte de la producción es ese
@@ -914,15 +944,18 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
         caja(x, y_sup - alto, w, alto, relleno, relleno)
         if base:
             ax.text(x + w / 2, y_sup - alto * 0.36, texto, ha="center", va="center",
-                    fontsize=8.5, fontweight="bold", color=color_txt, zorder=3)
-            ax.text(x + w / 2, y_sup - alto * 0.74, base, ha="center", va="center",
-                    fontsize=6.3, color=color_txt, zorder=3)
+                    fontsize=cabe(texto, w - 0.12, PT_HDR_MAPA), fontweight="bold",
+                    color=color_txt, zorder=3)
+            ax.text(x + w / 2, y_sup - alto * 0.76, base, ha="center", va="center",
+                    fontsize=cabe(base, w - 0.12, PT_SUB_MAPA - 0.5), color=color_txt, zorder=3)
         else:
             ax.text(x + w / 2, y_sup - alto / 2, texto, ha="center", va="center",
-                    fontsize=9, fontweight="bold", color=color_txt, zorder=3)
+                    fontsize=cabe(texto, w - 0.12, PT_HDR_MAPA), fontweight="bold",
+                    color=color_txt, zorder=3)
         if subtitulo:
             ax.text(x + w / 2, y_sup - alto - H_CAP / 2, subtitulo, ha="center",
-                    va="center", fontsize=6.3, color="#444444", zorder=3)
+                    va="center", fontsize=cabe(subtitulo, w - 0.06, PT_SUB_MAPA),
+                    color="#444444", zorder=3)
 
     def total(x, w, y_sup, valores, color=MORADO):
         """Línea de cierre de un bloque con la SUMA de lo que se muestra: si por
@@ -930,10 +963,10 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
         suma = sum(v for v in valores if v is not None)
         ax.plot([x + 0.06, x + w - 0.06], [y_sup - 0.02, y_sup - 0.02],
                 color=color, lw=0.7, zorder=3)
-        ax.text(x + 0.08, y_sup - H_TOT / 2 - 0.02, "Total", ha="left", va="center",
-                fontsize=6.8, fontweight="bold", color=color, zorder=3)
-        ax.text(x + w - 0.08, y_sup - H_TOT / 2 - 0.02, f"{f1(suma)}%", ha="right",
-                va="center", fontsize=6.8, fontweight="bold", color=color, zorder=3)
+        ax.text(x + 0.10, y_sup - H_TOT / 2 - 0.02, "Total", ha="left", va="center",
+                fontsize=PT_FILA_MAPA, fontweight="bold", color=color, zorder=3)
+        ax.text(x + w - 0.10, y_sup - H_TOT / 2 - 0.02, f"{f1(suma)}%", ha="right",
+                va="center", fontsize=PT_FILA_MAPA, fontweight="bold", color=color, zorder=3)
 
     def fila(x, w, y_sup, alto, cod, den, pct, relleno=MORADO, color_txt="white"):
         """Una fila lateral: recuadro, nombre con su código y el porcentaje en
@@ -942,17 +975,17 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
         pad = 0.025
         caja(x + pad, y_sup - alto + pad, w - 2 * pad, alto - 2 * pad,
              "white", LAVANDA_BORDE)
-        b_w, b_h = 0.42, min(0.19, alto - 0.10)
-        bx = x + w - pad - 0.04 - b_w
+        b_w, b_h = 0.56, min(0.24, alto - 0.10)
+        bx = x + w - pad - 0.05 - b_w
         caja(bx, y_sup - alto / 2 - b_h / 2, b_w, b_h, relleno, relleno,
              r=0.06, z=2)
         ax.text(bx + b_w / 2, y_sup - alto / 2, f"{f1(pct)}%", ha="center",
-                va="center", fontsize=7, fontweight="bold", color=color_txt,
+                va="center", fontsize=PT_FILA_MAPA, fontweight="bold", color=color_txt,
                 zorder=3)
-        x_txt = x + pad + 0.06
+        x_txt = x + pad + 0.07
         lineas, pt = _texto_en_caja(ax, fig, f"{cod}  {den}" if cod else den,
-                                    bx - 0.05 - x_txt, alto - 2 * pad - 0.01,
-                                    pt_min=5.5)
+                                    bx - 0.06 - x_txt, alto - 2 * pad - 0.01,
+                                    pt_max=PT_FILA_MAPA, pt_min=PT_FILA_MAPA - 2)
         ax.text(x_txt, y_sup - alto / 2, "\n".join(lineas), ha="left",
                 va="center", fontsize=pt, linespacing=1.15, color=TINTA,
                 zorder=3)
@@ -971,7 +1004,7 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
     encabezado_col(X_DER, W_LADO, y_top, H_HDR, "CLIENTES",
                    (f"Demanda intermedia: {f1(di)}% de la producción"
                     if di is not None else None),
-                   "De cada 100 pesos que vende a otras industrias", MORADO, "white")
+                   "De cada 100 pesos de ventas intermedias", MORADO, "white")
     for i, (cod, den, pct) in enumerate(clientes):
         es_resto = not cod and str(den).startswith("Resto")
         fila(X_DER, W_LADO, y_cuerpo - i * rh_der, rh_der, cod, den, pct,
@@ -988,59 +1021,64 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
         for j, (etq, pct) in enumerate(demanda_final):
             fila(X_DER, W_LADO, y - j * H_DF, H_DF, "", etq, pct, ROSA, TINTA)
         total(X_DER, W_LADO, y - len(demanda_final) * H_DF,
-              [p for _e, p in demanda_final], ROSA)
+              [p for _e, p in demanda_final])
 
     # ---- Columna central: la actividad, sus unidades SCIAN y su resumen
     if len(unidades) > 1:
-        sub_cen = f"Unidades SCIAN que la integran ({nivel})"
+        sub_cen = f"Unidades SCIAN ({nivel.split()[0]})"
     elif unidades:
-        sub_cen = f"Unidad SCIAN ({nivel})"
+        sub_cen = f"Unidad SCIAN ({nivel.split()[0]})"
     else:
         sub_cen = ""
     encabezado_col(X_CEN, W_CEN, y_top, H_HDR, "ACTIVIDAD PRINCIPAL", None,
                    sub_cen, GRIS_HDR, TINTA)
     caja(X_CEN + 0.025, y_piso + 0.025, W_CEN - 0.05, cuerpo - 0.05,
          "white", LAVANDA_BORDE)
-    x_c, ancho_c = X_CEN + 0.10, W_CEN - 0.20
-    y = y_cuerpo - 0.10
-    lineas, pt = _texto_en_caja(ax, fig, titulo_act, ancho_c, 0.7,
-                                pt_max=9, pt_min=7)
+    x_c, ancho_c = X_CEN + 0.09, W_CEN - 0.18
+    # El contenido del centro (nombre, unidades SCIAN y resumen) se mide primero
+    # y se centra verticalmente en el recuadro, sin repartir el hueco sobrante.
+    lineas, pt = _texto_en_caja(ax, fig, titulo_act, ancho_c, 0.9,
+                                pt_max=PT_FILA_MAPA + 1, pt_min=PT_FILA_MAPA - 1.5)
+    alto_titulo = len(lineas) * pt * 1.15 / 72
+    pt_u = PT_FILA_MAPA - 1
+    lineas_u = [_texto_en_caja(ax, fig, u, ancho_c, 0.6, pt_max=pt_u, pt_min=pt_u - 1.5)
+                for u in unidades]
+    SEP_U = 0.05                        # aire entre una rama SCIAN y la siguiente
+    alto_unidades = sum(len(l) * p_ * 1.15 / 72 + SEP_U for l, p_ in lineas_u)
+    alto_contenido = alto_titulo + (0.16 + alto_unidades if unidades else 0)
+    y = y_cuerpo - max(0.10, (cuerpo - alto_contenido) / 2)
     t = ax.text(X_CEN + W_CEN / 2, y, "\n".join(lineas), ha="center", va="top",
                 fontsize=pt, fontweight="bold", linespacing=1.15, color=MORADO,
                 zorder=3)
-    y -= _alto_texto(fig, t) + 0.10
+    y -= _alto_texto(fig, t) + 0.16
 
     # resumen de cifras, anclado al fondo del recuadro central
     y_res_top = y_piso + 0.06
     if resumen:
         partes = []
         for etq, val in resumen:
-            lin, pt_v = _texto_en_caja(ax, fig, val, ancho_c - 0.10, 0.5,
-                                       pt_max=6.5, pt_min=5.5)
+            lin, pt_v = _texto_en_caja(ax, fig, val, ancho_c - 0.10, 0.7,
+                                       pt_max=PT_FILA_MAPA - 1, pt_min=PT_FILA_MAPA - 2.5)
             partes.append((etq, lin, pt_v))
-        h_res = 0.10 + sum(0.12 + len(lin) * pt_v * 1.15 / 72 + 0.06
+        h_res = 0.12 + sum(0.17 + len(lin) * pt_v * 1.15 / 72 + 0.06
                            for _e, lin, pt_v in partes)
         y_res_top = y_piso + 0.06 + h_res
         caja(X_CEN + 0.06, y_piso + 0.06, W_CEN - 0.12, h_res, LAVANDA,
              LAVANDA, r=0.04, z=2)
         yy = y_res_top - 0.06
         for etq, lin, pt_v in partes:
-            ax.text(x_c + 0.02, yy, etq, ha="left", va="top", fontsize=6.5,
+            ax.text(x_c + 0.02, yy, etq, ha="left", va="top", fontsize=PT_FILA_MAPA - 1,
                     fontweight="bold", color=MORADO, zorder=3)
-            yy -= 0.12
+            yy -= 0.17
             ax.text(x_c + 0.02, yy, "\n".join(lin), ha="left", va="top",
                     fontsize=pt_v, linespacing=1.15, color=TINTA, zorder=3)
             yy -= len(lin) * pt_v * 1.15 / 72 + 0.06
 
-    # unidades SCIAN entre el título y el resumen
-    if unidades:
-        alto_u = (y - y_res_top - 0.06) / len(unidades)
-        for u in unidades:
-            lin, pt_u = _texto_en_caja(ax, fig, u, ancho_c, alto_u - 0.04,
-                                       pt_max=6.8, pt_min=5.5)
-            ax.text(x_c, y, "\n".join(lin), ha="left", va="top", fontsize=pt_u,
+    # unidades SCIAN, una debajo de otra y juntas: el hueco sobrante no se reparte
+    for lin, pt_lin in lineas_u:
+        t = ax.text(x_c, y, "\n".join(lin), ha="left", va="top", fontsize=pt_lin,
                     linespacing=1.15, color=TINTA, zorder=3)
-            y -= alto_u
+        y -= _alto_texto(fig, t) + SEP_U
 
     # ---- Flechas: proveedores → actividad → clientes y demanda final
     y_mid = y_cuerpo - cuerpo / 2
@@ -1055,9 +1093,9 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
     ax.text(W / 2, MARGEN + H_NOTA / 2,
             "Cada bloque suma 100% sobre su propia base: los porcentajes de un "
             "bloque no se comparan con los de otro.",
-            ha="center", va="center", fontsize=6.2, color="#595959", zorder=3)
+            ha="center", va="center", fontsize=PT_NOTA_MAPA, color="#595959", zorder=3)
 
-    fig.savefig(path, dpi=DPI, facecolor="white")
+    fig.savefig(path, dpi=MAPA_DPI, facecolor="white")
     plt.close(fig)
 
 
