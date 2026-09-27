@@ -627,9 +627,18 @@ class _Tee:
 
 
 def iniciar_registro():
-    """Todo lo que imprime el programa queda también en resultados/registro.txt."""
+    """Todo lo que imprime el programa queda también en resultados/registro.txt.
+
+    El registro es de LA corrida actual: se empieza de cero cada vez. Antes se
+    acumulaban corridas de semanas y el archivo arrastraba avisos que ya no
+    aplicaban (bases en stand-by, bloques que ya estaban implementados), y quien
+    lo leía creía que algo fallaba. El registro de la corrida anterior queda en
+    registro_anterior.txt por si hace falta comparar."""
     RESULTADOS.mkdir(exist_ok=True)
-    log = open(RESULTADOS / "registro.txt", "a", encoding="utf-8")
+    actual = RESULTADOS / "registro.txt"
+    if actual.exists():
+        actual.replace(RESULTADOS / "registro_anterior.txt")
+    log = open(actual, "w", encoding="utf-8")
     log.write("\n" + "=" * 62 + "\n")
     log.write(f"Corrida del {datetime.now():%Y-%m-%d %H:%M:%S}\n")
     log.write("=" * 62 + "\n")
