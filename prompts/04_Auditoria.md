@@ -131,12 +131,12 @@ Si el lector no puede localizar un elemento requerido, registrar el hecho en la 
 
 Para cada Excel `MIP_[Industria]_Resultados.xlsx`:
 
-1. Contiene exactamente estas diez hojas, en este orden: `InsTot`, `Gproveedores`, `Origen`, `Gorigen`, `Demandas`, `Clientes`, `Gclientes`, `VAB`, `Validacion`, `DatosGorigen`. Las seis hojas de datos son `InsTot`, `Origen`, `Demandas`, `Clientes`, `VAB` y `Validacion`; `Gproveedores`, `Gorigen` y `Gclientes` son Chartsheets (seccion 7.1) y `DatosGorigen` es la hoja auxiliar oculta que alimenta `Gorigen`.
-   - Excepcion: el Excel de una industria sin calculos (error de localizacion o de estructura; hojas con nota) lleva solo las seis hojas de datos y ninguna grafica. Eso es correcto, no es hallazgo estructural.
-2. Ninguna de las seis hojas de datos esta vacia.
+1. Contiene exactamente estas quince hojas, en este orden: `InsTot`, `Gproveedores`, `Origen`, `Gorigen`, `Demandas`, `Clientes`, `Gclientes`, `VAB`, `Comparativos`, `Gorigencomp`, `Gvbpinsumos`, `Gvbpvab`, `Validacion`, `DatosGorigen`, `DatosGorigencomp` (lista vigente desde el 25 sep 2026, cuando la etapa 2 agrego Comparativos y sus tres Chartsheets). Las siete hojas de datos son `InsTot`, `Origen`, `Demandas`, `Clientes`, `VAB`, `Comparativos` y `Validacion`; `Gproveedores`, `Gorigen`, `Gclientes`, `Gorigencomp`, `Gvbpinsumos` y `Gvbpvab` son Chartsheets (seccion 7.1); `DatosGorigen` y `DatosGorigencomp` son las hojas auxiliares ocultas que alimentan `Gorigen` y `Gorigencomp`.
+   - Excepcion: el Excel de una industria sin calculos (error de localizacion o de estructura; hojas con nota) lleva solo las seis hojas de datos de la etapa 1 (sin Comparativos) y ninguna grafica. Eso es correcto, no es hallazgo estructural.
+2. Ninguna de las siete hojas de datos esta vacia.
 3. Ningun codigo SCIAN termina en `.0` en ninguna hoja.
 4. Los porcentajes se muestran con un decimal (formato `0.0`).
-5. La unica hoja auxiliar permitida, y la unica hoja oculta permitida, es `DatosGorigen`. Cualquier otra hoja auxiliar, cualquier otra hoja oculta o bordes negros en el cuerpo de las tablas son hallazgo.
+5. Las unicas hojas auxiliares permitidas, y las unicas ocultas, son `DatosGorigen` y `DatosGorigencomp`. Cualquier otra hoja auxiliar, cualquier otra hoja oculta o bordes negros en el cuerpo de las tablas son hallazgo.
 6. El nombre del archivo respeta el patron `MIP_[Industria]_Resultados.xlsx`.
 
 Registrar cada incumplimiento como hallazgo con severidad **Critica** si impide la lectura o **Menor** si es puramente cosmetica.
@@ -217,17 +217,19 @@ Aplicar a todos los Excel auditados que tengan calculos. Contrato de referencia:
 
 Las graficas no se auditan "de vista" ni preguntandole a la hoja `Validacion`. Hay que abrir el `.xlsx` como ZIP y seguir la cadena real de partes: `xl/workbook.xml` -> la parte de la Chartsheet -> su `_rels` -> el dibujo -> la grafica. Una Chartsheet registrada en el libro pero sin dibujo, o un dibujo sin grafica asignada, es una hoja de grafico **en blanco** y es hallazgo `Critica` aunque el nombre de la hoja aparezca.
 
-1. **Existencia y tipo.** `Gproveedores`, `Gorigen` y `Gclientes` existen como Chartsheets nativas (parte bajo `xl/chartsheets/`), no como imagenes pegadas ni como graficas incrustadas en una hoja de datos.
+1. **Existencia y tipo.** `Gproveedores`, `Gorigen`, `Gclientes`, `Gorigencomp`, `Gvbpinsumos` y `Gvbpvab` existen como Chartsheets nativas (parte bajo `xl/chartsheets/`), no como imagenes pegadas ni como graficas incrustadas en una hoja de datos.
 2. **No estan en blanco.** La cadena de cada Chartsheet llega hasta una grafica de barras (`c:barChart`) con series.
-3. **Numero de series.** Una serie en `Gproveedores` y en `Gclientes`; dos en `Gorigen` (Nacional e Importada).
+3. **Numero de series.** Una serie en `Gproveedores`, `Gclientes`, `Gvbpinsumos` y `Gvbpvab`; dos en `Gorigen` (Nacional e Importada) y dos en `Gorigencomp` (nacionales e importados, barras apiladas).
 4. **Las series apuntan a datos reales.** El rango de cada serie (`c:val/c:f`) se resuelve dentro del mismo libro y contiene numeros, no celdas vacias ni texto.
 5. **Contenido correcto.** Leer los rangos y compararlos contra las hojas de datos:
    - `Gproveedores` = Top 10 + `Resto de las actividades` del **ultimo** bloque de `InsTot` (el agregado de industria cuando hay dos o mas unidades SCIAN; la unica unidad cuando hay una).
    - `Gclientes` = Top 10 + `Resto de las actividades` del **ultimo** bloque de `Clientes`.
    - `Gorigen` = `Total ajustado (sin comercio)` + Top 15 del **ultimo** bloque de `Origen`.
+   - `Gorigencomp` = las cinco filas del bloque A de `Comparativos` (a traves de `DatosGorigencomp`, que debe reproducirlas con tolerancia 0.1).
+   - `Gvbpinsumos` = columna "Insumos totales" y `Gvbpvab` = columna "Valor agregado bruto" de las cinco filas del bloque B de `Comparativos`.
 6. **La hoja auxiliar es fiel a `Origen`.** `DatosGorigen` debe reproducir ese bloque: mismas categorias y, en cada fila, `abs(Nacional de DatosGorigen) = Nacional de Origen` e `Importada = Importada`, tolerancia 0.1. El signo negativo de la serie Nacional existe solo para dibujar hacia la izquierda. Si el valor absoluto no coincide con `Origen`, la grafica esta mostrando datos distintos a los de la tabla: hallazgo `Critica`.
-7. **`DatosGorigen` esta oculta** (`state="hidden"` en `xl/workbook.xml`) y ninguna hoja visible depende de ella.
-8. **Formato exigido por el prompt de graficas:** sin titulo de grafica; eje de valores oculto (`c:valAx/c:delete val="1"`); etiquetas de valor activas (`c:dLbls/c:showVal val="1"`); relleno `7030A0` en `Gproveedores`, `Gclientes` y en la serie Nacional de `Gorigen`; relleno `D0ACBB` en la serie Importada; en `Gorigen`, `c:overlap val="100"` y `c:gapWidth val="30"`.
+7. **`DatosGorigen` y `DatosGorigencomp` estan ocultas** (`state="hidden"` en `xl/workbook.xml`) y ninguna hoja visible depende de ellas.
+8. **Formato exigido por el prompt de graficas:** sin titulo de grafica; eje de valores oculto (`c:valAx/c:delete val="1"`); etiquetas de valor activas (`c:dLbls/c:showVal val="1"`); relleno `7030A0` en `Gproveedores`, `Gclientes` y en la serie Nacional de `Gorigen`; relleno `D0ACBB` en la serie Importada; en `Gorigen`, `c:overlap val="100"` y `c:gapWidth val="30"`. En las Chartsheets de Comparativos mandan los colores de la maqueta: `BDD7EE` (insumos / nacionales) y `F8CBAD` (VAB / importados), y `Gorigencomp` va apilada (`grouping="stacked"`).
 9. **Ningun dato inventado.** Toda categoria y todo valor graficado debe existir identico en la hoja de datos correspondiente. Una categoria que no este en la tabla es hallazgo `Critica`.
 10. **Apertura real en Excel.** Que Excel abra el archivo sin ofrecer "reparar" solo se comprueba abriendolo. Si el entorno no tiene Excel, registrarlo en "No se pudo verificar": no darlo por bueno ni por fallido.
 
@@ -241,11 +243,11 @@ Aplica si `resultados/Reportes_Word/` contiene archivos `[industria]_MIP2018_Rep
 2. Estructura: sin portada; ocho secciones en el orden de `03_Reporte_Word.md`, cada una en su pagina, con encabezado de seccion, titulo de grafica, linea de unidades y, bajo cada grafica, exactamente `Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto, 2018.`
 3. Cada grafica y cada oracion usan el **mismo bloque** que la Chartsheet equivalente del Excel (el ultimo de cada hoja). Si el Word usa una unidad SCIAN donde el Excel grafica el agregado de industria, es hallazgo `Mayor`. El mapa de encadenamientos (seccion 1) se revisa a ojo contra el Excel: sus filas de proveedores y clientes son las de las tablas de las secciones 2 y 8 (Top 10, sin "Resto"), su resumen central trae las cifras de VAB, Origen y Demandas (bloque B) de las secciones 5, 3 y 6, y su bloque DEMANDA FINAL (Consumo privado y Exportaciones) las del bloque D (seccion 7); los porcentajes de la produccion que rotulan los encabezados CLIENTES y DEMANDA FINAL son los de Demandas, bloque B (seccion 6). Una fila o cifra del mapa que no este en el Excel es hallazgo `Critica`.
 4. Oraciones adaptativas: los proveedores citados son los cuatro primeros de InsTot; los "100% nacionales" son exactamente las filas de Origen con 100.0 (o, si no hay, las tres de mayor Nacional); los clientes citados son los dos y tres primeros de Clientes; las oraciones comparativas ("mayor a ... y menor a ...") se reproducen desde la hoja Comparativos. Una afirmacion que no se sostenga con esas filas es hallazgo `Mayor`.
-5. Graficas: si existe `graficas/<nombre>.png` junto al Excel, la imagen del Word debe ser ese archivo (mismo contenido); si no existe, el Word trae su dibujo propio y la nota "gráfica provisional". Una nota provisional con PNG presente, o un PNG ausente sin nota, es hallazgo `Menor`. El mapa de encadenamientos es la excepcion: no tiene PNG en `graficas/`, lo dibuja siempre `reporte_mip.py` y nunca lleva nota provisional.
-6. Marcadores: `[PENDIENTE: ...]` solo puede aparecer cuando falta la hoja `Comparativos` (o la hoja de datos que se indica); el mapa de encadenamientos ya no lleva marcador (desde el 15 sep 2026 lo dibuja el Word) y solo puede llevar `[PENDIENTE: ...]` en su lugar si falta InsTot o Clientes. Cualquier otro texto entre corchetes, fila inventada o `0.0` sin dato es hallazgo `Critica`. Una fila sin desglose debe aparecer como `n.d.` con su nota.
+5. Graficas: si existe `graficas/<nombre>.png` junto al Excel, la imagen del Word debe ser ese archivo (mismo contenido); si no existe, la pagina lleva `[PENDIENTE: falta graficas/<nombre>.png ...]` y ninguna imagen (desde el 27 sep 2026 el Word no dibuja respaldos). Un PNG presente sin insertar, o una imagen en una pagina cuyo PNG falta, es hallazgo `Critica`. El mapa de encadenamientos es la excepcion: no tiene PNG en `graficas/` y lo dibuja siempre `reporte_mip.py`.
+6. Marcadores: `[PENDIENTE: ...]` solo puede aparecer cuando falta la hoja `Comparativos`, un PNG de `graficas/` (o la hoja de datos que se indica); el mapa de encadenamientos ya no lleva marcador (desde el 15 sep 2026 lo dibuja el Word) y solo puede llevar `[PENDIENTE: ...]` en su lugar si falta InsTot o Clientes. Cualquier otro texto entre corchetes, fila inventada o `0.0` sin dato es hallazgo `Critica`. Una fila sin desglose debe aparecer como `n.d.` con su nota.
 7. Codigos SCIAN sin `.0` y porcentajes con un decimal, igual que en el Excel.
 8. Si falta una hoja en el Excel, el Word omite esa grafica **y lo marca**; no la rellena.
-9. La consola de `reporte_mip.py` (o `resultados/registro.txt` si se redirige) lista graficas provisionales y paginas pendientes; deben coincidir con lo que trae el Word.
+9. La consola de `reporte_mip.py` lista los PNG que faltaron y las paginas pendientes; deben coincidir con lo que trae el Word.
 
 Si no se dispone de una libreria para leer `.docx`, registrar la seccion completa en "No se pudo verificar". No aprobar el reporte sin haberlo leido.
 

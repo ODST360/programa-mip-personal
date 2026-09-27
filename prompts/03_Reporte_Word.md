@@ -42,9 +42,9 @@ Cada gráfica lleva: título centrado en negrita (con 8 pt de separación antes 
 
 - Si existe `graficas/<nombre>.png` junto al Excel (tabla de 02_Graficas_Excel.md), se inserta tal cual. El aspecto de las gráficas es del EQUIPO EXCEL.
 - Antes de insertar nada se comprueba que esa carpeta `graficas/` sea de UNA sola industria, es decir, que junto al Excel no haya otro `MIP_*_Resultados.xlsx`. Si la comparten varios, sus PNG son los de la última industria generada (los nombres son fijos y se sobrescriben): en ese caso NO se insertan, se usan los dibujos propios con los datos de esta industria, se anota bajo la fuente y se explica en consola cómo rehacer el paso 1. Una imagen de otra industria sería una cifra falsa, que es lo que prohíbe el control de calidad (24 sep 2026).
-- Si falta un PNG, el Word dibuja una versión provisional fiel a los mismos valores (matplotlib) y añade bajo la fuente una nota gris "gráfica provisional". Ninguna imagen se inventa: sin datos no hay gráfica.
+- Si falta un PNG, la página lleva en su lugar un marcador "[PENDIENTE: falta graficas/<nombre>.png junto al Excel MIP]" resaltado en amarillo y sin línea de fuente, y la consola lo lista. Desde el 27 sep 2026 el Word ya no dibuja versiones provisionales (se retiraron cuando la etapa 2 entregó los ocho PNG). Ninguna imagen se inventa: sin PNG no hay gráfica.
 - Si falta la hoja Comparativos, las secciones 4 y 5 conservan su texto y llevan un marcador "[PENDIENTE: …]" resaltado en amarillo en lugar de la gráfica. Ver pendiente P-6.
-- El mapa de encadenamientos es la excepción: no viene de `graficas/`, lo dibuja siempre el Word y nunca lleva nota provisional (sección siguiente).
+- El mapa de encadenamientos es la excepción: no viene de `graficas/`, lo dibuja siempre el Word (sección siguiente).
 
 # Mapa de encadenamientos (sección 1)
 
@@ -83,13 +83,13 @@ Decisión de la tutora (15 sep 2026): el Word contiene el mapa. Es un esquema de
 
 - Abrir el Word y revisar todas las páginas al 100 %: gráficas completas, textos y etiquetas sin recortes, sin superposiciones, coherencia entre narrativa y datos, fuente bajo cada gráfica, cada sección en su página.
 - Toda cifra del Word debe existir idéntica en el Excel MIP (tolerancia 0.1). Una cifra que no esté en el Excel es falla crítica.
-- Los únicos marcadores admitidos son los transitorios del contrato ([PENDIENTE] por hoja faltante y "gráfica provisional" por PNG faltante), siempre resaltados para que no pasen a la entrega final sin resolverse.
+- Los únicos marcadores admitidos son los transitorios del contrato ([PENDIENTE] por hoja o PNG faltante), siempre resaltados para que no pasen a la entrega final sin resolverse.
 - Las cifras del mapa de encadenamientos son las mismas filas y porcentajes de las secciones 2, 3, 5, 6, 7 y 8, incluidos los porcentajes de la producción que rotulan los encabezados CLIENTES y DEMANDA FINAL (los de la sección 6); se comprueban contra el Excel igual que ellas.
-- Al final el programa imprime: actividad, secciones incluidas, archivo, nombre usado en la prosa, gráficas provisionales y páginas pendientes, más las advertencias de validación.
+- Al final el programa imprime: actividad, secciones incluidas, archivo, nombre usado en la prosa, PNG faltantes y páginas pendientes, más las advertencias de validación.
 
 # Pendientes por decidir en equipo (8 sep 2026)
 
-- **P-6. Marcadores transitorios.** La tutora prohíbe placeholders. Los [PENDIENTE] y las notas de "gráfica provisional" existen solo mientras la etapa 2 entrega Comparativos y PNG. Confirmar que desaparecen antes de cualquier entrega a la responsable.
+- **P-6. Marcadores transitorios.** La tutora prohíbe placeholders. Las notas de "gráfica provisional" desaparecieron el 27 sep 2026 con el respaldo provisional. Los [PENDIENTE] solo pueden aparecer si falta la hoja Comparativos o un PNG de graficas/: confirmar que no queda ninguno antes de cualquier entrega a la responsable.
 - **P-7. Una subsección por unidad SCIAN.** La tutora pide subsección por unidad más síntesis agregada. El programa y la maqueta trabajan solo con el agregado. Decidir con la responsable (relacionado con P-3).
 - **P-8. Nombres de industria.** Confirmar si se aceptan los adaptativos ("la industria Calzado", "la industria de elaboración de cerveza") o se quiere un nombre pulido por industria, que tendría que venir de la etapa 1 (P-2).
 - **P-9. Página final "Nota metodológica y fuente".** La tutora la propone, tomada de Validacion. La maqueta no la tiene. Preguntar a la responsable. Y decidir si se renombra el archivo de salida (hoy conserva "estilo_Automotriz").

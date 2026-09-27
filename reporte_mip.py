@@ -41,8 +41,9 @@ prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
     6 Demanda final e intermedia        7 Componentes de la demanda final
     8 Clientes estratégicos
   Las gráficas se toman de graficas/<nombre>.png junto al Excel (las deja el
-  EQUIPO EXCEL, PLAN_EQUIPO.md 5.3); si faltan, se dibujan aquí de forma
-  PROVISIONAL y se anota. El mapa de encadenamientos de la sección 1 es
+  EQUIPO EXCEL, PLAN_EQUIPO.md 5.3). Si falta una, la página lleva un marcador
+  [PENDIENTE] en su lugar: desde el 27 sep 2026 este programa ya NO dibuja
+  respaldos provisionales. El mapa de encadenamientos de la sección 1 es
   la excepción: no viene de graficas/, lo dibuja siempre este programa con
   las mismas filas de InsTot y Clientes y los mismos porcentajes de
   Demandas, Origen y VAB que usan las demás páginas (petición de la
@@ -91,7 +92,6 @@ Tipografía de gráficas: Arial si está instalada; si no, Liberation Sans
 """
 
 import argparse
-import math
 import re
 import shutil
 import sys
@@ -125,7 +125,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
-from matplotlib.patches import Rectangle, FancyBboxPatch, FancyArrowPatch
+from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 
 from openpyxl import load_workbook
 
@@ -151,7 +151,6 @@ FUENTE_PIE = "Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto,
 NIVEL_SCIAN = {2: "Sector", 3: "Subsector", 4: "Rama", 5: "Subrama", 6: "Clase"}
 NUMERO_EN_LETRA = {1: "una", 2: "dos", 3: "tres", 4: "cuatro"}
 
-DPI = 200
 
 
 def elegir_fuente():
@@ -188,30 +187,6 @@ def es_num(v):
 
 def wrap(texto, ancho):
     return textwrap.wrap(str(texto), width=ancho) or [""]
-
-
-DENOM_PT = 11          # letra normal de la columna de denominación
-DENOM_PT_CHICA = 9.5   # para los nombres que no caben en tres renglones
-
-
-def lineas_denominacion(den, ancho, renglones=3):
-    """Nombre partido para la columna de denominación, con su tamaño de letra.
-
-    Los nombres SCIAN llegan a 145 caracteres y antes se cortaban de golpe a
-    tres renglones: en Textil se leía "...y de gas natural por", que parece
-    una frase mal escrita y no un texto recortado. Ahora, si no cabe, ese
-    renglón usa letra un poco más chica —entra más texto por línea y sigue
-    sin encimarse con la fila de al lado, que es lo que prohíbe la regla de
-    calidad visual— y si aun así sobrara, se corta con puntos suspensivos."""
-    lineas = wrap(den, ancho)
-    if len(lineas) <= renglones:
-        return lineas, DENOM_PT
-    ancho_chico = int(ancho * DENOM_PT / DENOM_PT_CHICA)
-    lineas = wrap(den, ancho_chico)
-    if len(lineas) > renglones + 1:
-        lineas = lineas[:renglones + 1]
-        lineas[-1] = lineas[-1][:ancho_chico - 1].rstrip() + "..."
-    return lineas, DENOM_PT_CHICA
 
 
 def hoja_a_filas(ws):
@@ -404,253 +379,6 @@ def parse_vab(ws):
 # ----------------------------------------------------------------------
 # Gráficas (§4): matplotlib, sin fuente incrustada (D3)
 # ----------------------------------------------------------------------
-X_COD, X_DEN, X_BAR = 0.015, 0.155, 0.615  # zonas de la tabla-gráfica
-X_FIN = 0.985
-
-
-def chart_tabla(path, filas, con_codigo, etiqueta_nivel, encabezado_pct="Porcentaje"):
-    """Tabla-gráfica de barras moradas (§5 y §8).
-    filas: [(codigo, denominacion, pct)] — codigo puede ser ''. """
-    n = len(filas)
-    alto = 0.55 + 0.62 * n
-    fig, ax = plt.subplots(figsize=(11, alto), dpi=DPI)
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1)
-    ax.axis("off")
-    h_hdr = 0.55 / alto
-    h_fila = (1 - h_hdr) / n
-    maxv = max(p for *_, p in filas) or 1.0
-    escala = (X_FIN - X_BAR - 0.005) / (maxv * 1.05)
-
-    # encabezado gris
-    ax.add_patch(Rectangle((0, 1 - h_hdr), 1, h_hdr, color=GRIS_HDR, zorder=1))
-    y_hdr = 1 - h_hdr / 2
-    if con_codigo:
-        ax.text(X_COD, y_hdr, etiqueta_nivel, ha="left",
-                va="center", fontsize=13, fontweight="bold")
-        ax.text((X_DEN + X_BAR) / 2, y_hdr, "Denominación", ha="center",
-                va="center", fontsize=13, fontweight="bold")
-    else:
-        ax.text((0 + X_BAR) / 2, y_hdr, "Denominación", ha="center",
-                va="center", fontsize=13, fontweight="bold")
-    ax.text((X_BAR + 1) / 2, y_hdr, encabezado_pct, ha="center",
-            va="center", fontsize=13, fontweight="bold")
-
-    # separadores verticales muy claros (§4)
-    for x in ([X_DEN, X_BAR] if con_codigo else [X_BAR]):
-        ax.plot([x, x], [0, 1 - h_hdr], color="#CCCCCC", lw=0.8, zorder=0)
-
-    for i, (cod, den, pct) in enumerate(filas):
-        yc = 1 - h_hdr - (i + 0.5) * h_fila
-        if con_codigo:
-            ax.text(X_COD, yc, cod, ha="left", va="center", fontsize=12)
-        x_texto = X_DEN + 0.008 if con_codigo else X_COD
-        lineas, pt = lineas_denominacion(den, 46 if con_codigo else 58)
-        ax.text(x_texto, yc, "\n".join(lineas), ha="left", va="center",
-                fontsize=pt, linespacing=1.05)
-        largo = pct * escala
-        bh = min(0.42 * h_fila, 0.030)
-        ax.add_patch(Rectangle((X_BAR + 0.003, yc - bh), largo, 2 * bh,
-                               color=MORADO, zorder=2))
-        etq = f1(pct)
-        # etiqueta dentro si hay espacio; fuera en negro si no (§5)
-        if largo > 0.055:
-            ax.text(X_BAR + 0.003 + largo - 0.006, yc, etq, ha="right",
-                    va="center", fontsize=11.5, fontweight="bold",
-                    color="white", zorder=3)
-        else:
-            ax.text(X_BAR + 0.003 + largo + 0.008, yc, etq, ha="left",
-                    va="center", fontsize=11.5, color="black", zorder=3)
-    fig.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-
-
-def chart_divergente(path, filas, etiqueta_nivel):
-    """Gráfica divergente Nacional/Importada (§6) — mismo contenido y colores
-    que la Chartsheet Gorigen del Excel: Nacional hacia la izquierda en
-    morado, Importada hacia la derecha en rosa, etiquetas sin signo.
-    filas: [(cod, den, tot, nac, imp)], la primera es "Total ajustado".
-    Devuelve lista de conceptos sin desglose (n.d.)."""
-    nd = [den for (_c, den, _t, nac, imp) in filas
-          if not es_num(nac) and not es_num(imp)]
-    n = len(filas)
-    alto = 0.55 + 0.62 * n + 0.35  # + leyenda
-    fig, ax = plt.subplots(figsize=(11, alto), dpi=DPI)
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
-    h_leg = 0.35 / alto
-    h_hdr = 0.55 / alto
-    h_fila = (1 - h_hdr - h_leg) / n
-    x_c = (X_BAR + X_FIN) / 2                 # eje cero, al centro de la zona
-    escala = ((X_FIN - X_BAR) / 2 - 0.008) / 100.0
-
-    ax.add_patch(Rectangle((0, 1 - h_hdr), 1, h_hdr, color=GRIS_HDR, zorder=1))
-    y_hdr = 1 - h_hdr / 2
-    ax.text((0 + X_DEN) / 2, y_hdr, etiqueta_nivel, ha="center", va="center",
-            fontsize=13, fontweight="bold")
-    ax.text((X_DEN + X_BAR) / 2, y_hdr, "Denominación", ha="center",
-            va="center", fontsize=13, fontweight="bold")
-    ax.text((X_BAR + 1) / 2, y_hdr, "Nacional / Importada",
-            ha="center", va="center", fontsize=13, fontweight="bold")
-    for x in [X_DEN, X_BAR]:
-        ax.plot([x, x], [h_leg, 1 - h_hdr], color="#CCCCCC", lw=0.8, zorder=0)
-    ax.plot([x_c, x_c], [h_leg, 1 - h_hdr], color="#999999", lw=0.8, zorder=1)
-
-    for i, (cod, den, _tot, nac, imp) in enumerate(filas):
-        yc = 1 - h_hdr - (i + 0.5) * h_fila
-        ax.text(X_COD, yc, cod or "", ha="left", va="center", fontsize=12)
-        lineas, pt = lineas_denominacion(den, 44)
-        ax.text(X_DEN + 0.008, yc, "\n".join(lineas),
-                ha="left", va="center", fontsize=pt, linespacing=1.05)
-        if not es_num(nac) and not es_num(imp):
-            ax.text(x_c - 0.004, yc, "n.d.", ha="right", va="center",
-                    fontsize=11.5, color="#7F7F7F", style="italic")
-            continue
-        bh = min(0.42 * h_fila, 0.030)
-        wn = (nac or 0.0) * escala
-        wi = (imp or 0.0) * escala
-        ax.add_patch(Rectangle((x_c - wn, yc - bh), wn, 2 * bh,
-                               color=MORADO, zorder=2))
-        ax.add_patch(Rectangle((x_c, yc - bh), wi, 2 * bh,
-                               color=ROSA, zorder=2))
-        if es_num(nac):                       # etiquetas SIN signo (regla Gorigen)
-            if wn > 0.045:
-                ax.text(x_c - wn + 0.005, yc, f1(nac), ha="left", va="center",
-                        fontsize=11, fontweight="bold", color="white", zorder=3)
-            else:
-                ax.text(x_c - wn - 0.005, yc, f1(nac), ha="right", va="center",
-                        fontsize=11, color="black", zorder=3)
-        if es_num(imp):
-            if wi > 0.045:
-                ax.text(x_c + wi - 0.005, yc, f1(imp), ha="right", va="center",
-                        fontsize=11, fontweight="bold", color="black", zorder=3)
-            else:
-                ax.text(x_c + wi + 0.005, yc, f1(imp), ha="left", va="center",
-                        fontsize=11, color="black", zorder=3)
-
-    # leyenda (§6)
-    yl = h_leg * 0.45
-    ax.add_patch(Rectangle((X_BAR, yl - 0.008), 0.016, 0.016, color=MORADO))
-    ax.text(X_BAR + 0.022, yl, "Nacional", ha="left", va="center",
-            fontsize=11.5, color=MORADO)
-    ax.add_patch(Rectangle((X_BAR + 0.13, yl - 0.008), 0.016, 0.016,
-                           color=ROSA))
-    ax.text(X_BAR + 0.152, yl, "Importada", ha="left", va="center",
-            fontsize=11.5, color="#595959")
-    fig.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-    return nd
-
-
-def chart_pastel(path, items):
-    """Pastel de dos rebanadas (§7, pedido de la responsable del proyecto ago 2026: el reparto
-    de la demanda se lee mejor como partes de un todo que como dos barras).
-    items=[(label, val, color)]; los valores ya vienen en porcentaje.
-    El porcentaje va dentro de su rebanada y el nombre afuera, a la altura de
-    la rebanada y unido a ella por una línea guía; una rebanada muy delgada
-    manda también su porcentaje afuera, debajo del nombre. Los nombres van a
-    los costados (no en las esquinas) para que la imagen quede baja y ancha:
-    en el Word entra a 7.2" de ancho, como las demás gráficas.
-
-    Un componente que vale 0.0 (Lavanderías y Restaurantes no exportan) no
-    dibuja rebanada, pero SÍ se rotula sobre la costura: callarlo dejaría la
-    gráfica diciendo algo distinto del texto de la página, que sí lo nombra."""
-    vals = [max(v, 0.0) for _l, v, _c in items]
-    fig, ax = plt.subplots(figsize=(10.4, 5.2), dpi=DPI)
-    rebanadas, _ = ax.pie(
-        vals, colors=[c for _l, _v, c in items], startangle=90,
-        counterclock=False,
-        # con un componente en 0 la única división es una costura suelta
-        # sobre el círculo lleno: en ese caso el borde blanco estorba
-        wedgeprops={"edgecolor": "white",
-                    "linewidth": 2 if all(v > 0 for v in vals) else 0})
-    ax.set_aspect("equal")
-    ax.axis("off")
-
-    X_ETQ = 1.45                       # costado donde terminan las líneas guía
-    for (lab, val, col), reb in zip(items, rebanadas):
-        ang = math.radians((reb.theta1 + reb.theta2) / 2)
-        cx, cy = math.cos(ang), math.sin(ang)
-        lado = 1 if cx >= 0 else -1
-        delgada = val < 8.0            # no cabe el número dentro de la rebanada
-        # línea guía: sale del borde de la rebanada y dobla hacia el costado
-        ax.plot([cx * 1.02, cx * 1.16, lado * (X_ETQ - 0.04)],
-                [cy * 1.02, cy * 1.16, cy * 1.16],
-                color="#8C8C8C", lw=1.0, solid_capstyle="round", zorder=1)
-        ha = "left" if lado > 0 else "right"
-        ax.text(lado * X_ETQ, cy * 1.16 + (0.09 if delgada else 0), lab,
-                ha=ha, va="center", fontsize=13)
-        if delgada:
-            ax.text(lado * X_ETQ, cy * 1.16 - 0.11, f1(val), ha=ha,
-                    va="center", fontsize=13, fontweight="bold", color="black")
-        else:
-            # una rebanada que se lleva todo el círculo lleva su número al
-            # centro, no a media altura como las que sí comparten el pastel
-            radio = 0.0 if (reb.theta2 - reb.theta1) >= 359.9 else 0.62
-            ax.text(cx * radio, cy * radio, f1(val), ha="center", va="center",
-                    fontsize=15, fontweight="bold",
-                    color="white" if col == MORADO else "black")
-    fig.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-
-
-def chart_vab(path, componentes, total, con_pesos):
-    """Componentes del valor de la producción (§9) — barras CON LOS CÁLCULOS
-    a la vista (pedido de la responsable del proyecto, ago 2026): junto a cada barra va su
-    importe en millones de pesos, y debajo de una línea de suma el total, que
-    es el valor de la producción. El total no lleva barra: el prompt pide
-    excluir PB como barra cuando vale 100.0 y usarlo como referencia.
-    componentes: [(nombre, mdp, pct, color)]; total: (nombre, mdp, pct)."""
-    filas = list(componentes) + [total]
-    alto = 0.62 + 0.62 * len(filas)
-    fig, ax = plt.subplots(figsize=(10.4, alto), dpi=DPI)
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
-    h_hdr = 0.62 / alto
-    h_fila = (1 - h_hdr) / len(filas)
-    x_pesos = 0.50                      # borde derecho de la columna de pesos
-    x_bar = 0.56 if con_pesos else 0.34  # sin pesos, la barra empieza antes
-    escala = (X_FIN - x_bar - 0.005) / 100.0
-
-    ax.add_patch(Rectangle((0, 1 - h_hdr), 1, h_hdr, color=GRIS_HDR, zorder=1))
-    y_hdr = 1 - h_hdr / 2
-    ax.text(0.015, y_hdr, "Componente", ha="left", va="center",
-            fontsize=13, fontweight="bold")
-    if con_pesos:
-        ax.text(x_pesos, y_hdr, "Millones de pesos", ha="right", va="center",
-                fontsize=13, fontweight="bold")
-    ax.text((x_bar + 1) / 2, y_hdr, "Porcentaje", ha="center", va="center",
-            fontsize=13, fontweight="bold")
-    ax.plot([x_bar - 0.02, x_bar - 0.02], [0, 1 - h_hdr],
-            color="#CCCCCC", lw=0.8, zorder=0)
-
-    for i, fila in enumerate(filas):
-        es_total = fila is total
-        nombre, mdp, pct = fila[0], fila[1], fila[2]
-        yc = 1 - h_hdr - (i + 0.5) * h_fila
-        ax.text(0.015, yc, nombre, ha="left", va="center", fontsize=13,
-                fontweight="bold" if es_total else "normal")
-        if con_pesos and mdp is not None:
-            ax.text(x_pesos, yc, f"{mdp:,.1f}", ha="right", va="center",
-                    fontsize=13, fontweight="bold" if es_total else "normal")
-        if es_total:
-            # línea de suma sobre el renglón del total: cierra el cálculo
-            ax.plot([0.015 if not con_pesos else 0.34, X_FIN],
-                    [yc + h_fila / 2, yc + h_fila / 2],
-                    color="#7F7F7F", lw=1.0, zorder=2)
-            ax.text(x_bar, yc, f1(pct), ha="left", va="center",
-                    fontsize=13, fontweight="bold")
-            continue
-        largo = max(pct, 0) * escala
-        bh = min(0.42 * h_fila, 0.055)
-        ax.add_patch(Rectangle((x_bar, yc - bh), largo, 2 * bh,
-                               color=fila[3], zorder=2))
-        if largo > 0.07:
-            ax.text(x_bar + largo - 0.008, yc, f1(pct), ha="right",
-                    va="center", fontsize=13, fontweight="bold",
-                    color="white" if fila[3] == MORADO else "black", zorder=3)
-        else:
-            ax.text(x_bar + largo + 0.01, yc, f1(pct), ha="left", va="center",
-                    fontsize=13, color="black", zorder=3)
-    fig.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
 
 
 # ----------------------------------------------------------------------
@@ -726,62 +454,6 @@ def lista_y(items):
     return ", ".join(items[:-1]) + conj + items[-1]
 
 
-# Colores de la maqueta para los respaldos provisionales de los comparativos
-AZUL_CLARO = "#BDE3F5"
-DURAZNO = "#F8CBAD"
-
-
-def chart_apiladas_h(path, filas):
-    """Respaldo PROVISIONAL del comparativo de origen (PLAN_EQUIPO.md 5.3):
-    barras apiladas horizontales nacional + importado, la mayor arriba."""
-    filas = sorted([f for f in filas if f[1] is not None and f[2] is not None],
-                   key=lambda f: f[1])
-    fig, ax = plt.subplots(figsize=(9, 0.9 + 0.95 * len(filas)), dpi=DPI)
-    y = list(range(len(filas)))
-    nac = [f[1] for f in filas]
-    imp = [f[2] for f in filas]
-    ax.barh(y, nac, color=AZUL_CLARO, height=0.72)
-    ax.barh(y, imp, left=nac, color=DURAZNO, height=0.72)
-    for i, (n, m) in enumerate(zip(nac, imp)):
-        if n > 6:
-            ax.text(n / 2, i, f1(n), ha="center", va="center", fontsize=14)
-        if m > 6:
-            ax.text(n + m / 2, i, f1(m), ha="center", va="center", fontsize=14)
-    ax.set_yticks(y)
-    ax.set_yticklabels([f[0] for f in filas], fontsize=14)
-    ax.set_xlim(0, 100)
-    ax.set_xticks([])
-    ax.tick_params(axis="y", length=0)
-    for s in ("top", "right", "bottom"):
-        ax.spines[s].set_visible(False)
-    ax.spines["left"].set_color("#BFBFBF")
-    ax.legend(["Insumos nacionales", "Insumos importados"], loc="upper center",
-              bbox_to_anchor=(0.5, -0.02), ncol=2, frameon=False, fontsize=13)
-    fig.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-
-
-def chart_columnas(path, filas, idx, color):
-    """Respaldo PROVISIONAL de los componentes del VBP: columnas de un
-    componente (idx 1 = insumos totales, 2 = VAB) para los cinco conceptos."""
-    filas = [f for f in filas if f[idx] is not None]
-    fig, ax = plt.subplots(figsize=(7.4, 4.8), dpi=DPI)
-    x = list(range(len(filas)))
-    vals = [f[idx] for f in filas]
-    ax.bar(x, vals, color=color, width=0.68)
-    for i, v in enumerate(vals):
-        ax.text(i, v + 1.5, f1(v), ha="center", va="bottom", fontsize=15)
-    ax.set_xticks(x)
-    ax.set_xticklabels(["\n".join(textwrap.wrap(f[0], 13, break_long_words=False))
-                        for f in filas], fontsize=11)
-    ax.set_ylim(0, (max(vals) if vals else 100) * 1.18)
-    ax.set_yticks([])
-    ax.tick_params(axis="x", length=0)
-    for s in ("top", "right", "left"):
-        ax.spines[s].set_visible(False)
-    ax.spines["bottom"].set_color("#BFBFBF")
-    fig.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
 
 
 # ----------------------------------------------------------------------
@@ -1383,7 +1055,7 @@ def salto_pagina(doc):
 
 # PLAN_EQUIPO.md 5.3: nombre fijo del PNG que deja el EQUIPO EXCEL en la
 # carpeta graficas/ junto al Excel MIP. Si existe, el Word lo inserta tal
-# cual; si no, usa el dibujo propio y lo marca como provisional.
+# cual; si no, la página lleva un marcador [PENDIENTE] (sin dibujo propio).
 IMAGENES_EXCEL = {
     "instot": "proveedores.png",
     "origen": "origen.png",
@@ -1414,13 +1086,15 @@ def graficas_compartidas(xls):
     return len(hermanos) > 1 and (xls.parent / "graficas").is_dir()
 
 
-def imagen_para(clave, xls, imgs, compartidas=False):
-    """(ruta, provisional): el PNG del Excel si existe y es de ESTA industria;
-    si no, el respaldo que dibuja este programa."""
+def imagen_para(clave, xls, compartidas=False):
+    """Ruta del PNG del Excel si existe y es de ESTA industria; si no, None.
+    Desde el 27 sep 2026 el Word ya no dibuja respaldos: las gráficas vienen
+    solo de graficas/ (02_Graficas_Excel.md) y, si falta una, la página lleva
+    un marcador [PENDIENTE] en su lugar. Nunca se inventa una imagen."""
     png = xls.parent / "graficas" / IMAGENES_EXCEL[clave]
     if not compartidas and png.exists() and png.stat().st_size > 1000:
-        return png, False
-    return imgs.get(clave), True
+        return png
+    return None
 
 
 def foto(parrafo_destino, ruta, ancho):
@@ -1428,20 +1102,6 @@ def foto(parrafo_destino, ruta, ancho):
     parrafo_destino.paragraph_format.space_after = Pt(6)
     parrafo_destino.paragraph_format.keep_with_next = True   # la fuente va con su gráfica
     parrafo_destino.add_run().add_picture(str(ruta), width=Inches(ancho))
-
-
-def nota_provisional(doc, claves, compartidas=False):
-    nombres = ", ".join(IMAGENES_EXCEL[c] for c in claves)
-    if compartidas:
-        texto = ("Nota provisional: gráfica dibujada por reporte_mip.py con los datos "
-                 f"de esta industria. No se usó graficas/{nombres} porque esa carpeta "
-                 "la comparten varios Excel MIP y sus imágenes son de la última "
-                 "industria generada; vuelve a correr el paso 1 para tener una carpeta "
-                 "por industria.")
-    else:
-        texto = ("Nota provisional: gráfica dibujada por reporte_mip.py; se "
-                 f"sustituirá por graficas/{nombres} del Excel MIP (PLAN_EQUIPO.md, 5.3).")
-    parrafo(doc, texto, 8.5, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=2, color="7F7F7F")
 
 
 # ----------------------------------------------------------------------
@@ -1615,9 +1275,6 @@ def generar_reporte(xls, outdir, industria_arg=None):
                 nombre_act = titulo or industria_legible
             nivel = NIVEL_SCIAN.get(
                 max((len(c) for c, *_ in filas if c), default=6), "Código SCIAN")
-            tabla = filas + ([("", resto[0], resto[1])] if resto else [])
-            imgs["instot"] = tmp / "01_instot.png"
-            chart_tabla(imgs["instot"], tabla, True, nivel)
     if nombre_act is None:
         nombre_act = industria_arg or industria_legible
 
@@ -1626,27 +1283,14 @@ def generar_reporte(xls, outdir, industria_arg=None):
         filas_o = parse_origen(wb["Origen"])
         if filas_o:
             res["origen_filas"] = filas_o
-            nivel_o = NIVEL_SCIAN.get(
-                max((len(c) for c, *_ in filas_o[1:] if c), default=6),
-                "Código SCIAN")
-            imgs["origen"] = tmp / "02_origen.png"
-            res["origen_nd"] = chart_divergente(
-                imgs["origen"], filas_o, nivel_o)
+            # proveedores sin desglose nacional/importado (n.d.), para la prosa
+            res["origen_nd"] = [den for (_c, den, _t, nac, imp) in filas_o
+                                if not es_num(nac) and not es_num(imp)]
 
     # ---- Demandas (§7) — fila del agregado de industria
     if "Demandas" in hojas:
         A, B, bloque = parse_demandas(wb["Demandas"])
         res["demandas_A"], res["demandas_B"], res["bloque_B"] = A, B, bloque
-        if A and None not in A.values():
-            imgs["dem_a"] = tmp / "03_demandas.png"
-            chart_pastel(imgs["dem_a"], [
-                ("Demanda intermedia", A["Demanda intermedia"], MORADO),
-                ("Demanda final", A["Demanda final"], GRIS_BARRA)])
-        if B and None not in B.values():
-            imgs["dem_b"] = tmp / "04_componentes.png"
-            chart_pastel(imgs["dem_b"], [
-                ("Consumo privado", B["Consumo privado"], MORADO),
-                ("Exportaciones", B["Exportaciones"], GRIS_BARRA)])
 
     # ---- Clientes (§8)
     if "Clientes" in hojas:
@@ -1661,46 +1305,23 @@ def generar_reporte(xls, outdir, industria_arg=None):
                 cod, den = (m.group(1), m.group(2)) if m else ("", d)
                 tabla.append((cod, den, p))
             res["clientes_cod"] = list(tabla)     # Top 10 sin Resto, para el mapa
-            if cresto:
-                tabla.append(("", cresto[0], cresto[1]))
-            nivel_c = NIVEL_SCIAN.get(
-                max((len(c) for c, *_ in tabla if c), default=6),
-                "Código SCIAN")
-            imgs["clientes"] = tmp / "05_clientes.png"
-            chart_tabla(imgs["clientes"], tabla, True, nivel_c)
 
     # ---- VAB (§9) — componentes del valor de la producción, con los pesos
     if "VAB" in hojas:
         pct, absol = parse_vab(wb["VAB"])
         res["vab_pct"], res["vab_abs"] = pct, absol
         if {"Insumos", "VAB"} <= pct.keys():
-            imgs["vab"] = tmp / "06_vab.png"
             # los absolutos vienen del bloque A; si esa hoja no los trae (Excel
-            # de referencia en formato compacto), la gráfica va solo con %
+            # de referencia en formato compacto), la prosa va solo con %
             con_pesos = {"Insumos", "VAB"} <= absol.keys()
             vbp_mdp = absol.get("VBP") or (absol.get("Insumos", 0)
                                            + absol.get("VAB", 0))
             res["vab_vbp_mdp"] = vbp_mdp if con_pesos else None
-            chart_vab(imgs["vab"],
-                      [("Insumos", absol.get("Insumos"), pct["Insumos"], MORADO),
-                       ("Valor agregado bruto", absol.get("VAB"), pct["VAB"],
-                        GRIS_BARRA)],
-                      ("Valor de la producción", vbp_mdp,
-                       pct.get("VBP", 100.0)),
-                      con_pesos)
 
     # ---- Comparativos (PLAN_EQUIPO.md 5.2) — hoja del EQUIPO EXCEL. Si no
     # existe, las dos páginas que la usan quedan marcadas como pendientes.
     comp = parse_comparativos(wb["Comparativos"]) if "Comparativos" in hojas else {}
     res["comparativos"] = comp
-    if comp.get("A"):
-        imgs["origen_comp"] = tmp / "07_origen_comparativo.png"
-        chart_apiladas_h(imgs["origen_comp"], comp["A"])
-    if comp.get("B"):
-        imgs["vbp_ins"] = tmp / "08_vbp_insumos.png"
-        imgs["vbp_vab"] = tmp / "09_vbp_vab.png"
-        chart_columnas(imgs["vbp_ins"], comp["B"], 1, AZUL_CLARO)
-        chart_columnas(imgs["vbp_vab"], comp["B"], 2, DURAZNO)
 
     # ---- Nombre para la prosa (PLAN_EQUIPO.md 7: texto adaptativo)
     IND = nombre_industria(nombre_act, es_agregado,
@@ -1759,30 +1380,31 @@ def generar_reporte(xls, outdir, industria_arg=None):
     for m_ in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
         setattr(sec, m_, Inches(0.5))
     estilo_base(doc, f"Encadenamientos productivos y generación de valor: {IND}")
-    provisionales, pendientes = [], []
+    pendientes, faltantes = [], []
 
-    # Si la carpeta graficas/ es de varias industrias, sus PNG son de otra: se
-    # usan los dibujos propios, que sí traen los datos de ESTA industria.
+    # Si la carpeta graficas/ es de varias industrias, sus PNG son de otra
+    # industria y no se insertan: esas páginas quedan pendientes.
     png_compartidos = graficas_compartidas(xls)
-
-    def grafica(clave, ancho):
-        """Inserta el PNG del Excel o el respaldo propio. True si fue respaldo."""
-        ruta, prov = imagen_para(clave, xls, imgs, png_compartidos)
-        if not ruta:
-            return None
-        foto(doc.add_paragraph(), ruta, ancho)
-        if prov:
-            provisionales.append(clave)
-        return prov
-
-    def cierre(prov, claves):
-        fuente(doc)
-        if prov:
-            nota_provisional(doc, claves, png_compartidos)
 
     def marcar_pendiente(motivo):
         pendientes.append(motivo)
         pendiente(doc, motivo)
+
+    def grafica(clave, ancho):
+        """Inserta el PNG del Excel; si falta, deja el marcador y la fuente no va."""
+        ruta = imagen_para(clave, xls, png_compartidos)
+        if ruta is None:
+            faltantes.append(IMAGENES_EXCEL[clave])
+            marcar_pendiente(f"falta graficas/{IMAGENES_EXCEL[clave]} junto al Excel MIP"
+                             + ("; la carpeta graficas/ la comparten varios Excel"
+                                if png_compartidos else ""))
+            return False
+        foto(doc.add_paragraph(), ruta, ancho)
+        return True
+
+    def cierre(insertada, claves=None):
+        if insertada:
+            fuente(doc)
 
     SIN_COMP = ("requiere la hoja «Comparativos» del Excel MIP, que produce el "
                 "EQUIPO EXCEL; ver PLAN_EQUIPO.md, 5.2")
@@ -1876,7 +1498,9 @@ def generar_reporte(xls, outdir, industria_arg=None):
 
     # 4. Comparativo de origen contra los agregados (hoja Comparativos, A)
     cmpA = comparar_con_agregados(comp["A"], 1) if comp.get("A") else None
-    if cmpA and "origen_comp" in imgs:
+    # La oración depende de Comparativos A; la imagen la resuelve grafica(): si
+    # falta el PNG, deja su propio marcador y esta página conserva el texto.
+    if cmpA:
         mayores, menores = cmpA
         if mayores and menores:
             rel = (f"mayor a la que generaron {lista_y(mayores)} y menor a la de "
@@ -1937,7 +1561,9 @@ def generar_reporte(xls, outdir, industria_arg=None):
         parrafo(doc, txt.strip())
     titulo_grafica(doc, "Componentes del Valor de la producción",
                    "Porcentaje respecto al total del valor de la producción")
-    if comp.get("B") and {"vbp_ins", "vbp_vab"} <= imgs.keys():
+    png_ins = imagen_para("vbp_ins", xls, png_compartidos) if comp.get("B") else None
+    png_vab = imagen_para("vbp_vab", xls, png_compartidos) if comp.get("B") else None
+    if comp.get("B") and png_ins and png_vab:
         t = doc.add_table(rows=1, cols=2)
         t.style = "Table Grid"          # con cuadrícula, como la tabla de la maqueta
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -1946,23 +1572,23 @@ def generar_reporte(xls, outdir, industria_arg=None):
             col.width = Inches(3.75)
         for celda in t.rows[0].cells:
             celda.width = Inches(3.75)
-        prov_t = []
-        for celda, (enc, clave) in zip(t.rows[0].cells,
-                                       [("Insumos totales", "vbp_ins"),
-                                        ("Valor agregado", "vbp_vab")]):
+        for celda, (enc, ruta) in zip(t.rows[0].cells,
+                                      [("Insumos totales", png_ins),
+                                       ("Valor agregado", png_vab)]):
             p = celda.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             r = p.add_run(enc)
             r.bold, r.font.name, r.font.size = True, "Arial", Pt(11)
-            ruta, prov = imagen_para(clave, xls, imgs, png_compartidos)
             foto(celda.add_paragraph(), ruta, 3.4)
-            if prov:
-                prov_t.append(clave)
-        provisionales.extend(prov_t)
-        cierre(bool(prov_t), prov_t or ["vbp_ins"])
+        cierre(True)
         incluidas.append("Componentes del valor de la producción")
-    else:
+    elif not comp.get("B"):
         marcar_pendiente(f"componentes del valor de la producción; {SIN_COMP}")
+    else:
+        sin = [IMAGENES_EXCEL[k] for k, r_ in (("vbp_ins", png_ins), ("vbp_vab", png_vab)) if not r_]
+        faltantes.extend(sin)
+        marcar_pendiente("componentes del valor de la producción; falta graficas/"
+                         + " y graficas/".join(sin) + " junto al Excel MIP")
     nota_pie(doc, NOTA_VAB)
     salto_pagina(doc)
 
@@ -2051,12 +1677,11 @@ def generar_reporte(xls, outdir, industria_arg=None):
               "MIP_*_Resultados.xlsx, así que sus PNG son de la última industria "
               "generada, no de ésta.")
         print(f"   Carpeta: {(xls.parent / 'graficas').resolve()}")
-        print("   Este Word usa sus propios dibujos, con los datos correctos, y lo "
-              "anota. Para tener las gráficas del Excel, vuelve a correr "
-              "'python3 ejecutar.py' (opción 2): deja una carpeta por industria.")
-    elif provisionales:
-        print("7. Gráficas PROVISIONALES (no hay PNG del Excel en graficas/): "
-              + ", ".join(IMAGENES_EXCEL[c] for c in dict.fromkeys(provisionales)))
+        print("   Esas páginas llevan [PENDIENTE]. Vuelve a correr 'python3 ejecutar.py' "
+              "(opción 2): deja una carpeta por industria.")
+    elif faltantes:
+        print("7. Gráficas NO insertadas (falta el PNG en graficas/ junto al Excel): "
+              + ", ".join(dict.fromkeys(faltantes)))
     if pendientes:
         print("8. Páginas PENDIENTES: " + " | ".join(pendientes))
     if mapa_sin:

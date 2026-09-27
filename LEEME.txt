@@ -103,14 +103,14 @@ COMO SE EJECUTA — PASO 2 (reporte Word por industria)
       hechas en Excel (nombres fijos: proveedores.png, origen.png,
       origen_comparativo.png, vbp_insumos.png, vbp_vab.png,
       demanda_intermedia_final.png, demanda_final_componentes.png,
-      clientes.png). Si falta un PNG, el Word dibuja una version
-      provisional y lo anota debajo de la fuente.
+      clientes.png). Si falta un PNG, la pagina lleva un marcador
+      [PENDIENTE] en su lugar: el Word no dibuja sustitutos.
   El mapa de encadenamientos de la primera pagina lo dibuja el programa
   (desde sep 2026) con los mismos datos de las tablas de proveedores y
   clientes y las cifras de origen, valor agregado y demandas; no viene
-  de graficas/ y no lleva nota provisional.
-  Al final imprime que nombre uso para la industria, que graficas
-  fueron provisionales y que paginas quedaron pendientes.
+  de graficas/ y siempre se dibuja.
+  Al final imprime que nombre uso para la industria, que PNG faltaron
+  y que paginas quedaron pendientes.
 
 QUE PRODUCE Y DONDE QUEDA
 -------------------------
@@ -129,7 +129,7 @@ QUE PRODUCE Y DONDE QUEDA
                           graficas/, y ZIP_FINAL_MIP_TODAS_LAS_
                           INDUSTRIAS.zip cuando se corren TODAS
       Reportes_Word/      los reportes Word del paso 2 (reporte_mip.py)
-      registro.txt        bitacora: todo lo impreso, con fecha
+      registro.txt (solo de la ultima corrida; la anterior queda en registro_anterior.txt)        bitacora: todo lo impreso, con fecha
 
   Volver a correr el programa SOBRESCRIBE los resultados de esa
   industria: antes de armar el paquete borra el PAQUETE_*.zip de la
