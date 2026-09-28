@@ -1,6 +1,6 @@
 | **Etapa**       | 3 de 3: reporte Word                                                   |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (formato del prompt optimizado de la tutora, 1 sep 2026; contenido según la maqueta `prompts/referencias/ModeloMaqueta_2.docx`; sustituye al Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx; 2.1, 15 de septiembre de 2026: mapa de encadenamientos generado por el Word; 2.2, 24 de septiembre de 2026, petición de la responsable: encuadre del documento, columna derecha del mapa en dos bloques, oración de proveedores con el número de actividades, oración de origen centrada en los bienes y sin la nota del agregado) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (formato del prompt optimizado de la tutora, 1 sep 2026; contenido según la maqueta `prompts/referencias/ModeloMaqueta_2.docx`; sustituye al Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx; 2.1, 15 de septiembre de 2026: mapa de encadenamientos generado por el Word; 2.2, 24 de septiembre de 2026, petición de la responsable: encuadre del documento, columna derecha del mapa en dos bloques, oración de proveedores con el número de actividades, oración de origen centrada en los bienes y sin la nota del agregado; 2.3, 28 de septiembre de 2026, acuerdo con la tutora: sección "Origen de cada cifra del Word" con la trazabilidad y la lectura económica de cada dato) |
 | **Programa**    | `reporte_mip.py`                                                        |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -17,7 +17,7 @@ Generar, por industria, el capítulo "Encadenamientos productivos y generación 
 # Estructura del reporte (una sección por página, en este orden)
 
 1. **Encadenamientos productivos y generación de valor.** Dos párrafos de introducción; título "Mapa de encadenamientos de la industria"; el mapa, esquema de tres columnas que dibuja el Word (ver "Mapa de encadenamientos" más abajo); fuente; nota al pie sobre la MIP. Si falta InsTot o Clientes, en lugar del mapa va un marcador [PENDIENTE] resaltado.
-2. **Proveedores estratégicos.** Párrafo fijo + "El X% del total de insumos requeridos para su producción proviene de las siguientes cuatro actividades: <cuatro primeros proveedores>". El número va en letra y es el de proveedores listados ("de las siguientes tres actividades" si InsTot trae tres; "de la siguiente actividad" si trae uno), para que la oración se entienda sola. Sin nota sobre el agregado de industria (retirada el 24 sep 2026). Gráfica: tabla de proveedores (InsTot, último bloque).
+2. **Proveedores estratégicos.** Párrafo fijo + "El X% del total de insumos requeridos para su producción proviene de las siguientes cuatro actividades: <cuatro primeros proveedores>". X% se LEE de la fila "Principales proveedores" que la etapa 1 escribe en InsTot bajo "Resto de las actividades" (decisión del equipo, 28 sep 2026: el Word no calcula). Si la fila no está, la oración va sin cifra ("Los insumos requeridos para su producción provienen principalmente de las siguientes cuatro actividades: …"), la página lleva [PENDIENTE] y la consola lo avisa. El número va en letra y es el de proveedores listados ("de las siguientes tres actividades" si InsTot trae tres; "de la siguiente actividad" si trae uno), para que la oración se entienda sola. Sin nota sobre el agregado de industria (retirada el 24 sep 2026). Gráfica: tabla de proveedores (InsTot, último bloque).
 3. **Integración nacional e importada de insumos.** "el X% fueron de origen nacional y el Y% importados." + una oración con tres proveedores destacados, elegidos entre los diez principales de la tabla de Origen (responsable, 24 sep 2026: que hable de los insumos y la maquinaria, no del suministro de personal): primero los bienes (sectores SCIAN 11, 21, 22 y 31-33), de mayor a menor contenido nacional; los servicios solo completan la terna si hay menos de tres bienes; los servicios de empleo (SCIAN 5613: agencias de empleo, suministro de personal temporal y permanente) nunca se mencionan, ni las filas n.d. Si los tres traen 100.0: "Destacan por ser 100% insumos nacionales: <a (Clase x), b y c>"; si no: "Entre los bienes utilizados como insumos, los de mayor contenido nacional fueron: <a (Clase x, 99.5%), b y c>" ("Entre sus insumos, …" cuando la terna incluye un servicio). La tabla y la gráfica no cambian. Gráfica: tabla de origen (Origen, último bloque).
 4. **Comparativo de insumos: nacionales e importados.** Oración comparativa calculada con Comparativos A ("mayor a la que generaron … y menor a la de …"). Gráfica: barras apiladas de los cinco conceptos.
 5. **Generación de valor agregado.** Dos párrafos fijos, las dos fórmulas centradas en negrita dentro de un recuadro sombreado que ocupa todo el ancho de texto, de margen a margen (callout lavanda, el mismo del mapa; primero la del valor de la producción, luego la del valor agregado), "los insumos representaron el X% del valor de la producción y el valor agregado bruto el Y%" + oración comparativa con Comparativos B. Gráfica: tabla de dos celdas, "Insumos totales" y "Valor agregado", columnas de los cinco conceptos. Nota al pie sobre el VAB.
@@ -30,6 +30,7 @@ Cada gráfica lleva: título centrado en negrita (con 8 pt de separación antes 
 # Reglas de lectura
 
 - Consumir los porcentajes existentes. No volver a aplicar comercio ni reconstruir Demandas o VAB.
+- El Word no hace NINGÚN cálculo (contrato confirmado el 28 sep 2026): ni sumas, ni restos, ni rankings, ni comparaciones entre celdas. Lo que necesite lo escribe la etapa 1 (PLAN_EQUIPO.md, 5.4) y el Word solo lo lee, lo muestra con un decimal y elige la redacción. Mientras un campo de la 5.4 no exista, se omite esa cifra o comparación y se marca [PENDIENTE]; nunca se sustituye con un cálculo propio. Hasta la tarea W2 (PLAN_EQUIPO.md, 6.1) el mapa y las secciones 3, 4 y 5 conservan sus cálculos actuales, listados abajo en "Cifras que el Word deriva".
 - Usar el ÚLTIMO bloque de cada hoja (agregado de industria o unidad única), el mismo que grafican las Chartsheets. Ver pendiente P-7.
 - Demandas: bloque B para DI/DF, bloque D para Consumo/Exportaciones. Mantener los nombres de bloques.
 - VAB: VBP = Insumos + VAB; VBP = 100.0 es referencia, no barra. No sustituir VBP por P.1.
@@ -63,13 +64,46 @@ Decisión de la tutora (15 sep 2026): el Word contiene el mapa. Es un esquema de
 - Si falta la fila "Resto" de InsTot o de Clientes, el mapa se dibuja igual pero la consola avisa que ese bloque no cierra en 100.
 - Lo que en el mapa de la maqueta era cualitativo (ilustración de la fábrica, íconos por actividad, descripción de la actividad) no se genera: no sale del Excel.
 
+# Origen de cada cifra del Word
+
+Acuerdo con la tutora (28 sep 2026): toda cifra debe poder rastrearse hasta la base del INEGI, y cada decisión de presentación debe justificarse por lo que significa económicamente. Cadena completa: `datos/MIP18Completa.xlsx` (INEGI, Matriz de Insumo-Producto 2018, producto por producto, millones de pesos a precios básicos) → etapa 1 (`ejecutar.py` y `motores/`, contrato en el prompt 01) → `MIP_<industria>_Resultados.xlsx` → este programa, que solo lee. Todas las hojas se leen en su ÚLTIMO bloque: el agregado de industria, o la unidad única. La misma tabla, en forma de comentarios, está en `reporte_mip.py` (cabecera y un comentario por sección), y la consola imprime el archivo y las hojas leídas.
+
+| Sección | Cifra o lista del Word | Hoja del Excel MIP → celdas | De dónde la saca la etapa 1 | Lectura económica |
+|---|---|---|---|---|
+| 1 Mapa | Proveedores (6 + Resto + Total) | InsTot: col B concepto, col C % | Matriz Total, columna de la industria; base = insumos totales (UETONI) menos comercio 43/46 | De quién compra la industria (encadenamiento hacia atrás) |
+| 1 Mapa | Clientes (6 + Resto + Total) y "Demanda intermedia: X%" | Clientes: col A, col B; X% = Demandas bloque B, "Demanda intermedia" | Matriz Doméstica, fila de la industria, columnas de demanda intermedia, sin comercio | A quién le vende como insumo (encadenamiento hacia adelante) |
+| 1 Mapa | Consumo privado y Exportaciones, "Y% de la producción" | Demandas bloque D; Y% = bloque B, "Demanda final" | Matriz Doméstica, CP + CG y P.6 | Destino final de lo que produce |
+| 1 Mapa | Insumos X% y Valor agregado Y% | VAB bloque "B. Porcentajes", última columna | Matriz Total: UETONI y B.1bV; VBP = Insumos + VAB | Cuánto de cada peso producido es valor nuevo |
+| 2 | "El X%" y las cuatro actividades | InsTot: X% = fila "Principales proveedores" bajo "Resto", col C; actividades = col B de las cuatro primeras filas | Etapa 1: suma de los cuatro primeros proveedores (PLAN_EQUIPO.md 5.1) | Concentración de proveedores: cuánto depende de pocas actividades |
+| 3 | "X% nacional / Y% importados" | Origen, fila "Total ajustado (sin comercio)", col D y col E | Matrices Doméstica (UON) e Importada (UOIET) sobre el total de la matriz Total, sin comercio | Integración nacional de la cadena: cuánto de lo que compra se produce en México |
+| 3 | Tres proveedores destacados | Origen, diez filas siguientes: col A, col B, col D | Mismo cálculo, por proveedor | Qué insumos físicos (bienes) ya se abastecen en el país |
+| 4 | "mayor / menor que …" | Comparativos A, col B "Insumos nacionales" | `motores/comparativos.py`: la industria sin comercio; los cuatro agregados, de las hojas de nivel Sector | Si la industria está más o menos integrada que la economía, las manufacturas, los servicios y el comercio |
+| 5 | "insumos X% / valor agregado Y%" | VAB bloque B (NO Comparativos) | Matriz Total: UETONI y B.1bV | Capacidad de generar valor frente a lo que paga a proveedores |
+| 5 | "mayor / menor que …" | Comparativos B, col C "Valor agregado bruto" | Hojas de nivel Sector, valores originales | Si genera más o menos valor por peso producido que los agregados |
+| 6 | "X% consumo final / Y% demanda intermedia" y dos clientes | Demandas bloque B (base UPPB, la producción); Clientes col A | Matriz Doméstica, fila de la industria | Si produce sobre todo bienes finales o insumos para otros |
+| 7 | "demanda final X%" | La misma cifra de la sección 6 (bloque B) | Igual | — |
+| 7 | "Y% exportaciones / Z% consumo privado" | Demandas bloque D (base CP + CG + P.6); bloque C si falta el D | Matriz Doméstica: P.6 y CP + CG | Orientación al mercado interno o al exterior |
+| 8 | "el X%" y tres clientes con su % | Demandas bloque B "Demanda intermedia"; Clientes col A y col B | Igual que el mapa | Qué actividades dependen de esta industria como proveedora |
+| Todas | Nombre de la industria en la prosa | InsTot, título del último bloque (col A) o Validacion, fila "Industria" | Parametros_Industrias.xlsx o las hojas del Excel CE | — |
+
+**Cifras que el Word deriva** (no existen tal cual en una celda; cada una está señalada con un comentario en el código):
+- Sección 2, "El X%": YA NO. Desde el 28 sep 2026 el equipo decidió que el Word no calcula y esta cifra la escribe la etapa 1 (PLAN_EQUIPO.md, 9.15 b).
+- Mapa: el "Resto" de cada bloque suma las filas 7 a 10 al Resto del Excel, y la línea "Total" es la suma de lo dibujado. Con la regla de que el Word no calcula, esto también tiene que pasar a la etapa 1 o cambiar de diseño (PLAN_EQUIPO.md, 9.24).
+- Comparaciones "mayor / menor" (secciones 4 y 5), umbral 99.95 para escribir "100%" (sección 3) y umbral 0.05 para escribir "en su totalidad" (sección 7): no producen cifras nuevas, solo eligen la redacción.
+
+**Consumo privado** (decisión del equipo, 28 sep 2026): el Word lo llama "consumo privado", igual que el rótulo del Excel, sin "de los hogares". En la sección 7, "esta se distribuyó en X% a las exportaciones y Y% al consumo privado" se refiere a la demanda final: X e Y son porcentajes de la demanda final (bloque D), no de la producción. El bloque D deja fuera FBKF y VarExist (en Cerveza, 0.0 y −0.1).
+
+**Textos que hay que revisar con la responsable por su contenido económico** (PLAN_EQUIPO.md, 9.23; no se cambian sin su visto bueno porque vienen de la maqueta):
+- La sección 6 dice que la demanda final se destina "al consumo final, es decir, directamente al consumidor", cuando también incluye exportaciones, inversión (FBKF) y variación de existencias.
+- La definición de la sección 7 no es copia íntegra de la maqueta: se quitó lo específico de cerveza y se añadió la definición de exportaciones.
+
 # Diseño editorial
 
 - Carta vertical, márgenes de 0.5 pulgadas, fondo blanco, Arial 12 en todo el documento. Sin portada ni encabezado de página.
 - Encabezados de sección 14 pt negrita; párrafos justificados; títulos de gráfica 12 pt negrita centrados; fuente 10 pt centrada; notas al pie 10 pt.
 - Interlineado sencillo y 8 pt después de cada párrafo, como la maqueta (con el 1.15 y 10 pt de la plantilla de python-docx la primera página se pasaba en algunas industrias y Word dejaba una hoja casi vacía). Idioma español (México) en el estilo Normal, para que Word no subraye el texto, y propiedades del archivo: título con la industria y autor "Programa MIP".
 - Cada sección empieza en página nueva por la propiedad "salto de página anterior" de su primer párrafo, no por un carácter de salto al final de la sección anterior. Encabezados, títulos de gráfica, línea de unidades e imagen llevan "conservar con el siguiente": título, imagen y fuente nunca quedan en páginas distintas. Control de líneas viudas y huérfanas.
-- Anchos de imagen: tablas 7.0", pasteles 5.0", comparativo 5.5", columnas del VBP 3.4" cada una, mapa 7.0".
+- Anchos de imagen: tablas 7.0", pasteles 5.0", comparativo 5.5", columnas del VBP 3.4" cada una, mapa 7.5" (el ancho de texto, ver "Imagen para impresión").
 
 # Texto interpretativo
 
@@ -83,7 +117,7 @@ Decisión de la tutora (15 sep 2026): el Word contiene el mapa. Es un esquema de
 
 - Abrir el Word y revisar todas las páginas al 100 %: gráficas completas, textos y etiquetas sin recortes, sin superposiciones, coherencia entre narrativa y datos, fuente bajo cada gráfica, cada sección en su página.
 - Toda cifra del Word debe existir idéntica en el Excel MIP (tolerancia 0.1). Una cifra que no esté en el Excel es falla crítica.
-- Los únicos marcadores admitidos son los transitorios del contrato ([PENDIENTE] por hoja o PNG faltante), siempre resaltados para que no pasen a la entrega final sin resolverse.
+- Los únicos marcadores admitidos son los transitorios del contrato ([PENDIENTE] por hoja o PNG faltante, o por la fila "Principales proveedores" de InsTot mientras la etapa 1 no la escriba), siempre resaltados para que no pasen a la entrega final sin resolverse.
 - Las cifras del mapa de encadenamientos son las mismas filas y porcentajes de las secciones 2, 3, 5, 6, 7 y 8, incluidos los porcentajes de la producción que rotulan los encabezados CLIENTES y DEMANDA FINAL (los de la sección 6); se comprueban contra el Excel igual que ellas.
 - Al final el programa imprime: actividad, secciones incluidas, archivo, nombre usado en la prosa, PNG faltantes y páginas pendientes, más las advertencias de validación.
 
