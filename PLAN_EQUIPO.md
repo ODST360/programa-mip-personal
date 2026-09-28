@@ -1,6 +1,8 @@
-# PLAN_EQUIPO.md — Equipo MIP 2018 (provisional)
+# PLAN_EQUIPO.md — Equipo MIP 2018
 
-Fecha: 8 de septiembre de 2026. Estado: BORRADOR para acordar entre los dos equipos.
+Fecha: 8 de septiembre de 2026. Estado: CONTRATO CONFIRMADO el 28 de septiembre de 2026
+por Alejandro (EQUIPO EXCEL: los pasos de Excel) y Lázaro (EQUIPO WORD: el Word). Las
+tareas vigentes de cada quien están en la sección 6.1.
 Este archivo es el acuerdo de trabajo. Si usas una IA (Claude, ChatGPT, Copilot…),
 pégale este archivo completo al inicio de la sesión y dile a qué equipo perteneces.
 
@@ -18,12 +20,16 @@ El flujo del programa no cambia:
 
 El Word NO calcula nada: solo lee el Excel MIP y da formato. Por eso el punto de
 encuentro entre los dos equipos es el Excel MIP (sección 5, "Contrato de datos").
+Confirmado el 28 sep 2026: ninguna suma, resta, ranking ni comparación entre celdas en
+el Word. Toda cifra, y todo resultado de comparar cifras, lo escribe la etapa 1 en el
+Excel; el Word solo lo lee, lo redondea a un decimal para mostrarlo y elige la
+redacción según lo que lee.
 
 ## 2. Equipos y regla de oro
 
 | Equipo       | Personas                     | Responsable de                                  |
 |--------------|------------------------------|-------------------------------------------------|
-| EQUIPO EXCEL | [nombre del compañero] + su IA | Todo lo que sea Excel: cálculos, hojas, gráficas |
+| EQUIPO EXCEL | Alejandro + su IA             | Todo lo que sea Excel: cálculos, hojas, gráficas |
 | EQUIPO WORD  | Lázaro + Claude              | Todo lo que sea Word: estructura, textos, armado |
 
 Regla de oro: cada equipo edita SOLO sus archivos (sección 3). Si necesita algo del
@@ -68,7 +74,7 @@ alguno de estos anclajes el Word deja de leer y hay que anotarlo en la Bitácora
 
 | Hoja       | Anclaje que usa el Word                                                                                                   |
 |------------|---------------------------------------------------------------------------------------------------------------------------|
-| `InsTot`   | Columna B: fila "Total" y fila que empieza con "Resto de las actividades". Entre ellas, col A = código SCIAN, col B = concepto, col C = %. Título del bloque dos filas arriba de "Total" en col A. Se usa el ÚLTIMO bloque de la hoja. |
+| `InsTot`   | Columna B: fila "Total" y fila que empieza con "Resto de las actividades". Entre ellas, col A = código SCIAN, col B = concepto, col C = %. Título del bloque dos filas arriba de "Total" en col A. Se usa el ÚLTIMO bloque de la hoja. NUEVO (28 sep 2026, decisión del equipo: el Word no calcula): en la fila que sigue a "Resto de las actividades" de cada bloque, col A vacía, col B = "Principales proveedores (suma de los cuatro primeros)" y col C = el % que concentran los cuatro primeros proveedores del Top (todos, si hay menos de cuatro), con un decimal. Es la cifra "El X% … proviene de" de la sección 2 del Word. La calcula la etapa 1 (el EQUIPO EXCEL decide si suma los % redondeados o calcula desde absolutos, y lo anota en Validacion). Mientras no exista, el Word escribe la oración sin cifra y marca [PENDIENTE]. |
 | `Origen`   | Columna B: fila que empieza con "Total ajustado". Desde ahí hasta la primera fila vacía: col A código, col B concepto, col C total, col D "Nacional %", col E "Importada %". |
 | `Demandas` | Títulos de bloque en col A que contengan "Con FBKF ... utilización" y "Composición simplificada". La fila siguiente son encabezados con los textos exactos "Demanda intermedia", "Demanda final", "Consumo Privado", "Exportaciones". Se toma la ÚLTIMA fila con texto en col A del bloque (el agregado de industria). |
 | `Clientes` | Columna A: fila que empieza con "DI - Demanda intermedia" y fila "Resto de las actividades". Entre ellas: col A = "código - denominación", col B = %. Último bloque de la hoja. |
@@ -143,6 +149,31 @@ que convertirlo en imagen. Propuesta:
   tablas de Excel pegadas como imagen en el Word. El dibujo provisional del Word es
   solo una red de seguridad mientras falta un PNG, no una alternativa.
 
+### 5.4 Campos nuevos para que el Word no calcule (confirmado el 28 sep 2026)
+
+Los escribe el EQUIPO EXCEL en cada bloque de su hoja (el Word lee el último). Rótulos
+EXACTOS, porque el Word los busca por texto. Ningún rótulo nuevo puede empezar con
+"Total" ni con "Resto": los lectores de `graficas_png.py` y del Word reconocen así las
+filas Total y Resto del bloque, y las pisarían; un decimal; celda vacía si no se puede
+calcular, nunca 0 inventado.
+
+| Hoja | Dónde | Rótulo (col de texto) → valor | Lo usa el Word en |
+|---|---|---|---|
+| InsTot | Fila que sigue a "Resto de las actividades" | col B "Principales proveedores (suma de los cuatro primeros)" → col C % (todos, si hay menos de cuatro) | Sección 2, "El X% … proviene de" |
+| InsTot | Fila siguiente | col B "Mapa: resto desde el séptimo" → col C: 100 menos los seis primeros | Mapa, fila Resto de proveedores |
+| InsTot | Fila siguiente | col B "Mapa: total" → col C: seis primeros + resto del mapa | Mapa, línea Total de proveedores |
+| Clientes | Filas que siguen a "Resto de las actividades" | col A "Mapa: resto desde el séptimo" y "Mapa: total" → col B | Mapa, bloque Clientes |
+| Demandas | Bloque D, columna nueva a la derecha | encabezado "Total" → Consumo Privado + Exportaciones | Mapa, línea Total de demanda final |
+| Comparativos | Bloques A y B, columna D nueva | encabezado "Comparación con la industria" → "mayor", "menor" o "igual" en cada fila de agregado: si la industria es mayor, menor o igual que ese agregado (A: Insumos nacionales; B: Valor agregado bruto) | Secciones 4 y 5, oraciones "mayor a … y menor a …" |
+| Origen | Columna F nueva | encabezado "Destacado" → "Sí" en los tres proveedores que cita el Word, elegidos entre los diez primeros con la regla del prompt 03 (bienes de los sectores 11, 21, 22 y 31-33 antes que servicios, de mayor a menor Nacional %, nunca 5613 ni filas n.d.) | Sección 3, terna de proveedores destacados |
+
+Reglas de redacción que se quedan en el Word porque no producen cifras: "100%" cuando
+los tres destacados traen Nacional = 100.0 tal como vienen del Excel, y "en su totalidad"
+cuando un componente del bloque D vale 0.0.
+
+Mientras un campo no exista, el Word no lo sustituye con un cálculo propio: escribe la
+oración sin esa cifra o sin esa comparación, marca [PENDIENTE] y lo avisa en consola.
+
 ## 6. Tareas de cada equipo
 
 EQUIPO EXCEL
@@ -186,6 +217,47 @@ EQUIPO WORD, después de que el EQUIPO EXCEL entregue Comparativos y graficas/
 6. Actualizar el manual (9.11) y el LEEME con el flujo completo.
 7. Regenerar los Word de cerveza y de una industria agregada (p. ej. calzado),
    compararlos contra la maqueta y entregarlos a la responsable para visto bueno.
+
+### 6.1 Tareas acordadas el 28 sep 2026 (contrato confirmado)
+
+Alejandro (EQUIPO EXCEL, los pasos de Excel: `ejecutar.py`, `motores/`, prompts 01 y 02)
+en una rama corta `alejandro/...`, a main por PR:
+- E1. Escribir los campos de la sección 5.4 en InsTot, Clientes, Demandas, Comparativos y
+  Origen, y anotarlos en los prompts 01 y 02.
+- E2. Origen de los datos en su etapa (sección 11 y pendiente 9.22): en la hoja
+  Validacion, la unidad (millones de pesos a precios básicos, 2018), de qué filas y
+  columnas de la MIP sale cada hoja y las cifras del agregado; en el código y el prompt
+  01, la razón económica de cada decisión (comercio, matriz Doméstica, VBP = Insumos +
+  VAB, agregado sin consolidar), confirmando o corrigiendo la propuesta de la 11.3.
+- E3. Censos: documentar en `generar_indicadores_SELECTOR.py` la columna, el denominador y
+  el sentido de cada indicador (tabla ya escrita en el prompt 05) y resolver los puntos
+  (n) a (s) de 9.22; en especial, que el 05 diga que la informalidad es solo de las micro
+  de hasta 5 personas.
+- E4. Fijar como contrato las hojas finales de los 12 Excel CE (C-6 del prompt 05),
+  escritas como valores, y generar sus PNG en `Indicadores_CE/graficas/` cuando el
+  capítulo de Censos se apruebe.
+- E5. Revisar los cambios del EQUIPO WORD en `ejecutar.py` (9.18 y `limpieza-flujo-mip`),
+  dar el visto bueno a `graficas_png.py` (9.2) y resolver 9.4, 9.5, 9.10 y 9.12.
+- E6. Correr `python3 ejecutar.py` (opción 3) con todas las industrias antes de cada PR.
+
+Lázaro (EQUIPO WORD, el Word: `reporte_mip.py`, prompts 03 y 05, sección 7.2 del 04)
+en ramas cortas `word-...`, a main por PR:
+- W1. HECHO en `trazabilidad-datos`: origen de cada cifra en el prompt 03 y en el código,
+  ficha de los 12 indicadores CE en el prompt 05, consola con el Excel y las hojas
+  leídas, "consumo privado" sin "hogares", y la sección 2 leyendo su cifra del Excel.
+- W2. Cuando llegue E1 (rama `word-sin-calculos`): leer los campos de la 5.4 y retirar
+  del Word los cálculos que quedan (Resto y Total del mapa, comparaciones de las
+  secciones 4 y 5, selección de destacados de la sección 3), sin sustituirlos por nada
+  propio. Correr las 15 industrias y comprobar que no queda ningún [PENDIENTE].
+- W3. Llevar a la responsable las preguntas de 9.17 (incluida la 10, textos de 9.23) y a
+  la tutora las decisiones C-1 a C-5 y C-8 del prompt 05.
+- W4. Con el capítulo de Censos aprobado y E4 entregado: pasar el prompt 05 a contrato y
+  programar el Word de Censos con el mismo principio, solo lectura.
+- W5. Al final, en un PR aparte de archivos compartidos: LEEME, README y manual (9.11).
+
+Orden: E1 → W2. Mientras tanto, la sección 2 de los Word lleva [PENDIENTE] y el resto del
+documento conserva su comportamiento actual. Nadie edita archivos del otro equipo; lo que
+se necesite del otro lado se pide en la sección 9.
 
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
@@ -241,15 +313,22 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [ ] 9.10 EQUIPO EXCEL: los comentarios de `ejecutar.py`, `empaquetar.py` y `motores/mip_por_industria.py` todavía citan los nombres viejos de los prompts (PROMPT_AUDITORIA.md, PROMPT_graficas_excel); actualizarlos cuando toquen esos archivos.
 - [ ] 9.11 COMPARTIDO, al final: `documentos/Manual_de_Uso_y_Replicacion.docx` no describe el paso 2 (reporte Word) ni la maqueta, Comparativos ni graficas/. Actualizarlo cuando el flujo completo esté cerrado.
 - [ ] 9.12 EQUIPO EXCEL: la responsable no quiere números pegados al nombre de la industria ("1Juguete", "5Hule"). Vienen del nombre de hoja del Excel CE y `ejecutar.py` los usa tal cual para la carpeta `resultados/<hoja>/`, el ZIP `PAQUETE_<hoja>_...`, el archivo `MIP_<hoja>_Resultados.xlsx` y la fila Industria de `Validacion`. Quitar el número de orden al inicio del nombre de hoja (el Word ya lo quita de su lado desde 2026-09-11, en el archivo de salida y en la prosa).
-- [ ] 9.13 ADVERTENCIA DE DATOS (tutora, 2026-09-11): en `datos/VariablesCE_Requeridas_6_Industrias.xlsx`, bloque "UE que utilizaron algún tipo de tecnología digital" (columnas T "Sí" y U "No"), las dos columnas traen el MISMO número en TODAS las filas de las seis industrias (Juguete 21 filas, Tequila 7, Mezcal 7, Lavanderías 7, Hule 34, Restaurantes 28). Ejemplo Juguete total: 1055 UE, Sí = 194, No = 194; Restaurantes total: 722 635 UE, Sí = 119 903, No = 119 903. Eso es imposible: Sí + No debe dar el total de UE (columna D) y aquí no da en ninguna fila. En `VariablesCE Requeridas_02NOV25.xlsx` el mismo bloque sí cuadra (Calzado: 9123 = 1810 + 7313) en todas las filas de las seis industrias. NO se corrige en el programa ni se toca `datos/`: es un error de captura en la base y lo tiene que resolver la tutora o quien la preparó (probablemente una columna quedó copiada sobre la otra; no sabemos cuál de las dos es la buena). Impacto: el indicador `02_Uso_de_TICs` (motor `generar_indicadores_SELECTOR.py`, columna "digital_si") y cualquier gráfica o párrafo del Word que hable de uso de tecnología digital para esas seis industrias quedan bajo sospecha hasta que llegue la base corregida. Observación menor vista de paso: en 02NOV25, hoja Cerveza, la columna AF "No realizaron ventas por internet" está vacía en las 7 filas.
+- [ ] 9.13 ADVERTENCIA DE DATOS (tutora, 2026-09-11): en `datos/VariablesCE_Requeridas_6_Industrias.xlsx`, bloque "UE que utilizaron algún tipo de tecnología digital" (columnas T "Sí" y U "No"), las dos columnas traen el MISMO número en TODAS las filas de las seis industrias (Juguete 21 filas, Tequila 7, Mezcal 7, Lavanderías 7, Hule 34, Restaurantes 28). Ejemplo Juguete total: 1055 UE, Sí = 194, No = 194; Restaurantes total: 722 635 UE, Sí = 119 903, No = 119 903. Eso es imposible: Sí + No debe dar el total de UE (columna D) y aquí no da en ninguna fila. En `VariablesCE Requeridas_02NOV25.xlsx` el mismo bloque sí cuadra (Calzado: 9123 = 1810 + 7313) en todas las filas de las seis industrias. NO se corrige en el programa ni se toca `datos/`: es un error de captura en la base y lo tiene que resolver la tutora o quien la preparó (probablemente una columna quedó copiada sobre la otra; no sabemos cuál de las dos es la buena). Impacto: el indicador `02_Uso_de_TICs` (motor `generar_indicadores_SELECTOR.py`, columna "digital_si") y cualquier gráfica o párrafo del Word que hable de uso de tecnología digital para esas seis industrias quedan bajo sospecha hasta que llegue la base corregida. Observación menor vista de paso: en 02NOV25, hoja Cerveza, la columna AF "No realizaron ventas por internet" está vacía en las 7 filas. AMPLIACIÓN (EQUIPO WORD, 2026-09-28, revisando la trazabilidad de los indicadores CE): en la base en espera hay además (a) columnas AF/AG de ventas por internet que parecen invertidas (Lavanderías: 38 654 de 38 859 UE "sí vendieron"; Restaurantes: 601 708 de 722 635); (b) ingresos de las UE que no venden por internet (AI) casi en cero y AJ casi igual al total AH; (c) producción bruta (F) e ingresos (AH) unas mil veces mayores de lo esperable para "millones de pesos" (Tequila F = 71 170 441): probablemente vienen en miles de pesos. Afectan a los indicadores 01, 03 y 08. Llevarlo a la tutora junto con lo de T/U. En las otras cinco hojas de 02NOV25 cuadran D = N = AE = T + U = AF + AG = AK + AL y E = I + J.
   - STAND-BY acordado (tutora, 2026-09-11): la base `VariablesCE_Requeridas_6_Industrias.xlsx` se deja de usar hasta que llegue la versión corregida. Cómo: cada integrante mueve su copia local a `datos/en_espera/` (el programa solo busca `VariablesCE*.xlsx` directamente en `datos/`, así que ahí ya no la ve; `datos/*.xlsx` no está en git, por eso lo hace cada quien). Comando desde la raíz del repo: `mkdir -p datos/en_espera && mv "datos/VariablesCE_Requeridas_6_Industrias.xlsx" datos/en_espera/`. Cuando llegue la corregida, se copia a `datos/` con el mismo prefijo `VariablesCE` y se borra la de `en_espera/`. Efectos mientras dure: (a) `ejecutar.py` solo ofrece las 6 industrias de 02NOV25; (b) `empaquetar.py` avisará "se esperaban 2 y hay 1" porque exige dos bases CE (COMPARTIDO: decidir si se baja el mínimo a 1 mientras tanto o se acepta el aviso); (c) lo que ya exista en `resultados/` de Juguete, Tequila, Mezcal, Lavanderías, Hule y Restaurantes no se regenera y el Word lo seguiría viendo en su menú; no entregar esos indicadores CE ni sus Word. La parte MIP de esas industrias (MIP18 + Parametros) no depende de esta base y no está afectada.
 - [ ] 9.14 Mapa de encadenamientos (2026-09-15): la tutora pidió que el Word lo contenga y el EQUIPO WORD lo genera desde `reporte_mip.py` (rama `word-mapa-encadenamientos`). Preguntar a la responsable si el esquema le sirve tal cual o prefiere su propia ilustración; en ese caso habría que acordar con el EQUIPO EXCEL un PNG en `graficas/` (prompt 02) que el Word insertaría en lugar del suyo. Relacionado con 9.6: en la maqueta el mapa dice 43.8 % / 56.3 % y el Word usa el bloque D de Demandas (41.7 % / 58.3 %), igual que la sección 7. 2026-09-24: a petición de la responsable, la columna derecha quedó en dos bloques separados, CLIENTES (porcentaje de la demanda intermedia, con "Demanda intermedia: X% de la producción" en el encabezado) y DEMANDA FINAL (rosa, porcentaje de la demanda final, con "Y% de la producción"), para que no se lean como una sola lista que suma 100; mostrarle así el mapa.
-- [ ] 9.15 Auditoría independiente (2026-09-17, EQUIPO WORD): se ejecutó el prompt 04 sobre las 6 industrias de 02NOV25 (recálculo celda por celda desde `MIP18Completa.xlsx` con lector propio, sin usar `motores/`): 2 959 celdas, 0 hallazgos, APROBADO CON OBSERVACIONES; el reporte queda en `resultados/AUDITORIA.md` (no se versiona). Confirma que 'Servicios' = 48-49, 51 a 81 y 93 (sin el 22) reproduce exacto la maqueta y `Componentes_VBP_Cerv.xlsx`, y que con el 22 y sin el 93 no; con eso se puede cerrar 9.3. Decisión (2026-09-18): NO se versiona un programa de auditoría (la rama `auditoria-independiente` y su PR #10 se cerraron sin fusionar y se conservan por si se retoma); la auditoría se corre con el prompt 04 cada vez que se pida. Pendientes que deja: (a) el prompt 04, sección 3, lista diez hojas y el Excel trae trece desde Comparativos; (b) el porcentaje "El X% … proviene de las siguientes actividades" del Word es una suma que hace `reporte_mip.py` (cuatro primeros de InsTot), admitida en 04 7.2 pero contraria a la regla de que el Word no calcula: decidir si la etapa 1 la escribe en InsTot.
+- [ ] 9.15 Auditoría independiente (2026-09-17, EQUIPO WORD): se ejecutó el prompt 04 sobre las 6 industrias de 02NOV25 (recálculo celda por celda desde `MIP18Completa.xlsx` con lector propio, sin usar `motores/`): 2 959 celdas, 0 hallazgos, APROBADO CON OBSERVACIONES; el reporte queda en `resultados/AUDITORIA.md` (no se versiona). Confirma que 'Servicios' = 48-49, 51 a 81 y 93 (sin el 22) reproduce exacto la maqueta y `Componentes_VBP_Cerv.xlsx`, y que con el 22 y sin el 93 no; con eso se puede cerrar 9.3. Decisión (2026-09-18): NO se versiona un programa de auditoría (la rama `auditoria-independiente` y su PR #10 se cerraron sin fusionar y se conservan por si se retoma); la auditoría se corre con el prompt 04 cada vez que se pida. Pendientes que deja: (a) el prompt 04, sección 3, lista diez hojas y el Excel trae trece desde Comparativos; (b) el porcentaje "El X% … proviene de las siguientes actividades" del Word era una suma que hacía `reporte_mip.py` (cuatro primeros de InsTot). DECIDIDO (2026-09-28, reunión con Alejandro): el Word no hace ningún cálculo; la etapa 1 escribe la cifra en InsTot (contrato en 5.1) y el Word ya la lee de ahí. Falta que el EQUIPO EXCEL la escriba (9.22 t).
 - [ ] 9.16 Revisión de optimización (EQUIPO WORD, 2026-09-17), medida con cProfile sobre las 6 industrias de 02NOV25: `ejecutar.py` opción 3 tarda 9.3 s y `reporte_mip.py` 9.7 s con 17 Excel (0.3 s por Word). De los 9.3 s, 5.6 s son leer las 12 hojas de MIP18Completa.xlsx (5.0 s solo las tres de Clase) en `motores/lector_mip.py`, una vez por nivel; 3.4 s son los 12 Excel CE por industria (`generar_indicadores_SELECTOR.py`: 1.5 s de estilos por celda y 0.8 s de `validate_workbooks`, que vuelve a abrir los 12 archivos recién escritos). Para el EQUIPO EXCEL, si lo considera útil: (a) caché en disco de las hojas ya leídas (pickle en una carpeta ignorada por git, invalidada por tamaño y fecha del archivo MIP): la prueba fuera del repo pasa de 5.6 s a 0.05 s y ocupa 8 MB; (b) validar los libros CE en memoria antes de guardarlos en vez de reabrirlos. El resto no vale la pena tocarlo. En el Word no hay nada que optimizar.
 - [x] 9.18 RESUELTO (2026-09-24). **Las gráficas de todas las industrias se pisaban.** La opción 2 de `ejecutar.py` escribía los 15 Excel en `resultados/MIP_por_industria/` y todos compartían una sola carpeta `graficas/`. Como los PNG llevan nombre fijo (proveedores.png, origen.png…), cada industria borraba los de la anterior y solo sobrevivían los de la última procesada: el Word los insertaba en los reportes de TODAS. Comprobado en el Word de cerveza, que mostraba los proveedores de autotransporte de carga. Existía desde que se introdujeron los PNG (2026-09-17); la opción 3 nunca lo tuvo porque ya daba una carpeta por industria. Arreglado por el EQUIPO WORD con autorización expresa del dueño del repo para tocar `ejecutar.py` (archivo del EQUIPO EXCEL): (a) la opción 2 crea `resultados/MIP_por_industria/<industria>/` con su Excel y su `graficas/` dentro, y retira al empezar lo que corridas anteriores dejaron suelto; (b) `reporte_mip.py` busca los Excel también en esas carpetas y, si encuentra una `graficas/` compartida por varios Excel, NO inserta esos PNG: usa sus dibujos propios con los datos correctos, lo anota bajo la fuente y lo explica en consola. AVISO AL EQUIPO EXCEL: revisar el cambio de `ejecutar.py` (una función nueva `_limpiar_mip_plana` y tres líneas en `correr_mip_lote`); `motores/` no se tocó. Los Word anteriores a esta fecha traen gráficas de otra industria y no son entregables.
 - [ ] 9.19 Reporte Word de Censos Económicos (2026-09-24, EQUIPO WORD). Los 12 indicadores CE existen desde hace meses solo como Excel; nadie los ha llevado a un documento. Se redactó un BORRADOR de propuesta en `prompts/05_Reporte_Word_Censos.md` (v0.1) para llevarlo a la reunión: siete secciones a partir de los 12 indicadores, tomadas de los capítulos que el INEGI hace con Censos en `prompts/referencias/TextilConfPublicado.pdf` (páginas 25 a 32, justo después del capítulo de cadenas de valor que ya replicamos), más la tabla de anclajes de las hojas que hoy escriben los Excel CE. No hay nada programado: primero tiene que aprobarse la estructura. Sus pendientes son C-1 a C-7 al final de ese archivo; los principales: si existe una maqueta del capítulo, qué indicadores entran, si es un Word aparte o un capítulo del actual, y si se fijan los anclajes de los Excel CE como contrato con el EQUIPO EXCEL (equivalente de la sección 5.1 para Censos).
 - [x] 9.20 RESUELTO (2026-09-27): `probar_comparativos.py` se borró por decisión del dueño del repo (estaba obsoleto) y `prueba_bloque_a.py` se conserva en `pruebas/`, documentado. Origen del pendiente (2026-09-24): `probar_comparativos.py` (Alejandro, 11 sep) y `prueba_bloque_a.py` (Alejandro, 17 sep) quedaron sueltos en la raíz del repositorio, aunque sus propios encabezados decían que no debían subirse: se fueron pegados a los commits de Comparativos. Se movieron a `pruebas/` con un `LEEME.md` que explica de dónde salen y qué dan hoy; solo se corrigió la ruta a la raíz, su lógica no se tocó. No viajan en la entrega (`empaquetar.py` usa listas fijas y `pruebas/` no está en ellas). AL CORRERLOS HOY: `prueba_bloque_a.py` da 5 de 5; `probar_comparativos.py` da 4 de 5 y marca Servicios como NO, pero **el motor está bien y el script obsoleto**: el script trae su propia copia de las agrupaciones, con el sector 22 y sin el 93, justo la combinación que la auditoría de 9.15 descartó. DECIDE EL EQUIPO EXCEL, que es su dueño: (a) borrarlos, porque el pendiente 9.3 que respondían ya está cerrado, o (b) conservarlos quitándoles las constantes duplicadas para que importen las del motor y no puedan volver a contradecirlo.
 - [ ] 9.21 Lectura de los porcentajes del mapa (2026-09-25, EQUIPO WORD, rama `word-mapa-cierra-100`). El mapa mezclaba tres bases y ninguna columna cerraba en 100 en pantalla porque se listaba el Top 10 sin la fila Resto: los proveedores visibles sumaban entre 62 % (Chocolate) y 88 % (TextilConfecc). Corregido en el dibujo, sin tocar cálculos: cada bloque muestra su Resto y una línea Total con la suma real, la base de cada bloque se dice en lenguaje llano ('De cada 100 pesos de insumos'), el resumen central se queda solo con insumos y valor agregado, y una nota al pie advierte que los bloques no se comparan entre sí. Pendiente de equipo: decidir con la tutora si además se pasa todo a una sola base (% del valor de la producción), que obligaría a calcular en la etapa 1; el intento anterior (rama `mapa-una-base`, PR #21) se cerró sin fusionar.
+- [ ] 9.22 ORIGEN DE LOS DATOS, parte del EQUIPO EXCEL (acuerdo con la tutora, 2026-09-28; el mapa está en la sección 11). El EQUIPO WORD ya documentó su etapa (`reporte_mip.py`, prompts 03 y 05, 7.2 del 04) y NO tocó `motores/`, `ejecutar.py` ni los prompts 01 y 02. Revisión hecha el 28 sep 2026 leyendo el código; queda para Alejandro confirmarla y dejarla escrita en sus archivos:
+  - MIP, documentación: (a) la hoja Validacion no dice la unidad (millones de pesos a precios básicos, 2018) ni de qué fila o columna de la MIP sale cada hoja (UETONI, B.1bV, CP, CG, P.51b, P.52, P.6), ni escribe las cifras del agregado de industria; (b) el prompt 01 justifica el ajuste de comercio, la matriz Doméstica y VBP = Insumos + VAB como "validado contra la referencia": falta la razón económica (propuesta en la sección 11.3); (c) `comparativos.py` dice en su cabecera que el bloque A está PENDIENTE y ya está hecho; (d) el prompt 02 describe proveedores, origen y clientes como tablas y el código dibuja barras; lista 10 hojas y hay 15; `_tabla`, `ENCABEZADO_INSUMOS` y `ENCABEZADO_CLIENTES` de `graficas_png.py` ya no se usan.
+  - MIP, decisiones que hay que justificar o corregir: (e) "Consumo Privado" en Demandas es CP + CG (incluye gobierno) y el rótulo no lo dice (ver 9.23); (f) YA0 (discrepancia estadística) se descarta sin mencionarlo: hoy vale 0; (g) Origen escribe 0.0 para un proveedor sin desglose y el prompt 01 pide celda vacía; (h) el agregado de industria suma las compras entre sus propias unidades (3363 como proveedor de 3361) sin consolidarlas: es una decisión económica y hay que decir cuál se toma; (i) Comparativos bloque A compara la industria SIN comercio contra agregados CON comercio (ratificado por la tutora, falta la razón); (j) la fila de la industria en Comparativos se llama como su primera unidad ("Fabricación de automóviles y camiones") aunque sume las tres ramas; (k) Demandas y VAB escriben el "Agregado de industria" aunque haya una sola unidad (en Cerveza sale duplicado); (l) la clase 325411 está en química y en farmacéutica; (m) en el lector, DomésticaClase trae sus encabezados en la fila de códigos y DomésticaRama/Clase rotulan "a Total" el total de DF: hoy no altera cifras, pero es frágil.
+  - Censos: (n) el mapa de columnas `C` del motor no dice letra, encabezado real, unidad ni significado (la tabla ya está en el prompt 05, "Origen de cada indicador"); (o) justificar en el código los denominadores del 03 (D y no AE), 06 (UE que sí usan tecnología), 07 (UE con financiamiento), 11 (N y no D, sin validar); (p) el 05 calcula la informalidad solo sobre las micro de hasta 5 personas y nada lo dice (C-8 del prompt 05); (q) las celdas vacías se toman como 0 sin aviso; (r) si a una parte de una industria integrada le falta un estrato, `sumar_bloques` da una suma parcial sin aviso; (s) ningún Excel CE, salvo el 12, trae la línea de fuente; `VALIDACION_FORMULAS.docx` dice "validación correcta" pero solo cuenta fórmulas, no coteja cifras; la docstring de `procesar_industria` dice 11 Excel y son 12.
+  - Nuevo (2026-09-28): (t) escribir en InsTot la fila "Principales proveedores (suma de los cuatro primeros)" de cada bloque (contrato en 5.1); hasta entonces la sección 2 de los Word sale con [PENDIENTE].
+- [ ] 9.23 Textos del Word con contenido económico a revisar (EQUIPO WORD, 2026-09-28). RESUELTO en la reunión: el Word dice "consumo privado", como el rótulo del Excel, sin "de los hogares" (ya aplicado). La oración de la sección 7 NO mezcla bases: "esta se distribuyó en X% … y Y% …" se refiere a la demanda final y X, Y son % de la demanda final (bloque D); solo deja fuera FBKF y VarExist, que en Cerveza suman −0.1. Queda para la responsable: (a) la definición fija de la sección 7 ("el consumo que realizan las familias de manera directa en los hogares", de la maqueta) sigue diciendo "hogares": ¿se conserva o se ajusta?; (b) la sección 6 dice que la demanda final va "directamente al consumidor", pero también incluye exportaciones, inversión y variación de existencias. Relacionado con 9.6.
+- [ ] 9.24 Cálculos que todavía hace el Word (EQUIPO WORD, 2026-09-28). DECIDIDO el mismo día: el Word no hará ninguno; los campos que los reemplazan son el contrato 5.4, tareas E1 y W2 de la 6.1. Con la decisión de que el Word no calcula nada (9.15 b), quedan: (a) mapa de encadenamientos: el "Resto" de proveedores y clientes suma las filas 7 a 10 al Resto del Excel, y la línea "Total" de cada bloque suma lo dibujado (9.21); (b) oraciones comparativas de las secciones 4 y 5: el Word compara con > y < la industria contra los cuatro agregados de Comparativos; (c) sección 3: el Word elige los tres proveedores destacados (bienes antes que servicios, sin 5613) y decide "100%" con el umbral 99.95; (d) sección 7: "en su totalidad" con el umbral 0.05. Solo (a) produce cifras nuevas. Propuesta: que la etapa 1 escriba en InsTot y Clientes un "Top 6 + Resto" para el mapa con su total, y en Comparativos una columna "Comparación" (mayor/menor/igual); decidir con Alejandro si (c) y (d) también pasan a la etapa 1 o se aceptan como reglas de redacción.
 - [ ] 9.17 Preguntas para la responsable (reunión pendiente; anotado 2026-09-18 por el EQUIPO WORD). Llevarlas juntas:
   1. Gráficas del Word: ¿tablas lisas y pastel plano como en la maqueta (lo que hoy exportan los PNG), o prefiere las barras horizontales que dibujaba el Word? Paleta: azul #94DCF8 y rosa #E49EDD en encabezados, pasteles azul/naranja, columnas #BDD7EE/#F8CBAD (P-5 del prompt 02).
   2. Mapa de encadenamientos: en la maqueta el mapa dice Consumo privado 43.8 % y Exportaciones 56.3 %, pero el texto y la gráfica dicen 41.7 % y 58.3 %; el Word usa el bloque D de Demandas (41.7 / 58.3). ¿Cuál va? (9.6)
@@ -260,6 +339,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
   7. Clientes: la maqueta muestra Top 14 + Resto y el programa Top 10 + Resto; ¿cuál se queda? (9.4)
   8. Origen: la maqueta llama "Total" a lo que el programa llama "Total ajustado (sin comercio)"; ¿se cambia el rótulo o la nota? (9.5)
   9. Base 6_Industrias: sigue en stand-by por las columnas Sí/No idénticas; ¿ya hay versión corregida? (9.13)
+  10. Definición de consumo privado con "hogares" y "directamente al consumidor" en la sección 6 (9.23).
 
 ## 10. Bitácora de cambios al acuerdo
 
@@ -288,3 +368,51 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-09-27 | WORD   | Rama `word-mapa-cierra-100`: el mapa se exporta al ancho de texto del documento (7.5" = 19.05 cm) a 300 ppp y sin margen blanco, con tamaños de letra pensados para el impreso (12/10/9/8 pt). Para que quepan a 10 pt, el mapa muestra seis filas por bloque y suma las demás al resto; las tablas de las secciones 2 y 8 conservan las diez. Subtítulo de clientes, contraste del total de demanda final y columna central centrada. |
 | 2026-09-27 | WORD   | Rama `word-mapa-cierra-100`: aire entre el título "Mapa de encadenamientos de la industria" y la figura (los títulos de gráfica sin línea de unidades llevan 8 pt de separación) y el recuadro de las fórmulas del VAB pasa a ocupar todo el ancho de texto, de margen a margen. |
 | 2026-09-27 | WORD   | Rama `limpieza-flujo-mip` (autorizada por el dueño del repo; toca `ejecutar.py` y `pruebas/`, avisar a Alejandro): (a) `reporte_mip.py` deja de dibujar gráficas provisionales, unas 300 líneas menos; si falta un PNG la página lleva [PENDIENTE] y la consola lo lista; (b) `resultados/registro.txt` es solo de la última corrida y la anterior queda en `registro_anterior.txt`; (c) se borra `pruebas/probar_comparativos.py` (9.20 resuelto); (d) el prompt 04 se actualiza a las quince hojas y cinco Chartsheets reales, y los prompts 03 y LEEME dejan de hablar de provisionales. Verificado: 6 industrias, 0 errores, Word sin marcadores. |
+| 2026-09-28 | WORD   | Rama `trazabilidad-datos`, acuerdo con la tutora en la reunión con Alejandro: toda cifra se rastrea hasta la base del INEGI y cada decisión se justifica por su sentido económico. Nueva sección 11 (origen de los datos por etapa), pendientes 9.22 (documentación y decisiones del EQUIPO EXCEL) y 9.23 (textos del Word a revisar con la responsable), ampliación de 9.13. `reporte_mip.py`: cabecera y comentarios con hoja, bloque y columna de cada cifra, las cifras derivadas señaladas, y la consola imprime el Excel y las hojas leídas (el Word no cambia). Prompt 03 v2.3 ("Origen de cada cifra del Word"; mapa 7.5"), prompt 05 v0.2 ("Origen de cada indicador"; oraciones de informalidad, tecnologías, financiamiento e ingresos por internet corregidas; C-8), prompt 04 7.2 (punto 3 al mapa vigente y punto 10 de trazabilidad), CLAUDE.md (regla de origen y justificación). Archivos COMPARTIDOS tocados: CLAUDE.md, PLAN_EQUIPO.md y prompt 04; avisar a Alejandro. Verificado: 17 Word, 0 errores, sin marcadores. |
+| 2026-09-28 | WORD   | Rama `trazabilidad-datos`, decisiones de la reunión con Alejandro: (a) el Word no hace ningún cálculo: la cifra de la sección 2 la escribe la etapa 1 en InsTot (contrato nuevo en 5.1, 9.15 b resuelto, tarea 9.22 t); el Word ya la lee y, mientras no exista, marca [PENDIENTE]; (b) "consumo privado" sin "de los hogares"; (c) la sección 7 no mezcla bases (9.23 corregido). Nuevo 9.24 con los cálculos que aún hace el Word (mapa y comparaciones). Prompts 03 y 04 actualizados. Verificado: 17 Word, 0 errores; la sección 2 lleva [PENDIENTE] hasta la entrega del EQUIPO EXCEL. |
+| 2026-09-28 | AMBOS  | Contrato CONFIRMADO por Alejandro (EQUIPO EXCEL) y Lázaro (EQUIPO WORD). Regla: el Word no calcula nada (sección 1). Nueva 5.4 con los campos que el Excel escribirá para sustituir los cálculos del Word (principales proveedores, resto y total del mapa, total del bloque D, comparación con los agregados, destacados de Origen). Nueva 6.1 con las tareas E1 a E6 y W1 a W5. 9.24 decidido. |
+
+## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
+
+Toda cifra que entrega el programa tiene que poder rastrearse hasta la base del INEGI, y
+cada decisión tiene que justificarse por lo que significa económicamente. Esta sección es
+el mapa; el detalle vive en el prompt de cada etapa y en los comentarios del código.
+
+### 11.1 Cadenas
+
+    MIP      datos/MIP18Completa.xlsx + datos/Parametros_Industrias.xlsx
+               → ejecutar.py, motores/lector_mip.py, mip_por_industria.py, comparativos.py
+               → MIP_<industria>_Resultados.xlsx (+ graficas/*.png, motores/graficas_png.py)
+               → reporte_mip.py → Word                      (detalle: prompts 01, 02 y 03)
+    Censos   datos/VariablesCE Requeridas_02NOV25.xlsx
+               → ejecutar.py, motores/generar_indicadores_SELECTOR.py
+               → Indicadores_CE/01_ … 12_*.xlsx → (Word de Censos, propuesta)  (prompt 05)
+
+### 11.2 Bases de entrada
+
+| Archivo | Qué es | Cómo se lee |
+|---|---|---|
+| `MIP18Completa.xlsx` | INEGI, Sistema de Cuentas Nacionales. Matriz de Insumo-Producto 2018, simétrica producto por producto, origen doméstico e importado. Millones de pesos a precios básicos (exportaciones FOB, importaciones CIF) | 12 hojas: Total, Doméstica e Importada por Sector, Subsector, Rama y Clase. Cierres: UETONI (insumos totales), UON (nacionales), UOIET (importados); filas B.1bV (valor agregado bruto) y P.1 (producción); demanda final CP, CG, P.51b, P.52, P.6, P.7 |
+| `Parametros_Industrias.xlsx` | Lista del equipo: qué códigos SCIAN forman cada industria | Hoja Parametros: codigo_scian, nombre_completo_ref, nombre_corto (opción 2). En la opción 3 los códigos salen de las denominaciones del Excel CE |
+| `VariablesCE Requeridas_02NOV25.xlsx` | Censos Económicos (año por confirmar, C-5 del prompt 05); una hoja por industria | Fila 3 de encabezados, bloques "Total de la actividad" + seis estratos por personal ocupado; columnas D a AY (tabla en el prompt 05) |
+
+### 11.3 Hojas del Excel MIP: de dónde salen y por qué
+
+| Hoja | Matriz y celdas | Decisión | Razón económica (propuesta del EQUIPO WORD; el EQUIPO EXCEL la confirma en el prompt 01, 9.22) |
+|---|---|---|---|
+| InsTot | Total, columna de la industria; base UETONI | Se resta el comercio (43/46) del denominador y del ranking | En la MIP el comercio registra márgenes de distribución, no un insumo que la industria transforme; dejarlo taparía a los proveedores reales |
+| Origen | Doméstica (UON) e Importada (UOIET) sobre el total de Total, sin comercio | Nacional e importada se ajustan por separado | Mide la integración nacional de la cadena de proveedores |
+| Demandas | Doméstica, fila de la industria; bloque B sobre UPPB | Doméstica y no Total; sin ajuste de comercio | La fila de la matriz Doméstica es el destino de lo que la industria produce en el país; la de Total mezcla importaciones del mismo producto y da demandas intermedias mayores a 100 |
+| Clientes | Doméstica, fila de la industria, columnas de demanda intermedia, sin comercio | Doméstica | Mismo motivo: quién compra la producción nacional de la industria |
+| VAB | Total: Insumos = UETONI, VAB = B.1bV | VBP = Insumos + VAB, no P.1 | P.1 incluye los impuestos netos sobre los productos que la industria paga por sus insumos; con Insumos + VAB las dos partes cierran en 100 y se lee cuánto de cada peso producido es valor nuevo |
+| Comparativos | Industria: sus propios cálculos; agregados: hojas de nivel Sector | Servicios = 48-49, 51 a 81 y 93 (sin 22) | Reproduce la maqueta; la auditoría (9.15) lo confirmó |
+| Todas | Varias unidades SCIAN | Se suman valores absolutos y luego se calcula el porcentaje; nunca se promedian porcentajes | Promediar daría el mismo peso a una clase chica que a una grande |
+| Todas | Top N + Resto | Resto = 100 − suma de lo redondeado | Presentación: cada tabla cierra en 100.0; no altera los cálculos |
+
+### 11.4 Dónde está el detalle
+
+- Etapa 1 MIP: prompt 01 (especificación de hojas) y hoja Validacion de cada Excel.
+- Etapa 1 Censos: prompt 05, "Origen de cada indicador" (numerador, denominador, columna de la base y pregunta económica de los 12 indicadores).
+- Etapa 3 Word: prompt 03, "Origen de cada cifra del Word" (sección por sección, con las cifras que el Word deriva) y los comentarios de `reporte_mip.py`; la consola imprime el Excel y las hojas leídas.
+- Auditoría: prompt 04, 7.2 punto 10.
+- Lo que falta documentar o decidir: 9.22 (EQUIPO EXCEL) y 9.23 (responsable).

@@ -14,7 +14,9 @@ Dos pasos, sin configuración:
 Tres etapas lógicas: 1) cálculo MIP (`ejecutar.py`, `motores/`), 2) gráficas en el
 Excel (`motores/mip_por_industria.py`), 3) Word (`reporte_mip.py`). La etapa 1 es la
 ÚNICA que calcula. Las etapas 2 y 3 leen resultados y solo presentan: no recalculan,
-no normalizan, no corrigen cifras.
+no normalizan, no corrigen cifras. Contrato confirmado el 28 sep 2026: el Word no hace
+NINGÚN cálculo (ni sumas, ni restos, ni rankings, ni comparaciones entre celdas); lo
+que necesite, la etapa 1 lo escribe en el Excel (PLAN_EQUIPO.md, 5.4).
 
 ## Archivos rectores (en este orden si se contradicen)
 
@@ -36,6 +38,9 @@ cuenta: son decisiones de las personas.
   el prompt 04 son compartidos: se editan avisando y anotando en la bitácora del plan.
 - Pregunta a tu usuario de qué equipo es y no edites archivos del otro equipo. Si
   necesitas algo de ese lado, anótalo como pendiente en PLAN_EQUIPO.md.
+- Contrato confirmado el 28 sep 2026: Alejandro (EQUIPO EXCEL) hace los pasos de Excel y
+  Lázaro (EQUIPO WORD) el Word. Lo que le toca hacer a cada uno está en PLAN_EQUIPO.md,
+  sección 6.1 (tareas E1 a E6 y W1 a W5); empieza por ahí.
 - `main` recibe cambios por Pull Request desde ramas cortas.
 
 ## Reglas de desarrollo
@@ -52,6 +57,26 @@ cuenta: son decisiones de las personas.
 - Nada de `TODO`, `pass`, pseudocódigo ni funciones vacías en el código entregado.
 - Sin dependencias nuevas fuera de `requirements.txt` (openpyxl, python-docx,
   matplotlib) salvo acuerdo del equipo. Python 3.8 o superior.
+
+## Origen de los datos y justificación económica (tutora, 28 sep 2026)
+
+El programa tiene que poder demostrar que funciona. El análisis económico va primero y
+el código se subordina a él.
+
+- Toda cifra se rastrea hasta la base del INEGI: archivo, hoja, fila o columna, fórmula
+  (numerador y denominador) y unidad. Cada etapa lo deja escrito donde vive:
+  - Etapa 1 (MIP): `prompts/01`, comentarios de `motores/` y la hoja Validacion.
+  - Etapa 1 (Censos): `prompts/05`, sección "Origen de cada indicador", y los comentarios
+    de `generar_indicadores_SELECTOR.py`.
+  - Etapa 3 (Word): `prompts/03`, sección "Origen de cada cifra del Word", y los
+    comentarios de `reporte_mip.py`.
+  - Mapa completo de la cadena: sección 11 de PLAN_EQUIPO.md.
+- Cada decisión metodológica (qué base, qué denominador, qué se excluye, qué gráfica)
+  lleva su razón económica, no solo "así venía en la referencia".
+- Una cifra que el programa derive en lugar de leer (una suma, un resto, un umbral) se
+  señala en el código y en el prompt de su etapa.
+- Código nuevo sin su origen documentado no se da por terminado. Si el origen está en
+  archivos del otro equipo, se pide en PLAN_EQUIPO.md y no se adivina.
 
 ## Antes de dar algo por terminado
 

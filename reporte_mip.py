@@ -56,28 +56,55 @@ prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
   archivos de texto por industria. Nunca se inventan cifras.
   Carta vertical, márgenes 0.5", Arial 12; fuente EXACTA bajo cada gráfica:
   "Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto, 2018."
-ESPECIFICACIÓN ORIGINAL de las gráficas propias (siguen vigentes como respaldo):
-  §5  InsTot: mismo contenido que la Chartsheet Gproveedores (Top 10 +
-      "Resto de las actividades" del último bloque); tabla-gráfica
-      [Nivel SCIAN | Denominación | Porcentaje], barras moradas,
-      etiqueta dentro si cabe, fuera en negro si no.
-  §6  Origen: mismo contenido que Gorigen (Total ajustado + Top 15 del
-      último bloque): gráfica DIVERGENTE, Nacional hacia la izquierda
-      en morado e Importada hacia la derecha en rosa, etiquetas sin
-      signo, leyenda. Filas sin desglose (sin valores) se marcan
-      "n.d." con nota, nunca "0.0 sin barra" (D1; §11 lo prohíbe).
-  §7  Demandas: fila del agregado de industria, en PASTEL de dos
-      rebanadas. A) bloque "Con FBKF y VarExist — sobre la utilización
-      de la producción" → DI vs DF; B) bloque "Composición simplificada"
-      → Consumo privado vs Exportaciones.
-  §8  Clientes: excluir "DI - Demanda intermedia ajustada" y Total;
-      top 10 + Resto; tabla-gráfica [Nivel SCIAN | Denominación |
-      Porcentaje], separando el código del texto de la denominación.
-  §9  VAB: "Componentes del valor de la producción" — Insumos (morado) y
-      VAB (gris) con su importe en millones de pesos al lado, y bajo una
-      línea de suma el total (el valor de la producción), sin barra: el
-      prompt pide excluir PB como barra si vale 100.0 y usarlo como
-      referencia conceptual. Los pesos salen del bloque A de la hoja.
+ORIGEN DE LOS DATOS (acuerdo con la tutora, 28 sep 2026: toda cifra debe
+poder rastrearse hasta la base del INEGI y cada decisión justificarse con
+su sentido económico). Cadena completa: MIP18Completa.xlsx (INEGI, Matriz
+de Insumo-Producto 2018, producto por producto, millones de pesos a precios
+básicos) → etapa 1 (ejecutar.py y motores/, EQUIPO EXCEL) → Excel MIP de la
+industria → este programa, que solo lee. Detalle por sección y la tabla
+completa en prompts/03_Reporte_Word.md, "Origen de cada cifra del Word", y
+en PLAN_EQUIPO.md, sección 11. Lo que este programa lee del Excel MIP:
+  §5  InsTot, último bloque. Col A código SCIAN, col B concepto, col C %.
+      Etapa 1: columna de la industria en la matriz Total; base = insumos
+      totales (fila UETONI) menos el comercio (43/46), porque en la MIP el
+      comercio es un margen de distribución y no un insumo que se
+      transforme. Lectura económica: de quién compra la industria.
+  §6  Origen, último bloque, desde la fila "Total ajustado (sin comercio)":
+      col C total (millones de pesos), col D Nacional %, col E Importada %.
+      Etapa 1: matrices Doméstica (UON) e Importada (UOIET) sobre el total
+      de la matriz Total, sin comercio. Lectura: cuánto de lo que compra se
+      produce en México. Filas sin desglose → "n.d." con nota, nunca 0.0.
+  §7  Demandas, fila del agregado (última de cada bloque). Etapa 1: fila de
+      la industria en la matriz Doméstica, sin ajuste de comercio.
+      Bloque B de la hoja ("Con FBKF y VarExist — sobre la utilización de
+      la producción", base UPPB) → DI y DF, que el código llama "A".
+      Bloque D ("Composición simplificada", base CP + CG + P.6) → Consumo
+      privado y Exportaciones, que el código llama "B"; si falta, el C.
+      La columna "Consumo Privado" del Excel es CP + CG; el Word la nombra
+      "consumo privado", igual que el Excel. Lectura: a dónde va la producción.
+  §8  Clientes, último bloque, desde "DI - Demanda intermedia ajustada":
+      col A "código - denominación", col B %. Etapa 1: fila de la industria
+      en la matriz Doméstica, columnas de demanda intermedia, sin comercio.
+      Lectura: qué actividades compran su producción como insumo.
+  §9  VAB, bloque "B. Porcentajes": filas Insumos, VAB y VBP, última
+      columna (agregado). Etapa 1: Insumos = UETONI y VAB = B.1bV de la
+      matriz Total; VBP = Insumos + VAB (no P.1, que incluye impuestos netos
+      sobre productos). El bloque "A. Valores absolutos" solo se usa para
+      validar en consola. Lectura: cuánto de cada peso producido es valor
+      nuevo (remuneraciones, excedente e impuestos a la producción) y
+      cuánto se paga a proveedores.
+  §9b Comparativos (etapa 1, motores/comparativos.py): bloque A, col B
+      Insumos nacionales %; bloque B, col C Valor agregado bruto %. Los
+      cuatro agregados salen de las hojas de nivel Sector de la MIP.
+  §9c Validacion: fila "Industria", col B (nombre para la prosa).
+  CIFRAS QUE ESTE PROGRAMA TODAVÍA DERIVA (no están tal cual en el Excel;
+  el equipo decidió el 28 sep 2026 que el Word no calcule nada, así que
+  deben pasar a la etapa 1: PLAN_EQUIPO.md, 9.24):
+    (la sección 2, "El X%", ya NO se suma aquí: se lee de la fila
+    "Principales proveedores" de InsTot, decisión del equipo del 28 sep 2026)
+    - mapa: "Resto" = Resto de InsTot o Clientes + filas 7 a 10, y la
+      línea "Total" = suma de lo dibujado;
+    - comparaciones mayor/menor contra los agregados (sin cifras nuevas).
   §10 Calidad: un decimal, SCIAN sin ".0", fuente en cada página.
       AMPLIACIÓN (D4): validación aritmética como advertencias en
       consola (DI+DF≈100; Insumos+VAB≈100 y abs vs PB; composición de
@@ -204,7 +231,12 @@ def _celda_txt(r, j):
 
 def parse_instot(ws):
     """(titulo_bloque, [(cod, concepto, pct)], resto) del último bloque:
-    exactamente las filas de la Chartsheet Gproveedores (Top 10 + Resto)."""
+    exactamente las filas de la Chartsheet Gproveedores (Top 10 + Resto).
+    Origen: hoja InsTot. Anclaje: fila con col B = "Total" y la siguiente
+    que empieza con "Resto de las actividades"; entre ellas col A = código
+    SCIAN, col B = concepto, col C = % de los insumos totales sin comercio
+    (etapa 1: matriz Total, columna de la industria, base UETONI menos
+    comercio 43/46). Título del bloque: col A, dos filas arriba de Total."""
     filas = hoja_a_filas(ws)
     bloques, i_total = [], None
     for i, r in enumerate(filas):
@@ -227,6 +259,30 @@ def parse_instot(ws):
     return titulo, datos, resto
 
 
+def principales_instot(ws):
+    """Porcentaje que concentran los principales proveedores del último bloque
+    de InsTot, tal como lo escribe la etapa 1 (decisión del equipo, 28 sep
+    2026: el Word no calcula; antes esta cifra era una suma hecha aquí).
+    Origen: hoja InsTot, fila que sigue a "Resto de las actividades" del
+    último bloque, con col B que empieza con "Principales proveedores" y el %
+    en col C (PLAN_EQUIPO.md, 5.1 y 9.22). None si la etapa 1 aún no la
+    escribe: entonces la oración va sin cifra y se avisa."""
+    filas = hoja_a_filas(ws)
+    i_resto = None
+    for i, r in enumerate(filas):
+        if _celda_txt(r, 1).startswith("Resto de las actividades"):
+            i_resto = i
+    if i_resto is None:
+        return None
+    for r in filas[i_resto + 1:]:
+        if not any(c is not None and str(c).strip() for c in r):
+            break
+        if _celda_txt(r, 1).lower().startswith("principales proveedores"):
+            v = r[2] if len(r) > 2 else None
+            return float(v) if es_num(v) else None
+    return None
+
+
 def unidades_instot(ws):
     """Títulos de los bloques por unidad SCIAN de InsTot ("312120 - Elaboración
     de cerveza"), en el orden de la hoja y sin el bloque "Agregado de
@@ -245,7 +301,12 @@ def unidades_instot(ws):
 def parse_origen(ws):
     """[(cod, concepto, total, nac, imp)] del último bloque, empezando por la
     fila "Total ajustado": exactamente las filas de la Chartsheet Gorigen
-    (Total ajustado + Top 15). nac/imp pueden ser None (sin desglose)."""
+    (Total ajustado + Top 15). nac/imp pueden ser None (sin desglose).
+    Origen: hoja Origen, desde la ÚLTIMA fila cuya col B empieza con "Total
+    ajustado" hasta la primera col B vacía: col A código, col B concepto,
+    col C total en millones de pesos (no se usa en el Word), col D Nacional %
+    y col E Importada % (etapa 1: matrices Doméstica e Importada sobre la
+    matriz Total, sin comercio)."""
     filas = hoja_a_filas(ws)
     i_ta = None
     for i, r in enumerate(filas):
@@ -303,6 +364,14 @@ def _fila_datos_bloque(filas, i_titulo, columnas):
 
 
 def parse_demandas(ws):
+    """(A, B, bloque_usado) de la hoja Demandas, fila del agregado de cada
+    bloque. Etapa 1: fila de la industria en la matriz Doméstica, sin ajuste
+    de comercio. OJO con las letras: "A" de este código = bloque B de la hoja
+    (base UPPB, la producción) con Demanda intermedia y Demanda final; "B" de
+    este código = bloque D de la hoja (base CP + CG + P.6) con Consumo Privado
+    y Exportaciones, o el bloque C si el D no existe (entonces no suman 100
+    porque faltan FBKF y VarExist). "Consumo Privado" en el Excel es CP + CG:
+    el Word la nombra "consumo privado", igual que el Excel."""
     filas = hoja_a_filas(ws)
     # §7A — "Con FBKF y VarExist — sobre la utilización de la producción"
     iA = _buscar_bloque(filas, r"con\s+FBKF.*utilizaci[oó]n")
@@ -334,7 +403,12 @@ def parse_demandas(ws):
 
 def parse_clientes(ws):
     """(titulo_bloque, [(denominacion, pct)], resto) del último bloque:
-    exactamente las filas de la Chartsheet Gclientes (Top 10 + Resto)."""
+    exactamente las filas de la Chartsheet Gclientes (Top 10 + Resto).
+    Origen: hoja Clientes. Anclaje: fila con col A que empieza con "DI -
+    Demanda intermedia" y la siguiente "Resto de las actividades"; entre
+    ellas col A = "código - denominación" y col B = % de la demanda
+    intermedia sin comercio (etapa 1: matriz Doméstica, fila de la
+    industria, columnas de DI). El título del bloque se lee y no se usa."""
     filas = hoja_a_filas(ws)
     bloques, i_di = [], None
     for i, r in enumerate(filas):
@@ -358,7 +432,12 @@ def parse_clientes(ws):
 
 def parse_vab(ws):
     """Bloques A (absolutos) y B (porcentajes) de VAB, tomando la ÚLTIMA
-    columna con número de cada fila: el agregado de industria."""
+    columna con número de cada fila: el agregado de industria.
+    Origen: hoja VAB, títulos "A. Valores absolutos" y "B. Porcentajes (sobre
+    VBP = Insumos + VAB)"; las filas Insumos, VAB y VBP van de título+2 a
+    título+4, clave en col A. Etapa 1: Insumos = UETONI y VAB = B.1bV de la
+    matriz Total, en millones de pesos. Al Word solo llegan los porcentajes;
+    los absolutos se usan para validar en consola."""
     filas = hoja_a_filas(ws)
     iB = _buscar_bloque(filas, r"^B\..*porcentaje")
     iA = _buscar_bloque(filas, r"^A\..*absolut")
@@ -399,6 +478,9 @@ AGREGADOS = {
 
 def parse_comparativos(ws):
     """{"A": [(concepto, nac, imp)], "B": [(concepto, insumos, vab)]}.
+    Etapa 1 (motores/comparativos.py): los cuatro agregados salen de las
+    hojas de nivel Sector de la MIP; la fila de la industria, de sus propios
+    cálculos (en A, sin comercio, igual que la hoja Origen).
     Cada bloque: título en col A ("A. ... origen" / "B. ... valor de la
     producción"), fila de encabezados y una fila por concepto hasta la
     primera vacía. Celda vacía → None (el agregado no se pudo calcular)."""
@@ -855,7 +937,9 @@ def proveedores_destacados(filas_origen, cuantos=3):
     return (bienes + servicios)[:cuantos]
 
 
-# Notas al pie fijas de la maqueta (iguales para todas las industrias)
+# Notas al pie fijas de la maqueta (iguales para todas las industrias).
+# Origen: copiadas de prompts/referencias/ModeloMaqueta_2.docx; NOTA_DF sin el
+# comentario "SUGIERO REPENSAR ESTO" que la maqueta trae al final (9.6).
 NOTA_MIP = ("* Las cadenas de valor se identifican en la Matriz de Insumo-Producto "
             "(MIP), las cuales permiten conocer las interacciones económicas entre los "
             "distintos sectores de una economía, muestran cómo la producción de un "
@@ -1264,6 +1348,7 @@ def generar_reporte(xls, outdir, industria_arg=None):
         if filas:
             actividad = titulo
             res["instot_filas"], res["instot_resto"] = filas, resto
+            res["instot_principales"] = principales_instot(wb["InsTot"])
             # el último bloque es el agregado cuando la industria tiene 2+ unidades
             es_agregado = bool(titulo) and titulo.lower().startswith("agregado")
             m = re.match(r"\s*(\d{2,6})\s*-\s*(.+)", titulo or "")
@@ -1334,6 +1419,12 @@ def generar_reporte(xls, outdir, industria_arg=None):
     # ---- Mapa de encadenamientos (sección 1): mismas filas que las tablas de
     # proveedores y clientes, mismos porcentajes que las páginas de origen,
     # valor agregado y demandas. Sin InsTot o sin Clientes no hay mapa.
+    # Origen por bloque: proveedores = InsTot (col B y C); clientes = Clientes
+    # (col A y B) con "Demanda intermedia: X%" de Demandas bloque B; demanda
+    # final = Demandas bloque D con "Y%" del bloque B; centro = unidades SCIAN
+    # de InsTot (col A) e insumos/VAB de la hoja VAB, bloque B. CIFRAS
+    # DERIVADAS: el "Resto" de cada bloque suma las filas 7 a 10 al Resto del
+    # Excel, y la línea "Total" es la suma de lo dibujado (ver chart_mapa).
     mapa_sin = []
     if res.get("instot_filas") and res.get("clientes_cod"):
         unidades = unidades_instot(wb["InsTot"]) if "InsTot" in hojas else []
@@ -1434,6 +1525,12 @@ def generar_reporte(xls, outdir, industria_arg=None):
     salto_pagina(doc)
 
     # 2. Proveedores estratégicos
+    # Origen: InsTot, último bloque (parse_instot): col B concepto de los
+    # cuatro primeros proveedores. "El X%" = fila "Principales proveedores"
+    # que la etapa 1 escribe bajo "Resto de las actividades", col C
+    # (principales_instot). El Word no la calcula (decisión del equipo, 28 sep
+    # 2026, PLAN_EQUIPO.md 9.15 b); si la fila no está, la oración va sin cifra,
+    # la página lleva [PENDIENTE] y la consola lo avisa.
     encabezado(doc, "Proveedores estratégicos")
     parrafo(doc, f"El proceso productivo de {IND} requiere diversos insumos clave. A "
             "continuación, se identifican las principales actividades económicas que "
@@ -1445,9 +1542,16 @@ def generar_reporte(xls, outdir, industria_arg=None):
         # actividades"), para que se entienda sola (responsable, 24 sep 2026).
         cuantas = ("de la siguiente actividad" if len(top) == 1
                    else f"de las siguientes {NUMERO_EN_LETRA[len(top)]} actividades")
-        parrafo(doc, f"El {f1(sum(p for *_, p in top))}% del total de insumos "
-                f"requeridos para su producción proviene {cuantas}: "
-                f"{lista_y(d for _, d, _ in top)}.")
+        principales = res.get("instot_principales")
+        if principales is not None:
+            parrafo(doc, f"El {f1(principales)}% del total de insumos "
+                    f"requeridos para su producción proviene {cuantas}: "
+                    f"{lista_y(d for _, d, _ in top)}.")
+        else:
+            parrafo(doc, f"Los insumos requeridos para su producción provienen "
+                    f"principalmente {cuantas}: {lista_y(d for _, d, _ in top)}.")
+            marcar_pendiente("falta en InsTot la fila \"Principales proveedores\" "
+                             "con el porcentaje que concentran (la escribe la etapa 1)")
         titulo_grafica(doc, f"Proveedores estratégicos de {IND}")
         cierre(grafica("instot", 7.0), ["instot"])
         incluidas.append("Proveedores estratégicos")
@@ -1456,6 +1560,13 @@ def generar_reporte(xls, outdir, industria_arg=None):
     salto_pagina(doc)
 
     # 3. Integración nacional e importada
+    # Origen: hoja Origen (parse_origen). "X% nacional / Y% importados" = fila
+    # "Total ajustado (sin comercio)", col D y col E. La terna de destacados
+    # sale de las diez filas siguientes (fo[1:11]), col D; la elige
+    # proveedores_destacados con un criterio económico: bienes (sectores 11,
+    # 21, 22 y 31-33) antes que servicios, porque la integración nacional que
+    # interesa es la de insumos físicos, y nunca suministro de personal (5613).
+    # "100%" se escribe cuando los tres traen 99.95 o más (redondean a 100.0).
     encabezado(doc, "Integración nacional e importada de insumos")
     fo = res.get("origen_filas")
     di = df = None
@@ -1497,6 +1608,9 @@ def generar_reporte(xls, outdir, industria_arg=None):
     salto_pagina(doc)
 
     # 4. Comparativo de origen contra los agregados (hoja Comparativos, A)
+    # Origen: Comparativos bloque A, col B "Insumos nacionales" de la fila de
+    # la industria contra las de los cuatro agregados. El texto solo dice
+    # "mayor"/"menor" (comparación con > y <): no escribe cifras nuevas.
     cmpA = comparar_con_agregados(comp["A"], 1) if comp.get("A") else None
     # La oración depende de Comparativos A; la imagen la resuelve grafica(): si
     # falta el PNG, deja su propio marcador y esta página conserva el texto.
@@ -1522,6 +1636,10 @@ def generar_reporte(xls, outdir, industria_arg=None):
     salto_pagina(doc)
 
     # 5. Generación de valor agregado (hoja Comparativos, B)
+    # Origen: "insumos X% / valor agregado Y%" salen de la hoja VAB, bloque
+    # "B. Porcentajes", última columna (parse_vab), NO de Comparativos. La
+    # comparación con los agregados usa Comparativos bloque B, col C "Valor
+    # agregado bruto". Párrafos fijos y fórmulas: copiados de la maqueta.
     encabezado(doc, "Generación de valor agregado")
     parrafo(doc, f"Otra forma de analizar el impacto económico de {IND}, a partir de "
             "la información contenida en la Matriz Insumo-Producto (MIP), consiste en "
@@ -1593,6 +1711,12 @@ def generar_reporte(xls, outdir, industria_arg=None):
     salto_pagina(doc)
 
     # 6. Encadenamientos hacia adelante: demanda final e intermedia
+    # Origen: Demandas, bloque B de la hoja (base UPPB, la producción), fila
+    # del agregado, cols "Demanda final" y "Demanda intermedia" (en el código,
+    # demandas_A). Las dos actividades nombradas son las dos primeras de
+    # Clientes. Texto de la maqueta; su "consumo final, es decir, directamente
+    # al consumidor" no es exacto: la demanda final también incluye
+    # exportaciones, inversión (FBKF) y variación de existencias (9.23).
     encabezado(doc, "Encadenamientos hacia adelante: destino de la producción")
     A = res.get("demandas_A")
     if A and None not in A.values():
@@ -1615,17 +1739,24 @@ def generar_reporte(xls, outdir, industria_arg=None):
     salto_pagina(doc)
 
     # 7. Componentes de la demanda final
+    # Origen: "demanda final X%" = la misma cifra de la sección 6 (bloque B,
+    # porcentaje de la producción); exportaciones y consumo privado = bloque D
+    # de la hoja (porcentaje de la demanda final sin FBKF ni VarExist, en el
+    # código demandas_B): "esta se distribuyó" se refiere a la demanda final.
+    # "Consumo Privado" es el rótulo del Excel (CP + CG); el Word lo llama
+    # igual, "consumo privado" (decisión del equipo, 28 sep 2026). "En su
+    # totalidad" se escribe cuando el otro componente es menor que 0.05.
     encabezado(doc, "Componentes de la demanda final")
     B = res.get("demandas_B")
     if B and None not in B.values() and df is not None:
         exp, cp = B["Exportaciones"], B["Consumo privado"]
         if exp < 0.05:
-            reparto = "correspondió en su totalidad al consumo privado de los hogares"
+            reparto = "correspondió en su totalidad al consumo privado"
         elif cp < 0.05:
             reparto = "correspondió en su totalidad a las exportaciones"
         else:
             reparto = (f"esta se distribuyó en {f1(exp)}% a las exportaciones y "
-                       f"{f1(cp)}% al consumo privado de los hogares")
+                       f"{f1(cp)}% al consumo privado")
         parrafo(doc, "Como se mostró en la gráfica anterior, la demanda final* fue de "
                 f"{f1(df)}% y {reparto}.")
         parrafo(doc, "El consumo privado se refiere al consumo que realizan las familias "
@@ -1641,6 +1772,9 @@ def generar_reporte(xls, outdir, industria_arg=None):
     salto_pagina(doc)
 
     # 8. Clientes estratégicos
+    # Origen: "el X%" = Demandas bloque B, col "Demanda intermedia" (la misma
+    # di de la sección 6); los tres clientes con su % = Clientes, último
+    # bloque, col A sin código y col B.
     encabezado(doc, "Clientes estratégicos de la demanda intermedia")
     if res.get("clientes_filas"):
         parte = (f"destinando el {f1(di)}% de su producción a la demanda intermedia"
@@ -1672,6 +1806,15 @@ def generar_reporte(xls, outdir, industria_arg=None):
     print(f"4. Archivo: {salida.name}")
     print(f"5. Ruta: {salida.resolve()}")
     print(f"6. Nombre usado en la prosa: {IND}")
+    # Trazabilidad (tutora, 28 sep 2026): de qué archivo y qué hojas salió cada
+    # cifra de este Word, y qué bloque de Demandas dio el consumo y las
+    # exportaciones (D, o C si el D no existe).
+    print(f"   Datos leídos de: {xls.resolve()}")
+    print("   Hojas usadas: " + ", ".join(
+        h for h in ("InsTot", "Origen", "Demandas", "Clientes", "VAB",
+                    "Comparativos", "Validacion") if h in hojas)
+          + (f"; consumo y exportaciones del bloque {res['bloque_B']} de Demandas"
+             if res.get("bloque_B") else ""))
     if png_compartidos:
         print("7. ATENCIÓN: la carpeta graficas/ de este Excel la comparten varios "
               "MIP_*_Resultados.xlsx, así que sus PNG son de la última industria "

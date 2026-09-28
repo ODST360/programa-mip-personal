@@ -1,6 +1,6 @@
 | **Etapa**       | Propuesta de una cuarta etapa: reporte Word de Censos Económicos        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.1 BORRADOR, 24 de septiembre de 2026. Es una PROPUESTA del EQUIPO WORD para presentar a la tutora y a la responsable; nada de lo que aquí se describe está programado todavía |
+| **Versión**     | 0.2 BORRADOR, 28 de septiembre de 2026 (0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Es una PROPUESTA del EQUIPO WORD para presentar a la tutora y a la responsable; nada de lo que aquí se describe está programado todavía |
 | **Programa**    | No existe aún. Sería un programa nuevo (o una parte nueva de `reporte_mip.py`) que lee los 12 Excel de indicadores CE |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -78,17 +78,26 @@ el estudio publicado.
 3. **Personal ocupado según sexo.** "Del personal ocupado, el X% fueron hombres y el Y%
    mujeres", y en qué tamaño de establecimiento la participación de las mujeres es mayor.
    Gráficas: barras apiladas del total (indicador 09) y por tamaño (indicador 10).
-4. **Informalidad.** "El X% de las unidades económicas de la industria fueron informales"
-   (indicador 05) y cómo se reparte el personal informal entre mujeres y hombres
-   (indicador 12). Gráfica: barras apiladas por tamaño.
+4. **Informalidad.** "De las unidades económicas con hasta 5 personas ocupadas, el X%
+   fueron informales" (indicador 05) y cómo se reparte el personal informal entre mujeres
+   y hombres (indicador 12). La base de datos solo registra informalidad en los estratos
+   "Hasta 2" y "3 a 5", así que la cifra NO puede decirse de toda la industria: en Cerveza
+   es 37.2 % sobre las micro de hasta 5 personas y sería 18.6 % sobre todas las unidades.
+   Gráfica: barras apiladas de los estratos Hasta 2, 3 a 5 y Hasta 5.
 5. **Tecnología digital.** "El X% de las unidades económicas usaron algún tipo de
-   tecnología digital" (indicador 02) y cuáles fueron las más usadas (indicador 06).
-   Gráficas: apiladas sí/no por tamaño y tabla de tipos de tecnología.
+   tecnología digital" (indicador 02) y, "de las que usaron tecnología digital, el Y%
+   usó …" (indicador 06: su base son las que sí usaron, y como una unidad puede usar
+   varias, los porcentajes no suman 100). Gráficas: apiladas sí/no por tamaño y tabla de
+   tipos de tecnología.
 6. **Ventas por internet.** "El X% de las unidades económicas realizaron ventas por
-   internet" (indicador 03) y qué parte de los ingresos provino de ellas (indicador 08).
+   internet" (indicador 03) y "las unidades que venden por internet concentraron el Y% de
+   los ingresos de la industria" (indicador 08). OJO: el 08 mide los ingresos TOTALES de
+   las unidades que venden por internet, no lo que vendieron por internet; la oración no
+   puede decir "el Y% de los ingresos provino de ventas por internet".
    Gráficas: apiladas sí/no por tamaño y columnas de la participación en los ingresos.
 7. **Financiamiento.** "El X% de las unidades económicas obtuvieron financiamiento"
-   (indicador 04) y de qué fuentes (indicador 07). Gráficas: apiladas sí/no por tamaño y
+   (indicador 04) y, "de las que lo obtuvieron, el Y% acudió a …" (indicador 07: base las
+   que sí obtuvieron; respuesta múltiple, no suma 100). Gráficas: apiladas sí/no por tamaño y
    tabla de fuentes.
 8. **Inclusión laboral.** "El X% de las unidades económicas contrataron personal con
    discapacidad" (indicador 11), y en qué tamaños se concentra. Gráfica: apiladas sí/no
@@ -124,6 +133,48 @@ Lo que hay hoy, revisado sobre la industria Cerveza:
 Todas las hojas se leerían por contenido —el texto de los encabezados y las filas `Total`
 y de estrato—, nunca por posición fija, igual que en las otras etapas.
 
+# Origen de cada indicador
+
+Acuerdo con la tutora (28 sep 2026): cada cifra se rastrea hasta la base y cada decisión
+se justifica por su sentido económico. Cadena: `datos/VariablesCE Requeridas_02NOV25.xlsx`
+(una hoja por industria; fila 3 de encabezados; una fila "Total de la actividad" por rama,
+clase o suma, seguida de los seis estratos) → `motores/generar_indicadores_SELECTOR.py`
+(EQUIPO EXCEL) → los 12 Excel de `Indicadores_CE/` → el Word. El motor escribe los
+porcentajes como FÓRMULAS en las hojas de cálculo (Calc, BaseCalc…) y como VALORES en
+las hojas finales (TablasCon100, Hoja1, Tabla, Tablas, Final), que son las que leería el
+Word. Revisado sobre el código y la base el 28 sep 2026.
+
+| Ind. | Numerador (columna de la base) | Denominador | Pregunta económica |
+|---|---|---|---|
+| 01 | UE (D), personal ocupado (E) y producción bruta (F, millones de pesos) de cada estrato | El mismo total de la actividad | ¿La producción se concentra en pocos establecimientos grandes? |
+| 02 | UE que usaron tecnología digital (T) | Total de UE (D) | Grado de adopción digital |
+| 03 | UE que vendieron por internet (AG) | Total de UE (D; hoy igual a AE, el universo propio de la pregunta) | Acceso al comercio electrónico |
+| 04 | UE que obtuvieron financiamiento (AL) | Total de UE (D) | Acceso al crédito |
+| 05 | UE informales (H), solo estratos Hasta 2 y 3 a 5 | UE de esos dos estratos (D) | Informalidad de las micro de hasta 5 personas |
+| 06 | UE por tipo de tecnología (V a AD) | UE que sí usaron tecnología (T) | Qué tecnologías usan las que sí adoptan; respuesta múltiple |
+| 07 | UE por fuente (AM a AY) | UE que sí obtuvieron financiamiento (AL) | Con quién se financian; respuesta múltiple |
+| 08 | Ingresos de las UE que vendieron por internet (AJ) | Ingresos totales (AH) | Peso económico de las unidades que ya venden en línea |
+| 09 | Hombres (J) y mujeres (I) | Personal ocupado (E), fila Total | Composición por sexo del empleo |
+| 10 | Hombres (J) y mujeres (I) por estrato | Personal ocupado (E) del estrato | En qué tamaños se concentra el empleo femenino |
+| 11 | UE que contrataron personal con discapacidad (P) | UE del bloque de discapacidad (N; hoy igual a D) | Inclusión laboral |
+| 12 | Personal informal: mujeres (L), hombres (M), total (K) | Personal informal (K), o personal por sexo (I, J) o total (E) según la tasa | Quién trabaja en la informalidad y con qué intensidad |
+
+Estratos y tamaños: los seis estratos de la base son de personal ocupado por unidad
+económica (Hasta 2, 3 a 5, 6 a 10, 11 a 50, 51 a 250, 251 y más) y el motor los agrupa en
+micro (hasta 10), pequeñas (11 a 50), medianas (51 a 250) y grandes (251 y más). Son los
+cortes de la manufactura; para comercio y servicios (Restaurantes, Lavanderías) la
+estratificación oficial (DOF, 30 jun 2009) usa otros cortes y combina personal con
+ventas. Hay que decirlo en la nota al pie o decidir otra agrupación (C-4).
+
+Supuestos del motor que el texto debe respetar o que hay que decidir:
+- Una celda vacía de la base se toma como 0. Casos hoy: Cerveza, columna AF (7 celdas) y
+  Cemento, AY, estrato "De 251 y más".
+- Las hojas finales redondean en Python y las de cálculo con ROUND de Excel: pueden
+  diferir en 0.1 cuando la cifra termina en 5. El Word lee las finales.
+- La fila Total de TablasCon100 lleva 100 escrito; los estratos redondeados pueden no
+  sumar exactamente 100.
+- El año del levantamiento no está en la base ni en el código (C-5).
+
 # Diseño editorial
 
 Se hereda del capítulo de MIP para que los dos documentos se vean como uno solo: carta
@@ -153,6 +204,11 @@ fijas copiadas igual para todas las industrias. Nada de archivos de texto por in
   la base corregida.
 - Observación menor del mismo pendiente: en la base vigente, hoja Cerveza, la columna
   "No realizaron ventas por internet" viene vacía en las siete filas.
+- La base en espera trae más problemas, vistos el 28 sep 2026 y anotados en PLAN_EQUIPO.md
+  (9.13): las columnas de ventas por internet Sí/No parecen invertidas (Lavanderías: 38 654
+  de 38 859 unidades "sí vendieron"), los ingresos de las que no venden por internet son
+  casi cero, y la producción bruta y los ingresos parecen venir en miles de pesos aunque
+  el encabezado dice millones. Afectan a los indicadores 01, 03 y 08 de esas industrias.
 - El estudio publicado tiene capítulos que **nuestros datos no cubren**: puestos de
   trabajo y remuneraciones salen del Sistema de Cuentas Nacionales, no de los Censos
   Económicos. No se proponen aquí y no se deben inventar.
@@ -178,3 +234,6 @@ fijas copiadas igual para todas las industrias. Nada de archivos de texto por in
 - **C-7. Auditoría.** Si el capítulo se aprueba, el prompt 04 necesita una sección
   equivalente a la 7.2 para comprobar que toda cifra del Word de Censos existe idéntica en
   su Excel.
+- **C-8. Informalidad.** ¿Se presenta como lo que es (micro de hasta 5 personas) o se pide
+  a la tutora una base con informalidad para todos los estratos? No se puede decir "de la
+  industria" con los datos de hoy.
