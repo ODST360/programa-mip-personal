@@ -40,6 +40,13 @@ prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
     5 Generación de valor agregado (Comparativos B, dos columnas)
     6 Demanda final e intermedia        7 Componentes de la demanda final
     8 Clientes estratégicos
+  Después, el capítulo de Censos Económicos (29 sep 2026, prompt 05 y maqueta
+  documentos/Maqueta Cemento26.docx; función capitulo_censos): doce secciones
+  de los 12 indicadores de resultados/<Industria>/Indicadores_CE/, una por
+  página. Lee solo dos cifras (indicadores 08 y 09); el resto son PNG de
+  Indicadores_CE/graficas/ y textos fijos, y las oraciones que comparan
+  estratos llevan [PENDIENTE] hasta la decisión C-9. Detalle junto a la
+  función.
   Las gráficas se toman de graficas/<nombre>.png junto al Excel (las deja el
   EQUIPO EXCEL, PLAN_EQUIPO.md 5.3). Si falta una, la página lleva un marcador
   [PENDIENTE] en su lugar: desde el 27 sep 2026 este programa ya NO dibuja
@@ -991,7 +998,8 @@ def estilo_base(doc, titulo):
     pf.widow_control = True
     cp = doc.core_properties
     cp.title = titulo
-    cp.subject = "Encadenamientos productivos y generación de valor (MIP 2018)"
+    cp.subject = ("Encadenamientos productivos y generación de valor (MIP 2018) y "
+                  "características de las unidades económicas (Censos Económicos 2024)")
     cp.author = "Programa MIP"
     cp.last_modified_by = "Programa MIP"
     cp.language = "es-MX"
@@ -1186,6 +1194,526 @@ def foto(parrafo_destino, ruta, ancho):
     parrafo_destino.paragraph_format.space_after = Pt(6)
     parrafo_destino.paragraph_format.keep_with_next = True   # la fuente va con su gráfica
     parrafo_destino.add_run().add_picture(str(ruta), width=Inches(ancho))
+
+
+# ----------------------------------------------------------------------
+# Capítulo de Censos Económicos (prompts/05_Reporte_Word_Censos.md,
+# "Estructura según la maqueta"; tarea W4 de PLAN_EQUIPO.md, 6.1)
+# ----------------------------------------------------------------------
+# Maqueta: documentos/Maqueta Cemento26.docx, capítulos "Características de
+# las unidades económicas" y la parte de "Personal ocupado" hecha con Censos.
+# Por ahora solo el agregado de la industria (el orden 1 de la hoja
+# Rama_y_clases_detectadas del indicador 01); la repetición por clase espera
+# la advertencia guardada 2 del prompt 05 (P-7).
+#
+# ORIGEN DE LOS DATOS. Cadena: datos/VariablesCE Requeridas_02NOV25.xlsx
+# (INEGI, Censos Económicos 2024, una hoja por industria) → ejecutar.py y
+# motores/generar_indicadores_SELECTOR.py (EQUIPO EXCEL) → los 12 Excel de
+# resultados/<Industria>/Indicadores_CE/ → este programa, que solo lee.
+# Numerador, denominador y columna de la base de cada indicador: prompt 05,
+# "Origen de cada indicador". Este programa lee DOS cifras, nada más:
+#   - Sección 5: indicador 08, hoja Tablas, bloque del agregado, fila "Total",
+#     columna "%". Es el ingreso total de las unidades que venden por internet
+#     (columna AJ de la base) entre el ingreso total de la industria (AH). No
+#     es lo que se vendió por internet (advertencia guardada 1 del prompt 05).
+#   - Sección 9: indicador 09, hoja Tablas, renglón del agregado, columnas
+#     "Mujeres" y "Hombres": personal ocupado de cada sexo (I, J) entre el
+#     personal ocupado total (E).
+# Todo lo demás son gráficas y tablas que deja el EQUIPO EXCEL como PNG en
+# Indicadores_CE/graficas/ (PLAN_EQUIPO.md 5.3 y 9.25) y textos fijos
+# copiados de la maqueta. Las oraciones de la maqueta que comparan estratos
+# o eligen el mayor NO se escriben: el Word no compara (contrato del 28 sep
+# 2026, PLAN_EQUIPO.md 5.4) y esperan la decisión C-9 del prompt 05; en su
+# lugar va un marcador [PENDIENTE].
+# Secciones de la maqueta que NO entran por decisión del dueño del repo
+# (29 sep 2026, "Pendiente, NO ahora" del prompt 05): número de unidades
+# económicas 2003-2025, puestos de trabajo e índice de personal ocupado,
+# mujeres frente a otros sectores y su evolución, y remuneraciones.
+FUENTE_CE = "Fuente: INEGI. Censos Económicos (CE), 2024."
+ANCHO_GRAFICA_CE = 6.0     # pulgadas: gráficas de barras de los indicadores CE
+ANCHO_TABLA_CE = 7.5       # pulgadas: tablas 06 y 07, al ancho de texto (19.05 cm)
+
+# Nombre fijo del PNG que deja el EQUIPO EXCEL en Indicadores_CE/graficas/
+# (prompt 05, "Lo que el Word necesita del Excel de Censos", punto 1).
+IMAGENES_CE = {
+    "tamano": "ce01_tamano.png",
+    "tecnologia": "ce02_tecnologia.png",
+    "ventas": "ce03_ventas_internet.png",
+    "financiamiento": "ce04_financiamiento.png",
+    "informales": "ce05_informales.png",
+    "tipos_tecnologia": "ce06_tipos_tecnologia.png",
+    "fuentes_financiamiento": "ce07_fuentes_financiamiento.png",
+    "ingresos_internet": "ce08_ingresos_internet.png",
+    "sexo": "ce09_sexo.png",
+    "sexo_estrato": "ce10_sexo_estrato.png",
+    "discapacidad": "ce11_discapacidad.png",
+    "informales_sexo": "ce12_informales_sexo.png",
+}
+
+# Tabla de rangos de tamaño de la maqueta (sección 1). Texto fijo: es el
+# acuerdo de estratificación de la Secretaría de Economía (DOF, 30 jun 2009)
+# para la industria. Para comercio y servicios ese acuerdo usa otros cortes:
+# pendiente C-10 del prompt 05.
+RANGOS_TAMANO = (("Micro", "Hasta 10 personas"),
+                 ("Pequeñas", "De 11 a 50 personas"),
+                 ("Medianas", "De 51 a 250 personas"),
+                 ("Grandes", "De 251 y más personas"))
+NOTA_RANGOS = ("Nota: Acuerdo por el que se establece la estratificación de las micro, "
+               "pequeñas y medianas empresas. Publicado por la Secretaría de Economía en "
+               "el Diario Oficial de la Federación.")
+FUENTE_RANGOS = ("Fuente: Secretaría de Economía. Diario Oficial de la Federación el 30 "
+                 "de junio de 2009.")
+NOTA_MULTIPLE = "Nota: Los porcentajes no suman cien debido a respuestas múltiples."
+
+# Informalidad (secciones 8 y 12): definición censal copiada de la maqueta.
+# Única corrección: "son aquellas que" (la maqueta dice "aquellos", sin
+# concordar con "unidades económicas").
+INTRO_INFORMAL_UE = ("De acuerdo con la definición de los Censos Económicos, las unidades "
+                     "económicas que operan bajo un esquema de informalidad son aquellas "
+                     "que tienen hasta 5 personas ocupadas y que cumplen las condiciones "
+                     "de informalidad que están mencionadas abajo.")
+INTRO_INFORMAL_PO = ("De acuerdo con la definición de los Censos Económicos, este tipo de "
+                     "relación laboral se da en las unidades económicas con hasta 5 "
+                     "personas ocupadas que cumplen las condiciones de informalidad que "
+                     "están mencionadas abajo.")
+DEFINICION_INFORMAL = ("Para efectos censales se define como informales a las unidades "
+                       "económicas que tienen todas y cada una de las siguientes "
+                       "características:")
+CONDICIONES_INFORMAL = (
+    "Tienen cinco personas ocupadas o menos.",
+    "No pagan “Contribuciones patronales a regímenes de seguridad social” ni “Otras "
+    "prestaciones sociales”.",
+    "No forman parte de una empresa con varios establecimientos.",
+    "No cuentan con personal proporcionado por otra razón social, y no tienen pagos a "
+    "otra razón social que contrata al personal y se los proporciona.",
+    "No tienen gastos por servicios contables, legales y de administración.",
+    "No tienen gastos por asesoría comercial, mercadotecnia y servicios conexos.",
+    "No utilizan un sistema contable, ni pagan los servicios de un contador externo para "
+    "llevar sus cuentas.",
+)
+
+# Secciones de la maqueta que no entran ahora (se avisan en consola).
+SECCIONES_CE_FUERA = ("número de unidades económicas 2003-2025",
+                      "puestos de trabajo e índice de personal ocupado",
+                      "mujeres en la economía total y otros sectores",
+                      "evolución del personal ocupado por sexo 2003-2023")
+
+
+def carpeta_censos(xls, industria):
+    """Carpeta Indicadores_CE/ de la misma industria que el Excel MIP, o None.
+
+    Opción 3 de ejecutar.py: resultados/<Industria>/MIP/MIP_*_Resultados.xlsx y
+    resultados/<Industria>/Indicadores_CE/, hermanas. Para un Excel de la
+    opción 2 (resultados/MIP_por_industria/<industria>/) se busca
+    resultados/<Industria>/Indicadores_CE/ con el mismo nombre de industria,
+    sin el número de orden y sin distinguir mayúsculas. Solo localiza: no
+    mezcla datos de otra industria."""
+    hermana = xls.parent.parent / "Indicadores_CE"
+    if hermana.is_dir():
+        return hermana
+    resultados = next((p for p in xls.resolve().parents if p.name == "resultados"), None)
+    if resultados is None:
+        return None
+    buscado = industria.strip().lower()
+    for d in sorted(resultados.glob("*/Indicadores_CE")):
+        nombre = re.sub(r"^\d+[\s._-]*", "", d.parent.name).strip().lower()
+        if d.is_dir() and nombre == buscado:
+            return d
+    return None
+
+
+def excel_ce(carpeta, num):
+    """El Excel del indicador `num` ("01" a "12"), localizado por su número de
+    orden y no por el nombre completo, que cambia de una industria a otra
+    (prompt 05, "Entrada y salida"). None si no está."""
+    cands = sorted(carpeta.glob(f"{num}_*.xlsx"))
+    return cands[0] if cands else None
+
+
+def agregado_ce(carpeta):
+    """Denominación del agregado de la industria: indicador 01, hoja
+    Rama_y_clases_detectadas, renglón con Orden 1, columna "Denominación
+    detectada" ("Rama 3273 …", "Suma de las tres ramas"…). Es el texto con el
+    que se localiza el renglón del agregado en los demás Excel. Devuelve
+    (denominación o None, motivo si falta)."""
+    x = excel_ce(carpeta, "01")
+    if x is None:
+        return None, "falta el Excel 01_… (estratos) en Indicadores_CE/"
+    wb = load_workbook(x, data_only=True)
+    if "Rama_y_clases_detectadas" not in wb.sheetnames:
+        return None, f"{x.name} no trae la hoja Rama_y_clases_detectadas"
+    filas = hoja_a_filas(wb["Rama_y_clases_detectadas"])
+    for i, r in enumerate(filas):
+        textos = [str(v).strip() if v is not None else "" for v in r]
+        if "Orden" in textos:
+            j_orden = textos.index("Orden")
+            j_den = next((j for j, t in enumerate(textos) if t.startswith("Denominación")), None)
+            if j_den is None:
+                break
+            for r2 in filas[i + 1:]:
+                if len(r2) > max(j_orden, j_den) and es_num(r2[j_orden]) and r2[j_orden] == 1 \
+                        and isinstance(r2[j_den], str) and r2[j_den].strip():
+                    return r2[j_den].strip(), None
+            break
+    return None, f"{x.name}, hoja Rama_y_clases_detectadas: no hay renglón con Orden 1"
+
+
+def ingresos_internet_ce(carpeta, agregado):
+    """Indicador 08, hoja Tablas: bloque cuyo título es el agregado; dentro de
+    él, el renglón "Total" en la columna cuyo encabezado es "%". Solo lee.
+    Devuelve (valor o None, motivo si falta)."""
+    x = excel_ce(carpeta, "08")
+    if x is None:
+        return None, "falta el Excel 08_… (ingresos por internet) en Indicadores_CE/"
+    wb = load_workbook(x, data_only=True)
+    if "Tablas" not in wb.sheetnames:
+        return None, f"{x.name} no trae la hoja Tablas"
+    filas = hoja_a_filas(wb["Tablas"])
+    for i, r in enumerate(filas):
+        if not any(isinstance(v, str) and v.strip() == agregado for v in r):
+            continue
+        j_pct = None
+        for r2 in filas[i + 1:]:
+            textos = [str(v).strip() if v is not None else "" for v in r2]
+            if j_pct is None:
+                if "%" in textos:
+                    j_pct = textos.index("%")
+                continue
+            if "Total" in textos:
+                v = r2[j_pct] if len(r2) > j_pct else None
+                if es_num(v):
+                    return v, None
+                return None, f"{x.name}, hoja Tablas: el Total del agregado no es un número ({v!r})"
+            if any(isinstance(v, str) and v.strip() and v.strip() != agregado
+                   and v.strip().startswith(("Rama", "Clase", "Suma", "Subsector", "Subrama"))
+                   for v in r2):
+                break
+        break
+    return None, f"{x.name}, hoja Tablas: no se encontró el Total del bloque «{agregado}»"
+
+
+def personal_por_sexo_ce(carpeta, agregado):
+    """Indicador 09, hoja Tablas: renglón del agregado, columnas "Mujeres" y
+    "Hombres". La hoja viene ordenada por la participación de las mujeres, así
+    que el agregado puede caer en cualquier renglón: si el EQUIPO EXCEL agrega
+    la columna "Nivel" (pendiente 9.25, c) se usa el renglón marcado
+    "Agregado"; si no, el renglón cuya primera columna es exactamente la
+    denominación del agregado. Devuelve ((mujeres, hombres) o None, motivo)."""
+    x = excel_ce(carpeta, "09")
+    if x is None:
+        return None, "falta el Excel 09_… (personal por sexo) en Indicadores_CE/"
+    wb = load_workbook(x, data_only=True)
+    if "Tablas" not in wb.sheetnames:
+        return None, f"{x.name} no trae la hoja Tablas"
+    filas = hoja_a_filas(wb["Tablas"])
+    for i, r in enumerate(filas):
+        textos = [str(v).strip() if v is not None else "" for v in r]
+        if "Mujeres" in textos and "Hombres" in textos:
+            j_m, j_h = textos.index("Mujeres"), textos.index("Hombres")
+            j_nivel = textos.index("Nivel") if "Nivel" in textos else None
+            for r2 in filas[i + 1:]:
+                if not r2:
+                    continue
+                if j_nivel is not None:
+                    es_agr = len(r2) > j_nivel and str(r2[j_nivel]).strip() == "Agregado"
+                else:
+                    es_agr = isinstance(r2[0], str) and r2[0].strip() == agregado
+                if es_agr:
+                    m = r2[j_m] if len(r2) > j_m else None
+                    h = r2[j_h] if len(r2) > j_h else None
+                    if es_num(m) and es_num(h):
+                        return (m, h), None
+                    return None, (f"{x.name}, hoja Tablas: el renglón del agregado no trae "
+                                  f"números en Mujeres y Hombres ({m!r}, {h!r})")
+            return None, f"{x.name}, hoja Tablas: no se encontró el renglón «{agregado}»"
+    return None, f"{x.name}, hoja Tablas: no tiene encabezados Mujeres y Hombres"
+
+
+def imagen_ce(clave, carpeta):
+    """Ruta del PNG del EQUIPO EXCEL para el capítulo de Censos, o None."""
+    png = carpeta / "graficas" / IMAGENES_CE[clave]
+    if png.exists() and png.stat().st_size > 1000:
+        return png
+    return None
+
+
+def titulo_capitulo(doc, texto):
+    """Título de capítulo de la maqueta de cemento: 14 pt en negrita."""
+    p = parrafo(doc, texto, 14, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=10)
+    p.paragraph_format.keep_with_next = True
+    return p
+
+
+def encabezado_ce(doc, texto):
+    """Encabezado de sección del capítulo de Censos: en la maqueta de cemento
+    va en negrita al tamaño del texto (12 pt), debajo del título de capítulo."""
+    p = parrafo(doc, texto, 12, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=8)
+    p.paragraph_format.keep_with_next = True
+    return p
+
+
+def nota_centrada(doc, texto):
+    """Nota y fuente del capítulo de Censos: 10 pt, centradas bajo la gráfica,
+    como en la maqueta."""
+    parrafo(doc, texto, 10, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=4)
+
+
+def vineta(doc, texto):
+    """Renglón con viñeta (condiciones de informalidad de la maqueta)."""
+    p = doc.add_paragraph(style="List Bullet")
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.space_after = Pt(2)
+    r = p.add_run(texto)
+    r.font.name = "Arial"
+    r.font.size = Pt(12)
+    return p
+
+
+def tabla_rangos(doc):
+    """Tabla fija de rangos de personal ocupado (sección 1). La maqueta la
+    trae como imagen de una página web; aquí va como tabla del Word, con sus
+    mismos textos y colores (encabezado gris azulado, renglones alternos)."""
+    t = doc.add_table(rows=len(RANGOS_TAMANO) + 1, cols=2)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.autofit = False
+    anchos = (Inches(1.6), Inches(2.9))
+    for j, ancho in enumerate(anchos):
+        t.columns[j].width = ancho
+    for k, (izq, der) in enumerate((("Tamaño", "Personal ocupado"),) + RANGOS_TAMANO):
+        for j, texto in enumerate((izq, der)):
+            celda = t.rows[k].cells[j]
+            celda.width = anchos[j]
+            _borde_celda(celda, "CCD6DE")
+            _margenes_celda(celda, arriba=60, lados=120)
+            if k == 0:
+                _sombrear_celda(celda, "DCE3EA")
+            elif k % 2 == 0:
+                _sombrear_celda(celda, "F5F7F8")
+            p = celda.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if k == 0 else WD_ALIGN_PARAGRAPH.LEFT
+            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.keep_with_next = True   # la tabla no se parte de su nota
+            r = p.add_run(texto)
+            r.font.name = "Arial"
+            r.font.size = Pt(11)
+            r.bold = (k == 0 or j == 0)
+    sep = doc.add_paragraph()
+    sep.paragraph_format.space_after = Pt(0)
+    sep.paragraph_format.line_spacing = Pt(6)
+    sep.paragraph_format.keep_with_next = True
+    return t
+
+
+def capitulo_censos(doc, xls, industria, IND):
+    """Escribe el capítulo de Censos Económicos al final del Word (decisión C-3
+    del prompt 05: un solo Word por industria). Sigue la tabla "Estructura
+    según la maqueta" del prompt 05, sección por sección, una por página.
+    Devuelve un resumen para la consola: carpeta y Excel leídos, secciones
+    incluidas, PNG que faltan, oraciones que esperan C-9 y otros pendientes."""
+    info = {"carpeta": None, "leidos": [], "incluidas": [], "faltan_png": [],
+            "comparativas": 0, "pendientes": []}
+
+    def marcador(motivo):
+        info["pendientes"].append(motivo)
+        pendiente(doc, motivo)
+
+    def comparativa(que, extra=""):
+        """La maqueta compara estratos o elige el mayor: el Word no lo hace
+        (PLAN_EQUIPO.md 5.4). Deja el hueco resaltado; `extra` es texto fijo
+        de la maqueta que sí puede ir en el mismo párrafo."""
+        info["comparativas"] += 1
+        parrafo(doc, f"[PENDIENTE: {que}; espera la decisión C-9 del prompt 05]"
+                + (" " + extra if extra else ""))
+
+    def grafica_ce(clave, ancho, nota=None):
+        ruta = imagen_ce(clave, carpeta)
+        if ruta is None:
+            info["faltan_png"].append(IMAGENES_CE[clave])
+            marcador(f"falta graficas/{IMAGENES_CE[clave]} junto a los Excel CE")
+            return
+        foto(doc.add_paragraph(), ruta, ancho)
+        if nota:
+            nota_centrada(doc, nota)
+        nota_centrada(doc, FUENTE_CE)
+
+    titulo_capitulo(doc, "Características de las unidades económicas")
+    carpeta = carpeta_censos(xls, industria)
+    if carpeta is None:
+        marcador("no hay indicadores de Censos Económicos para esta industria: falta "
+                 "la carpeta Indicadores_CE/ (la genera 'python3 ejecutar.py', opción 1 o 3)")
+        return info
+    info["carpeta"] = carpeta
+    agregado, motivo_agr = agregado_ce(carpeta)
+    if agregado:
+        info["leidos"].append("01 (Rama_y_clases_detectadas)")
+
+    # 1. Tamaño según el personal ocupado. Tabla de rangos: texto fijo (C-10).
+    # Oración: comparativa (C-9). Gráfica: indicador 01, hoja TablasCon100.
+    encabezado_ce(doc, "Tamaño según el personal ocupado")
+    titulo_grafica(doc, "Rangos de personal ocupado para determinar el tamaño de los "
+                        "establecimientos", None)
+    tabla_rangos(doc)
+    nota_centrada(doc, NOTA_RANGOS)
+    nota_centrada(doc, FUENTE_RANGOS)
+    comparativa("oración sobre en qué tamaños se concentran la producción bruta y el "
+                "personal ocupado")
+    titulo_grafica(doc, f"Unidades económicas de {IND}, por estrato de personal",
+                   "(Porcentaje)")
+    grafica_ce("tamano", ANCHO_GRAFICA_CE)
+    info["incluidas"].append("Tamaño según el personal ocupado")
+    salto_pagina(doc)
+
+    # 2. Tecnología digital (indicador 02, hoja Hoja1). Oración comparativa.
+    encabezado_ce(doc, "¿Quiénes utilizaron algún tipo de tecnología digital?")
+    comparativa("oración sobre cómo cambia el uso de tecnología digital según el "
+                "tamaño de las unidades económicas")
+    titulo_grafica(doc, "Establecimientos que utilizaron algún tipo de tecnología digital "
+                        f"en {IND}, por estrato de personal",
+                   "(Porcentajes respecto al total de cada estrato)")
+    grafica_ce("tecnologia", ANCHO_GRAFICA_CE)
+    info["incluidas"].append("Uso de tecnología digital")
+    salto_pagina(doc)
+
+    # 3. Tipo de tecnología (indicador 06, hoja Tablas). La base son las
+    # unidades que SÍ usaron tecnología, no el total del estrato: las
+    # unidades de la tabla lo dicen (advertencia guardada 4 del prompt 05).
+    encabezado_ce(doc, "Tipo de tecnología digital utilizada")
+    comparativa("oración con la tecnología más utilizada",
+                "En la tabla siguiente se observa el grado de utilización tecnológica "
+                "según el tamaño del establecimiento.")
+    titulo_grafica(doc, f"Tipo de tecnología digital utilizada en {IND}, por estrato de "
+                        "personal",
+                   "(Porcentajes respecto a las unidades económicas que utilizaron "
+                   "tecnología digital en cada estrato)")
+    grafica_ce("tipos_tecnologia", ANCHO_TABLA_CE, NOTA_MULTIPLE)
+    info["incluidas"].append("Tipo de tecnología digital")
+    salto_pagina(doc)
+
+    # 4. Ventas por internet (indicador 03, hoja Hoja1). Oración comparativa.
+    encabezado_ce(doc, "¿Quiénes realizaron ventas por internet?")
+    comparativa("oración sobre qué tamaños de unidades económicas realizaron más "
+                "ventas por internet")
+    titulo_grafica(doc, "Establecimientos que realizaron ventas por internet de "
+                        f"{IND}, por estrato de personal",
+                   "(Porcentajes respecto al total de cada estrato)")
+    grafica_ce("ventas", ANCHO_GRAFICA_CE)
+    info["incluidas"].append("Ventas por internet")
+    salto_pagina(doc)
+
+    # 5. Ingresos de las unidades que venden por internet (indicador 08, hoja
+    # Tablas, fila Total del agregado, columna %). LECTURA. Encabezado, oración
+    # y título dicen lo que mide el indicador, no lo que dice la maqueta
+    # (advertencia guardada 1 del prompt 05).
+    encabezado_ce(doc, "Ingresos de las unidades económicas que venden por internet")
+    if agregado:
+        v, motivo = ingresos_internet_ce(carpeta, agregado)
+    else:
+        v, motivo = None, motivo_agr
+    if v is not None:
+        info["leidos"].append("08 (Tablas)")
+        parrafo(doc, f"En {IND}, las unidades económicas que realizaron ventas por "
+                f"internet concentraron el {f1(v)}% de los ingresos totales.")
+    else:
+        marcador(f"oración de ingresos por internet: {motivo}")
+    titulo_grafica(doc, "Ingresos de las unidades económicas que realizaron ventas por "
+                        f"internet respecto al total de los ingresos de {IND}, por "
+                        "estrato de personal",
+                   "(Porcentajes respecto al total de cada estrato)")
+    grafica_ce("ingresos_internet", ANCHO_GRAFICA_CE)
+    info["incluidas"].append("Ingresos de las unidades que venden por internet")
+    salto_pagina(doc)
+
+    # 6. Financiamiento (indicador 04, hoja Hoja1). Oración comparativa.
+    encabezado_ce(doc, "¿Quiénes obtuvieron financiamiento?")
+    comparativa("oración sobre cómo cambia la obtención de financiamiento según el "
+                "tamaño de las unidades económicas")
+    titulo_grafica(doc, f"Establecimientos que obtuvieron financiamiento en {IND}, por "
+                        "estrato de personal", "(Porcentaje)")
+    grafica_ce("financiamiento", ANCHO_GRAFICA_CE)
+    info["incluidas"].append("Financiamiento")
+    salto_pagina(doc)
+
+    # 7. Fuentes de financiamiento (indicador 07, hoja Tablas). Base: las que
+    # SÍ obtuvieron financiamiento (advertencia guardada 4). Oración: elegir
+    # las principales es comparar (C-9).
+    encabezado_ce(doc, "Fuentes de financiamiento")
+    comparativa("oración con las principales fuentes de financiamiento")
+    titulo_grafica(doc, f"Fuentes de financiamiento de {IND}, por estrato de personal",
+                   "(Porcentajes respecto a las unidades económicas que obtuvieron "
+                   "financiamiento en cada estrato)")
+    grafica_ce("fuentes_financiamiento", ANCHO_TABLA_CE, NOTA_MULTIPLE)
+    info["incluidas"].append("Fuentes de financiamiento")
+    salto_pagina(doc)
+
+    # 8. Informalidad de las unidades (indicador 05, hoja Tabla). Sin cifra en
+    # el texto: definición censal fija (C-8: solo unidades de hasta 5 personas).
+    encabezado_ce(doc, "Establecimientos que operan bajo un esquema informal")
+    parrafo(doc, INTRO_INFORMAL_UE)
+    titulo_grafica(doc, "Establecimientos que operan bajo un esquema informal en "
+                        f"{IND} (hasta 5 personas)", "(Porcentaje)")
+    grafica_ce("informales", ANCHO_GRAFICA_CE)
+    parrafo(doc, DEFINICION_INFORMAL, space_after=4)
+    for c in CONDICIONES_INFORMAL:
+        vineta(doc, c)
+    info["incluidas"].append("Establecimientos informales")
+    salto_pagina(doc)
+
+    # 9. Personal ocupado según sexo (indicador 09, hoja Tablas, renglón del
+    # agregado, columnas Mujeres y Hombres). LECTURA.
+    titulo_capitulo(doc, "Personal ocupado")
+    encabezado_ce(doc, "Personal ocupado según sexo")
+    if agregado:
+        mh, motivo = personal_por_sexo_ce(carpeta, agregado)
+    else:
+        mh, motivo = None, motivo_agr
+    if mh is not None:
+        info["leidos"].append("09 (Tablas)")
+        parrafo(doc, f"La participación de las mujeres en el personal ocupado de {IND} "
+                f"fue de {f1(mh[0])}% y de los hombres {f1(mh[1])} por ciento.")
+    else:
+        marcador(f"oración de personal ocupado según sexo: {motivo}")
+    titulo_grafica(doc, f"Personal ocupado en {IND} según sexo", "(Porcentaje)")
+    grafica_ce("sexo", ANCHO_GRAFICA_CE)
+    info["incluidas"].append("Personal ocupado según sexo")
+    salto_pagina(doc)
+
+    # 10. Personal por estrato según sexo (indicador 10, hoja Final).
+    encabezado_ce(doc, "Personal ocupado por estratos, según sexo")
+    comparativa("oración que compara la participación de mujeres y hombres en los "
+                "estratos")
+    titulo_grafica(doc, f"Personal ocupado de {IND} según sexo por estrato de personal",
+                   "(Porcentajes respecto al total de cada estrato)")
+    grafica_ce("sexo_estrato", ANCHO_GRAFICA_CE)
+    info["incluidas"].append("Personal ocupado por estratos, según sexo")
+    salto_pagina(doc)
+
+    # 11. Discapacidad (indicador 11, hoja Final). Oración comparativa.
+    encabezado_ce(doc, "Establecimientos que contrataron personal ocupado con "
+                       "discapacidad")
+    comparativa("oración sobre cómo cambia la contratación de personal con "
+                "discapacidad según el tamaño de las unidades económicas")
+    titulo_grafica(doc, f"Establecimientos de {IND} que contrataron personal ocupado con "
+                        "discapacidad, por estrato de personal",
+                   "(Porcentajes respecto al total de cada estrato)")
+    grafica_ce("discapacidad", ANCHO_GRAFICA_CE)
+    info["incluidas"].append("Contratación de personal con discapacidad")
+    salto_pagina(doc)
+
+    # 12. Personal informal según sexo (indicador 12, hoja Final, renglón
+    # "Total de la actividad" de cada bloque, columnas "% Mujeres (del
+    # personal informal)" y "% Hombres …"). Sin cifra en el texto.
+    encabezado_ce(doc, "Personal ocupado que labora bajo un esquema informal, según sexo")
+    parrafo(doc, INTRO_INFORMAL_PO)
+    titulo_grafica(doc, "Personal ocupado que opera bajo un esquema informal en "
+                        f"{IND} por sexo (hasta 5 personas)", "(Porcentaje)")
+    grafica_ce("informales_sexo", ANCHO_GRAFICA_CE)
+    parrafo(doc, DEFINICION_INFORMAL, space_after=4)
+    for c in CONDICIONES_INFORMAL:
+        vineta(doc, c)
+    info["incluidas"].append("Personal informal según sexo")
+    if motivo_agr:
+        info["pendientes"].append(f"agregado de la industria: {motivo_agr}")
+    return info
 
 
 # ----------------------------------------------------------------------
@@ -1789,6 +2317,10 @@ def generar_reporte(xls, outdir, industria_arg=None):
         incluidas.append("Clientes estratégicos")
     else:
         marcar_pendiente("falta la hoja Clientes en el Excel MIP")
+    salto_pagina(doc)
+
+    # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word)
+    ce = capitulo_censos(doc, xls, industria, IND)
 
     salida = outdir / f"{industria}_MIP2018_Reporte_graficas_estilo_Automotriz.docx"
     doc.save(salida)
@@ -1830,6 +2362,27 @@ def generar_reporte(xls, outdir, industria_arg=None):
     if mapa_sin:
         print("9. Mapa de encadenamientos SIN estas cifras (no están en el Excel): "
               + "; ".join(mapa_sin))
+    # Capítulo de Censos: de dónde salió cada cifra y qué quedó pendiente
+    print("10. Capítulo de Censos Económicos:")
+    if ce["carpeta"] is None:
+        print("    SIN DATOS: no hay carpeta Indicadores_CE/ para esta industria "
+              "(el capítulo lleva [PENDIENTE]).")
+    else:
+        print(f"    Datos leídos de: {ce['carpeta'].resolve()}")
+        print("    Excel y hojas usados: " + (", ".join(ce["leidos"]) or "ninguno"))
+        print("    Secciones: " + "; ".join(ce["incluidas"]) + ".")
+        if ce["faltan_png"]:
+            print(f"    Gráficas NO insertadas ({len(ce['faltan_png'])}; faltan en "
+                  "Indicadores_CE/graficas/, PLAN_EQUIPO.md 9.25): "
+                  + ", ".join(ce["faltan_png"]))
+        if ce["comparativas"]:
+            print(f"    Oraciones comparativas con [PENDIENTE]: {ce['comparativas']} "
+                  "(esperan la decisión C-9 del prompt 05).")
+        print("    Fuera por ahora (decisión del 29 sep 2026): "
+              + "; ".join(SECCIONES_CE_FUERA) + ".")
+    otros_ce = [p for p in ce["pendientes"] if not p.startswith("falta graficas/")]
+    if otros_ce:
+        print("    PENDIENTES: " + " | ".join(otros_ce))
     avisos = validar(res)
     if avisos:
         print("-" * 64)
