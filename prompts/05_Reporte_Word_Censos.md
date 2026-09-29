@@ -1,7 +1,7 @@
 | **Etapa**       | Propuesta de una cuarta etapa: reporte Word de Censos Económicos        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.2 BORRADOR, 28 de septiembre de 2026 (0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Es una PROPUESTA del EQUIPO WORD para presentar a la tutora y a la responsable; nada de lo que aquí se describe está programado todavía |
-| **Programa**    | No existe aún. Sería un programa nuevo (o una parte nueva de `reporte_mip.py`) que lee los 12 Excel de indicadores CE |
+| **Versión**     | 0.3 BORRADOR, 29 de septiembre de 2026 (0.3 registra las decisiones C-1, C-2 y C-3 del dueño del repo; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Es una PROPUESTA del EQUIPO WORD para presentar a la tutora y a la responsable; nada de lo que aquí se describe está programado todavía |
+| **Programa**    | No existe aún. Será una parte nueva de `reporte_mip.py` (decisión C-3: un solo Word por industria), que lee los 12 Excel de indicadores CE |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
 # Para qué es este documento
@@ -50,7 +50,7 @@ la nota que define un concepto va con asterisco al pie de la página.
 
 - **Entrada**: la carpeta `Indicadores_CE/` de la industria, con sus 12 Excel. La genera
   `ejecutar.py` con las opciones 1 o 3, en `resultados/<Industria>/Indicadores_CE/`.
-- **Salida**: un Word por industria en `resultados/Reportes_Word/`.
+- **Salida**: el mismo Word por industria que ya genera `reporte_mip.py`, en `resultados/Reportes_Word/`, con el capítulo de Censos añadido (C-3).
 - Los archivos se localizan por su **número de orden** (`01_`, `02_`, …), nunca por el
   nombre completo, porque el resto del nombre varía
   (`01_Estratos_Cerveza_COMPLETO_Formateado.xlsx`, `09_Por_sexo_Cerveza_ajustado_FINAL…`).
@@ -213,14 +213,29 @@ fijas copiadas igual para todas las industrias. Nada de archivos de texto por in
   trabajo y remuneraciones salen del Sistema de Cuentas Nacionales, no de los Censos
   Económicos. No se proponen aquí y no se deben inventar.
 
+# Decisiones tomadas (29 de septiembre de 2026)
+
+Las tomó el dueño del repositorio (EQUIPO WORD) con la información de la responsable del
+proyecto. Cambian lo que dice este borrador en tres puntos y dejan abiertos los demás.
+
+| Pendiente | Decisión | Qué cambia en este documento |
+|---|---|---|
+| **C-1. ¿Hay maqueta?** | **Sí hay maqueta** del capítulo de Censos, pero todavía no está en el repositorio. | La maqueta manda sobre este borrador en estructura, orden, textos y aspecto, igual que `ModeloMaqueta_2.docx` mandó en el capítulo de MIP. Cuando llegue se guarda en `prompts/referencias/` y se revisa este prompt contra ella. Mientras no llegue, lo que aquí se dice de la estructura y el diseño es provisional; lo que se puede adelantar sin maqueta es la lectura de los 12 Excel. |
+| **C-2. ¿Qué indicadores entran?** | **Entran los 12.** | Ninguno sale del capítulo. El orden y el reparto en secciones de este borrador quedan sujetos a la maqueta (C-1). |
+| **C-3. ¿Documento aparte o un solo Word?** | **Un solo Word por industria**: el capítulo de Censos va en el mismo documento que el de cadenas de valor. | El programa es `reporte_mip.py`, no uno nuevo; la salida sigue siendo un archivo por industria en `resultados/Reportes_Word/`, y la pregunta de cómo se llamaría un segundo archivo desaparece. El orden entre capítulos lo fija la maqueta; en el estudio publicado, Censos va después de cadenas de valor. |
+
+Siguen abiertos C-4 (tamaños o estratos), C-5 (año y línea de fuente), C-6 (contrato de
+hojas con el EQUIPO EXCEL), C-7 (auditoría) y C-8 (informalidad). Varios los resolverá la
+maqueta en cuanto llegue.
+
 # Pendientes por decidir en equipo (24 de septiembre de 2026)
 
-- **C-1. ¿Hay maqueta?** Con el MIP, la responsable entregó `ModeloMaqueta_2.docx` y de ahí
+- **C-1. ¿Hay maqueta?** DECIDIDO el 29 sep 2026: sí hay, falta traerla (ver arriba). Pregunta original: con el MIP, la responsable entregó `ModeloMaqueta_2.docx` y de ahí
   salió todo. ¿Existe una maqueta equivalente para el capítulo de Censos, o se trabaja
   sobre las páginas 25 a 32 del estudio publicado?
-- **C-2. Qué indicadores entran y en qué orden.** Este borrador propone los 12 repartidos
+- **C-2. Qué indicadores entran y en qué orden.** DECIDIDO el 29 sep 2026: entran los 12; el orden, según la maqueta. Pregunta original: este borrador propone los 12 repartidos
   en siete secciones. ¿Entran todos? ¿Sobra alguno? ¿Falta algo que el programa no calcula?
-- **C-3. ¿Documento aparte o un solo Word?** En el estudio publicado, el capítulo de
+- **C-3. ¿Documento aparte o un solo Word?** DECIDIDO el 29 sep 2026: un solo Word. Pregunta original: en el estudio publicado, el capítulo de
   cadenas de valor va antes que el de Censos. Si se unen, este capítulo iría después del
   actual; si no, sería un segundo archivo por industria. Y en ese caso, cómo se llama.
 - **C-4. Tamaños o estratos.** El estudio publicado usa cuatro tamaños (micro, pequeñas,
