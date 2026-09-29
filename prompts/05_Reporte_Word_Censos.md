@@ -1,7 +1,7 @@
 | **Etapa**       | Propuesta de una cuarta etapa: reporte Word de Censos Económicos        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.2 BORRADOR, 28 de septiembre de 2026 (0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Es una PROPUESTA del EQUIPO WORD para presentar a la tutora y a la responsable; nada de lo que aquí se describe está programado todavía |
-| **Programa**    | No existe aún. Sería un programa nuevo (o una parte nueva de `reporte_mip.py`) que lee los 12 Excel de indicadores CE |
+| **Versión**     | 0.3 BORRADOR, 29 de septiembre de 2026 (0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Es una PROPUESTA del EQUIPO WORD para presentar a la tutora y a la responsable; nada de lo que aquí se describe está programado todavía |
+| **Programa**    | No existe aún. Será una parte nueva de `reporte_mip.py` (decisión C-3: un solo Word por industria), que lee los 12 Excel de indicadores CE |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
 # Para qué es este documento
@@ -50,7 +50,7 @@ la nota que define un concepto va con asterisco al pie de la página.
 
 - **Entrada**: la carpeta `Indicadores_CE/` de la industria, con sus 12 Excel. La genera
   `ejecutar.py` con las opciones 1 o 3, en `resultados/<Industria>/Indicadores_CE/`.
-- **Salida**: un Word por industria en `resultados/Reportes_Word/`.
+- **Salida**: el mismo Word por industria que ya genera `reporte_mip.py`, en `resultados/Reportes_Word/`, con el capítulo de Censos añadido (C-3).
 - Los archivos se localizan por su **número de orden** (`01_`, `02_`, …), nunca por el
   nombre completo, porque el resto del nombre varía
   (`01_Estratos_Cerveza_COMPLETO_Formateado.xlsx`, `09_Por_sexo_Cerveza_ajustado_FINAL…`).
@@ -213,20 +213,83 @@ fijas copiadas igual para todas las industrias. Nada de archivos de texto por in
   trabajo y remuneraciones salen del Sistema de Cuentas Nacionales, no de los Censos
   Económicos. No se proponen aquí y no se deben inventar.
 
+# Decisiones tomadas (29 de septiembre de 2026)
+
+Las tomó el dueño del repositorio (EQUIPO WORD) con la información de la responsable del
+proyecto. Cambian lo que dice este borrador en tres puntos y dejan abiertos los demás.
+
+| Pendiente | Decisión | Qué cambia en este documento |
+|---|---|---|
+| **C-1. ¿Hay maqueta?** | **Sí hay maqueta.** Llegó el mismo día: `documentos/Maqueta Cemento26.docx` ("Conociendo la industria del cemento"). | Es el documento completo del que el capítulo de Censos es una parte (ver "Alcance" abajo). Manda sobre este borrador en estructura, orden, textos y aspecto, igual que `ModeloMaqueta_2.docx` mandó en el capítulo de MIP. Su ancho de texto es 19.05 cm, el mismo del Word actual. |
+| **C-2. ¿Qué indicadores entran?** | **Entran los 12.** | Ninguno sale del capítulo. El orden y el reparto en secciones de este borrador quedan sujetos a la maqueta (C-1). |
+| **C-3. ¿Documento aparte o un solo Word?** | **Un solo Word por industria**: el capítulo de Censos va en el mismo documento que el de cadenas de valor. | El programa es `reporte_mip.py`, no uno nuevo; la salida sigue siendo un archivo por industria en `resultados/Reportes_Word/`, y la pregunta de cómo se llamaría un segundo archivo desaparece. El orden entre capítulos lo fija la maqueta; en el estudio publicado, Censos va después de cadenas de valor. |
+| **C-4. ¿Tamaños o estratos?** | **Los dos a la vez**, como la gráfica de la maqueta: los seis estratos (Hasta 2, 3 a 5, De 6 a 10, De 11 a 50, De 51 a 250, De 251 y más) agrupados bajo micro, pequeñas, medianas y grandes. | Es exactamente la forma de la hoja `TablasCon100` del indicador 01 (columnas `Grupos` y `Estrato`). |
+| **C-5. Año y línea de fuente** | **Censos Económicos 2024.** Línea de fuente: "Fuente: INEGI. Censos Económicos (CE), 2024." | Comprobado sobre cemento: las cifras de los Excel CE son idénticas a las de la maqueta (estrato "Hasta 2": 41.1 % de las unidades, 7.0 % del personal, 0.6 % de la producción; mujeres 12.3 % y hombres 87.7 %). La base `VariablesCE Requeridas_02NOV25.xlsx` es, por tanto, del levantamiento 2024. |
+| **C-8. Informalidad** | **Se presenta como lo que es**: unidades con hasta 5 personas ocupadas, con la definición censal completa, como en la maqueta. | La oración y el título dicen "(hasta 5 personas)"; nunca "de la industria". |
+
+## Alcance (29 de septiembre de 2026)
+
+La maqueta de cemento trae unos diez capítulos: introducción, delimitación, producción y
+PIB, la industria en los estados, cadenas de valor, características de las unidades
+económicas (Censos), personal ocupado, remuneraciones, precios al productor, comercio
+exterior y clasificadores. **La maqueta se va a ir generando poco a poco.** El capítulo de
+cadenas de valor ya existe (prompt 03); **el siguiente es el de Censos**, con los 12
+indicadores que el programa ya calcula. Los demás capítulos usan fuentes que el programa no
+tiene y no entran por ahora.
+
+Orden del capítulo de Censos en la maqueta: tamaño según el personal ocupado (01); uso de
+tecnología digital (02) y tipo de tecnología (06); ventas por internet (03) e ingresos de
+las unidades que venden por internet (08); financiamiento (04) y sus fuentes (07);
+establecimientos informales, hasta 5 personas (05); personal ocupado según sexo (09) y por
+estrato (10); contratación de personal con discapacidad (11); y personal informal según sexo,
+hasta 5 personas (12).
+
+## Pendiente, NO ahora
+
+Lo que la maqueta pide y los 12 Excel no traen, porque necesita más de un levantamiento u
+otras fuentes, queda fuera del capítulo hasta que se decida lo contrario:
+
+- Evolución del número de unidades económicas 2003–2025 (Censos 2004 a 2024 más el DENUE),
+  de la industria y de cada clase.
+- Participación de las mujeres comparada con la economía total, los comercios, los servicios
+  y las manufacturas; y su evolución 2003–2023.
+- Puestos de trabajo, índices de personal ocupado y remuneraciones medias.
+
+## Advertencias guardadas para comentar más adelante
+
+No se actúa sobre ellas ahora; se llevan a la responsable (y a Alejandro la tercera) cuando
+toque:
+
+1. **Indicador 08 mal leído en la maqueta.** La maqueta dice "la participación de las ventas
+   por Internet en el total de los ingresos fue de 44.1 %". El indicador 08 mide los
+   ingresos TOTALES de las unidades que venden por internet, no lo que vendieron por
+   internet. La oración del Word no puede copiar esa frase (ver la sección 6 de la
+   estructura propuesta).
+2. **Desglose por clase SCIAN.** La maqueta repite gráficas y oraciones para cada clase
+   (proveedores, clientes, tecnología, ventas por internet…), tanto en Censos como en cadenas
+   de valor. Es el pendiente P-7 del prompt 03 y cambiaría también el capítulo de MIP. Los
+   datos por clase ya existen en los Excel (un bloque por clase además del agregado).
+3. **Un error escrito como dato en un Excel CE.** En `02_Uso_de_TICs` de cemento, la clase
+   327399 trae el texto `#DIV/0!` en el estrato "De 251 y más" (no tiene unidades ahí). El
+   Word lo mostrará como "n.d."; lo correcto es que el EQUIPO EXCEL no escriba un error
+   como valor (para E4).
+
+Siguen abiertos C-6 (contrato de hojas con el EQUIPO EXCEL) y C-7 (auditoría).
+
 # Pendientes por decidir en equipo (24 de septiembre de 2026)
 
-- **C-1. ¿Hay maqueta?** Con el MIP, la responsable entregó `ModeloMaqueta_2.docx` y de ahí
+- **C-1. ¿Hay maqueta?** DECIDIDO el 29 sep 2026: sí, `documentos/Maqueta Cemento26.docx` (ver arriba). Pregunta original: con el MIP, la responsable entregó `ModeloMaqueta_2.docx` y de ahí
   salió todo. ¿Existe una maqueta equivalente para el capítulo de Censos, o se trabaja
   sobre las páginas 25 a 32 del estudio publicado?
-- **C-2. Qué indicadores entran y en qué orden.** Este borrador propone los 12 repartidos
+- **C-2. Qué indicadores entran y en qué orden.** DECIDIDO el 29 sep 2026: entran los 12; el orden, según la maqueta. Pregunta original: este borrador propone los 12 repartidos
   en siete secciones. ¿Entran todos? ¿Sobra alguno? ¿Falta algo que el programa no calcula?
-- **C-3. ¿Documento aparte o un solo Word?** En el estudio publicado, el capítulo de
+- **C-3. ¿Documento aparte o un solo Word?** DECIDIDO el 29 sep 2026: un solo Word. Pregunta original: en el estudio publicado, el capítulo de
   cadenas de valor va antes que el de Censos. Si se unen, este capítulo iría después del
   actual; si no, sería un segundo archivo por industria. Y en ese caso, cómo se llama.
-- **C-4. Tamaños o estratos.** El estudio publicado usa cuatro tamaños (micro, pequeñas,
+- **C-4. Tamaños o estratos.** DECIDIDO el 29 sep 2026 por la maqueta: los dos a la vez (ver arriba). Pregunta original: El estudio publicado usa cuatro tamaños (micro, pequeñas,
   medianas y grandes); nuestros Excel traen seis estratos agrupados en esos cuatro.
   ¿Se presentan los cuatro grupos, los seis estratos, o ambos?
-- **C-5. Año y línea de fuente.** Confirmar con qué levantamiento de los Censos Económicos
+- **C-5. Año y línea de fuente.** DECIDIDO el 29 sep 2026: Censos Económicos 2024 (ver arriba). Pregunta original: Confirmar con qué levantamiento de los Censos Económicos
   corresponden los datos y, por lo tanto, qué dice exactamente la línea de fuente.
 - **C-6. Contrato con el EQUIPO EXCEL.** Las hojas de la tabla de anclajes hoy no son un
   compromiso. Si este capítulo se aprueba, hay que fijarlas en PLAN_EQUIPO.md como se hizo
@@ -234,6 +297,6 @@ fijas copiadas igual para todas las industrias. Nada de archivos de texto por in
 - **C-7. Auditoría.** Si el capítulo se aprueba, el prompt 04 necesita una sección
   equivalente a la 7.2 para comprobar que toda cifra del Word de Censos existe idéntica en
   su Excel.
-- **C-8. Informalidad.** ¿Se presenta como lo que es (micro de hasta 5 personas) o se pide
+- **C-8. Informalidad.** DECIDIDO el 29 sep 2026 por la maqueta: hasta 5 personas, con la definición censal (ver arriba). Pregunta original: ¿Se presenta como lo que es (micro de hasta 5 personas) o se pide
   a la tutora una base con informalidad para todos los estratos? No se puede decir "de la
   industria" con los datos de hoy.
