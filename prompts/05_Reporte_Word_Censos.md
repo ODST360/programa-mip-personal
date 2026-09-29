@@ -1,6 +1,6 @@
 | **Etapa**       | Propuesta de una cuarta etapa: reporte Word de Censos Económicos        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.3 BORRADOR, 29 de septiembre de 2026 (0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Es una PROPUESTA del EQUIPO WORD para presentar a la tutora y a la responsable; nada de lo que aquí se describe está programado todavía |
+| **Versión**     | 0.4 BORRADOR, 29 de septiembre de 2026 (0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Es una PROPUESTA del EQUIPO WORD para presentar a la tutora y a la responsable; nada de lo que aquí se describe está programado todavía |
 | **Programa**    | No existe aún. Será una parte nueva de `reporte_mip.py` (decisión C-3: un solo Word por industria), que lee los 12 Excel de indicadores CE |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -17,6 +17,10 @@ llevaría a la reunión para que la responsable apruebe, corrija o descarte. Tod
 requiere su decisión está en la última sección.
 
 # De dónde sale la propuesta
+
+**Antecedente.** Desde el 29 sep 2026 manda la maqueta de cemento (C-1): donde esta sección
+diga otra cosa, vale la sección "Estructura según la maqueta". Se conserva para saber de
+dónde venía la versión 0.1.
 
 De dos lugares, no de la imaginación:
 
@@ -51,87 +55,119 @@ la nota que define un concepto va con asterisco al pie de la página.
 - **Entrada**: la carpeta `Indicadores_CE/` de la industria, con sus 12 Excel. La genera
   `ejecutar.py` con las opciones 1 o 3, en `resultados/<Industria>/Indicadores_CE/`.
 - **Salida**: el mismo Word por industria que ya genera `reporte_mip.py`, en `resultados/Reportes_Word/`, con el capítulo de Censos añadido (C-3).
+- **Gráficas**: diez PNG del EQUIPO EXCEL en `Indicadores_CE/graficas/` (ver "Lo que el
+  Word necesita del Excel de Censos").
 - Los archivos se localizan por su **número de orden** (`01_`, `02_`, …), nunca por el
   nombre completo, porque el resto del nombre varía
   (`01_Estratos_Cerveza_COMPLETO_Formateado.xlsx`, `09_Por_sexo_Cerveza_ajustado_FINAL…`).
 - Igual que el Word de MIP: el programa **no calcula nada**. Lee los porcentajes que ya
   están en los Excel y solo los presenta. Si un dato falta, se omite la oración y se avisa.
 
-# Estructura propuesta (una sección por página)
+# Estructura según la maqueta (29 de septiembre de 2026)
 
-Siete secciones, de los 12 indicadores. El orden va de lo general a lo particular, como en
-el estudio publicado.
+Sustituye a la estructura de siete u ocho secciones de la versión 0.3, que se escribió
+antes de tener la maqueta. Todo sale de `documentos/Maqueta Cemento26.docx`, capítulo
+"Características de las unidades económicas" y la parte de "Personal ocupado" hecha con
+Censos. Cifras de ejemplo: cemento, comprobadas contra los Excel CE el 29 sep 2026.
 
-1. **Características de las unidades económicas.** Párrafo de entrada con el número de
-   unidades económicas, el personal ocupado y la producción bruta de la industria
-   (indicador 01, hoja `Rama_y_clases_detectadas`, que trae los tres totales). Sin gráfica.
-   Ojo: la página 25 del estudio publicado sí lleva una, pero es la evolución del número
-   de establecimientos en 2003, 2018 y 2023, y mezcla dos Censos Económicos con el DENUE.
-   Nuestros Excel traen un solo levantamiento, así que esa serie **no se puede reproducir**
-   y no se inventa.
-2. **Tamaño de los establecimientos.** "El X% de los establecimientos fueron micro y
-   generaron el Y% de la producción; en contraste, las grandes, que son el Z%,
-   concentraron el W% del personal ocupado." Gráfica: barras agrupadas de unidades
-   económicas, personal ocupado y producción bruta por tamaño (indicador 01, hoja
-   `TablasCon100`). Nota al pie con los rangos de personal de cada tamaño, como en la
-   página 26.
-3. **Personal ocupado según sexo.** "Del personal ocupado, el X% fueron hombres y el Y%
-   mujeres", y en qué tamaño de establecimiento la participación de las mujeres es mayor.
-   Gráficas: barras apiladas del total (indicador 09) y por tamaño (indicador 10).
-4. **Informalidad.** "De las unidades económicas con hasta 5 personas ocupadas, el X%
-   fueron informales" (indicador 05) y cómo se reparte el personal informal entre mujeres
-   y hombres (indicador 12). La base de datos solo registra informalidad en los estratos
-   "Hasta 2" y "3 a 5", así que la cifra NO puede decirse de toda la industria: en Cerveza
-   es 37.2 % sobre las micro de hasta 5 personas y sería 18.6 % sobre todas las unidades.
-   Gráfica: barras apiladas de los estratos Hasta 2, 3 a 5 y Hasta 5.
-5. **Tecnología digital.** "El X% de las unidades económicas usaron algún tipo de
-   tecnología digital" (indicador 02) y, "de las que usaron tecnología digital, el Y%
-   usó …" (indicador 06: su base son las que sí usaron, y como una unidad puede usar
-   varias, los porcentajes no suman 100). Gráficas: apiladas sí/no por tamaño y tabla de
-   tipos de tecnología.
-6. **Ventas por internet.** "El X% de las unidades económicas realizaron ventas por
-   internet" (indicador 03) y "las unidades que venden por internet concentraron el Y% de
-   los ingresos de la industria" (indicador 08). OJO: el 08 mide los ingresos TOTALES de
-   las unidades que venden por internet, no lo que vendieron por internet; la oración no
-   puede decir "el Y% de los ingresos provino de ventas por internet".
-   Gráficas: apiladas sí/no por tamaño y columnas de la participación en los ingresos.
-7. **Financiamiento.** "El X% de las unidades económicas obtuvieron financiamiento"
-   (indicador 04) y, "de las que lo obtuvieron, el Y% acudió a …" (indicador 07: base las
-   que sí obtuvieron; respuesta múltiple, no suma 100). Gráficas: apiladas sí/no por tamaño y
-   tabla de fuentes.
-8. **Inclusión laboral.** "El X% de las unidades económicas contrataron personal con
-   discapacidad" (indicador 11), y en qué tamaños se concentra. Gráfica: apiladas sí/no
-   por tamaño.
+**Nivel de detalle.** La maqueta repite casi cada sección para la rama y para cada una de
+sus cinco clases. Por ahora el Word hace solo el agregado de la industria: el primer bloque
+de cada Excel, el que en la hoja `Rama_y_clases_detectadas` del indicador 01 lleva el
+orden 1 ("Rama 3273 …", "Suma de las tres ramas", etc.). La repetición por clase espera la
+decisión de la advertencia guardada 2 (P-7). Las gráficas de los indicadores 05, 09 y 12
+sí muestran la rama y sus clases juntas, porque así están en la maqueta al nivel de la
+industria.
 
-Cada sección lleva, como en el capítulo de MIP: encabezado, uno o dos párrafos con las
-cifras, título de gráfica centrado en negrita, unidades entre paréntesis, la gráfica, la
-fuente y, cuando haga falta, la nota al pie.
+**Forma de cada sección**, como en la maqueta: encabezado; párrafo; título de la gráfica
+en negrita y centrado; las unidades entre paréntesis en el renglón de abajo; la gráfica o
+tabla; la nota, si la hay; y la fuente "Fuente: INEGI. Censos Económicos (CE), 2024.".
+`<industria>` es el nombre adaptativo que ya usa el capítulo de MIP (pendiente 9.8).
 
-# Anclajes propuestos (qué leería el Word de cada Excel)
+**Tipos de oración.** *Lectura*: la cifra se copia de una celda, sin tocarla. *Texto
+fijo*: igual para todas las industrias. *Comparativa*: la maqueta compara estratos o
+elige el mayor. El Word no puede hacerlo por el contrato del 28 sep 2026 (PLAN_EQUIPO.md,
+5.4); queda sujeta a C-9 y, mientras tanto, el Word escribe un marcador [PENDIENTE] en su
+lugar y lo avisa en consola.
 
-Esto es lo que habría que **acordar con el EQUIPO EXCEL**, porque esas hojas las escribe
-su motor `generar_indicadores_SELECTOR.py` y hoy no hay ningún compromiso de que no
-cambien de forma. Es el equivalente de la sección 5.1 de PLAN_EQUIPO.md para los Excel CE.
-Lo que hay hoy, revisado sobre la industria Cerveza:
+| # | Encabezado de la maqueta | Oración de la maqueta (cemento) | Tipo | Gráfica o tabla (indicador, hoja, PNG) |
+|---|---|---|---|---|
+| 0 | Número de unidades económicas | "creció de 4,847 en 2003, a 7,568 en 2025" | PENDIENTE, NO ahora | Serie de cinco Censos más el DENUE; no está en los Excel. La sección se omite y la consola lo avisa. |
+| 1 | Tamaño según el personal ocupado | (a) Tabla de rangos: Micro hasta 10 personas, Pequeñas de 11 a 50, Medianas de 51 a 250, Grandes de 251 y más; nota "Acuerdo por el que se establece la estratificación de las micro, pequeñas y medianas empresas. Publicado por la Secretaría de Economía en el Diario Oficial de la Federación."; fuente "Secretaría de Economía. Diario Oficial de la Federación el 30 de junio de 2009." (b) "la producción bruta y el personal ocupado se concentran principalmente en las unidades económicas pequeñas, medianas y grandes" | (a) Texto fijo (ver C-10). (b) Comparativa | Columnas agrupadas, tres series (unidades económicas, personal ocupado, producción bruta) sobre los seis estratos agrupados en cuatro tamaños, sin Total. "Unidades económicas de `<industria>`, por estrato de personal" / "(Porcentaje)". 01, `TablasCon100`. `ce01_tamano.png` |
+| 2 | ¿Quiénes utilizaron algún tipo de tecnología digital? | "conforme aumenta el tamaño de las unidades económicas se incrementa el uso de tecnologías digitales" | Comparativa | Columnas, "Total de la actividad" y seis estratos. "Establecimientos que utilizaron algún tipo de tecnología digital en `<industria>`, por estrato de personal" / "(Porcentajes respecto al total de cada estrato)". 02, `Hoja1`. `ce02_tecnologia.png`. No se genera para las industrias en espera (9.13) |
+| 3 | Tipo de tecnología digital utilizada | "la tecnología más utilizada fueron los buscadores con el 88.5 por ciento. En la tabla siguiente se observa el grado de utilización tecnológica según el tamaño del establecimiento." | Comparativa: elegir la más usada. La segunda oración es texto fijo | Tabla: tipos de tecnología por Total de la actividad y seis estratos, en el orden del Excel; nota "Los porcentajes no suman cien debido a respuestas múltiples.". "Tipo de tecnología digital utilizada en `<industria>`, por estrato de personal" / unidades: ver advertencia 4. 06, `Tablas`, primer bloque. `ce06_tipos_tecnologia.png` |
+| 4 | ¿Quiénes realizaron ventas por internet? | "las unidades económicas pequeñas, medianas y grandes fueron las que realizaron más ventas por internet" | Comparativa | Columnas, seis estratos, sin Total (así en la maqueta). "Establecimientos que realizaron ventas por internet de `<industria>`, por estrato de personal" / "(Porcentajes respecto al total de cada estrato)". 03, `Hoja1`. `ce03_ventas_internet.png` |
+| 5 | Ingresos por las ventas en internet | La de la maqueta está mal leída (advertencia 1). Propuesta: "En `<industria>`, las unidades económicas que realizaron ventas por internet concentraron el 44.1 por ciento de los ingresos totales." | Lectura: fila `Total`, columna `%` | Columnas, Total y seis estratos. Título propuesto, por la misma advertencia: "Ingresos de las unidades económicas que realizaron ventas por internet respecto al total de los ingresos de `<industria>`, por estrato de personal" / "(Porcentajes respecto al total de cada estrato)". 08, `Tablas`. `ce08_ingresos_internet.png` |
+| 6 | ¿Quiénes obtuvieron financiamiento? | "la proporción de establecimientos que obtuvieron financiamiento se incrementa conforme aumenta el tamaño de las unidades económicas, con excepción de las grandes que presentan un porcentaje menor a las medianas" | Comparativa | Columnas, Total y seis estratos. "Establecimientos que obtuvieron financiamiento en `<industria>`, por estrato de personal" / "(Porcentaje)". 04, `Hoja1`. `ce04_financiamiento.png` |
+| 7 | Fuentes de financiamiento | "la fuente principal de financiamiento fueron Bancos y Cajas de ahorro popular" | Comparativa: elegir las principales | Tabla: fuentes por Total de la actividad y seis estratos, en el orden del Excel; nota de respuestas múltiples. "Fuentes de financiamiento de `<industria>`, por estrato de personal" / unidades: ver advertencia 4. 07, `Tablas`, primer bloque. `ce07_fuentes_financiamiento.png` |
+| 8 | Establecimientos que operan bajo un esquema informal | Texto fijo: "De acuerdo con la definición de los Censos Económicos, las unidades económicas que operan bajo un esquema de informalidad son aquellos que tienen hasta 5 personas ocupadas y que cumplen las condiciones de informalidad que están mencionadas abajo." Después de la gráfica, la definición censal en siete viñetas, copiada de la maqueta | Texto fijo; sin cifra en el texto | Columnas, una por renglón de la hoja (el agregado y cada clase). "Establecimientos que operan bajo un esquema informal en `<industria>` (hasta 5 personas)" / "(Porcentaje)". 05, `Tabla`. `ce05_informales.png` |
+| — | Personal ocupado: puestos de trabajo e índice | "se registraron 74,873 puestos de trabajo…" | PENDIENTE, NO ahora | Sistema de Cuentas Nacionales y EMIM, no Censos. Se omite |
+| 9 | Personal ocupado según sexo | "La participación de las mujeres en el personal ocupado de `<industria>` fue de 12.3% y de los hombres 87.7 por ciento." | Lectura: renglón del agregado, columnas `Mujeres` y `Hombres` | Barras horizontales, mujeres y hombres, un par por renglón de la hoja y en su orden. "Personal ocupado en `<industria>` según sexo" / "(Porcentaje)". 09, `Tablas`. `ce09_sexo.png` |
+| — | Economía total y otros sectores; evolución por sexo 2003–2023 | "fue menor a la de los comercios…"; "aumentó de 8.2% a 12.3 por ciento" | PENDIENTE, NO ahora | Otros sectores y otros levantamientos. Se omiten |
+| 10 | Personal ocupado por estratos, según sexo | "la proporción de mujeres en el personal ocupado fue menor a la de los hombres en todos los estratos de establecimientos" | Comparativa | Columnas agrupadas, mujeres y hombres, Total y seis estratos. "Personal ocupado de `<industria>` según sexo por estrato de personal" / "(Porcentajes respecto al total de cada estrato)". 10, `Final`. `ce10_sexo_estrato.png` |
+| 11 | Establecimientos que contrataron personal ocupado con discapacidad | "conforme aumenta el tamaño de las unidades económicas se incrementa la proporción de personal con discapacidad contratado" | Comparativa | Columnas, Total y seis estratos. "Establecimientos de `<industria>` que contrataron personal ocupado con discapacidad, por estrato de personal" / "(Porcentajes respecto al total de cada estrato)". 11, `Final`. `ce11_discapacidad.png` |
+| 12 | Personal ocupado que labora bajo un esquema informal, según sexo | Texto fijo: "De acuerdo con la definición de los Censos Económicos, este tipo de relación laboral se da en las unidades económicas con hasta 5 personas ocupadas que cumplen las condiciones de informalidad que están mencionadas abajo." Y la misma definición en siete viñetas | Texto fijo; sin cifra en el texto | Barras horizontales, hombres y mujeres, un par por bloque (el agregado y cada clase), del renglón "Total de la actividad", columnas "% Mujeres (del personal informal)" y "% Hombres (del personal informal)". "Personal ocupado que opera bajo un esquema informal en `<industria>` por sexo (hasta 5 personas)" / "(Porcentaje)". 12, `Final`. `ce12_informales_sexo.png` |
 
-| Indicador | Hoja | Qué trae |
-|---|---|---|
-| 01_Estratos | `TablasCon100` | Encabezados `Grupos, Estrato, Unidades económicas, Personal ocupado, Producción bruta`; fila `Total` en 100 y una fila por estrato |
-| 01_Estratos | `Rama_y_clases_detectadas` | Totales absolutos: unidades económicas, personal y producción bruta |
-| 02_Uso_de_TICs | `Hoja1` | `Grupos, Estrato, Sí`; fila `Total` y una por estrato |
-| 03_Ventas_internet | `Hoja1` | `Grupos, Estrato, %` |
-| 04_Financiamiento | `Hoja1` | `Grupos, Estrato, Sí` |
-| 05_UE_informales | `Tabla` | `Denominación, %` con el total de la actividad |
-| 06_Cuales_TICs | `Tablas` | Tipo de tecnología por estrato, con columna `Total de la actividad` |
-| 07_Fuentes_financiamiento | `Tablas` | Fuente de financiamiento por estrato, con `Total de la actividad` |
-| 08_Ingresos_Internet | `Tablas` | `Grupos, Estrato, %` de los ingresos |
-| 09_Por_sexo | `Tablas` | `Actividad económica, Hombres, Mujeres` |
-| 10_PO_Sexo_Estratos | `Final` | `Grupos, Estrato, Mujeres, Hombres` |
-| 11_Discapacidad | `Final` | `Denominación, Grupos, Estrato, Si contrataron personal con discapacidad` |
-| 12_Informales_por_sexo | `Final` | `Denominación, Estrato, % Mujeres, % Hombres, Tasa de informalidad` |
+Lo que el Word lee de los Excel, entonces, son solo dos cifras por industria (secciones 5
+y 9) más los campos que se acuerden en C-9. Todo lo demás son gráficas y tablas en PNG
+(PLAN_EQUIPO.md, 5.3: el aspecto es del EQUIPO EXCEL) y textos fijos.
 
-Todas las hojas se leerían por contenido —el texto de los encabezados y las filas `Total`
-y de estrato—, nunca por posición fija, igual que en las otras etapas.
+Paginación: la maqueta pone cada sección con su gráfica en la misma página. Se verifica al
+programar, con las reglas de composición del capítulo de MIP.
+
+# Lo que el Word necesita del Excel de Censos (propuesta de contrato, C-6)
+
+Es la petición del EQUIPO WORD al EQUIPO EXCEL, el equivalente de las secciones 5.1 a 5.4
+de PLAN_EQUIPO.md para los Excel CE. Las hojas las escribe
+`motores/generar_indicadores_SELECTOR.py`; hoy nada garantiza que no cambien de forma.
+Queda como propuesta hasta que Alejandro la acepte (tarea E4, pendiente 9.25).
+
+## Hojas que se fijan como contrato
+
+Revisadas sobre cemento el 29 sep 2026. Todas traen valores, no fórmulas, y un bloque por
+unidad: primero el agregado de la industria y luego cada rama, clase o subsector.
+
+| Ind. | Hoja | Qué trae | Lo usa |
+|---|---|---|---|
+| 01 | `TablasCon100` | Título del bloque; encabezados `Grupos, Estrato, Unidades económicas, Personal ocupado, Producción bruta`; fila `Total` en 100 y seis estratos | PNG 1 |
+| 01 | `Rama_y_clases_detectadas` | `Orden, Denominación detectada, UE total, Personal total, Producción bruta total`; el orden 1 es el agregado | Word: nombre del agregado |
+| 02 | `Hoja1` | `Grupos, Estrato, Sí`; `Total` y seis estratos | PNG 2 |
+| 03 | `Hoja1` | `Grupos, Estrato, %` | PNG 4 |
+| 04 | `Hoja1` | `Grupos, Estrato, Sí` | PNG 6 |
+| 05 | `Tabla` | `Denominación, %`; un renglón por unidad | PNG 8 |
+| 06 | `Tablas` | Bloques lado a lado: tipo de tecnología, `Total de la actividad` y seis estratos; ordenados de mayor a menor | PNG 3 |
+| 07 | `Tablas` | Igual que 06, con las fuentes de financiamiento | PNG 7 |
+| 08 | `Tablas` | `Grupos, Grupos, %`; `Total` y seis estratos | Word: sección 5, fila `Total`. PNG 5 |
+| 09 | `Tablas` | `Actividad económica, Hombres, Mujeres`; un renglón por unidad, ordenados por participación de las mujeres | Word: sección 9. PNG 9 |
+| 10 | `Final` | `Grupos, Estrato, Mujeres, Hombres`; `Total de la actividad` y seis estratos | PNG 10 |
+| 11 | `Final` | `Denominación, Grupos, Estrato, Si contrataron personal con discapacidad` | PNG 11 |
+| 12 | `Final` | `Denominación, Estrato, % Mujeres (del personal informal), % Hombres (del personal informal)` y tres tasas; filas `Total de la actividad`, `Hasta 2`, `3 a 5`, `Hasta 5 (suma)` | PNG 12 |
+
+El Word las lee por contenido (texto de encabezados, filas `Total` y estratos), nunca por
+posición fija.
+
+## Lo que se pide al EQUIPO EXCEL
+
+1. **Diez PNG** en `resultados/<Industria>/Indicadores_CE/graficas/`, con los nombres de
+   la tabla de estructura (`ce01_tamano.png` … `ce12_informales_sexo.png`) y los mismos
+   requisitos de 5.3: fondo blanco, 200 ppp o más, sin título ni fuente dentro, al ancho
+   del texto (19.05 cm). Aspecto: el de la maqueta, medido en sus imágenes: azul #156082 para una
+   serie; en el 01, azul, naranja #E97132 y verde #196B24; en las de sexo, mujeres azul
+   y hombres naranja; cifra sobre cada barra con un decimal. Si falta un dato, no se genera ese PNG y el Word pone
+   "[PENDIENTE: falta graficas/<nombre>.png junto a los Excel CE]", como en MIP.
+2. **Marcar el agregado en el 09.** Hoy la hoja está ordenada por participación y el
+   agregado cae en cualquier renglón (segundo en cemento, tercero en Automotriz). Pedido:
+   una columna `Nivel` con "Agregado" en ese renglón. Mientras no exista, el Word lo
+   localiza por el texto exacto del orden 1 de `Rama_y_clases_detectadas` y avisa si no
+   lo encuentra.
+3. **No escribir `#DIV/0!` como dato.** Aparece como texto en 02, 03, 04, 06, 07, 08, 10 y
+   11 de cemento (82 celdas, 65 de ellas en el 07) cuando un estrato no tiene unidades. Pedido: celda vacía, que el PNG
+   muestra como "n.d.", igual que en el Excel MIP.
+4. **Mismos rótulos de estrato en los 12 archivos.** El 08 escribe "Hasta 2 (Micros)",
+   "11 a   50 (Pequeñas)" y "251 y más (Grandes empresas)", con el encabezado `Grupos`
+   repetido; el 06 y el 07, "De 11 a   50" con tres espacios. Pedido: "Hasta 2", "3 a 5",
+   "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 y más", como en el 01.
+5. **Campos para las oraciones comparativas**, solo si C-9 decide que el programa las
+   escribe: el rótulo y la regla los fija esa decisión, con el mismo formato de 5.4.
 
 # Origen de cada indicador
 
@@ -183,14 +219,20 @@ encabezados de 14 puntos en negrita, cada sección en su página, y las reglas d
 composición que ya se aplicaron el 24 de septiembre de 2026 (título, gráfica y fuente
 nunca se separan de página).
 
-Las dos diferencias que trae el estudio publicado y que habría que decidir si se adoptan:
-unidades entre paréntesis bajo el título, y la línea de fuente de los Censos.
+Las dos diferencias con el capítulo de MIP las resuelve la maqueta (C-1 y C-5): unidades
+entre paréntesis en el renglón de abajo del título, y la línea "Fuente: INEGI. Censos
+Económicos (CE), 2024.".
 
 # Textos
 
 Las mismas reglas del prompt 03: frases condicionales según los datos, máximo tres cifras
 por frase, un decimal, sin causalidad ni opiniones, nada inventado y las definiciones
 fijas copiadas igual para todas las industrias. Nada de archivos de texto por industria.
+
+Las oraciones comparativas de la maqueta ("conforme aumenta el tamaño…", "la más
+utilizada fue…", "las pequeñas, medianas y grandes fueron las que…") no las decide el
+Word: esperan C-9. Las definiciones de informalidad y la tabla de rangos de tamaño son
+texto fijo, copiado de la maqueta.
 
 # Advertencias que hay que tener presentes
 
@@ -200,7 +242,7 @@ fijas copiadas igual para todas las industrias. Nada de archivos de texto por in
   9.13 de PLAN_EQUIPO.md.
 - Por ese mismo pendiente, el indicador **02_Uso_de_TICs** quedó bajo sospecha para las
   seis industrias en espera, porque en su base las columnas "Sí" y "No" traen el mismo
-  número. La sección 5 de este borrador no debería generarse para ellas hasta que llegue
+  número. La sección 2 de la estructura no debería generarse para ellas hasta que llegue
   la base corregida.
 - Observación menor del mismo pendiente: en la base vigente, hoja Cerveza, la columna
   "No realizaron ventas por internet" viene vacía en las siete filas.
@@ -263,18 +305,25 @@ toque:
 1. **Indicador 08 mal leído en la maqueta.** La maqueta dice "la participación de las ventas
    por Internet en el total de los ingresos fue de 44.1 %". El indicador 08 mide los
    ingresos TOTALES de las unidades que venden por internet, no lo que vendieron por
-   internet. La oración del Word no puede copiar esa frase (ver la sección 6 de la
-   estructura propuesta).
+   internet. El título de su gráfica tiene el mismo problema. La oración y el título del
+   Word no pueden copiar esa frase (ver la sección 5 de la estructura).
 2. **Desglose por clase SCIAN.** La maqueta repite gráficas y oraciones para cada clase
    (proveedores, clientes, tecnología, ventas por internet…), tanto en Censos como en cadenas
    de valor. Es el pendiente P-7 del prompt 03 y cambiaría también el capítulo de MIP. Los
    datos por clase ya existen en los Excel (un bloque por clase además del agregado).
-3. **Un error escrito como dato en un Excel CE.** En `02_Uso_de_TICs` de cemento, la clase
-   327399 trae el texto `#DIV/0!` en el estrato "De 251 y más" (no tiene unidades ahí). El
-   Word lo mostrará como "n.d."; lo correcto es que el EQUIPO EXCEL no escriba un error
-   como valor (para E4).
+3. **Un error escrito como dato en los Excel CE.** En cemento aparece el texto `#DIV/0!`
+   en 82 celdas de los indicadores 02, 03, 04, 06, 07, 08, 10 y 11 cuando un estrato de una clase no tiene
+   unidades (sobre todo 327399 "De 251 y más" y, en el 07, casi toda la clase 327310). Se
+   pide al EQUIPO EXCEL que no escriba un error como valor (punto 3 de la petición, E4).
+4. **Unidades de las tablas 06 y 07 en la maqueta.** Dicen "(Porcentajes respecto al
+   total de cada estrato)", pero la base del 06 son las unidades que sí usaron tecnología
+   y la del 07 las que sí obtuvieron financiamiento. Propuesta: "(Porcentajes respecto a
+   las unidades económicas que usaron tecnología digital en cada estrato)" y su
+   equivalente para financiamiento.
 
-Siguen abiertos C-6 (contrato de hojas con el EQUIPO EXCEL) y C-7 (auditoría).
+Siguen abiertos C-6 (contrato de hojas con el EQUIPO EXCEL, ya con propuesta), C-7
+(auditoría), C-9 (oraciones comparativas) y C-10 (rangos de tamaño fuera de la
+manufactura).
 
 # Pendientes por decidir en equipo (24 de septiembre de 2026)
 
@@ -291,8 +340,9 @@ Siguen abiertos C-6 (contrato de hojas con el EQUIPO EXCEL) y C-7 (auditoría).
   ¿Se presentan los cuatro grupos, los seis estratos, o ambos?
 - **C-5. Año y línea de fuente.** DECIDIDO el 29 sep 2026: Censos Económicos 2024 (ver arriba). Pregunta original: Confirmar con qué levantamiento de los Censos Económicos
   corresponden los datos y, por lo tanto, qué dice exactamente la línea de fuente.
-- **C-6. Contrato con el EQUIPO EXCEL.** Las hojas de la tabla de anclajes hoy no son un
-  compromiso. Si este capítulo se aprueba, hay que fijarlas en PLAN_EQUIPO.md como se hizo
+- **C-6. Contrato con el EQUIPO EXCEL.** Propuesta escrita el 29 sep 2026 en "Lo que el
+  Word necesita del Excel de Censos" (9.25 del plan); falta que la acepte Alejandro. Pregunta
+  original: las hojas de la tabla de anclajes hoy no son un compromiso. Si este capítulo se aprueba, hay que fijarlas en PLAN_EQUIPO.md como se hizo
   con las seis hojas del Excel MIP.
 - **C-7. Auditoría.** Si el capítulo se aprueba, el prompt 04 necesita una sección
   equivalente a la 7.2 para comprobar que toda cifra del Word de Censos existe idéntica en
@@ -300,3 +350,16 @@ Siguen abiertos C-6 (contrato de hojas con el EQUIPO EXCEL) y C-7 (auditoría).
 - **C-8. Informalidad.** DECIDIDO el 29 sep 2026 por la maqueta: hasta 5 personas, con la definición censal (ver arriba). Pregunta original: ¿Se presenta como lo que es (micro de hasta 5 personas) o se pide
   a la tutora una base con informalidad para todos los estratos? No se puede decir "de la
   industria" con los datos de hoy.
+- **C-9. Oraciones comparativas** (29 sep 2026). Ocho oraciones de la maqueta comparan
+  estratos o eligen el mayor (secciones 1, 2, 3, 4, 6, 7, 10 y 11 de la estructura). Por
+  el contrato del 28 sep el Word no compara. Opciones: (a) el EQUIPO EXCEL escribe un campo
+  por oración con una regla acordada con la responsable (por ejemplo, "más utilizada" = la
+  primera fila de 06; "conforme aumenta el tamaño" = cada estrato mayor o igual que el
+  anterior), como en 5.4; (b) las escribe una persona después de generar el Word, y el
+  Word deja el marcador; (c) se cambian por oraciones de lectura con cifras fijas (por
+  ejemplo, micro frente a grandes). Mientras no se decida, el Word pone [PENDIENTE].
+- **C-10. Rangos de tamaño fuera de la manufactura** (29 sep 2026). La tabla de rangos de
+  la maqueta (micro hasta 10 personas, pequeñas de 11 a 50, medianas de 51 a 250, grandes
+  de 251 y más) es la de la industria. Para comercio y servicios (Restaurantes,
+  Lavanderías) el acuerdo del DOF de 2009 usa otros cortes. ¿Se muestra la misma tabla
+  para todas, se ajusta por sector o se omite en esas industrias?
