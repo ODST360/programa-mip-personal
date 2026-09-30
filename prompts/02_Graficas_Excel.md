@@ -13,7 +13,7 @@ Añadir a los resultados de la etapa 1 las gráficas editables y compatibles con
 - Entrada: el `MIP_[Industria]_Resultados.xlsx` de la etapa 1 con InsTot, Origen, Demandas, Clientes, VAB y Validacion.
 - Conservar las seis hojas de datos con sus valores, fórmulas y formatos. Se permiten hojas auxiliares únicamente si permanecen ocultas.
 - Crear Chartsheets nativas mediante un motor compatible (XlsxWriter o equivalente) y asignar cada gráfica con `set_chart()`. No usar hojas convencionales como sustituto ni gráficos incrustados. Una Chartsheet registrada pero sin dibujo es una hoja en blanco y es falla.
-- Salida en el programa actual: el MISMO archivo, con diez hojas en este orden: InsTot, Gproveedores, Origen, Gorigen, Demandas, Clientes, Gclientes, VAB, Validacion, DatosGorigen (oculta). Ver pendiente P-1 de 01_Motor_MIP_por_Industria.md sobre si se pasa a un archivo aparte.
+- Salida en el programa actual: el MISMO archivo, con 15 hojas en este orden: InsTot, Gproveedores, Origen, Gorigen, Demandas, Clientes, Gclientes, VAB, Comparativos, Gorigencomp, Gvbpinsumos, Gvbpvab, Validacion, DatosGorigen (oculta), DatosGorigencomp (oculta). Ver pendiente P-1 de 01_Motor_MIP_por_Industria.md sobre si se pasa a un archivo aparte.
 
 # Detección dinámica de datos
 
@@ -74,17 +74,17 @@ Junto a cada `MIP_[Industria]_Resultados.xlsx`, en la MISMA carpeta que ese Exce
 
 | Archivo | Contenido (bloque de la maqueta) |
 |---|---|
-| proveedores.png | Tabla Clase SCIAN / Concepto / % (Total + Top 10 + Resto) |
-| origen.png | Tabla Clase SCIAN / Concepto / Total / Nal / Imp |
+| proveedores.png | Barras horizontales, Top 10 + Resto del último bloque de InsTot |
+| origen.png | Barras divergentes Nacional / Importada, Total ajustado + Top 15 del último bloque de Origen |
 | origen_comparativo.png | Barras apiladas horizontales, 5 conceptos (Comparativos A) |
 | vbp_insumos.png | Columnas "Insumos totales", 5 conceptos (Comparativos B) |
 | vbp_vab.png | Columnas "Valor agregado bruto", 5 conceptos (Comparativos B) |
 | demanda_intermedia_final.png | Pastel DI frente a DF (bloque B de Demandas) |
 | demanda_final_componentes.png | Pastel Consumo privado frente a Exportaciones (bloque D) |
-| clientes.png | Tabla Clase SCIAN / Actividad / % (Total + Top + Resto) |
+| clientes.png | Barras horizontales, Top visible + Resto del último bloque de Clientes |
 
 - PNG, fondo blanco, 200 ppp o más, SIN título ni fuente dentro de la imagen (los pone el Word).
-- Cómo se exportan: con matplotlib, en la misma corrida de `ejecutar.py`. `motores/comparativos.py` genera `origen_comparativo.png` y `motores/graficas_png.py` los otros siete, leyendo el último bloque de cada hoja ya escrita (nunca recalculan). Aspecto de la maqueta: tablas con encabezado azul (#94DCF8, insumos) o rosa (#E49EDD, clientes) y letra Arial, pasteles azul (#1F6E8C) y naranja (#ED7D31), columnas #BDD7EE y #F8CBAD; los colores son constantes al inicio de cada archivo (pendiente P-5). Tamaños iguales a los del dibujo provisional del Word para no mover la paginación. Es la única vía acordada para llevar las gráficas al Word; si falta un dato, no se genera ese PNG, se avisa en Validacion y el Word dibuja una versión provisional y lo anota.
+- Cómo se exportan: con matplotlib, en la misma corrida de `ejecutar.py`. `motores/comparativos.py` genera `origen_comparativo.png` y `motores/graficas_png.py` los otros siete, leyendo el último bloque de cada hoja ya escrita (nunca recalculan). Proveedores y clientes se representan con barras horizontales #7030A0; Origen con barras divergentes, Nacional #7030A0 e Importada #D0ACBB. Los pasteles usan azul #1F6E8C y naranja #ED7D31; los comparativos usan azul claro #BDD7EE y durazno #F8CBAD. Los tamaños se mantienen compatibles con el Word para no alterar la paginación. Si falta un dato, no se genera ese PNG, se avisa en Validacion y el Word usa su versión provisional.
 
 # Calidad técnica y visual
 

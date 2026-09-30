@@ -345,8 +345,7 @@ def componentes_df(ag):
 
 
 def pct(v, den):
-    return round(v / den * 100, 1) if den else None
-
+    return round(v / den * 100, 1) if v is not None and den else None
 
 def principales_proveedores(top, n=4):
     """% que concentran los n primeros proveedores del Top (PLAN_EQUIPO 5.1 y 5.4,
@@ -838,6 +837,7 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
     linea("Fecha de generación", f"{datetime.now():%Y-%m-%d %H:%M}")
     linea("Industria", industria)
     linea("Archivo MIP utilizado", Path(ARCHIVO_MIP_COMPLETO).name)
+    linea("Unidad monetaria", "Millones de pesos a precios básicos, 2018")
     linea("Codigos SCIAN procesados y nivel",
           (", ".join(u["cod"] for u in unidades) + f" — {niveles}") if unidades
           else "ninguno (ver avisos y errores en la sección 4)")
@@ -855,15 +855,27 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
     linea("InsTot y Origen", "Porcentajes sobre los insumos totales SIN comercio: al total se le "
           "resta el comercio con valor positivo (sectores SCIAN 43 y 46) y esos códigos se "
           "excluyen del ranking de proveedores.")
+    linea("Fuente MIP — InsTot y Origen",
+      "Insumos totales: fila de cierre UETONI en matriz Total; origen nacional: UON en matriz Doméstica; "
+      "origen importado: UOIET en matriz Importada. Se usa la columna SCIAN de cada unidad.")
     linea("Clientes", "Matriz DOMÉSTICA (a quién le vende la producción nacional). Denominador: "
           "demanda intermedia doméstica menos el comercio positivo.")
+    linea("Fuente MIP — Clientes",
+      "Fila SCIAN de cada unidad en la matriz Doméstica; los clientes se leen de las columnas SCIAN "
+      "del bloque de demanda intermedia. El denominador parte de DI y se ajusta restando comercio positivo.")
     linea("Demandas", "Matriz DOMÉSTICA con valores originales; el ajuste de comercio no aplica "
           "en esta hoja.")
+    linea("Fuente MIP — Demandas",
+      "Fila SCIAN de cada unidad en la matriz Doméstica: UPPB como denominador y, de esa misma fila, "
+      "DI, CP, CG, P.51b, P.52 y P.6 para construir los bloques de demanda.")
     pb_txt = ", ".join(f"{u['cod']} = {u['pb_mip']:,.3f}" for u in unidades
                        if u.get("pb_mip") is not None)
     linea("VAB", "Porcentajes sobre VBP = Insumos + VAB; el ajuste de comercio no aplica. "
           "NO se usa la fila P.1 de la MIP porque incluye impuestos netos sobre los productos"
           + (f" (P.1 de referencia: {pb_txt})." if pb_txt else "."))
+    linea("Fuente MIP — VAB",
+      "Columna SCIAN de cada unidad en la matriz Total: UETONI para Insumos y fila B.1bV para VAB. "
+      "VBP se obtiene como Insumos + VAB; la fila P.1 se conserva solo como referencia informativa.")
     linea("Comparativos — bloque A (origen de los insumos)",
           "Porcentajes sobre los insumos totales. Los cuatro referentes usan los "
           "valores ORIGINALES de la MIP (Doméstica e Importada sobre el Total); la "
@@ -940,6 +952,21 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
         r += 1
     if not unidades:
         _celda(ws, r, 1, "(sin unidades procesadas: ver la sección 4)"); r += 1
+    if len(unidades) > 1:
+        vals = [
+        sum(u["instot"]["den0"] for u in unidades),
+        sum(u["instot"]["com"] for u in unidades),
+        sum(u["instot"]["den"] for u in unidades),
+        sum(u["origen"]["dom"] for u in unidades),
+        sum(u["origen"]["imp"] for u in unidades),
+        sum(u["clientes"]["di0"] for u in unidades),
+        sum(u["clientes"]["com"] for u in unidades),
+        sum(u["clientes"]["di"] for u in unidades),
+    ]
+    _celda(ws, r, 1, "Agregado de industria", bold=True)
+    for c, v in enumerate(vals, 2):
+        _celda(ws, r, c, round(v, 3), num=FMT_ABS, align="r", bold=True)
+    r += 1
     _celda(ws, r, 1, "* Nacionales + Importados = Ajustados: son los numeradores de los "
                      "porcentajes de la hoja Origen.", align="titulo"); r += 2
     for u in unidades:
@@ -1082,7 +1109,7 @@ def build_industria(industria, registros, out_dir="."):
         hoja_vab(hojas["VAB"], unidades, agg)
         graficas = agregar_graficas(wb, ws, hojas["Clientes"], rng_ins, datos_org, rng_cli)
         desc_comp, avisos_comp = comp.agregar_comparativos(
-            wb, unidades, unidades[0]["nombre"], carpeta_png=out_dir)
+            wb, unidades, industria, carpeta_png=out_dir)
         graficas += desc_comp
         errores += avisos_comp
         # Los siete PNG restantes para el Word (02_Graficas_Excel.md): salen de las

@@ -112,9 +112,9 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 
 Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
 
-1. Qué se corrió: fecha, industria, archivo MIP, códigos SCIAN y nivel, hojas reales consultadas, de dónde salieron las unidades SCIAN.
+1. Qué se corrió: fecha, industria, archivo MIP, unidad monetaria (millones de pesos a precios básicos, 2018), códigos SCIAN y nivel, hojas reales consultadas y de dónde salieron las unidades SCIAN.
 2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes, Total del bloque D de Demandas = Consumo Privado + Exportaciones redondeados, Destacado de Origen = regla de bienes antes que servicios sin 5613, Comparación de Comparativos = mayor/menor/igual a un decimal).
-3. Ajuste de comercio con números: por unidad, insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; qué códigos de comercio se restaron y por cuánto.
+3. Ajuste de comercio con números: por unidad y, cuando la industria tenga dos o más unidades SCIAN, una fila adicional "Agregado de industria"; muestra insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; además documenta qué códigos de comercio se restaron y por cuánto.
 4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
 
 La hoja Validacion es lo que el motor DICE que hizo; la auditoría lo demuestra desde MIP18Completa.xlsx.
