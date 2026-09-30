@@ -1,6 +1,6 @@
 | **Etapa**       | 1 de 3: cálculo                                                        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot (tarea E1)) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot, y las dos del mapa en Clientes (tarea E1)) |
 | **Programa**    | `ejecutar.py` + `motores/mip_por_industria.py` + `motores/lector_mip.py` |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
 
@@ -97,6 +97,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 - Ordenar por valor de DI y mostrar hasta 10 clientes con porcentaje redondeado ≥ 0.1. Los positivos que redondean a 0.0 no se listan y quedan íntegros en Resto. Es criterio de presentación: no altera sumas de control.
 - Resto de las actividades = ROUND(100 − SUM(porcentajes visibles), 1).
 - No incluir CP, CG, P.51b, P.52, P.6, P.7 ni YA0.
+- Filas "Mapa: resto desde el séptimo" y "Mapa: total" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): en cada bloque, las dos filas que siguen a "Resto de las actividades", con el texto en la col A y el % en la col B. Misma regla que en InsTot, sobre los clientes visibles: resto del mapa = ROUND(100 − SUM(los seis primeros % ya redondeados), 1), igual a Resto + filas 7 a 10; total del mapa = ROUND(seis primeros + resto del mapa, 1) = 100.0. Con seis clientes visibles o menos (p. ej. Automotriz 3362, cuatro), el resto del mapa es el Resto de la tabla. Con Cerveza (312120): 100 − 79.3 = 20.7 y 100.0, las mismas cifras del bloque Clientes del mapa del Word. Es presentación: el bloque se lee "de cada 100 pesos de ventas intermedias".
 
 ## VAB
 
@@ -110,7 +111,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
 
 1. Qué se corrió: fecha, industria, archivo MIP, códigos SCIAN y nivel, hojas reales consultadas, de dónde salieron las unidades SCIAN.
-2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados).
+2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes).
 3. Ajuste de comercio con números: por unidad, insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; qué códigos de comercio se restaron y por cuánto.
 4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
 

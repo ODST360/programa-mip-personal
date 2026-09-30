@@ -598,6 +598,17 @@ def hoja_clientes(ws, unidades):
         _celda(ws, r, 1, "Resto de las actividades")
         _celda(ws, r, 2, u["clientes"]["resto"], num=FMT_PCT, align="r")
         rango_graf = (r_ini, r)
+        # Resto y Total del bloque Clientes del mapa de encadenamientos
+        # (PLAN_EQUIPO 5.4, tarea E1): misma regla que InsTot, en las columnas
+        # de esta hoja (texto en A, % en B). Van DESPUÉS de fijar rango_graf, así
+        # que Gclientes no cambia. Cerveza 312120: 100 − 79.3 = 20.7 y 100.0.
+        resto_m, total_m = mapa_resto_y_total(u["clientes"]["top"])
+        r += 1
+        _celda(ws, r, 1, "Mapa: resto desde el séptimo")
+        _celda(ws, r, 2, resto_m, num=FMT_PCT, align="r")
+        r += 1
+        _celda(ws, r, 1, "Mapa: total")
+        _celda(ws, r, 2, total_m, num=FMT_PCT, align="r")
         r += 2
     _anchos_auto(ws, [66, 10])
     return rango_graf
@@ -830,6 +841,12 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
           "resto desde el séptimo' = 100 menos la suma de los seis primeros porcentajes ya "
           "redondeados; 'Mapa: total' = seis primeros + ese resto (suma de control, 100.0). "
           "No es una cifra económica nueva: hace que el bloque del mapa cierre en 100.")
+    linea("Clientes — Mapa: resto y total",
+          "Dos filas bajo 'Resto de las actividades' de cada bloque (texto en la columna A, % "
+          "en la B), con la misma regla que InsTot: 'Mapa: resto desde el séptimo' = 100 menos "
+          "la suma de los seis primeros clientes ya redondeados; 'Mapa: total' = seis primeros "
+          "+ ese resto (100.0). Si hay seis clientes o menos, el resto del mapa es el Resto de "
+          "la tabla. Es presentación del mapa, no una cifra económica nueva.")
     r += 1
 
     # ---- 3. Ajuste de comercio, con números -------------------------------
