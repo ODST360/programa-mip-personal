@@ -364,6 +364,26 @@ def principales_proveedores(top, n=4):
     return round(sum(primeros), 1)
 
 
+def mapa_resto_y_total(top, n=6):
+    """Resto y Total del mapa de encadenamientos (PLAN_EQUIPO 5.4, tarea E1).
+    El mapa del Word muestra los n primeros del Top; aquí se calcula lo que
+    falta para cerrar el bloque en 100, con los % YA REDONDEADOS (igual que el
+    Resto de la tabla): resto = 100 − suma de los n primeros; total = n primeros
+    + resto, suma de control que debe dar 100.0. Con n filas o menos, el resto
+    del mapa es el Resto de la tabla. (None, None) si falta algún %.
+    Verificado con Cerveza 312120: 100 − 74.2 = 25.8 y total 100.0, igual
+    que el mapa que hoy dibuja el Word.
+    Lectura económica: ninguna nueva; es presentación, para que el bloque del
+    mapa cierre en 100 sobre su propia base (de cada 100 pesos de insumos o de
+    ventas intermedias)."""
+    primeros = [p for _c, _n, p in top[:n]]
+    if any(p is None for p in primeros):
+        return None, None
+    suma = round(sum(primeros), 1)
+    resto = round(100 - suma, 1)
+    return resto, round(suma + resto, 1)
+
+
 # ------------------- cálculo por unidad -------------------
 def calcular_unidad(cod, nombre, nivel):
     tot, dom, imp = matrices(nivel)
@@ -472,6 +492,16 @@ def hoja_instot(ws, unidades):
         _celda(ws, r, 2, "Principales proveedores (suma de los cuatro primeros)")
         _celda(ws, r, 3, principales_proveedores(u["instot"]["top"]),
                num=FMT_PCT, align="r")
+        # Resto y Total del mapa de encadenamientos (5.4): rótulos con "resto" y
+        # "total" en minúscula y después de "Mapa:", para que ningún lector los
+        # tome por las filas Total o Resto de la tabla.
+        resto_m, total_m = mapa_resto_y_total(u["instot"]["top"])
+        r += 1
+        _celda(ws, r, 2, "Mapa: resto desde el séptimo")
+        _celda(ws, r, 3, resto_m, num=FMT_PCT, align="r")
+        r += 1
+        _celda(ws, r, 2, "Mapa: total")
+        _celda(ws, r, 3, total_m, num=FMT_PCT, align="r")
         r += 2
     _anchos_auto(ws, [16, 58, 10])
     return rango_graf
@@ -794,6 +824,12 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
           "cuatro). Se suman los redondeados, igual que el Resto, para que la cifra se compruebe "
           "sumando la tabla. Mide qué tanto se concentran las compras de insumos en pocas "
           "actividades proveedoras.")
+    linea("InsTot — Mapa: resto y total",
+          "Dos filas bajo 'Principales proveedores' de cada bloque, para el mapa de "
+          "encadenamientos del Word, que muestra solo los seis primeros proveedores: 'Mapa: "
+          "resto desde el séptimo' = 100 menos la suma de los seis primeros porcentajes ya "
+          "redondeados; 'Mapa: total' = seis primeros + ese resto (suma de control, 100.0). "
+          "No es una cifra económica nueva: hace que el bloque del mapa cierre en 100.")
     r += 1
 
     # ---- 3. Ajuste de comercio, con números -------------------------------
