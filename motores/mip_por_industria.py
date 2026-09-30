@@ -571,7 +571,7 @@ def hoja_origen(ws, unidades):
 
 def hoja_demandas(ws, unidades, agregado):
     _celda(ws, 1, 1, "Demandas — Composición de la demanda (matriz Doméstica, valores originales, sin ajuste de comercio)", bold=True)
-    filas = unidades + [agregado]
+    filas = unidades + [agregado] if len(unidades) > 1 else unidades
 
     def bloque(r, titulo, cols, fn):
         _celda(ws, r, 1, titulo, bold=True); r += 1
@@ -663,7 +663,7 @@ def hoja_vab(ws, unidades, agregado):
                      "(convención de la referencia). No se usa la fila P.1 de la MIP, que incluye "
                      "impuestos netos sobre los productos (su valor queda documentado en Validacion).",
            align="titulo")
-    cols = unidades + [agregado]
+    cols = unidades + [agregado] if len(unidades) > 1 else unidades
     den_iv = lambda u: (u["vab"]["Insumos"] or 0) + (u["vab"]["VAB"] or 0)
     r = 3
     for titulo, fmt, fn in [

@@ -89,7 +89,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
   - B. Con FBKF y VarExist, sobre UPPB. Columnas: Demanda intermedia, Demanda final (= CP + CG + P.51b + P.52 + P.6), Consumo Privado, FBKF, VarExist, Exportaciones.
   - C. Composición interna de la demanda final, sobre CP + CG + P.51b + P.52 + P.6: Consumo Privado, FBKF, VarExist, Exportaciones.
   - D. Composición simplificada, sobre CP + CG + P.6: Consumo Privado, Exportaciones.
-- Cada bloque incluye una fila por unidad SCIAN y una fila final "Agregado de industria". Fórmula general: ROUND(componente / base × 100, 1).
+- Cada bloque incluye una fila por unidad SCIAN. Si la industria tiene 2 o más unidades SCIAN, se añade una fila final "Agregado de industria"; con una sola unidad no se agrega porque sería un duplicado. Fórmula general: ROUND(componente / base × 100, 1).
 - Bloque D, columna "Total" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): a la derecha de Exportaciones, en cada fila, Total = ROUND(Consumo Privado % + Exportaciones %, 1), sumando los porcentajes ya redondeados. Es la línea Total del bloque Demanda final del mapa de encadenamientos, que muestra la suma de lo que se dibuja: puede dar 99.9 o 100.1 por redondeo y no se fuerza a 100 (en las seis industrias de 02NOV25 da 100.0 en todas las filas). Si la base CP + CG + P.6 es cero (p. ej. Cemento 327320, concreto), las tres celdas quedan vacías, nunca 0. Con Cerveza (312120): 41.7 + 58.3 = 100.0. El encabezado "Total" es de columna, no de fila: los lectores del bloque D (graficas_png.py y el Word) toman Consumo Privado y Exportaciones por su encabezado exacto, y la autoverificación de Demandas solo revisa los bloques con Demanda intermedia y Demanda final (A y B).
 
 ## Clientes
@@ -103,7 +103,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 
 ## VAB
 **Razón económica:** se usa VBP = Insumos + VAB porque esos dos componentes representan la estructura productiva que se quiere comparar: cuánto del valor de la producción corresponde a insumos y cuánto a valor agregado. Esta base permite que ambas participaciones cierren en 100.0. La fila P.1 se conserva solo como referencia porque incorpora impuestos netos sobre los productos y no reproduce esa estructura porcentual.
-- Sin ajuste de comercio. Dos bloques: A. Valores absolutos y B. Porcentajes. Columnas: Denominación, una por unidad SCIAN y una final "Agregado de industria".
+- Sin ajuste de comercio. Dos bloques: A. Valores absolutos y B. Porcentajes. Columnas: Denominación y una por unidad SCIAN. Si la industria tiene 2 o más unidades SCIAN, se añade una columna final "Agregado de industria"; con una sola unidad no se agrega porque sería un duplicado.
 - Filas: Insumos (= UETONI), VAB (= B.1bV), VBP (= Insumos + VAB).
 - Insumos % = ROUND(Insumos / VBP × 100, 1); VAB % = ROUND(VAB / VBP × 100, 1); VBP % = 100.0.
 - NO usar P.1 - Producción como base: incluye impuestos netos sobre los productos y sus porcentajes no cierran en 100. P.1 se documenta en Validacion como informativo. Convención de la referencia VAB.xlsx, ratificada por la responsable (ago 2026).
