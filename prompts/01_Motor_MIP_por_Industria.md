@@ -1,6 +1,6 @@
 | **Etapa**       | 1 de 3: cálculo                                                        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: fila "Principales proveedores" en InsTot (tarea E1)) |
 | **Programa**    | `ejecutar.py` + `motores/mip_por_industria.py` + `motores/lector_mip.py` |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
 
@@ -70,6 +70,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 - Un bloque horizontal por unidad SCIAN, con título `[codigo] - [nombre]` y columnas Código SCIAN, Concepto, %. Si hay dos o más unidades, un bloque final "Agregado de industria" (suma de absolutos).
 - Total = 100.0; Top 10 proveedores en orden descendente; Resto de las actividades = ROUND(100 − SUM(porcentajes listados), 1).
 - % = ROUND(valor / (UETONI − comercio proveedor positivo) × 100, 1).
+- Fila "Principales proveedores (suma de los cuatro primeros)" (PLAN_EQUIPO.md 5.1 y 5.4, tarea E1, 29 sep 2026). En cada bloque va en la fila que sigue a "Resto de las actividades": col A vacía, col B con el rótulo exacto, col C = ROUND(SUM(los cuatro primeros % del Top, ya redondeados), 1). Si hay menos de cuatro proveedores se suman todos; si falta alguno, la celda queda vacía. Es la cifra "El X% … proviene de" de la sección 2 del Word, que no calcula. Se suman los porcentajes redondeados, igual que en el Resto, para que la cifra se compruebe sumando la tabla; con Cerveza (312120) reproduce el 67.7 de la maqueta. Lectura económica: mide qué tanto se concentran las compras de insumos (sin comercio) en pocas actividades proveedoras, es decir, cuánto depende la industria de sus principales proveedores. La fila queda fuera del rango de Gproveedores, y su rótulo no empieza con "Total" ni "Resto" para no confundir a los lectores de `graficas_png.py` y del Word.
 
 ## Origen
 
@@ -108,7 +109,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
 
 1. Qué se corrió: fecha, industria, archivo MIP, códigos SCIAN y nivel, hojas reales consultadas, de dónde salieron las unidades SCIAN.
-2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados).
+2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados).
 3. Ajuste de comercio con números: por unidad, insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; qué códigos de comercio se restaron y por cuánto.
 4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
 

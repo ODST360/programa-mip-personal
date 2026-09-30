@@ -348,6 +348,22 @@ def pct(v, den):
     return round(v / den * 100, 1) if den else None
 
 
+def principales_proveedores(top, n=4):
+    """% que concentran los n primeros proveedores del Top (PLAN_EQUIPO 5.1 y 5.4,
+    tarea E1). Es la cifra "El X% ... proviene de" de la sección 2 del Word.
+
+    Suma los porcentajes YA REDONDEADOS del Top, igual que el Resto, para que la
+    cifra se compruebe sumando la tabla. Todos, si hay menos de n. None (celda
+    vacía) si falta algún porcentaje: nunca un 0 inventado.
+    Verificado con Cerveza 312120: 29.2 + 16.4 + 16.0 + 6.1 = 67.7 (maqueta).
+    Lectura económica: qué tanto se concentran las compras de insumos (sin
+    comercio) en pocas actividades proveedoras."""
+    primeros = [p for _c, _n, p in top[:n]]
+    if not primeros or any(p is None for p in primeros):
+        return None
+    return round(sum(primeros), 1)
+
+
 # ------------------- cálculo por unidad -------------------
 def calcular_unidad(cod, nombre, nivel):
     tot, dom, imp = matrices(nivel)
@@ -450,6 +466,12 @@ def hoja_instot(ws, unidades):
         _celda(ws, r, 2, "Resto de las actividades")
         _celda(ws, r, 3, u["instot"]["resto"], num=FMT_PCT, align="r")
         rango_graf = (r_ini, r)
+        # Fila del contrato 5.1/5.4 (E1): va DESPUÉS de fijar rango_graf, así que
+        # Gproveedores no cambia; su rótulo no empieza con "Total" ni "Resto".
+        r += 1
+        _celda(ws, r, 2, "Principales proveedores (suma de los cuatro primeros)")
+        _celda(ws, r, 3, principales_proveedores(u["instot"]["top"]),
+               num=FMT_PCT, align="r")
         r += 2
     _anchos_auto(ws, [16, 58, 10])
     return rango_graf
@@ -766,6 +788,12 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
     linea("Comparativos — agrupaciones SCIAN", comp.DOC_AGRUPACIONES)
     linea("Redondeo", "Un decimal. 'Resto de las actividades' = 100 menos la suma de los "
           "porcentajes ya redondeados, para que cada bloque cierre en 100.0 exacto.")
+    linea("InsTot — Principales proveedores",
+          "Fila bajo 'Resto de las actividades' de cada bloque: suma de los cuatro primeros "
+          "porcentajes del Top tal como están redondeados en la tabla (todos, si hay menos de "
+          "cuatro). Se suman los redondeados, igual que el Resto, para que la cifra se compruebe "
+          "sumando la tabla. Mide qué tanto se concentran las compras de insumos en pocas "
+          "actividades proveedoras.")
     r += 1
 
     # ---- 3. Ajuste de comercio, con números -------------------------------
