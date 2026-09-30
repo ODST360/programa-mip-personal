@@ -1,6 +1,6 @@
 | **Etapa**       | 1 de 3: cálculo                                                        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot, y las dos del mapa en Clientes (tarea E1)) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot, las dos del mapa en Clientes y la columna Total del bloque D de Demandas (tarea E1)) |
 | **Programa**    | `ejecutar.py` + `motores/mip_por_industria.py` + `motores/lector_mip.py` |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
 
@@ -89,6 +89,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
   - C. Composición interna de la demanda final, sobre CP + CG + P.51b + P.52 + P.6: Consumo Privado, FBKF, VarExist, Exportaciones.
   - D. Composición simplificada, sobre CP + CG + P.6: Consumo Privado, Exportaciones.
 - Cada bloque incluye una fila por unidad SCIAN y una fila final "Agregado de industria". Fórmula general: ROUND(componente / base × 100, 1).
+- Bloque D, columna "Total" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): a la derecha de Exportaciones, en cada fila, Total = ROUND(Consumo Privado % + Exportaciones %, 1), sumando los porcentajes ya redondeados. Es la línea Total del bloque Demanda final del mapa de encadenamientos, que muestra la suma de lo que se dibuja: puede dar 99.9 o 100.1 por redondeo y no se fuerza a 100 (en las seis industrias de 02NOV25 da 100.0 en todas las filas). Si la base CP + CG + P.6 es cero (p. ej. Cemento 327320, concreto), las tres celdas quedan vacías, nunca 0. Con Cerveza (312120): 41.7 + 58.3 = 100.0. El encabezado "Total" es de columna, no de fila: los lectores del bloque D (graficas_png.py y el Word) toman Consumo Privado y Exportaciones por su encabezado exacto, y la autoverificación de Demandas solo revisa los bloques con Demanda intermedia y Demanda final (A y B).
 
 ## Clientes
 
@@ -111,7 +112,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
 
 1. Qué se corrió: fecha, industria, archivo MIP, códigos SCIAN y nivel, hojas reales consultadas, de dónde salieron las unidades SCIAN.
-2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes).
+2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes, Total del bloque D de Demandas = Consumo Privado + Exportaciones redondeados).
 3. Ajuste de comercio con números: por unidad, insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; qué códigos de comercio se restaron y por cuánto.
 4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
 

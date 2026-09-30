@@ -570,10 +570,19 @@ def hoja_demandas(ws, unidades, agregado):
                ["Consumo Privado", "FBKF", "VarExist", "Exportaciones"],
                lambda d: [pct(d["CP"] + d["CG"], df(d)), pct(d["P51b"], df(d)),
                           pct(d["P52"], df(d)), pct(d["P6"], df(d))])
+    def bloque_d(d):
+        """Consumo Privado, Exportaciones y "Total" (PLAN_EQUIPO 5.4, tarea E1).
+        Total = suma de los dos porcentajes YA REDONDEADOS: es la línea Total del
+        bloque Demanda final del mapa del Word, que muestra la suma de lo dibujado
+        (puede dar 99.9 o 100.1 por redondeo; no se fuerza a 100). Celda vacía si
+        falta alguno. Cerveza 312120: 41.7 + 58.3 = 100.0."""
+        base_d = d["CP"] + d["CG"] + d["P6"]
+        cp, ex = pct(d["CP"] + d["CG"], base_d), pct(d["P6"], base_d)
+        total = round(cp + ex, 1) if cp is not None and ex is not None else None
+        return [cp, ex, total]
+
     bloque(r, "D. Composición simplificada de la demanda final (sin FBKF ni VarExist)",
-           ["Consumo Privado", "Exportaciones"],
-           lambda d: [pct(d["CP"] + d["CG"], d["CP"] + d["CG"] + d["P6"]),
-                      pct(d["P6"], d["CP"] + d["CG"] + d["P6"])])
+           ["Consumo Privado", "Exportaciones", "Total"], bloque_d)
     _anchos_auto(ws, [44, 22, 22, 22, 22, 22, 22])
 
 
@@ -847,6 +856,11 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
           "la suma de los seis primeros clientes ya redondeados; 'Mapa: total' = seis primeros "
           "+ ese resto (100.0). Si hay seis clientes o menos, el resto del mapa es el Resto de "
           "la tabla. Es presentación del mapa, no una cifra económica nueva.")
+    linea("Demandas — columna Total del bloque D",
+          "Consumo Privado + Exportaciones del bloque D, sumando los porcentajes ya "
+          "redondeados: es la línea Total del bloque Demanda final del mapa de "
+          "encadenamientos. Puede dar 99.9 o 100.1 por redondeo y no se corrige: muestra "
+          "la suma real de lo que se dibuja.")
     r += 1
 
     # ---- 3. Ajuste de comercio, con números -------------------------------
