@@ -1,6 +1,6 @@
 | **Etapa**       | 2 de 3: visualización en Excel                                         |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más el PROMPT_graficas_excel.docx original de la responsable y el contrato de PLAN_EQUIPO.md) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más el PROMPT_graficas_excel.docx original de la responsable y el contrato de PLAN_EQUIPO.md; 2.1, 29 de septiembre de 2026: columna "Comparación con la industria" en Comparativos (tarea E1)) |
 | **Programa**    | `motores/mip_por_industria.py` (las Chartsheets se crean en la misma corrida de `ejecutar.py`) |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
 
@@ -64,6 +64,7 @@ Dentro del mismo Excel, con dos bloques y los mismos cinco conceptos en cada uno
     A13 … las mismas cinco filas en el mismo orden
 
 - Un decimal; cada fila suma 100.0; orden de filas fijo; celda vacía (nunca 0) si un agregado no se puede calcular.
+- Columna D "Comparación con la industria" en los dos bloques (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026; `comparativos.py`, función `comparacion_con_industria`): en cada fila de agregado, "mayor", "menor" o "igual" según si LA INDUSTRIA es mayor, menor o igual que ese agregado, en Insumos nacionales (bloque A) y en Valor agregado bruto (bloque B). Se comparan los valores a un decimal, tal como están escritos, que es lo que lee el Word para sus oraciones "mayor a … y menor a …" de las secciones 4 y 5. La fila de la industria y las filas sin valor quedan vacías. Con Cerveza (312120), A y B: mayor que manufactureras y economía nacional, menor que servicios y comercios, como en la maqueta. Las Chartsheets, la hoja auxiliar DatosGorigencomp y los PNG siguen leyendo solo las columnas B y C. Lectura económica: A, si la industria está más o menos integrada a proveedores nacionales que cada agregado; B, si genera más o menos valor agregado por peso producido.
 - Qué sectores SCIAN forman "Industrias manufactureras", "Servicios", "Comercios" y "Economía nacional" lo decide y documenta el EQUIPO EXCEL en Validacion (pendiente 9.3 de PLAN_EQUIPO.md).
 - Referencia con los valores de cerveza: `prompts/referencias/Componentes_VBP_Cerv.xlsx` (bloque B) y la maqueta (bloque A).
 

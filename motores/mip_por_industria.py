@@ -384,6 +384,38 @@ def mapa_resto_y_total(top, n=6):
     return resto, round(suma + resto, 1)
 
 
+# Proveedores "Destacado" de la hoja Origen (PLAN_EQUIPO 5.4, tarea E1). Misma
+# regla que usaba el Word para la terna de la sección 3 (prompt 03; pedido de la
+# responsable del 24 sep 2026): hablar de insumos físicos y maquinaria, no del
+# suministro de personal.
+SECTORES_BIENES = ("11", "21", "22", "31", "32", "33")
+RE_SERVICIOS_EMPLEO = re.compile(r"^5613")
+
+
+def _es_suministro_personal(cod, concepto):
+    c = str(concepto or "").strip().lower()
+    return (bool(RE_SERVICIOS_EMPLEO.match(str(cod))) or "suministro de personal" in c
+            or c.startswith("servicios de empleo") or c.startswith("agencias de empleo"))
+
+
+def destacados_origen(top, cuantos=3):
+    """Índices (dentro de `top`) de los proveedores que llevan "Sí" en la columna
+    "Destacado" de Origen: entre los DIEZ primeros de la tabla, primero los
+    bienes (sectores SCIAN 11, 21, 22 y 31-33) de mayor a menor Nacional %,
+    y los servicios solo completan la terna si hay menos de tres bienes; nunca
+    los servicios de empleo (5613) ni las filas sin Nacional % (n.d.). A igual
+    Nacional % se respeta el orden de la tabla (por valor). Es la misma regla
+    y el mismo desempate que usaba reporte_mip.py (proveedores_destacados).
+    Lectura económica: qué insumos físicos se abastecen principalmente en el
+    país; el suministro de personal no es un insumo que la industria transforme."""
+    cand = [(k, c, nd) for k, (c, n, _v, nd, _ni) in enumerate(top[:10])
+            if nd is not None and not _es_suministro_personal(c, n)]
+    bienes = sorted([x for x in cand if str(x[1])[:2] in SECTORES_BIENES], key=lambda x: -x[2])
+    servicios = sorted([x for x in cand if str(x[1])[:2] not in SECTORES_BIENES],
+                       key=lambda x: -x[2])
+    return {k for k, _c, _nd in (bienes + servicios)[:cuantos]}
+
+
 # ------------------- cálculo por unidad -------------------
 def calcular_unidad(cod, nombre, nivel):
     tot, dom, imp = matrices(nivel)
@@ -515,23 +547,26 @@ def hoja_origen(ws, unidades):
     datos_graf = None
     for u in unidades:
         _celda(ws, r, 1, f"{u['cod']} - {u['nombre']}" if u.get("cod") else u["nombre"], bold=True); r += 1
-        for c, h in enumerate(["Codigo SCIAN", "Concepto", "Total", "Nacional %", "Importada %"], 1):
+        for c, h in enumerate(["Codigo SCIAN", "Concepto", "Total", "Nacional %", "Importada %",
+                               "Destacado"], 1):
             _celda(ws, r, c, h, header=True)
         r += 1
         o = u["origen"]
+        destacados = destacados_origen(o["top"])
         _celda(ws, r, 2, "Total ajustado (sin comercio)", bold=True)
         _celda(ws, r, 3, o["gen"], num=FMT_ABS, align="r")
         _celda(ws, r, 4, o["nac_pct"], num=FMT_PCT, align="r")
         _celda(ws, r, 5, o["imp_pct"], num=FMT_PCT, align="r"); r += 1
         datos_graf = [("Total ajustado (sin comercio)", o["nac_pct"], o["imp_pct"])]
-        for c, n, v, nd, ni in o["top"]:
+        for k, (c, n, v, nd, ni) in enumerate(o["top"]):
             _celda(ws, r, 1, c); _celda(ws, r, 2, n)
             _celda(ws, r, 3, v, num=FMT_ABS, align="r")
             _celda(ws, r, 4, nd, num=FMT_PCT, align="r")
-            _celda(ws, r, 5, ni, num=FMT_PCT, align="r"); r += 1
+            _celda(ws, r, 5, ni, num=FMT_PCT, align="r")
+            _celda(ws, r, 6, "Sí" if k in destacados else None); r += 1
             datos_graf.append((n, nd, ni))
         r += 1
-    _anchos_auto(ws, [16, 54, 16, 13, 13])
+    _anchos_auto(ws, [16, 54, 16, 13, 13, 12])
     return datos_graf
 
 
@@ -861,6 +896,17 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
           "redondeados: es la línea Total del bloque Demanda final del mapa de "
           "encadenamientos. Puede dar 99.9 o 100.1 por redondeo y no se corrige: muestra "
           "la suma real de lo que se dibuja.")
+    linea("Comparativos — columna Comparación con la industria",
+          "Columna D de los bloques A y B: en cada fila de agregado, 'mayor', 'menor' o "
+          "'igual' según si la industria es mayor, menor o igual que ese agregado (A: Insumos "
+          "nacionales; B: Valor agregado bruto), comparando los valores a un decimal tal como "
+          "están escritos. La fila de la industria y las filas sin valor quedan vacías.")
+    linea("Origen — columna Destacado",
+          "'Sí' en tres proveedores de los diez primeros de cada bloque: primero los bienes "
+          "(sectores SCIAN 11, 21, 22 y 31-33) de mayor a menor Nacional %; los servicios solo "
+          "completan la terna si hay menos de tres bienes; nunca servicios de empleo (5613) ni "
+          "filas sin Nacional %. A igual porcentaje manda el orden de la tabla. Muestra qué "
+          "insumos físicos se abastecen principalmente en el país.")
     r += 1
 
     # ---- 3. Ajuste de comercio, con números -------------------------------

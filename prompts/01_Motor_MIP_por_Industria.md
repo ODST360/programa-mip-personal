@@ -1,6 +1,6 @@
 | **Etapa**       | 1 de 3: cálculo                                                        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot, las dos del mapa en Clientes y la columna Total del bloque D de Demandas (tarea E1)) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot, las dos del mapa en Clientes la columna Total del bloque D de Demandas y la columna Destacado de Origen (tarea E1)) |
 | **Programa**    | `ejecutar.py` + `motores/mip_por_industria.py` + `motores/lector_mip.py` |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
 
@@ -79,6 +79,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 - Fila "Total ajustado (sin comercio)" y Top 15 proveedores por valor total, sin comercio positivo.
 - Por proveedor: Nacional = ROUND(doméstico / total × 100, 1); Importada = ROUND(importado / total × 100, 1). Un proveedor sin desglose queda con celdas vacías, nunca 0.0 inventado.
 - Fila Total: ajustar por separado total general, UON y UOIET. Nacional + Importada cierra en 100.0 con tolerancia 0.1.
+- Columna F "Destacado" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): "Sí" en tres proveedores de cada bloque, elegidos entre los DIEZ primeros de la tabla: primero los bienes (sectores SCIAN 11, 21, 22 y 31-33), de mayor a menor Nacional %; los servicios solo completan la terna si hay menos de tres bienes; nunca los servicios de empleo (código que empieza con 5613, o concepto "suministro de personal", "servicios de empleo" o "agencias de empleo") ni las filas sin Nacional %. A igual Nacional % se respeta el orden de la tabla (por valor). Las demás celdas quedan vacías. Es la misma regla y el mismo desempate que usaba reporte_mip.py (proveedores_destacados, pedido de la responsable del 24 sep 2026); se comprobó igual en 20,000 casos aleatorios y en las seis industrias. Con Cerveza (312120): envases de vidrio (93.4), envases metálicos (90.0) y cultivo de cebada (100.0); el suministro de personal (561330), aunque es 100% nacional, queda fuera. Lectura económica: qué insumos físicos (materias primas y maquinaria) se abastecen principalmente en el país; el suministro de personal no es un insumo que la industria transforme. Decidir si la oración dice "100%" sigue en el Word: es una regla de redacción, no una cifra.
 
 ## Demandas
 
@@ -112,7 +113,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
 
 1. Qué se corrió: fecha, industria, archivo MIP, códigos SCIAN y nivel, hojas reales consultadas, de dónde salieron las unidades SCIAN.
-2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes, Total del bloque D de Demandas = Consumo Privado + Exportaciones redondeados).
+2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes, Total del bloque D de Demandas = Consumo Privado + Exportaciones redondeados, Destacado de Origen = regla de bienes antes que servicios sin 5613, Comparación de Comparativos = mayor/menor/igual a un decimal).
 3. Ajuste de comercio con números: por unidad, insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; qué códigos de comercio se restaron y por cuánto.
 4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
 
