@@ -44,7 +44,7 @@ Este documento es el contrato metodológico: el motor se contrasta contra él y 
 - La coincidencia SCIAN se hace por código al inicio del texto ("3361 - Fabricación de automóviles y camiones"), no por posición ni solo por denominación. Si el código no se encuentra, no se generan resultados falsos.
 
 # Ajuste de comercio
-
+**Razón económica del ajuste:** el comercio (sectores SCIAN 43 y 46) representa principalmente servicios y márgenes de distribución, no un insumo que la industria transforme directamente. Mantenerlo dentro del denominador puede ocultar el peso de los proveedores productivos reales; por eso se resta únicamente en InsTot, Origen y Clientes, donde se busca describir los encadenamientos productivos.
 | **Nivel** | **Códigos** |
 |-----------|-----------------------------------------------------|
 | Sector    | 43 y 46 |
@@ -82,18 +82,18 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 - Columna F "Destacado" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): "Sí" en tres proveedores de cada bloque, elegidos entre los DIEZ primeros de la tabla: primero los bienes (sectores SCIAN 11, 21, 22 y 31-33), de mayor a menor Nacional %; los servicios solo completan la terna si hay menos de tres bienes; nunca los servicios de empleo (código que empieza con 5613, o concepto "suministro de personal", "servicios de empleo" o "agencias de empleo") ni las filas sin Nacional %. A igual Nacional % se respeta el orden de la tabla (por valor). Las demás celdas quedan vacías. Es la misma regla y el mismo desempate que usaba reporte_mip.py (proveedores_destacados, pedido de la responsable del 24 sep 2026); se comprobó igual en 20,000 casos aleatorios y en las seis industrias. Con Cerveza (312120): envases de vidrio (93.4), envases metálicos (90.0) y cultivo de cebada (100.0); el suministro de personal (561330), aunque es 100% nacional, queda fuera. Lectura económica: qué insumos físicos (materias primas y maquinaria) se abastecen principalmente en el país; el suministro de personal no es un insumo que la industria transforme. Decidir si la oración dice "100%" sigue en el Word: es una regla de redacción, no una cifra.
 
 ## Demandas
-
+**Razón económica:** se usa la matriz Doméstica porque el objetivo es describir cómo se utiliza la producción generada en el país. La matriz Total incorpora también importaciones del mismo producto y mezclaría producción nacional con oferta importada; por eso UPPB de la matriz Doméstica es la base adecuada para distribuir esa producción entre demanda intermedia y demanda final.
 - Fuente obligatoria: matriz Doméstica, valores originales, denominador UPPB (no UTPB: mezcla el uso de importaciones y produce DI mayores a 100 en algunas unidades). Sin ajuste de comercio. Convención validada contra la referencia 03_Demandas y ratificada por la responsable (ago 2026).
 - Cuatro bloques en este orden:
   - A. Sin FBKF ni VarExist, sobre DI + CP + CG + P.6. Columnas: Demanda intermedia, Demanda final (= CP + CG + P.6), Consumo Privado (= CP + CG), Exportaciones (= P.6).
   - B. Con FBKF y VarExist, sobre UPPB. Columnas: Demanda intermedia, Demanda final (= CP + CG + P.51b + P.52 + P.6), Consumo Privado, FBKF, VarExist, Exportaciones.
   - C. Composición interna de la demanda final, sobre CP + CG + P.51b + P.52 + P.6: Consumo Privado, FBKF, VarExist, Exportaciones.
   - D. Composición simplificada, sobre CP + CG + P.6: Consumo Privado, Exportaciones.
-- Cada bloque incluye una fila por unidad SCIAN y una fila final "Agregado de industria". Fórmula general: ROUND(componente / base × 100, 1).
+- Cada bloque incluye una fila por unidad SCIAN. Si la industria tiene 2 o más unidades SCIAN, se añade una fila final "Agregado de industria"; con una sola unidad no se agrega porque sería un duplicado. Fórmula general: ROUND(componente / base × 100, 1).
 - Bloque D, columna "Total" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): a la derecha de Exportaciones, en cada fila, Total = ROUND(Consumo Privado % + Exportaciones %, 1), sumando los porcentajes ya redondeados. Es la línea Total del bloque Demanda final del mapa de encadenamientos, que muestra la suma de lo que se dibuja: puede dar 99.9 o 100.1 por redondeo y no se fuerza a 100 (en las seis industrias de 02NOV25 da 100.0 en todas las filas). Si la base CP + CG + P.6 es cero (p. ej. Cemento 327320, concreto), las tres celdas quedan vacías, nunca 0. Con Cerveza (312120): 41.7 + 58.3 = 100.0. El encabezado "Total" es de columna, no de fila: los lectores del bloque D (graficas_png.py y el Word) toman Consumo Privado y Exportaciones por su encabezado exacto, y la autoverificación de Demandas solo revisa los bloques con Demanda intermedia y Demanda final (A y B).
 
 ## Clientes
-
+**Razón económica:** se usa la matriz Doméstica porque esta hoja busca identificar quién compra la producción generada en el país dentro de la demanda intermedia. Usar la matriz Total mezclaría la producción nacional con importaciones del mismo producto y cambiaría el universo de compradores que se quiere describir.
 - Solo Demanda Intermedia. Un bloque horizontal por unidad: Denominación (`[codigo] - [nombre]`) y %.
 - Fila inicial "DI - Demanda intermedia ajustada" = 100.0.
 - Ordenar por valor de DI y mostrar hasta 10 clientes con porcentaje redondeado ≥ 0.1. Los positivos que redondean a 0.0 no se listan y quedan íntegros en Resto. Es criterio de presentación: no altera sumas de control.
@@ -102,8 +102,8 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 - Filas "Mapa: resto desde el séptimo" y "Mapa: total" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): en cada bloque, las dos filas que siguen a "Resto de las actividades", con el texto en la col A y el % en la col B. Misma regla que en InsTot, sobre los clientes visibles: resto del mapa = ROUND(100 − SUM(los seis primeros % ya redondeados), 1), igual a Resto + filas 7 a 10; total del mapa = ROUND(seis primeros + resto del mapa, 1) = 100.0. Con seis clientes visibles o menos (p. ej. Automotriz 3362, cuatro), el resto del mapa es el Resto de la tabla. Con Cerveza (312120): 100 − 79.3 = 20.7 y 100.0, las mismas cifras del bloque Clientes del mapa del Word. Es presentación: el bloque se lee "de cada 100 pesos de ventas intermedias".
 
 ## VAB
-
-- Sin ajuste de comercio. Dos bloques: A. Valores absolutos y B. Porcentajes. Columnas: Denominación, una por unidad SCIAN y una final "Agregado de industria".
+**Razón económica:** se usa VBP = Insumos + VAB porque esos dos componentes representan la estructura productiva que se quiere comparar: cuánto del valor de la producción corresponde a insumos y cuánto a valor agregado. Esta base permite que ambas participaciones cierren en 100.0. La fila P.1 se conserva solo como referencia porque incorpora impuestos netos sobre los productos y no reproduce esa estructura porcentual.
+- Sin ajuste de comercio. Dos bloques: A. Valores absolutos y B. Porcentajes. Columnas: Denominación y una por unidad SCIAN. Si la industria tiene 2 o más unidades SCIAN, se añade una columna final "Agregado de industria"; con una sola unidad no se agrega porque sería un duplicado.
 - Filas: Insumos (= UETONI), VAB (= B.1bV), VBP (= Insumos + VAB).
 - Insumos % = ROUND(Insumos / VBP × 100, 1); VAB % = ROUND(VAB / VBP × 100, 1); VBP % = 100.0.
 - NO usar P.1 - Producción como base: incluye impuestos netos sobre los productos y sus porcentajes no cierran en 100. P.1 se documenta en Validacion como informativo. Convención de la referencia VAB.xlsx, ratificada por la responsable (ago 2026).
@@ -112,9 +112,9 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 
 Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
 
-1. Qué se corrió: fecha, industria, archivo MIP, códigos SCIAN y nivel, hojas reales consultadas, de dónde salieron las unidades SCIAN.
+1. Qué se corrió: fecha, industria, archivo MIP, unidad monetaria (millones de pesos a precios básicos, 2018), códigos SCIAN y nivel, hojas reales consultadas y de dónde salieron las unidades SCIAN.
 2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes, Total del bloque D de Demandas = Consumo Privado + Exportaciones redondeados, Destacado de Origen = regla de bienes antes que servicios sin 5613, Comparación de Comparativos = mayor/menor/igual a un decimal).
-3. Ajuste de comercio con números: por unidad, insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; qué códigos de comercio se restaron y por cuánto.
+3. Ajuste de comercio con números: por unidad y, cuando la industria tenga dos o más unidades SCIAN, una fila adicional "Agregado de industria"; muestra insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; además documenta qué códigos de comercio se restaron y por cuánto.
 4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
 
 La hoja Validacion es lo que el motor DICE que hizo; la auditoría lo demuestra desde MIP18Completa.xlsx.

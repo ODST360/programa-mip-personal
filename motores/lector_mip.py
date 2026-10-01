@@ -185,12 +185,12 @@ class MIPMatrix:
         return self.grid[self.closure_row][self.column_for(code)]
 
     def valor_proveedor(self, cod_prov, code):
-        """Valor de un proveedor concreto en la columna de la clase (0 si no aplica)."""
+        """Valor de un proveedor concreto; None si no existe el desglose en la matriz."""
         r = self.row_by_code.get(cod_prov)
         if r is None:
-            return 0.0
+            return None
         v = self.grid[r][self.column_for(code)]
-        return float(v) if isinstance(v, (int, float)) else 0.0
+        return float(v) if isinstance(v, (int, float)) else None
 
     def insumos(self, code, incluir_ceros=False):
         """[(codigo, denominacion, valor), ...] en orden original de la matriz."""

@@ -5,18 +5,19 @@ COMPARATIVOS — hoja de comparación de cinco conceptos
 Crea la hoja "Comparativos" dentro del Excel que arma
 motores/mip_por_industria.py, junto con las Chartsheets Gvbpinsumos y Gvbpvab.
 
-ALCANCE ACTUAL: SOLO EL BLOQUE B
----------------------------------
+ALCANCE ACTUAL: BLOQUES A Y B IMPLEMENTADOS
+--------------------------------------------
 El prompt 02_Graficas_Excel.md especifica DOS bloques:
 
-    A. Origen de los insumos (Insumos nacionales / Insumos importados)  -> PENDIENTE
+    A. Origen de los insumos (Insumos nacionales / Insumos importados)  -> implementado
     B. Componentes del valor de la producción (Insumos totales / VAB)   -> implementado
 
-Aquí se implementa únicamente el bloque B, que es el único validado contra
-prompts/referencias/Componentes_VBP_Cerv.xlsx. El bloque A necesita las
-matrices Doméstica e Importada y todavía no se ha verificado contra ninguna
-referencia numérica, así que sus filas se dejan reservadas y vacías para que
-al implementarlo no se recorra nada.
+Ambos bloques están implementados y validados con las referencias vigentes
+del proyecto. El bloque A usa valores originales de la MIP para los cuatro
+referentes y valores ajustados sin comercio para la industria analizada.
+El bloque B usa valores originales de la MIP, sin ajuste de comercio.
+En ambos casos los agregados suman valores absolutos y calculan el
+porcentaje al final; nunca se promedian porcentajes.
 
 MÉTODO DEL BLOQUE B (validado sep 2026)
 ----------------------------------------
