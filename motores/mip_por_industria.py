@@ -952,21 +952,23 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
         r += 1
     if not unidades:
         _celda(ws, r, 1, "(sin unidades procesadas: ver la sección 4)"); r += 1
+    # Fila del agregado solo con 2+ unidades: con una sola repetiría sus cifras
+    # (Cerveza), y sin unidades no hay nada que sumar.
     if len(unidades) > 1:
         vals = [
-        sum(u["instot"]["den0"] for u in unidades),
-        sum(u["instot"]["com"] for u in unidades),
-        sum(u["instot"]["den"] for u in unidades),
-        sum(u["origen"]["dom"] for u in unidades),
-        sum(u["origen"]["imp"] for u in unidades),
-        sum(u["clientes"]["di0"] for u in unidades),
-        sum(u["clientes"]["com"] for u in unidades),
-        sum(u["clientes"]["di"] for u in unidades),
-    ]
-    _celda(ws, r, 1, "Agregado de industria", bold=True)
-    for c, v in enumerate(vals, 2):
-        _celda(ws, r, c, round(v, 3), num=FMT_ABS, align="r", bold=True)
-    r += 1
+            sum(u["instot"]["den0"] for u in unidades),
+            sum(u["instot"]["com"] for u in unidades),
+            sum(u["instot"]["den"] for u in unidades),
+            sum(u["origen"]["dom"] for u in unidades),
+            sum(u["origen"]["imp"] for u in unidades),
+            sum(u["clientes"]["di0"] for u in unidades),
+            sum(u["clientes"]["com"] for u in unidades),
+            sum(u["clientes"]["di"] for u in unidades),
+        ]
+        _celda(ws, r, 1, "Agregado de industria", bold=True)
+        for c, v in enumerate(vals, 2):
+            _celda(ws, r, c, round(v, 3), num=FMT_ABS, align="r", bold=True)
+        r += 1
     _celda(ws, r, 1, "* Nacionales + Importados = Ajustados: son los numeradores de los "
                      "porcentajes de la hoja Origen.", align="titulo"); r += 2
     for u in unidades:
@@ -1066,6 +1068,29 @@ def agregar_industria(unidades):
     return agg
 
 
+def nombre_en_comparativos(unidades, industria):
+    """Rótulo de la fila de la industria en Comparativos (PLAN_EQUIPO 5.2 y 9.22 j).
+    Es la etiqueta que la industria lleva en Gorigencomp, Gvbpinsumos, Gvbpvab y en
+    sus PNG, que el Word inserta en las secciones 4 y 5.
+
+    Con una sola unidad SCIAN, su nombre tal como viene de la MIP ("Elaboración de
+    cerveza"): es el texto del último bloque de InsTot (contrato 5.2) y el de la
+    maqueta en la sección 5. Con dos o más, la fila suma todas las unidades y
+    ninguna lo nombra (con la primera, Automotriz se rotulaba "Fabricación de
+    automóviles y camiones" aunque sume las tres ramas): se usa "Industria" y el
+    nombre de la carpeta, limpio igual que el Word lo limpia para su prosa
+    (reporte_mip.py, nombre_limpio: sin número de orden pegado, guiones bajos como
+    espacios y mayúsculas pegadas separadas), para que gráfica y texto digan lo
+    mismo: "TextilConfecc" → "Industria Textil Confecc". Solo limpia: no agrega
+    acentos ni cambia palabras (pendiente 9.8 / P-8)."""
+    if len(unidades) == 1:
+        return unidades[0]["nombre"]
+    t = re.sub(r"^\s*\d+[\s._-]*", "", str(industria)).replace("_", " ")
+    t = re.sub(r"(?<=[a-záéíóúñ])(?=[A-ZÁÉÍÓÚÑ])", " ", t)
+    t = re.sub(r"\s+", " ", t).strip() or str(industria).strip()
+    return "Industria " + t[0].upper() + t[1:] if t else "Industria"
+
+
 def build_industria(industria, registros, out_dir="."):
     """registros: [(codigo, nombre_completo, nombre_corto)] -> ruta del Excel."""
     errores = []
@@ -1109,7 +1134,7 @@ def build_industria(industria, registros, out_dir="."):
         hoja_vab(hojas["VAB"], unidades, agg)
         graficas = agregar_graficas(wb, ws, hojas["Clientes"], rng_ins, datos_org, rng_cli)
         desc_comp, avisos_comp = comp.agregar_comparativos(
-            wb, unidades, industria, carpeta_png=out_dir)
+            wb, unidades, nombre_en_comparativos(unidades, industria), carpeta_png=out_dir)
         graficas += desc_comp
         errores += avisos_comp
         # Los siete PNG restantes para el Word (02_Graficas_Excel.md): salen de las

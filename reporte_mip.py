@@ -101,17 +101,23 @@ en PLAN_EQUIPO.md, sección 11. Lo que este programa lee del Excel MIP:
       nuevo (remuneraciones, excedente e impuestos a la producción) y
       cuánto se paga a proveedores.
   §9b Comparativos (etapa 1, motores/comparativos.py): bloque A, col B
-      Insumos nacionales %; bloque B, col C Valor agregado bruto %. Los
-      cuatro agregados salen de las hojas de nivel Sector de la MIP.
+      Insumos nacionales %; bloque B, col C Valor agregado bruto %; en los
+      dos, col D "Comparación con la industria" (mayor/menor/igual) para las
+      oraciones de las secciones 4 y 5. Los cuatro agregados salen de las
+      hojas de nivel Sector de la MIP.
   §9c Validacion: fila "Industria", col B (nombre para la prosa).
-  CIFRAS QUE ESTE PROGRAMA TODAVÍA DERIVA (no están tal cual en el Excel;
-  el equipo decidió el 28 sep 2026 que el Word no calcule nada, así que
-  deben pasar a la etapa 1: PLAN_EQUIPO.md, 9.24):
-    (la sección 2, "El X%", ya NO se suma aquí: se lee de la fila
-    "Principales proveedores" de InsTot, decisión del equipo del 28 sep 2026)
-    - mapa: "Resto" = Resto de InsTot o Clientes + filas 7 a 10, y la
-      línea "Total" = suma de lo dibujado;
-    - comparaciones mayor/menor contra los agregados (sin cifras nuevas).
+  EL WORD NO CALCULA NADA (contrato del 28 sep 2026, PLAN_EQUIPO.md 5.4;
+  tarea W2, 1 oct 2026). Lo que antes derivaba aquí lo escribe la etapa 1:
+    - sección 2, "El X%": fila "Principales proveedores" de InsTot;
+    - mapa: filas "Mapa: resto desde el séptimo" y "Mapa: total" de InsTot
+      y de Clientes, y columna "Total" del bloque D de Demandas;
+    - sección 3, terna de proveedores: columna "Destacado" de Origen;
+    - secciones 4 y 5, mayor/menor/igual: columna D de Comparativos.
+  Solo quedan dos reglas de redacción, que no producen cifras: "100%"
+  cuando los tres destacados traen Nacional = 100.0 y "en su totalidad"
+  cuando un componente del bloque D vale 0.0, tal como vienen del Excel.
+  Si un campo falta, la cifra o la comparación se omite, la página lleva
+  [PENDIENTE] y la consola lo dice; nunca se sustituye con un cálculo.
   §10 Calidad: un decimal, SCIAN sin ".0", fuente en cada página.
       AMPLIACIÓN (D4): validación aritmética como advertencias en
       consola (DI+DF≈100; Insumos+VAB≈100 y abs vs PB; composición de
@@ -266,6 +272,28 @@ def parse_instot(ws):
     return titulo, datos, resto
 
 
+def _filas_tras_resto(ws, col_txt, col_val):
+    """{rótulo en minúsculas: valor} de las filas que la etapa 1 escribe justo
+    debajo de la ÚLTIMA fila "Resto de las actividades" de la hoja, hasta la
+    primera fila vacía (PLAN_EQUIPO.md 5.4). col_txt y col_val cuentan desde 0:
+    InsTot rotula en col B y pone el % en col C; Clientes, en col A y col B.
+    Celda vacía → None, nunca 0."""
+    filas = hoja_a_filas(ws)
+    i_resto = None
+    for i, r in enumerate(filas):
+        if _celda_txt(r, col_txt).startswith("Resto de las actividades"):
+            i_resto = i
+    if i_resto is None:
+        return {}
+    out = {}
+    for r in filas[i_resto + 1:]:
+        if not any(c is not None and str(c).strip() for c in r):
+            break
+        v = r[col_val] if len(r) > col_val else None
+        out[_celda_txt(r, col_txt).lower()] = float(v) if es_num(v) else None
+    return out
+
+
 def principales_instot(ws):
     """Porcentaje que concentran los principales proveedores del último bloque
     de InsTot, tal como lo escribe la etapa 1 (decisión del equipo, 28 sep
@@ -274,20 +302,26 @@ def principales_instot(ws):
     último bloque, con col B que empieza con "Principales proveedores" y el %
     en col C (PLAN_EQUIPO.md, 5.1 y 9.22). None si la etapa 1 aún no la
     escribe: entonces la oración va sin cifra y se avisa."""
-    filas = hoja_a_filas(ws)
-    i_resto = None
-    for i, r in enumerate(filas):
-        if _celda_txt(r, 1).startswith("Resto de las actividades"):
-            i_resto = i
-    if i_resto is None:
-        return None
-    for r in filas[i_resto + 1:]:
-        if not any(c is not None and str(c).strip() for c in r):
-            break
-        if _celda_txt(r, 1).lower().startswith("principales proveedores"):
-            v = r[2] if len(r) > 2 else None
-            return float(v) if es_num(v) else None
+    for rotulo, v in _filas_tras_resto(ws, 1, 2).items():
+        if rotulo.startswith("principales proveedores"):
+            return v
     return None
+
+
+def mapa_resto_total(ws, col_txt, col_val):
+    """(resto, total) del bloque del mapa de encadenamientos, tal como los
+    escribe la etapa 1 bajo el último "Resto de las actividades" (PLAN_EQUIPO.md
+    5.4, tarea E1): "Mapa: resto desde el séptimo" = 100 menos los seis
+    primeros % ya redondeados, y "Mapa: total" = seis primeros + ese resto.
+    InsTot: col B y col C (col_txt=1, col_val=2); Clientes: col A y col B
+    (0, 1). None en lo que falte: el mapa lo dibuja sin esa cifra y lo avisa."""
+    resto = total = None
+    for rotulo, v in _filas_tras_resto(ws, col_txt, col_val).items():
+        if rotulo.startswith("mapa: resto"):
+            resto = v
+        elif rotulo.startswith("mapa: total"):
+            total = v
+    return resto, total
 
 
 def unidades_instot(ws):
@@ -336,6 +370,38 @@ def parse_origen(ws):
     return out
 
 
+def destacados_origen(ws):
+    """[(cod, concepto, nacional_pct)] de las filas del último bloque de Origen
+    que la etapa 1 marca con "Sí" en la columna "Destacado" (PLAN_EQUIPO.md
+    5.4, tarea E1), en el orden de la tabla. None si el bloque no trae esa
+    columna. La regla de selección (entre los diez primeros, bienes de los
+    sectores 11, 21, 22 y 31-33 antes que servicios, de mayor a menor Nacional
+    %, nunca 5613 ni filas n.d.) es de la etapa 1 (prompt 01, Origen): el Word
+    no elige ni ordena, solo lee las filas marcadas.
+    Origen: hoja Origen; la columna se busca por su encabezado en la fila que
+    precede a la última "Total ajustado"; Nacional % en col D."""
+    filas = hoja_a_filas(ws)
+    i_ta = None
+    for i, r in enumerate(filas):
+        if _celda_txt(r, 1).startswith("Total ajustado"):
+            i_ta = i
+    if not i_ta:
+        return None
+    encab = [_celda_txt(filas[i_ta - 1], j).lower() for j in range(len(filas[i_ta - 1]))]
+    if "destacado" not in encab:
+        return None
+    j_dest = encab.index("destacado")
+    out = []
+    for r in filas[i_ta + 1:]:
+        con = _celda_txt(r, 1)
+        if not con:
+            break
+        if _celda_txt(r, j_dest).lower() in ("sí", "si"):
+            nac = r[3] if len(r) > 3 else None
+            out.append((scian_str(r[0]), con, float(nac) if es_num(nac) else None))
+    return out
+
+
 def _buscar_bloque(filas, patron):
     """Índice de la fila-título de bloque que cumple el patrón regex."""
     for i, r in enumerate(filas):
@@ -371,14 +437,17 @@ def _fila_datos_bloque(filas, i_titulo, columnas):
 
 
 def parse_demandas(ws):
-    """(A, B, bloque_usado) de la hoja Demandas, fila del agregado de cada
-    bloque. Etapa 1: fila de la industria en la matriz Doméstica, sin ajuste
-    de comercio. OJO con las letras: "A" de este código = bloque B de la hoja
-    (base UPPB, la producción) con Demanda intermedia y Demanda final; "B" de
-    este código = bloque D de la hoja (base CP + CG + P.6) con Consumo Privado
-    y Exportaciones, o el bloque C si el D no existe (entonces no suman 100
-    porque faltan FBKF y VarExist). "Consumo Privado" en el Excel es CP + CG:
-    el Word la nombra "consumo privado", igual que el Excel."""
+    """(A, B, bloque_usado, total_D) de la hoja Demandas, fila del agregado de
+    cada bloque. Etapa 1: fila de la industria en la matriz Doméstica, sin
+    ajuste de comercio. OJO con las letras: "A" de este código = bloque B de la
+    hoja (base UPPB, la producción) con Demanda intermedia y Demanda final; "B"
+    de este código = bloque D de la hoja (base CP + CG + P.6) con Consumo
+    Privado y Exportaciones, o el bloque C si el D no existe (entonces no suman
+    100 porque faltan FBKF y VarExist). "Consumo Privado" en el Excel es CP +
+    CG: el Word la nombra "consumo privado", igual que el Excel. total_D es la
+    columna "Total" del bloque D (Consumo Privado + Exportaciones, PLAN_EQUIPO.md
+    5.4): la línea Total del bloque Demanda final del mapa. None si el bloque
+    usado no es el D o no trae esa columna."""
     filas = hoja_a_filas(ws)
     # §7A — "Con FBKF y VarExist — sobre la utilización de la producción"
     iA = _buscar_bloque(filas, r"con\s+FBKF.*utilizaci[oó]n")
@@ -387,7 +456,7 @@ def parse_demandas(ws):
         A = _fila_datos_bloque(filas, iA, ["Demanda intermedia", "Demanda final"])
     # §7B: composición simplificada (bloque D del programa) o el comparable.
     # El encabezado del consumo varía por formato: se aceptan los dos.
-    B, bloque_usado = None, None
+    B, bloque_usado, total_D = None, None, None
     for patron, nombre in [
         (r"composici[oó]n\s+simplificada", "D"),
         (r"composici[oó]n\s+interna", "C"),
@@ -396,7 +465,7 @@ def parse_demandas(ws):
         if i is not None:
             fila = _fila_datos_bloque(
                 filas, i,
-                ["Consumo Privado", "Consumo privado + gobierno", "Exportaciones"])
+                ["Consumo Privado", "Consumo privado + gobierno", "Exportaciones", "Total"])
             consumo = (fila.get("Consumo Privado")
                        if fila.get("Consumo Privado") is not None
                        else fila.get("Consumo privado + gobierno"))
@@ -404,8 +473,9 @@ def parse_demandas(ws):
                 B = {"Consumo privado": consumo,
                      "Exportaciones": fila["Exportaciones"]}
                 bloque_usado = nombre
+                total_D = fila.get("Total") if nombre == "D" else None
                 break
-    return A, B, bloque_usado
+    return A, B, bloque_usado, total_D
 
 
 def parse_clientes(ws):
@@ -484,13 +554,17 @@ AGREGADOS = {
 
 
 def parse_comparativos(ws):
-    """{"A": [(concepto, nac, imp)], "B": [(concepto, insumos, vab)]}.
+    """{"A": [(concepto, nac, imp, comparacion)], "B": [(concepto, insumos,
+    vab, comparacion)]}.
     Etapa 1 (motores/comparativos.py): los cuatro agregados salen de las
     hojas de nivel Sector de la MIP; la fila de la industria, de sus propios
     cálculos (en A, sin comercio, igual que la hoja Origen).
     Cada bloque: título en col A ("A. ... origen" / "B. ... valor de la
     producción"), fila de encabezados y una fila por concepto hasta la
-    primera vacía. Celda vacía → None (el agregado no se pudo calcular)."""
+    primera vacía. Celda vacía → None (el agregado no se pudo calcular).
+    `comparacion` es el texto de la columna "Comparación con la industria"
+    ("mayor", "menor" o "igual", PLAN_EQUIPO.md 5.4), buscada por su
+    encabezado; None si la celda está vacía o el bloque no trae la columna."""
     filas = hoja_a_filas(ws)
     out = {}
     for clave, patron in (("A", r"^A\..*origen"),
@@ -498,6 +572,10 @@ def parse_comparativos(ws):
         i = _buscar_bloque(filas, patron)
         if i is None:
             continue
+        encab = [_celda_txt(filas[i + 1], j).lower() for j in range(len(filas[i + 1]))] \
+            if i + 1 < len(filas) else []
+        j_cmp = next((j for j, h in enumerate(encab)
+                      if re.match(r"^comparaci[oó]n con la industria", h)), None)
         datos = []
         for r in filas[i + 2:]:
             con = _celda_txt(r, 0)
@@ -505,30 +583,41 @@ def parse_comparativos(ws):
                 break
             v1 = r[1] if len(r) > 1 else None
             v2 = r[2] if len(r) > 2 else None
+            cmp_txt = _celda_txt(r, j_cmp).lower() if j_cmp is not None else ""
             datos.append((con, float(v1) if es_num(v1) else None,
-                          float(v2) if es_num(v2) else None))
+                          float(v2) if es_num(v2) else None, cmp_txt or None))
         if datos:
             out[clave] = datos
     return out
 
 
-def comparar_con_agregados(filas, idx):
-    """(mayores, menores): agregados a los que la industria supera / no
-    alcanza en la columna idx (1 o 2). La fila de la industria es la que no
-    es ninguno de los cuatro agregados. None si no se puede comparar."""
-    agg, ind = {}, None
-    for con, *vals in filas:
-        v = vals[idx - 1]
+def comparacion_leida(filas):
+    """(mayores, iguales, menores): los agregados frente a los que la industria
+    es mayor, igual o menor, tal como lo escribe la etapa 1 en la columna
+    "Comparación con la industria" de Comparativos (PLAN_EQUIPO.md 5.4, tarea
+    E1). El Word no compara cifras: solo lee el texto de cada fila de agregado,
+    en el orden de la hoja. None si ningún agregado trae esa celda llena
+    (la etapa 1 aún no la escribe): la oración se omite y se marca."""
+    out = {"mayor": [], "igual": [], "menor": []}
+    for con, _v1, _v2, cmp_txt in filas:
         nombre = AGREGADOS.get(con.strip().lower())
-        if nombre:
-            agg[nombre] = v
-        else:
-            ind = v
-    if ind is None:
+        if nombre and cmp_txt in out:
+            out[cmp_txt].append(nombre)
+    if not any(out.values()):
         return None
-    mayores = [n for n, v in agg.items() if v is not None and ind > v]
-    menores = [n for n, v in agg.items() if v is not None and ind < v]
-    return mayores, menores
+    return out["mayor"], out["igual"], out["menor"]
+
+
+def oracion_comparativa(mayores, iguales, menores, art):
+    """Redacción de la comparación leída: "mayor a la que generaron X, igual a
+    la de Y y menor a la de Z" (art="a la", sección 4) o con "al" (art="al",
+    sección 5). Solo une textos; no decide ninguna relación."""
+    partes = []
+    for rel, nombres in (("mayor", mayores), ("igual", iguales), ("menor", menores)):
+        if nombres:
+            enlace = f"{art} que generaron" if not partes else f"{art} de"
+            partes.append(f"{rel} {enlace} {lista_y(nombres)}")
+    return lista_y(partes)
 
 
 def lista_y(items):
@@ -614,7 +703,7 @@ def _alto_texto(fig, t):
 
 
 def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
-               destino=None, resto_prov=None, resto_cli=None):
+               destino=None, cierres=None):
     """Mapa de encadenamientos de la industria (sección 1).
     proveedores: [(codigo, denominacion, pct)] de InsTot, Top 10 sin Resto.
     actividad: (titulo, [unidades SCIAN "codigo - nombre"], nivel).
@@ -623,14 +712,17 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
     resumen: [(etiqueta, texto)] con las cifras del Excel; puede venir vacío.
     destino: (demanda_intermedia, demanda_final) del bloque B de Demandas, en
     porcentaje de la producción, o None si no está en el Excel.
-    resto_prov, resto_cli: porcentaje de la fila "Resto de las actividades" de
-    InsTot y de Clientes, que la etapa 1 ya calcula.
+    cierres: {"prov": (resto, total), "cli": (resto, total), "df": total} con
+    las filas "Mapa: resto desde el séptimo" y "Mapa: total" de InsTot y de
+    Clientes y la columna "Total" del bloque D de Demandas, que escribe la etapa
+    1 (PLAN_EQUIPO.md 5.4, tarea E1). Lo que venga en None no se dibuja: ni la
+    fila Resto ni la línea Total se sustituyen con una suma propia.
 
     CADA BLOQUE CIERRA EN 100 (dueño del repo, 25 sep 2026). Antes el mapa
     listaba el Top 10 y se callaba el resto: el lector veía diez cifras que
     sumaban entre 62 y 88 según la industria y no sabía qué faltaba. Ahora cada
     bloque muestra su fila "Resto de las actividades" y se cierra con una línea
-    "Total 100%".
+    "Total".
 
     Los tres bloques tienen bases distintas y cada uno la dice con sus propias
     palabras, debajo de su encabezado ("de cada 100 pesos de insumos"…): los
@@ -641,18 +733,22 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
     # El mapa muestra hasta MAX_FILAS por bloque. Con la letra de 10 pt que pide el
     # documento impreso y la media página que le toca a la sección 1, más filas
     # obligarían a recortar los nombres del SCIAN, que son larguísimos: se prefiere
-    # menos filas y nombres enteros. Las que no se muestran se suman a "Resto de las
-    # actividades" (suma de porcentajes ya calculados por la etapa 1, no un cálculo
-    # nuevo), así que el bloque sigue cerrando en 100; las tablas de las secciones 2
-    # y 8 siguen trayendo la lista completa de diez.
+    # menos filas y nombres enteros. Lo que no se muestra va en la fila "Resto de
+    # las actividades" con la cifra "Mapa: resto desde el séptimo" que escribe la
+    # etapa 1 (100 menos los seis primeros), así que el bloque sigue cerrando en
+    # 100; las tablas de las secciones 2 y 8 siguen trayendo la lista de diez.
+    # Debe coincidir con los seis primeros que usa la etapa 1 para esa cifra.
     MAX_FILAS = 6
+    cierres = cierres or {}
+    resto_prov, total_prov = cierres.get("prov", (None, None))
+    resto_cli, total_cli = cierres.get("cli", (None, None))
+    total_df = cierres.get("df")
 
     def con_resto(filas, resto):
-        if resto is None:
-            return list(filas)
         visibles = list(filas[:MAX_FILAS])
-        sobra = sum(p for *_x, p in filas[MAX_FILAS:])
-        return visibles + [("", "Resto de las actividades", round(resto + sobra, 1))]
+        if resto is None:
+            return visibles
+        return visibles + [("", "Resto de las actividades", resto)]
 
     proveedores = con_resto(proveedores, resto_prov)
     clientes = con_resto(clientes, resto_cli)
@@ -718,15 +814,18 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
                     va="center", fontsize=cabe(subtitulo, w - 0.06, PT_SUB_MAPA),
                     color="#444444", zorder=3)
 
-    def total(x, w, y_sup, valores, color=MORADO):
-        """Línea de cierre de un bloque con la SUMA de lo que se muestra: si por
-        lo que fuera no diera 100.0, se vería aquí en vez de quedar oculto."""
-        suma = sum(v for v in valores if v is not None)
+    def total(x, w, y_sup, valor, color=MORADO):
+        """Línea de cierre de un bloque con el total que escribe la etapa 1 (la
+        suma de lo que se muestra, PLAN_EQUIPO.md 5.4): si por lo que fuera no
+        diera 100.0, se vería aquí en vez de quedar oculto. Sin valor no se
+        dibuja: el Word no la suma."""
+        if valor is None:
+            return
         ax.plot([x + 0.06, x + w - 0.06], [y_sup - 0.02, y_sup - 0.02],
                 color=color, lw=0.7, zorder=3)
         ax.text(x + 0.10, y_sup - H_TOT / 2 - 0.02, "Total", ha="left", va="center",
                 fontsize=PT_FILA_MAPA, fontweight="bold", color=color, zorder=3)
-        ax.text(x + w - 0.10, y_sup - H_TOT / 2 - 0.02, f"{f1(suma)}%", ha="right",
+        ax.text(x + w - 0.10, y_sup - H_TOT / 2 - 0.02, f"{f1(valor)}%", ha="right",
                 va="center", fontsize=PT_FILA_MAPA, fontweight="bold", color=color, zorder=3)
 
     def fila(x, w, y_sup, alto, cod, den, pct, relleno=MORADO, color_txt="white"):
@@ -758,7 +857,7 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
         es_resto = not cod and str(den).startswith("Resto")
         fila(X_IZQ, W_LADO, y_cuerpo - i * rh_izq, rh_izq, cod, den, pct,
              GRIS_BARRA if es_resto else MORADO, TINTA if es_resto else "white")
-    total(X_IZQ, W_LADO, y_cuerpo - n_p * rh_izq, [p for _c, _d, p in proveedores])
+    total(X_IZQ, W_LADO, y_cuerpo - n_p * rh_izq, total_prov)
 
     # ---- Columna derecha, bloque 1: clientes (Clientes; % de la demanda intermedia)
     di, df = destino if destino else (None, None)
@@ -770,7 +869,7 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
         es_resto = not cod and str(den).startswith("Resto")
         fila(X_DER, W_LADO, y_cuerpo - i * rh_der, rh_der, cod, den, pct,
              GRIS_BARRA if es_resto else MORADO, TINTA if es_resto else "white")
-    total(X_DER, W_LADO, y_cuerpo - n_c * rh_der, [p for _c, _d, p in clientes])
+    total(X_DER, W_LADO, y_cuerpo - n_c * rh_der, total_cli)
 
     # ---- Columna derecha, bloque 2: demanda final (Demandas D; % de la demanda final)
     if demanda_final:
@@ -781,8 +880,7 @@ def chart_mapa(path, proveedores, actividad, clientes, demanda_final, resumen,
         y -= H_HDR_DF + H_CAP
         for j, (etq, pct) in enumerate(demanda_final):
             fila(X_DER, W_LADO, y - j * H_DF, H_DF, "", etq, pct, ROSA, TINTA)
-        total(X_DER, W_LADO, y - len(demanda_final) * H_DF,
-              [p for _e, p in demanda_final])
+        total(X_DER, W_LADO, y - len(demanda_final) * H_DF, total_df)
 
     # ---- Columna central: la actividad, sus unidades SCIAN y su resumen
     if len(unidades) > 1:
@@ -908,40 +1006,16 @@ def sin_codigo(denominacion):
 
 # Sección 3: qué proveedores se destacan por su contenido nacional. La
 # responsable pidió (24 sep 2026) que esa oración hable de los insumos y la
-# maquinaria y no del suministro de personal. Por eso la oración se arma con
-# los BIENES de los diez proveedores principales de la tabla de Origen
-# (agricultura 11, minería 21, energía y agua 22 y manufacturas 31-33, donde
-# está la maquinaria), de mayor a menor contenido nacional; los servicios solo
-# completan la terna si hay menos de tres bienes, y los servicios de empleo
-# (SCIAN 5613: agencias de empleo, suministro de personal temporal y
-# permanente) nunca se mencionan. La tabla y la gráfica no se tocan.
-RE_SERVICIOS_EMPLEO = re.compile(r"^5613")
+# maquinaria y no del suministro de personal. Desde la tarea W2 (1 oct 2026)
+# los elige la etapa 1 y los marca con "Sí" en la columna "Destacado" de
+# Origen (ver destacados_origen); el Word solo los lee. Los sectores de bienes
+# se usan aquí únicamente para redactar el sujeto de la oración ("Entre los
+# bienes utilizados como insumos…" cuando los tres son bienes).
 SECTORES_BIENES = ("11", "21", "22", "31", "32", "33")
-
-
-def es_suministro_personal(cod, concepto):
-    c = concepto.strip().lower()
-    return (bool(RE_SERVICIOS_EMPLEO.match(str(cod))) or "suministro de personal" in c
-            or c.startswith("servicios de empleo") or c.startswith("agencias de empleo"))
 
 
 def es_bien(cod):
     return str(cod)[:2] in SECTORES_BIENES
-
-
-def proveedores_destacados(filas_origen, cuantos=3):
-    """Hasta `cuantos` proveedores de las filas de Origen que se le pasan (los
-    diez principales, sin la fila Total): primero los bienes, de mayor a menor
-    contenido nacional, y después los servicios, también por contenido
-    nacional; a igual porcentaje se respeta el orden de la tabla (por valor).
-    Fuera: los servicios de empleo y las filas sin desglose (n.d.).
-    Devuelve [(codigo, concepto, nacional_pct)]. No calcula nada: solo elige
-    filas que ya están en el Excel."""
-    cand = [(c, con, n) for c, con, _t, n, _i in filas_origen
-            if es_num(n) and not es_suministro_personal(c, con)]
-    bienes = sorted([f for f in cand if es_bien(f[0])], key=lambda f: -f[2])
-    servicios = sorted([f for f in cand if not es_bien(f[0])], key=lambda f: -f[2])
-    return (bienes + servicios)[:cuantos]
 
 
 # Notas al pie fijas de la maqueta (iguales para todas las industrias).
@@ -1768,11 +1842,14 @@ def validar(res):
         if len(conocidos) != 4 or len(otros) != 1:
             w.append(f"Comparativos {clave} ({nombre}): se esperaban los 4 agregados "
                      f"+ la industria; hay agregados={conocidos} y otros={otros}.")
-        for con, v1, v2 in filas:
+        for con, v1, v2, cmp_txt in filas:
             if v1 is None or v2 is None:
                 w.append(f"Comparativos {clave} ({nombre}) «{con}»: celda vacía, no se compara.")
             elif abs(v1 + v2 - 100) > 0.2:
                 w.append(f"Comparativos {clave} ({nombre}) «{con}»: suma {v1 + v2:.1f} % (≠ 100).")
+            if cmp_txt is not None and cmp_txt not in ("mayor", "menor", "igual"):
+                w.append(f"Comparativos {clave} ({nombre}) «{con}»: la comparación "
+                         f"«{cmp_txt}» no es mayor, menor ni igual; no se usa.")
     return w
 
 
@@ -1899,11 +1976,14 @@ def generar_reporte(xls, outdir, industria_arg=None):
             # proveedores sin desglose nacional/importado (n.d.), para la prosa
             res["origen_nd"] = [den for (_c, den, _t, nac, imp) in filas_o
                                 if not es_num(nac) and not es_num(imp)]
+            # terna de la sección 3: filas con "Sí" en la columna Destacado
+            res["origen_destacados"] = destacados_origen(wb["Origen"])
 
     # ---- Demandas (§7) — fila del agregado de industria
     if "Demandas" in hojas:
-        A, B, bloque = parse_demandas(wb["Demandas"])
+        A, B, bloque, total_D = parse_demandas(wb["Demandas"])
         res["demandas_A"], res["demandas_B"], res["bloque_B"] = A, B, bloque
+        res["demandas_D_total"] = total_D
 
     # ---- Clientes (§8)
     if "Clientes" in hojas:
@@ -1950,9 +2030,11 @@ def generar_reporte(xls, outdir, industria_arg=None):
     # Origen por bloque: proveedores = InsTot (col B y C); clientes = Clientes
     # (col A y B) con "Demanda intermedia: X%" de Demandas bloque B; demanda
     # final = Demandas bloque D con "Y%" del bloque B; centro = unidades SCIAN
-    # de InsTot (col A) e insumos/VAB de la hoja VAB, bloque B. CIFRAS
-    # DERIVADAS: el "Resto" de cada bloque suma las filas 7 a 10 al Resto del
-    # Excel, y la línea "Total" es la suma de lo dibujado (ver chart_mapa).
+    # de InsTot (col A) e insumos/VAB de la hoja VAB, bloque B. Resto y Total
+    # de cada bloque: filas "Mapa: resto desde el séptimo" y "Mapa: total" de
+    # InsTot (col B y C) y de Clientes (col A y B), y columna "Total" del
+    # bloque D de Demandas (PLAN_EQUIPO.md 5.4). El Word no suma nada: lo que
+    # falte no se dibuja, se marca [PENDIENTE] y se avisa en consola.
     mapa_sin = []
     if res.get("instot_filas") and res.get("clientes_cod"):
         unidades = unidades_instot(wb["InsTot"]) if "InsTot" in hojas else []
@@ -1982,15 +2064,19 @@ def generar_reporte(xls, outdir, industria_arg=None):
         destino = ((A["Demanda intermedia"], A["Demanda final"])
                    if A and None not in A.values() else None)
         imgs["mapa"] = tmp / "00_mapa_encadenamientos.png"
-        resto_prov = res.get("instot_resto")
-        resto_cli = res.get("clientes_resto")
+        cierres = {"prov": mapa_resto_total(wb["InsTot"], 1, 2),
+                   "cli": mapa_resto_total(wb["Clientes"], 0, 1),
+                   "df": res.get("demandas_D_total") if demanda_final else None}
         chart_mapa(imgs["mapa"], res["instot_filas"], (IND_C, unidades, nivel_u),
-                   res["clientes_cod"], demanda_final, resumen, destino,
-                   resto_prov=resto_prov[1] if resto_prov else None,
-                   resto_cli=resto_cli[1] if resto_cli else None)
-        for etiqueta, valor in (("proveedores", resto_prov), ("clientes", resto_cli)):
-            if not valor:
-                mapa_sin.append(f"la fila Resto de {etiqueta}: el bloque no cierra en 100")
+                   res["clientes_cod"], demanda_final, resumen, destino, cierres)
+        for hoja, (resto_m, total_m) in (("InsTot", cierres["prov"]),
+                                         ("Clientes", cierres["cli"])):
+            if resto_m is None:
+                mapa_sin.append(f"la fila \"Mapa: resto desde el séptimo\" de {hoja}")
+            if total_m is None:
+                mapa_sin.append(f"la fila \"Mapa: total\" de {hoja}")
+        if demanda_final and cierres["df"] is None:
+            mapa_sin.append("la columna \"Total\" del bloque D de Demandas")
 
     # ---- Word: estructura de la maqueta (PLAN_EQUIPO.md 6, tarea 1)
     doc = Document()
@@ -2046,6 +2132,10 @@ def generar_reporte(xls, outdir, industria_arg=None):
         foto(doc.add_paragraph(), imgs["mapa"], MAPA_ANCHO)
         fuente(doc)
         incluidas.append("Mapa de encadenamientos")
+        if mapa_sin:
+            # PLAN_EQUIPO.md 5.4: lo que falta no se calcula aquí, se marca
+            marcar_pendiente("al mapa le faltan cifras que escribe la etapa 1: "
+                             + "; ".join(mapa_sin))
     else:
         marcar_pendiente("falta la hoja InsTot o la hoja Clientes en el Excel MIP; "
                          "sin ellas no se puede armar el mapa de encadenamientos")
@@ -2089,12 +2179,14 @@ def generar_reporte(xls, outdir, industria_arg=None):
 
     # 3. Integración nacional e importada
     # Origen: hoja Origen (parse_origen). "X% nacional / Y% importados" = fila
-    # "Total ajustado (sin comercio)", col D y col E. La terna de destacados
-    # sale de las diez filas siguientes (fo[1:11]), col D; la elige
-    # proveedores_destacados con un criterio económico: bienes (sectores 11,
-    # 21, 22 y 31-33) antes que servicios, porque la integración nacional que
-    # interesa es la de insumos físicos, y nunca suministro de personal (5613).
-    # "100%" se escribe cuando los tres traen 99.95 o más (redondean a 100.0).
+    # "Total ajustado (sin comercio)", col D y col E. La terna de destacados =
+    # filas con "Sí" en la columna "Destacado" (destacados_origen), col A, B y
+    # D, en el orden de la tabla. La elige la etapa 1 con un criterio
+    # económico: bienes (sectores 11, 21, 22 y 31-33) antes que servicios,
+    # porque la integración nacional que interesa es la de insumos físicos, y
+    # nunca suministro de personal (5613). Regla de redacción que se queda en
+    # el Word (PLAN_EQUIPO.md 5.4): "100%" cuando los tres traen Nacional =
+    # 100.0 tal como vienen del Excel.
     encabezado(doc, "Integración nacional e importada de insumos")
     fo = res.get("origen_filas")
     di = df = None
@@ -2108,12 +2200,11 @@ def generar_reporte(xls, outdir, industria_arg=None):
         def con_nivel(cod, con, extra=""):
             nivel = NIVEL_SCIAN.get(len(cod), "Código SCIAN")
             return f"{con[0].lower() + con[1:]} ({nivel} {cod}{extra})"
-        # Tres proveedores de los diez principales de la tabla: bienes por
-        # delante, sin servicios de empleo (ver proveedores_destacados). Si
-        # los tres son 100% nacionales se dice así, como en la maqueta; si no,
-        # cada uno lleva su porcentaje y la oración dice de qué conjunto salen.
-        destacados = proveedores_destacados(fo[1:11])
-        if destacados and all(n >= 99.95 for _c, _con, n in destacados):
+        # Los proveedores marcados por la etapa 1 (columna Destacado). Si los
+        # tres son 100% nacionales se dice así, como en la maqueta; si no, cada
+        # uno lleva su porcentaje y la oración dice de qué conjunto salen.
+        destacados = res.get("origen_destacados")
+        if destacados and all(n == 100.0 for _c, _con, n in destacados):
             txt += (" Destacan por ser 100% insumos nacionales: "
                     + lista_y(con_nivel(c, con) for c, con, _n in destacados) + ".")
         elif destacados:
@@ -2122,9 +2213,12 @@ def generar_reporte(xls, outdir, industria_arg=None):
                       if all(es_bien(c) for c, _con, _n in destacados)
                       else "Entre sus insumos, los de mayor contenido nacional fueron: ")
             txt += (" " + sujeto
-                    + lista_y(con_nivel(c, con, f", {f1(n)}%")
+                    + lista_y(con_nivel(c, con, f", {f1(n)}%" if n is not None else "")
                               for c, con, n in destacados) + ".")
         parrafo(doc, txt.strip())
+        if destacados is None:
+            marcar_pendiente("falta en Origen la columna \"Destacado\" con los "
+                             "proveedores que cita esta página (la escribe la etapa 1)")
         titulo_grafica(doc, f"Integración nacional e importada de insumos de {IND}")
         cierre(grafica("origen", 7.0), ["origen"])
         if res.get("origen_nd"):
@@ -2136,25 +2230,21 @@ def generar_reporte(xls, outdir, industria_arg=None):
     salto_pagina(doc)
 
     # 4. Comparativo de origen contra los agregados (hoja Comparativos, A)
-    # Origen: Comparativos bloque A, col B "Insumos nacionales" de la fila de
-    # la industria contra las de los cuatro agregados. El texto solo dice
-    # "mayor"/"menor" (comparación con > y <): no escribe cifras nuevas.
-    cmpA = comparar_con_agregados(comp["A"], 1) if comp.get("A") else None
+    # Origen: Comparativos bloque A, columna "Comparación con la industria"
+    # (col D) de cada agregado: "mayor", "menor" o "igual" según la industria
+    # frente a ese agregado en Insumos nacionales (col B), tal como lo escribe
+    # la etapa 1 (PLAN_EQUIPO.md 5.4). El Word no compara: solo redacta.
+    cmpA = comparacion_leida(comp["A"]) if comp.get("A") else None
     # La oración depende de Comparativos A; la imagen la resuelve grafica(): si
     # falta el PNG, deja su propio marcador y esta página conserva el texto.
-    if cmpA:
-        mayores, menores = cmpA
-        if mayores and menores:
-            rel = (f"mayor a la que generaron {lista_y(mayores)} y menor a la de "
-                   f"{lista_y(menores)}")
-        elif mayores:
-            rel = f"mayor a la que generaron {lista_y(mayores)}"
-        elif menores:
-            rel = f"menor a la que generaron {lista_y(menores)}"
+    if comp.get("A"):
+        if cmpA:
+            parrafo(doc, f"La participación de los insumos nacionales que requirió {IND} "
+                    f"fue {oracion_comparativa(*cmpA, 'a la')} en sus procesos de "
+                    "producción.")
         else:
-            rel = "similar a la de los agregados de referencia"
-        parrafo(doc, f"La participación de los insumos nacionales que requirió {IND} "
-                f"fue {rel} en sus procesos de producción.")
+            marcar_pendiente("falta en Comparativos, bloque A, la columna "
+                             "\"Comparación con la industria\" (la escribe la etapa 1)")
         titulo_grafica(doc, "Comparativo de insumos: nacionales e importados")
         cierre(grafica("origen_comp", 5.5), ["origen_comp"])
         incluidas.append("Comparativo de origen")
@@ -2166,8 +2256,9 @@ def generar_reporte(xls, outdir, industria_arg=None):
     # 5. Generación de valor agregado (hoja Comparativos, B)
     # Origen: "insumos X% / valor agregado Y%" salen de la hoja VAB, bloque
     # "B. Porcentajes", última columna (parse_vab), NO de Comparativos. La
-    # comparación con los agregados usa Comparativos bloque B, col C "Valor
-    # agregado bruto". Párrafos fijos y fórmulas: copiados de la maqueta.
+    # comparación con los agregados se lee de Comparativos bloque B, columna
+    # "Comparación con la industria" (col D, sobre el Valor agregado bruto de
+    # la col C). Párrafos fijos y fórmulas: copiados de la maqueta.
     encabezado(doc, "Generación de valor agregado")
     parrafo(doc, f"Otra forma de analizar el impacto económico de {IND}, a partir de "
             "la información contenida en la Matriz Insumo-Producto (MIP), consiste en "
@@ -2191,20 +2282,15 @@ def generar_reporte(xls, outdir, industria_arg=None):
     if {"Insumos", "VAB"} <= pct.keys():
         txt = (f"En {IND}, los insumos representaron el {f1(pct['Insumos'])}% del "
                f"valor de la producción y el valor agregado bruto* el {f1(pct['VAB'])}%.")
-    cmpB = comparar_con_agregados(comp["B"], 2) if comp.get("B") else None
+    cmpB = comparacion_leida(comp["B"]) if comp.get("B") else None
     if cmpB:
-        mayores, menores = cmpB
-        if mayores and menores:
-            rel = f"mayor al que generaron {lista_y(mayores)} y menor al de {lista_y(menores)}"
-        elif mayores:
-            rel = f"mayor al que generaron {lista_y(mayores)}"
-        elif menores:
-            rel = f"menor al que generaron {lista_y(menores)}"
-        else:
-            rel = "similar al de los agregados de referencia"
-        txt += f" El valor agregado que produjo {IND} fue {rel} en sus procesos de producción."
+        txt += (f" El valor agregado que produjo {IND} fue "
+                f"{oracion_comparativa(*cmpB, 'al')} en sus procesos de producción.")
     if txt:
         parrafo(doc, txt.strip())
+    if comp.get("B") and not cmpB:
+        marcar_pendiente("falta en Comparativos, bloque B, la columna "
+                         "\"Comparación con la industria\" (la escribe la etapa 1)")
     titulo_grafica(doc, "Componentes del Valor de la producción",
                    "Porcentaje respecto al total del valor de la producción")
     png_ins = imagen_para("vbp_ins", xls, png_compartidos) if comp.get("B") else None
@@ -2272,15 +2358,16 @@ def generar_reporte(xls, outdir, industria_arg=None):
     # de la hoja (porcentaje de la demanda final sin FBKF ni VarExist, en el
     # código demandas_B): "esta se distribuyó" se refiere a la demanda final.
     # "Consumo Privado" es el rótulo del Excel (CP + CG); el Word lo llama
-    # igual, "consumo privado" (decisión del equipo, 28 sep 2026). "En su
-    # totalidad" se escribe cuando el otro componente es menor que 0.05.
+    # igual, "consumo privado" (decisión del equipo, 28 sep 2026). Regla de
+    # redacción que se queda en el Word (PLAN_EQUIPO.md 5.4): "en su totalidad"
+    # cuando el otro componente vale 0.0 tal como viene del Excel.
     encabezado(doc, "Componentes de la demanda final")
     B = res.get("demandas_B")
     if B and None not in B.values() and df is not None:
         exp, cp = B["Exportaciones"], B["Consumo privado"]
-        if exp < 0.05:
+        if exp == 0.0:
             reparto = "correspondió en su totalidad al consumo privado"
-        elif cp < 0.05:
+        elif cp == 0.0:
             reparto = "correspondió en su totalidad a las exportaciones"
         else:
             reparto = (f"esta se distribuyó en {f1(exp)}% a las exportaciones y "

@@ -55,7 +55,7 @@ Dentro del mismo Excel, con dos bloques y los mismos cinco conceptos en cada uno
     A4  Concepto | Insumos nacionales | Insumos importados
     A5  Industrias manufactureras
     A6  Economía nacional
-    A7  <nombre de la industria, el mismo del último bloque de InsTot>
+    A7  <nombre de la industria: ver la regla bajo el esquema>
     A8  Servicios
     A9  Comercios
 
@@ -64,6 +64,7 @@ Dentro del mismo Excel, con dos bloques y los mismos cinco conceptos en cada uno
     A13 … las mismas cinco filas en el mismo orden
 
 - Un decimal; cada fila suma 100.0; orden de filas fijo; celda vacía (nunca 0) si un agregado no se puede calcular.
+- Nombre de la fila de la industria (`mip_por_industria.py`, función `nombre_en_comparativos`; corrección del 1 oct 2026 al pendiente 9.22 j): con una sola unidad SCIAN, su nombre tal como viene de la MIP ("Elaboración de cerveza", el del último bloque de InsTot y el de la maqueta en la sección 5); con dos o más, "Industria" más el nombre de la carpeta limpio como lo limpia el Word para su prosa ("Industria Textil Confecc", "Industria Automotriz"), porque la fila suma todas las unidades y ninguna la nombra. Es la etiqueta de la industria en las tres Chartsheets de Comparativos y en sus PNG. El nombre definitivo de cada industria sigue en el pendiente 9.8 / P-8.
 
 **Criterio metodológico del bloque A:** los cuatro referentes agregados se calculan con los valores originales de la MIP, mientras que la industria analizada usa los valores ajustados sin comercio empleados en la hoja Origen. Esta combinación reproduce la referencia vigente y fue ratificada para el entregable, pero las bases no son homogéneas; por ello no debe interpretarse como una comparación construida con exactamente el mismo tratamiento metodológico. La justificación económica de mantener esta combinación queda pendiente de confirmación con la responsable.
 
