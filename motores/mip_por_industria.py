@@ -348,6 +348,74 @@ def pct(v, den):
     return round(v / den * 100, 1) if den else None
 
 
+def principales_proveedores(top, n=4):
+    """% que concentran los n primeros proveedores del Top (PLAN_EQUIPO 5.1 y 5.4,
+    tarea E1). Es la cifra "El X% ... proviene de" de la sección 2 del Word.
+
+    Suma los porcentajes YA REDONDEADOS del Top, igual que el Resto, para que la
+    cifra se compruebe sumando la tabla. Todos, si hay menos de n. None (celda
+    vacía) si falta algún porcentaje: nunca un 0 inventado.
+    Verificado con Cerveza 312120: 29.2 + 16.4 + 16.0 + 6.1 = 67.7 (maqueta).
+    Lectura económica: qué tanto se concentran las compras de insumos (sin
+    comercio) en pocas actividades proveedoras."""
+    primeros = [p for _c, _n, p in top[:n]]
+    if not primeros or any(p is None for p in primeros):
+        return None
+    return round(sum(primeros), 1)
+
+
+def mapa_resto_y_total(top, n=6):
+    """Resto y Total del mapa de encadenamientos (PLAN_EQUIPO 5.4, tarea E1).
+    El mapa del Word muestra los n primeros del Top; aquí se calcula lo que
+    falta para cerrar el bloque en 100, con los % YA REDONDEADOS (igual que el
+    Resto de la tabla): resto = 100 − suma de los n primeros; total = n primeros
+    + resto, suma de control que debe dar 100.0. Con n filas o menos, el resto
+    del mapa es el Resto de la tabla. (None, None) si falta algún %.
+    Verificado con Cerveza 312120: 100 − 74.2 = 25.8 y total 100.0, igual
+    que el mapa que hoy dibuja el Word.
+    Lectura económica: ninguna nueva; es presentación, para que el bloque del
+    mapa cierre en 100 sobre su propia base (de cada 100 pesos de insumos o de
+    ventas intermedias)."""
+    primeros = [p for _c, _n, p in top[:n]]
+    if any(p is None for p in primeros):
+        return None, None
+    suma = round(sum(primeros), 1)
+    resto = round(100 - suma, 1)
+    return resto, round(suma + resto, 1)
+
+
+# Proveedores "Destacado" de la hoja Origen (PLAN_EQUIPO 5.4, tarea E1). Misma
+# regla que usaba el Word para la terna de la sección 3 (prompt 03; pedido de la
+# responsable del 24 sep 2026): hablar de insumos físicos y maquinaria, no del
+# suministro de personal.
+SECTORES_BIENES = ("11", "21", "22", "31", "32", "33")
+RE_SERVICIOS_EMPLEO = re.compile(r"^5613")
+
+
+def _es_suministro_personal(cod, concepto):
+    c = str(concepto or "").strip().lower()
+    return (bool(RE_SERVICIOS_EMPLEO.match(str(cod))) or "suministro de personal" in c
+            or c.startswith("servicios de empleo") or c.startswith("agencias de empleo"))
+
+
+def destacados_origen(top, cuantos=3):
+    """Índices (dentro de `top`) de los proveedores que llevan "Sí" en la columna
+    "Destacado" de Origen: entre los DIEZ primeros de la tabla, primero los
+    bienes (sectores SCIAN 11, 21, 22 y 31-33) de mayor a menor Nacional %,
+    y los servicios solo completan la terna si hay menos de tres bienes; nunca
+    los servicios de empleo (5613) ni las filas sin Nacional % (n.d.). A igual
+    Nacional % se respeta el orden de la tabla (por valor). Es la misma regla
+    y el mismo desempate que usaba reporte_mip.py (proveedores_destacados).
+    Lectura económica: qué insumos físicos se abastecen principalmente en el
+    país; el suministro de personal no es un insumo que la industria transforme."""
+    cand = [(k, c, nd) for k, (c, n, _v, nd, _ni) in enumerate(top[:10])
+            if nd is not None and not _es_suministro_personal(c, n)]
+    bienes = sorted([x for x in cand if str(x[1])[:2] in SECTORES_BIENES], key=lambda x: -x[2])
+    servicios = sorted([x for x in cand if str(x[1])[:2] not in SECTORES_BIENES],
+                       key=lambda x: -x[2])
+    return {k for k, _c, _nd in (bienes + servicios)[:cuantos]}
+
+
 # ------------------- cálculo por unidad -------------------
 def calcular_unidad(cod, nombre, nivel):
     tot, dom, imp = matrices(nivel)
@@ -450,6 +518,22 @@ def hoja_instot(ws, unidades):
         _celda(ws, r, 2, "Resto de las actividades")
         _celda(ws, r, 3, u["instot"]["resto"], num=FMT_PCT, align="r")
         rango_graf = (r_ini, r)
+        # Fila del contrato 5.1/5.4 (E1): va DESPUÉS de fijar rango_graf, así que
+        # Gproveedores no cambia; su rótulo no empieza con "Total" ni "Resto".
+        r += 1
+        _celda(ws, r, 2, "Principales proveedores (suma de los cuatro primeros)")
+        _celda(ws, r, 3, principales_proveedores(u["instot"]["top"]),
+               num=FMT_PCT, align="r")
+        # Resto y Total del mapa de encadenamientos (5.4): rótulos con "resto" y
+        # "total" en minúscula y después de "Mapa:", para que ningún lector los
+        # tome por las filas Total o Resto de la tabla.
+        resto_m, total_m = mapa_resto_y_total(u["instot"]["top"])
+        r += 1
+        _celda(ws, r, 2, "Mapa: resto desde el séptimo")
+        _celda(ws, r, 3, resto_m, num=FMT_PCT, align="r")
+        r += 1
+        _celda(ws, r, 2, "Mapa: total")
+        _celda(ws, r, 3, total_m, num=FMT_PCT, align="r")
         r += 2
     _anchos_auto(ws, [16, 58, 10])
     return rango_graf
@@ -463,23 +547,26 @@ def hoja_origen(ws, unidades):
     datos_graf = None
     for u in unidades:
         _celda(ws, r, 1, f"{u['cod']} - {u['nombre']}" if u.get("cod") else u["nombre"], bold=True); r += 1
-        for c, h in enumerate(["Codigo SCIAN", "Concepto", "Total", "Nacional %", "Importada %"], 1):
+        for c, h in enumerate(["Codigo SCIAN", "Concepto", "Total", "Nacional %", "Importada %",
+                               "Destacado"], 1):
             _celda(ws, r, c, h, header=True)
         r += 1
         o = u["origen"]
+        destacados = destacados_origen(o["top"])
         _celda(ws, r, 2, "Total ajustado (sin comercio)", bold=True)
         _celda(ws, r, 3, o["gen"], num=FMT_ABS, align="r")
         _celda(ws, r, 4, o["nac_pct"], num=FMT_PCT, align="r")
         _celda(ws, r, 5, o["imp_pct"], num=FMT_PCT, align="r"); r += 1
         datos_graf = [("Total ajustado (sin comercio)", o["nac_pct"], o["imp_pct"])]
-        for c, n, v, nd, ni in o["top"]:
+        for k, (c, n, v, nd, ni) in enumerate(o["top"]):
             _celda(ws, r, 1, c); _celda(ws, r, 2, n)
             _celda(ws, r, 3, v, num=FMT_ABS, align="r")
             _celda(ws, r, 4, nd, num=FMT_PCT, align="r")
-            _celda(ws, r, 5, ni, num=FMT_PCT, align="r"); r += 1
+            _celda(ws, r, 5, ni, num=FMT_PCT, align="r")
+            _celda(ws, r, 6, "Sí" if k in destacados else None); r += 1
             datos_graf.append((n, nd, ni))
         r += 1
-    _anchos_auto(ws, [16, 54, 16, 13, 13])
+    _anchos_auto(ws, [16, 54, 16, 13, 13, 12])
     return datos_graf
 
 
@@ -518,10 +605,19 @@ def hoja_demandas(ws, unidades, agregado):
                ["Consumo Privado", "FBKF", "VarExist", "Exportaciones"],
                lambda d: [pct(d["CP"] + d["CG"], df(d)), pct(d["P51b"], df(d)),
                           pct(d["P52"], df(d)), pct(d["P6"], df(d))])
+    def bloque_d(d):
+        """Consumo Privado, Exportaciones y "Total" (PLAN_EQUIPO 5.4, tarea E1).
+        Total = suma de los dos porcentajes YA REDONDEADOS: es la línea Total del
+        bloque Demanda final del mapa del Word, que muestra la suma de lo dibujado
+        (puede dar 99.9 o 100.1 por redondeo; no se fuerza a 100). Celda vacía si
+        falta alguno. Cerveza 312120: 41.7 + 58.3 = 100.0."""
+        base_d = d["CP"] + d["CG"] + d["P6"]
+        cp, ex = pct(d["CP"] + d["CG"], base_d), pct(d["P6"], base_d)
+        total = round(cp + ex, 1) if cp is not None and ex is not None else None
+        return [cp, ex, total]
+
     bloque(r, "D. Composición simplificada de la demanda final (sin FBKF ni VarExist)",
-           ["Consumo Privado", "Exportaciones"],
-           lambda d: [pct(d["CP"] + d["CG"], d["CP"] + d["CG"] + d["P6"]),
-                      pct(d["P6"], d["CP"] + d["CG"] + d["P6"])])
+           ["Consumo Privado", "Exportaciones", "Total"], bloque_d)
     _anchos_auto(ws, [44, 22, 22, 22, 22, 22, 22])
 
 
@@ -546,6 +642,17 @@ def hoja_clientes(ws, unidades):
         _celda(ws, r, 1, "Resto de las actividades")
         _celda(ws, r, 2, u["clientes"]["resto"], num=FMT_PCT, align="r")
         rango_graf = (r_ini, r)
+        # Resto y Total del bloque Clientes del mapa de encadenamientos
+        # (PLAN_EQUIPO 5.4, tarea E1): misma regla que InsTot, en las columnas
+        # de esta hoja (texto en A, % en B). Van DESPUÉS de fijar rango_graf, así
+        # que Gclientes no cambia. Cerveza 312120: 100 − 79.3 = 20.7 y 100.0.
+        resto_m, total_m = mapa_resto_y_total(u["clientes"]["top"])
+        r += 1
+        _celda(ws, r, 1, "Mapa: resto desde el séptimo")
+        _celda(ws, r, 2, resto_m, num=FMT_PCT, align="r")
+        r += 1
+        _celda(ws, r, 1, "Mapa: total")
+        _celda(ws, r, 2, total_m, num=FMT_PCT, align="r")
         r += 2
     _anchos_auto(ws, [66, 10])
     return rango_graf
@@ -766,6 +873,40 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
     linea("Comparativos — agrupaciones SCIAN", comp.DOC_AGRUPACIONES)
     linea("Redondeo", "Un decimal. 'Resto de las actividades' = 100 menos la suma de los "
           "porcentajes ya redondeados, para que cada bloque cierre en 100.0 exacto.")
+    linea("InsTot — Principales proveedores",
+          "Fila bajo 'Resto de las actividades' de cada bloque: suma de los cuatro primeros "
+          "porcentajes del Top tal como están redondeados en la tabla (todos, si hay menos de "
+          "cuatro). Se suman los redondeados, igual que el Resto, para que la cifra se compruebe "
+          "sumando la tabla. Mide qué tanto se concentran las compras de insumos en pocas "
+          "actividades proveedoras.")
+    linea("InsTot — Mapa: resto y total",
+          "Dos filas bajo 'Principales proveedores' de cada bloque, para el mapa de "
+          "encadenamientos del Word, que muestra solo los seis primeros proveedores: 'Mapa: "
+          "resto desde el séptimo' = 100 menos la suma de los seis primeros porcentajes ya "
+          "redondeados; 'Mapa: total' = seis primeros + ese resto (suma de control, 100.0). "
+          "No es una cifra económica nueva: hace que el bloque del mapa cierre en 100.")
+    linea("Clientes — Mapa: resto y total",
+          "Dos filas bajo 'Resto de las actividades' de cada bloque (texto en la columna A, % "
+          "en la B), con la misma regla que InsTot: 'Mapa: resto desde el séptimo' = 100 menos "
+          "la suma de los seis primeros clientes ya redondeados; 'Mapa: total' = seis primeros "
+          "+ ese resto (100.0). Si hay seis clientes o menos, el resto del mapa es el Resto de "
+          "la tabla. Es presentación del mapa, no una cifra económica nueva.")
+    linea("Demandas — columna Total del bloque D",
+          "Consumo Privado + Exportaciones del bloque D, sumando los porcentajes ya "
+          "redondeados: es la línea Total del bloque Demanda final del mapa de "
+          "encadenamientos. Puede dar 99.9 o 100.1 por redondeo y no se corrige: muestra "
+          "la suma real de lo que se dibuja.")
+    linea("Comparativos — columna Comparación con la industria",
+          "Columna D de los bloques A y B: en cada fila de agregado, 'mayor', 'menor' o "
+          "'igual' según si la industria es mayor, menor o igual que ese agregado (A: Insumos "
+          "nacionales; B: Valor agregado bruto), comparando los valores a un decimal tal como "
+          "están escritos. La fila de la industria y las filas sin valor quedan vacías.")
+    linea("Origen — columna Destacado",
+          "'Sí' en tres proveedores de los diez primeros de cada bloque: primero los bienes "
+          "(sectores SCIAN 11, 21, 22 y 31-33) de mayor a menor Nacional %; los servicios solo "
+          "completan la terna si hay menos de tres bienes; nunca servicios de empleo (5613) ni "
+          "filas sin Nacional %. A igual porcentaje manda el orden de la tabla. Muestra qué "
+          "insumos físicos se abastecen principalmente en el país.")
     r += 1
 
     # ---- 3. Ajuste de comercio, con números -------------------------------

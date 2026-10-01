@@ -1,6 +1,6 @@
 | **Etapa**       | 1 de 3: cálculo                                                        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot, las dos del mapa en Clientes la columna Total del bloque D de Demandas y la columna Destacado de Origen (tarea E1)) |
 | **Programa**    | `ejecutar.py` + `motores/mip_por_industria.py` + `motores/lector_mip.py` |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
 
@@ -70,6 +70,8 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 - Un bloque horizontal por unidad SCIAN, con título `[codigo] - [nombre]` y columnas Código SCIAN, Concepto, %. Si hay dos o más unidades, un bloque final "Agregado de industria" (suma de absolutos).
 - Total = 100.0; Top 10 proveedores en orden descendente; Resto de las actividades = ROUND(100 − SUM(porcentajes listados), 1).
 - % = ROUND(valor / (UETONI − comercio proveedor positivo) × 100, 1).
+- Fila "Principales proveedores (suma de los cuatro primeros)" (PLAN_EQUIPO.md 5.1 y 5.4, tarea E1, 29 sep 2026). En cada bloque va en la fila que sigue a "Resto de las actividades": col A vacía, col B con el rótulo exacto, col C = ROUND(SUM(los cuatro primeros % del Top, ya redondeados), 1). Si hay menos de cuatro proveedores se suman todos; si falta alguno, la celda queda vacía. Es la cifra "El X% … proviene de" de la sección 2 del Word, que no calcula. Se suman los porcentajes redondeados, igual que en el Resto, para que la cifra se compruebe sumando la tabla; con Cerveza (312120) reproduce el 67.7 de la maqueta. Lectura económica: mide qué tanto se concentran las compras de insumos (sin comercio) en pocas actividades proveedoras, es decir, cuánto depende la industria de sus principales proveedores. La fila queda fuera del rango de Gproveedores, y su rótulo no empieza con "Total" ni "Resto" para no confundir a los lectores de `graficas_png.py` y del Word.
+- Filas "Mapa: resto desde el séptimo" y "Mapa: total" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026), una bajo otra después de "Principales proveedores", col A vacía, col B el rótulo exacto. El mapa de encadenamientos del Word muestra solo los seis primeros proveedores; para que ese bloque cierre en 100: resto del mapa = ROUND(100 − SUM(los seis primeros % ya redondeados), 1), igual a Resto + filas 7 a 10 de la tabla; total del mapa = ROUND(seis primeros + resto del mapa, 1), suma de control que debe dar 100.0. Con seis filas o menos, el resto del mapa es el Resto de la tabla; si falta un porcentaje, celdas vacías. Con Cerveza (312120): 100 − 74.2 = 25.8 y total 100.0, las mismas cifras que dibujaba el Word. No es una cifra económica nueva, es presentación: el bloque del mapa se lee "de cada 100 pesos de insumos". Los rótulos llevan "resto" y "total" en minúscula y después de "Mapa:" para que ningún lector los tome por las filas Total o Resto de la tabla.
 
 ## Origen
 
@@ -77,6 +79,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 - Fila "Total ajustado (sin comercio)" y Top 15 proveedores por valor total, sin comercio positivo.
 - Por proveedor: Nacional = ROUND(doméstico / total × 100, 1); Importada = ROUND(importado / total × 100, 1). Un proveedor sin desglose queda con celdas vacías, nunca 0.0 inventado.
 - Fila Total: ajustar por separado total general, UON y UOIET. Nacional + Importada cierra en 100.0 con tolerancia 0.1.
+- Columna F "Destacado" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): "Sí" en tres proveedores de cada bloque, elegidos entre los DIEZ primeros de la tabla: primero los bienes (sectores SCIAN 11, 21, 22 y 31-33), de mayor a menor Nacional %; los servicios solo completan la terna si hay menos de tres bienes; nunca los servicios de empleo (código que empieza con 5613, o concepto "suministro de personal", "servicios de empleo" o "agencias de empleo") ni las filas sin Nacional %. A igual Nacional % se respeta el orden de la tabla (por valor). Las demás celdas quedan vacías. Es la misma regla y el mismo desempate que usaba reporte_mip.py (proveedores_destacados, pedido de la responsable del 24 sep 2026); se comprobó igual en 20,000 casos aleatorios y en las seis industrias. Con Cerveza (312120): envases de vidrio (93.4), envases metálicos (90.0) y cultivo de cebada (100.0); el suministro de personal (561330), aunque es 100% nacional, queda fuera. Lectura económica: qué insumos físicos (materias primas y maquinaria) se abastecen principalmente en el país; el suministro de personal no es un insumo que la industria transforme. Decidir si la oración dice "100%" sigue en el Word: es una regla de redacción, no una cifra.
 
 ## Demandas
 
@@ -87,6 +90,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
   - C. Composición interna de la demanda final, sobre CP + CG + P.51b + P.52 + P.6: Consumo Privado, FBKF, VarExist, Exportaciones.
   - D. Composición simplificada, sobre CP + CG + P.6: Consumo Privado, Exportaciones.
 - Cada bloque incluye una fila por unidad SCIAN y una fila final "Agregado de industria". Fórmula general: ROUND(componente / base × 100, 1).
+- Bloque D, columna "Total" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): a la derecha de Exportaciones, en cada fila, Total = ROUND(Consumo Privado % + Exportaciones %, 1), sumando los porcentajes ya redondeados. Es la línea Total del bloque Demanda final del mapa de encadenamientos, que muestra la suma de lo que se dibuja: puede dar 99.9 o 100.1 por redondeo y no se fuerza a 100 (en las seis industrias de 02NOV25 da 100.0 en todas las filas). Si la base CP + CG + P.6 es cero (p. ej. Cemento 327320, concreto), las tres celdas quedan vacías, nunca 0. Con Cerveza (312120): 41.7 + 58.3 = 100.0. El encabezado "Total" es de columna, no de fila: los lectores del bloque D (graficas_png.py y el Word) toman Consumo Privado y Exportaciones por su encabezado exacto, y la autoverificación de Demandas solo revisa los bloques con Demanda intermedia y Demanda final (A y B).
 
 ## Clientes
 
@@ -95,6 +99,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 - Ordenar por valor de DI y mostrar hasta 10 clientes con porcentaje redondeado ≥ 0.1. Los positivos que redondean a 0.0 no se listan y quedan íntegros en Resto. Es criterio de presentación: no altera sumas de control.
 - Resto de las actividades = ROUND(100 − SUM(porcentajes visibles), 1).
 - No incluir CP, CG, P.51b, P.52, P.6, P.7 ni YA0.
+- Filas "Mapa: resto desde el séptimo" y "Mapa: total" (PLAN_EQUIPO.md 5.4, tarea E1, 29 sep 2026): en cada bloque, las dos filas que siguen a "Resto de las actividades", con el texto en la col A y el % en la col B. Misma regla que en InsTot, sobre los clientes visibles: resto del mapa = ROUND(100 − SUM(los seis primeros % ya redondeados), 1), igual a Resto + filas 7 a 10; total del mapa = ROUND(seis primeros + resto del mapa, 1) = 100.0. Con seis clientes visibles o menos (p. ej. Automotriz 3362, cuatro), el resto del mapa es el Resto de la tabla. Con Cerveza (312120): 100 − 79.3 = 20.7 y 100.0, las mismas cifras del bloque Clientes del mapa del Word. Es presentación: el bloque se lee "de cada 100 pesos de ventas intermedias".
 
 ## VAB
 
@@ -108,7 +113,7 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
 
 1. Qué se corrió: fecha, industria, archivo MIP, códigos SCIAN y nivel, hojas reales consultadas, de dónde salieron las unidades SCIAN.
-2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados).
+2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes, Total del bloque D de Demandas = Consumo Privado + Exportaciones redondeados, Destacado de Origen = regla de bienes antes que servicios sin 5613, Comparación de Comparativos = mayor/menor/igual a un decimal).
 3. Ajuste de comercio con números: por unidad, insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; qué códigos de comercio se restaron y por cuánto.
 4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
 

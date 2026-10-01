@@ -294,20 +294,63 @@ def calcular_bloque_a(unidades, industria_nombre):
     ], avisos
 # ------------------- hoja -------------------
 
-def _escribir_bloque(ws, fila_titulo, titulo, encabezados, fila_ini, filas):
-    """Título, encabezados y las cinco filas de un bloque.
+# Fila de la industria dentro de cada bloque: la tercera, por el orden fijo del
+# prompt 02 (manufactureras, economía nacional, LA INDUSTRIA, servicios, comercios).
+FILA_INDUSTRIA = 2
+ENCABEZADO_COMPARACION = "Comparación con la industria"
+
+
+def comparacion_con_industria(filas, idx):
+    """Columna D "Comparación con la industria" (PLAN_EQUIPO 5.4, tarea E1).
+
+    En cada fila de agregado: "mayor", "menor" o "igual" según si LA INDUSTRIA
+    es mayor, menor o igual que ese agregado en la columna idx de la tupla
+    (1 = Insumos nacionales en el bloque A; 2 = Valor agregado bruto en el B).
+    Se comparan los valores a un decimal, tal como quedan escritos en la hoja,
+    que es lo que lee el Word para sus oraciones "mayor a … y menor a …" de las
+    secciones 4 y 5. La fila de la industria y cualquier fila sin valor quedan
+    vacías (None), nunca con una comparación inventada.
+    Cerveza 312120: A y B dan "mayor" frente a manufactureras y economía
+    nacional y "menor" frente a servicios y comercios, como en la maqueta.
+    Lectura económica: A, si la industria está más o menos integrada a
+    proveedores nacionales que cada agregado; B, si genera más o menos valor
+    agregado por peso producido."""
+    ind = filas[FILA_INDUSTRIA][idx] if len(filas) > FILA_INDUSTRIA else None
+    salida = []
+    for k, fila in enumerate(filas):
+        v = fila[idx]
+        if k == FILA_INDUSTRIA or ind is None or v is None:
+            salida.append(None)
+        elif ind > v:
+            salida.append("mayor")
+        elif ind < v:
+            salida.append("menor")
+        else:
+            salida.append("igual")
+    return salida
+
+
+def _escribir_bloque(ws, fila_titulo, titulo, encabezados, fila_ini, filas,
+                     comparaciones=None):
+    """Título, encabezados y las cinco filas de un bloque; con `comparaciones`
+    (lista paralela a `filas`), además la columna D "Comparación con la
+    industria" (PLAN_EQUIPO 5.4).
 
     Devuelve (fila_inicial, fila_final) de los cinco conceptos.
     """
     motor._celda(ws, fila_titulo, 1, titulo, bold=True)
+    if comparaciones is not None:
+        encabezados = list(encabezados) + [ENCABEZADO_COMPARACION]
     for col, texto in enumerate(encabezados, 1):
         motor._celda(ws, fila_titulo + 1, col, texto, header=True)
     r = fila_ini
-    for nombre, p1, p2 in filas:
+    for k, (nombre, p1, p2) in enumerate(filas):
         motor._celda(ws, r, 1, nombre)
         # celda vacía (None), nunca 0, cuando el agregado no se pudo calcular
         motor._celda(ws, r, 2, p1, num=motor.FMT_PCT, align="r")
         motor._celda(ws, r, 3, p2, num=motor.FMT_PCT, align="r")
+        if comparaciones is not None:
+            motor._celda(ws, r, 4, comparaciones[k])
         r += 1
     return fila_ini, r - 1
 
@@ -323,13 +366,13 @@ def hoja_comparativos(ws, filas_a, filas_b):
         ws, FILA_BLOQUE_A,
         "A. Origen de los insumos (porcentaje de los insumos totales)",
         ["Concepto", "Insumos nacionales", "Insumos importados"],
-        FILA_INI_A, filas_a)
+        FILA_INI_A, filas_a, comparacion_con_industria(filas_a, 1))
 
     rango_b = _escribir_bloque(
         ws, FILA_BLOQUE_B,
         "B. Componentes del valor de la producción (porcentaje del VBP)",
         ["Concepto", "Insumos totales", "Valor agregado bruto"],
-        FILA_INI_B, filas_b)
+        FILA_INI_B, filas_b, comparacion_con_industria(filas_b, 2))
 
     fin = rango_b[1]
     motor._celda(ws, fin + 2, 1,
@@ -345,7 +388,7 @@ def hoja_comparativos(ws, filas_a, filas_b):
                  "Agrupaciones SCIAN documentadas en Validacion.",
                  align="titulo")
 
-    motor._anchos_auto(ws, [30, 20, 24])
+    motor._anchos_auto(ws, [30, 20, 24, 30])
     return rango_a, rango_b
 
 # ------------------- gráficas -------------------
