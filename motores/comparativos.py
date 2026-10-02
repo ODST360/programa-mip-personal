@@ -159,8 +159,12 @@ def calcular_bloque_b(unidades, industria_nombre):
             return (nombre, None, None)
         insumos, vab, faltantes = _sumar(codigos, nivel)
         if faltantes:
+            # Misma regla que el bloque A (PLAN_EQUIPO 5.2): si falta un código
+            # del grupo, la fila queda VACÍA. Una suma parcial daría una cifra
+            # que parece válida (cierra en 100) y no lo es.
             avisos.append(f"Comparativos — {nombre}: no se encontraron en la "
-                          f"MIP los códigos {', '.join(faltantes)}")
+                          f"MIP los códigos {', '.join(faltantes)}; celdas vacías")
+            return (nombre, None, None)
         vbp = insumos + vab
         if not vbp:
             avisos.append(f"Comparativos — {nombre}: VBP cero, celdas vacías")
@@ -168,16 +172,24 @@ def calcular_bloque_b(unidades, industria_nombre):
         return (nombre, round(insumos / vbp * 100, 1), round(vab / vbp * 100, 1))
 
     # La industria procesada: suma de sus unidades SCIAN, en su propio nivel.
+    # Si a una unidad le falta el dato, la fila queda vacía: no se suma 0 ni se
+    # reporta la industria con solo una parte de sus unidades.
     ins_ind = vab_ind = 0.0
-    hubo_industria = False
+    hubo_industria = bool(unidades)
     for u in unidades:
         try:
             i, v = _insumos_y_vab(u["cod"], u["nivel"])
-            ins_ind += i or 0.0
-            vab_ind += v or 0.0
-            hubo_industria = True
         except Exception as e:
-            avisos.append(f"Comparativos — industria {u.get('cod')}: {e}")
+            avisos.append(f"Comparativos — industria {u.get('cod')}: {e}; celdas vacías")
+            hubo_industria = False
+            continue
+        if i is None or v is None:
+            avisos.append(f"Comparativos — industria {u.get('cod')}: sin insumos "
+                          f"o sin VAB en la MIP; celdas vacías")
+            hubo_industria = False
+            continue
+        ins_ind += i
+        vab_ind += v
     vbp_ind = ins_ind + vab_ind
     if hubo_industria and vbp_ind:
         fila_industria = (industria_nombre,
