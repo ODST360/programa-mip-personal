@@ -249,6 +249,16 @@ def pct_value(num, den):
         return "#DIV/0!"
     return round((num or 0) / den * 100, 1)
 
+# Columnas de las hojas "Tablas" del 06 y del 07, en el orden de sus encabezados.
+COLUMNAS_TABLAS = ["Total de la actividad"] + STRATA
+
+def por_estrato(rows, fn):
+    """Valores de un bloque en el orden de COLUMNAS_TABLAS, buscando cada estrato
+    por su NOMBRE. Si a un bloque le falta un estrato, su celda queda vacía (None):
+    así ningún valor se recorre a la columna de otro estrato."""
+    idx = {norm(r["estrato"]): r for r in rows}
+    return [fn(idx[e]) if e in idx else None for e in COLUMNAS_TABLAS]
+
 def formula_pct(num_ref, den_ref):
     # No usar IFERROR/SI.ERROR. Si el denominador es cero, Excel mostrará #DIV/0!.
     return f"=ROUND({num_ref}/{den_ref}*100,1)"
@@ -481,7 +491,8 @@ def make_cuales_tics(blocks, short):
         title(tab, 2, start, b["title"], start + 7); headers(tab, 3, ["Tipo de TIC´s", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
         for off, h in enumerate(["", "", "Hasta 2", "3 a 5", "De 6 a 10", "De 11 a   50", "De 51 a 250", "De 251 y más"]):
             if h: style_cell(tab.cell(4, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
-        vals = {name: [pct_value(rec["tech"][i], rec["digital_si"]) for rec in b["rows"]] for i, name in enumerate(TECH_NAMES)}
+        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_value(rec["tech"][i], rec["digital_si"]))
+                for i, name in enumerate(TECH_NAMES)}
         order = sorted(TECH_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), TECH_NAMES.index(nm)))
         for r, name in enumerate(order, 5):
             style_cell(tab.cell(r, start, name))
@@ -508,7 +519,8 @@ def make_fuentes_financiamiento(blocks, short):
         title(tab, 3, start, b["title"], start + 7); headers(tab, 4, ["Fuentes", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
         for off, h in enumerate(["", "", "Hasta 2", "3 a 5", "De 6 a 10", "De 11 a   50", "De 51 a 250", "De 251 y más"]):
             if h: style_cell(tab.cell(5, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
-        vals = {name: [pct_value(rec["sources"][i], rec["fin_si"]) for rec in b["rows"]] for i, name in enumerate(SOURCE_NAMES)}
+        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_value(rec["sources"][i], rec["fin_si"]))
+                for i, name in enumerate(SOURCE_NAMES)}
         order = sorted(SOURCE_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), SOURCE_NAMES.index(nm)))
         for r, name in enumerate(order, 6):
             style_cell(tab.cell(r, start, name))
