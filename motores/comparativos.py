@@ -459,6 +459,10 @@ def _barras_apiladas():
     ch.title = None
     ch.y_axis.delete = True
     ch.y_axis.majorGridlines = None
+    # Cada barra suma 100: el eje va de 0 a 100 para que las barras lleguen al
+    # borde derecho (con el máximo automático Excel dejaba un hueco, sep 2026).
+    ch.y_axis.scaling.min = 0
+    ch.y_axis.scaling.max = 100
     ch.x_axis.delete = False
     ch.x_axis.txPr = motor._texto_arial12()
     ch.x_axis.scaling.orientation = "maxMin"     # la mayor arriba
