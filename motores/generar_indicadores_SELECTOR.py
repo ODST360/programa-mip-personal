@@ -31,6 +31,7 @@ DEPENDE DE que el Excel de entrada conserve la estructura de columnas del mapa
 de la sección 1; si el insumo cambia de formato, ahí es donde se ajusta.
 """
 
+import math
 import re
 import zipfile
 from pathlib import Path
@@ -797,6 +798,151 @@ TOL_01 = 0.3       # 6 estratos redondeados a un decimal: hasta 6 × 0.05
 TOL_SEXO = 0.1     # 2 valores redondeados a un decimal: hasta 2 × 0.05
 
 
+HOJAS_CALCULO = ["Calc", "BaseCalc", "BaseCal", "BaseCalcEstratos"]   # y "Base" en el 09
+_RE_ROUND = re.compile(r"^=ROUND\((\$?[A-Z]+\$?\d+)/(\$?[A-Z]+\$?\d+)\*100,1\)$")
+_RE_REF = re.compile(r"\$?([A-Z]+)\$?(\d+)")
+
+
+def _valor_celda(ws, ref, prof=0):
+    """Valor numérico de una celda de hoja de cálculo. Evalúa las únicas fórmulas
+    auxiliares que escribe el motor (=SUM(X:Y) y =X+Y); None si no es número."""
+    v = ws[ref.replace("$", "")].value
+    if isinstance(v, str) and v.startswith("=") and prof < 3:
+        m = re.match(r"^=SUM\((\$?[A-Z]+\$?\d+):(\$?[A-Z]+\$?\d+)\)$", v)
+        if m:
+            (c1, r1), (c2, r2) = _RE_REF.match(m.group(1)).groups(), _RE_REF.match(m.group(2)).groups()
+            return sum((_valor_celda(ws, f"{c1}{r}", prof + 1) or 0) for r in range(int(r1), int(r2) + 1))
+        partes = v[1:].split("+")
+        if len(partes) > 1 and all(_RE_REF.fullmatch(x) for x in partes):
+            return sum((_valor_celda(ws, x, prof + 1) or 0) for x in partes)
+        return None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _round_excel(num, den):
+    """ROUND(num/den*100,1) como lo calcula Excel: cociente en doble precisión
+    (15 cifras significativas) y redondeo mitad hacia arriba."""
+    from decimal import Decimal, ROUND_HALF_UP
+    q = num / den * 100
+    return float(Decimal(format(q, ".15g")).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def _etiquetas_celda(ws, r, c, titulos, renglones):
+    """Rótulos de una celda: (bloque, renglón, columna).
+    bloque  = título de bloque conocido más cercano arriba (y, si empata, a la izquierda);
+    renglón = primer texto a la izquierda que sea estrato, tecnología, fuente o bloque;
+    columna = primer encabezado de texto hacia arriba en la misma columna."""
+    bloque = None
+    for rr in range(r, 0, -1):
+        hits = [cc for cc in range(c, 0, -1) if norm(ws.cell(rr, cc).value) in titulos]
+        if hits:
+            bloque = norm(ws.cell(rr, max(hits)).value); break
+    renglon = next((norm(ws.cell(r, cc).value) for cc in range(c - 1, 0, -1)
+                    if norm(ws.cell(r, cc).value) in renglones), None)
+    columna = None
+    for rr in range(r - 1, 0, -1):
+        v = ws.cell(rr, c).value
+        if isinstance(v, str) and v.strip() and not v.startswith("="):
+            columna = _norm_hdr(v); break
+    return bloque, renglon, columna
+
+
+def _llave(bloque, renglon, columna):
+    """Llave sin orden entre renglón y columna: el 06 y el 07 están transpuestos
+    (en la hoja de cálculo la tecnología es columna; en la final, renglón)."""
+    # Renglón y columna se limpian IGUAL (en el 06 y el 07 un mismo rótulo es renglón de
+    # un lado y columna del otro): minúsculas, sin acentos, sin "%" ni paréntesis (la hoja
+    # de cálculo del 01 dice "Unidades económicas %" y la final "Unidades económicas"), y
+    # "Total" = "Total de la actividad".
+    def limpio(x):
+        x = re.sub(r"[%()]", "", _norm_hdr(x or "")).strip()
+        return "total de la actividad" if x in {"total", "total de la actividad"} else x
+    return (bloque, frozenset({limpio(renglon), limpio(columna)}))
+
+
+def comparar_final_con_calculo(blocks, files, res):
+    """CE7-B: cada porcentaje de una hoja FINAL contra la fórmula que lo respalda en su
+    hoja de CÁLCULO del mismo Excel, emparejados por rótulos (bloque, renglón, columna),
+    nunca por posición. La fórmula se evalúa con la regla de Excel (mitad hacia arriba).
+      - igual                                      -> correcto
+      - distinto solo por la regla de redondeo     -> res["redondeo"] (AVISO REDONDEO)
+      - distinto por otra causa, o sin pareja      -> res["errores"]
+    Se omiten las columnas de autodivisión (=ROUND(X/X*100,1), siempre 100) del 06 y el 11,
+    que no pasan a la hoja final. Solo lee; no cambia ninguna cifra."""
+    titulos = {norm(b["title"]) for b in blocks}
+    # Normalizados igual que las celdas: algunos nombres de fuentes y tecnologías traen
+    # un espacio al final ("Uniones de crédito ").
+    renglones = {norm(x) for x in ({"Total", "Total de la actividad", "Hasta 5", "Hasta 5 (suma)"}
+                                   | set(STRATA) | set(TECH_NAMES) | set(SOURCE_NAMES))} | titulos
+    res["controles"].append("Hoja final = hoja de cálculo: cada porcentaje final contra su fórmula "
+                            "ROUND(a/b*100,1), emparejados por bloque, renglón y columna")
+    res.setdefault("redondeo", []); res.setdefault("parejas", 0)
+    for f in files:
+        nombre = Path(f).name; num_ind = nombre[:2]
+        wb = load_workbook(f, data_only=False)
+        hojas_calc = [h for h in wb.sheetnames if h in HOJAS_CALCULO or (num_ind == "09" and h == "Base")]
+        calc = {}
+        for h in hojas_calc:
+            ws = wb[h]
+            cols_pct = {c.column for fila in ws.iter_rows() for c in fila
+                        if isinstance(c.value, str) and _RE_ROUND.match(c.value)}
+            for fila in ws.iter_rows():
+                for c in fila:
+                    if c.column not in cols_pct:
+                        continue
+                    m = _RE_ROUND.match(c.value) if isinstance(c.value, str) else None
+                    if m and m.group(1).replace("$", "") == m.group(2).replace("$", ""):
+                        continue                                    # autodivisión: siempre 100
+                    if m:
+                        a, b = _valor_celda(ws, m.group(1)), _valor_celda(ws, m.group(2))
+                        if a is None or b is None:
+                            res["errores"].append(f"{nombre} {h}!{c.coordinate}: la fórmula no se pudo evaluar")
+                            continue
+                        par = (None, None) if b == 0 else (round(a / b * 100, 1), _round_excel(a, b))
+                    elif isinstance(c.value, (int, float)) and not isinstance(c.value, bool):
+                        par = (c.value, c.value)                    # constante en columna de % (01: Total = 100)
+                    else:
+                        continue
+                    bl, rn, co = _etiquetas_celda(ws, c.row, c.column, titulos, renglones)
+                    if num_ind == "05":
+                        rn = "Hasta 5"
+                    calc[_llave(bl, rn, co)] = (f"{h}!{c.coordinate}",) + par
+        usadas = set()
+        for h in HOJAS_FINALES:
+            if h not in wb.sheetnames:
+                continue
+            ws = wb[h]
+            for fila in ws.iter_rows():
+                for c in fila:
+                    v = c.value
+                    es_num = isinstance(v, (int, float)) and not isinstance(v, bool)
+                    if not es_num:
+                        continue
+                    bl, rn, co = _etiquetas_celda(ws, c.row, c.column, titulos, renglones)
+                    if num_ind == "05":
+                        rn = "Hasta 5"
+                    k = _llave(bl, rn, co)
+                    if k not in calc:
+                        res["errores"].append(f"{nombre} {h}!{c.coordinate}: {v} no tiene fórmula que lo "
+                                              f"respalde en la hoja de cálculo ({bl}; {rn}; {co})")
+                        continue
+                    usadas.add(k); ref, py, xl = calc[k]; res["parejas"] += 1
+                    if py is None:
+                        res["errores"].append(f"{nombre} {h}!{c.coordinate} = {v}, pero su cálculo {ref} no tiene "
+                                              f"universo (denominador 0): la celda debe quedar vacía")
+                    elif not math.isclose(v, py, abs_tol=1e-9):
+                        res["errores"].append(f"{nombre} {h}!{c.coordinate} = {v}, pero su cálculo {ref} da {xl}")
+                    elif not math.isclose(py, xl, abs_tol=1e-9):
+                        res["redondeo"].append(f"{nombre} {h}!{c.coordinate} = {v} (round de Python); "
+                                               f"la fórmula {ref} da {xl} en Excel (mitad hacia arriba)")
+        # Fórmulas con valor que ningún porcentaje final usa: la hoja final perdió una cifra.
+        # (Las de denominador 0 corresponden a celdas finales VACÍAS: es lo correcto.)
+        for k, (ref, py, xl) in calc.items():
+            if k not in usadas and py is not None:
+                res["errores"].append(f"{nombre}: la fórmula {ref} da {xl} y no tiene porcentaje en la hoja final")
+    return res
+
+
 def verificar_ce(blocks, files):
     """Controles de cifras y de contrato de los 12 Excel CE de UNA industria (CE7).
     No sustituye a validate_workbooks (fórmulas y formatos): la complementa. Solo LEE;
@@ -807,7 +953,7 @@ def verificar_ce(blocks, files):
       controles     qué se revisó (para el documento de validación).
     Cada control se describe junto a su código."""
     import math
-    res = {"errores": [], "datos": [], "metodologicos": [], "controles": []}
+    res = {"errores": [], "datos": [], "metodologicos": [], "controles": [], "redondeo": [], "parejas": 0}
     err, dat = res["errores"].append, res["datos"].append
     igual = lambda a, b: math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-6)
 
@@ -931,6 +1077,9 @@ def verificar_ce(blocks, files):
             m_, h_ = ws.cell(r, 3).value, ws.cell(r, 4).value
             if num(m_) and num(h_) and abs(m_ + h_ - 100) > TOL_SEXO:
                 (err if inf_ok else dat)(f"12 Final renglón {r}: % Mujeres + % Hombres = {round(m_ + h_, 1)}")
+
+    # --- 11. Hoja final = hoja de cálculo (CE7-B)
+    comparar_final_con_calculo(blocks, files, res)
     return res
 
 
@@ -980,7 +1129,8 @@ def procesar_industria(blocks, industry, short):
     report = validate_workbooks(output_files)
     verif = verificar_ce(blocks, output_files)
     print(f"[CE VERIF] {short}: {len(verif['errores'])} errores, {len(verif['datos'])} avisos de datos, "
-          f"{len(verif['metodologicos'])} avisos metodológicos")
+          f"{len(verif['metodologicos'])} avisos metodológicos, {len(verif['redondeo'])} avisos de redondeo "
+          f"({verif['parejas']} porcentajes finales comparados con su fórmula)")
     for m in verif["errores"]:
         print(f"    ERROR: {m}")
     for m in verif["datos"]:
