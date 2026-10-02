@@ -264,9 +264,14 @@ def formula_pct(num_ref, den_ref):
     return f"=ROUND({num_ref}/{den_ref}*100,1)"
 
 def set_val(cell, val, numfmt=PCT_FMT):
+    # Hojas FINALES: un porcentaje sin universo (denominador 0, p. ej. un estrato
+    # sin unidades económicas) queda como celda VACÍA, no como el error #DIV/0!.
+    # Celda vacía = "no aplica" (no es 0 %): mismo criterio que el Excel MIP
+    # (PLAN_EQUIPO 5.2) y lo que pide el Word (prompt 05, 9.25 d); el PNG lo
+    # muestra como "n.d.". Las hojas de CÁLCULO conservan su fórmula ROUND(...),
+    # que sí muestra #DIV/0! para que se vea la división (ver formula_pct).
     if val == "#DIV/0!":
-        cell.value = "#DIV/0!"
-        cell.data_type = "e"
+        cell.value = None
     else:
         cell.value = val
         if numfmt:
