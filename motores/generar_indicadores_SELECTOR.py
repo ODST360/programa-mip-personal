@@ -1083,7 +1083,10 @@ def verificar_ce(blocks, files):
     return res
 
 
-def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx"):
+def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx", verif=None):
+    """Documento de validación de UNA industria. report: conteo de fórmulas de
+    validate_workbooks. verif: resultado de verificar_ce (CE7). El "Resultado" depende
+    de lo que se encontró; ya no es una frase fija."""
     doc = Document(); section = doc.sections[0]
     section.top_margin = Inches(0.7); section.bottom_margin = Inches(0.7); section.left_margin = Inches(0.7); section.right_margin = Inches(0.7)
     doc.styles["Normal"].font.name = "Arial"; doc.styles["Normal"].font.size = Pt(10)
@@ -1099,7 +1102,37 @@ def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx"):
     for item in report:
         cells = table.add_row().cells
         for i, val in enumerate(item): cells[i].text = str(val)
-    p = doc.add_paragraph(); p.add_run("Resultado: validación correcta. ").bold = True; p.add_run("Todos los archivos cumplen: fórmulas en hojas de cálculo y cero fórmulas en hojas finales.")
+    p = doc.add_paragraph(); p.add_run("Fórmulas: correcto. ").bold = True; p.add_run("Todos los archivos tienen fórmulas en sus hojas de cálculo y cero fórmulas en sus hojas finales.")
+    if verif is None:
+        p = doc.add_paragraph(); p.add_run("Este documento NO incluye la verificación de cifras.").bold = True
+        doc.save(filename); return filename
+
+    # --- Verificación de cifras (verificar_ce, CE7)
+    p = doc.add_paragraph(); run = p.add_run("Verificación de cifras"); run.bold = True; run.font.size = Pt(13)
+    clases = [("Errores", verif["errores"], "El programa produjo algo incorrecto o violó el contrato con el Word. Impide la entrega."),
+              ("Avisos de datos", verif["datos"], "La anomalía ya está en la base del INEGI. Se informa; no se corrige."),
+              ("Avisos metodológicos", verif["metodologicos"], "Decisión consciente del cálculo que el lector debe conocer."),
+              ("Avisos de redondeo", verif.get("redondeo", []), "La hoja final (round de Python) difiere en 0.1 de su fórmula (ROUND de Excel, mitad hacia arriba). Regla oficial pendiente de decidir.")]
+    t = doc.add_table(rows=1, cols=3); t.alignment = WD_TABLE_ALIGNMENT.CENTER; t.style = "Table Grid"
+    for i, h in enumerate(["Clase", "Cantidad", "Qué significa"]): t.rows[0].cells[i].text = h; shade_cell(t.rows[0].cells[i], "94DCF8")
+    for nombre, lista, que in clases:
+        c = t.add_row().cells; c[0].text = nombre; c[1].text = str(len(lista)); c[2].text = que
+    p = doc.add_paragraph(); p.add_run("Porcentajes finales comparados con su fórmula: ").bold = True; p.add_run(str(verif.get("parejas", 0)))
+    p = doc.add_paragraph(); p.add_run("Controles ejecutados").bold = True
+    for ctl in verif["controles"]:
+        doc.add_paragraph(ctl, style="List Bullet")
+    for nombre, lista, _ in clases:
+        if lista:
+            p = doc.add_paragraph(); p.add_run(f"{nombre} ({len(lista)})").bold = True
+            for m in lista:
+                doc.add_paragraph(m, style="List Bullet")
+    p = doc.add_paragraph()
+    if verif["errores"]:
+        p.add_run(f"Resultado: {len(verif['errores'])} ERRORES. ").bold = True
+        p.add_run("Los Excel de esta industria no deben entregarse hasta corregirlos.")
+    else:
+        p.add_run("Resultado: 0 errores en los controles listados. ").bold = True
+        p.add_run("Los avisos se informan para su revisión y no impiden la entrega.")
     doc.save(filename); return filename
 
 def create_zip(files, zip_name):
@@ -1135,7 +1168,7 @@ def procesar_industria(blocks, industry, short):
         print(f"    ERROR: {m}")
     for m in verif["datos"]:
         print(f"    AVISO DATOS: {m}")
-    validation_docx = create_validation_docx(report)
+    validation_docx = create_validation_docx(report, verif=verif)
     if verif["errores"]:
         return output_files, None
     zip_final = f"ZIP_FINAL_{short}_Todos_los_Indicadores.zip"
