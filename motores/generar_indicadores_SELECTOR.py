@@ -1170,6 +1170,19 @@ def procesar_industria(blocks, industry, short):
         print(f"    ERROR: {m}")
     for m in verif["datos"]:
         print(f"    AVISO DATOS: {m}")
+    # Gráficas PNG para el Word (motores/graficas_ce.py, prompt 05 y PLAN 9.25 b): solo
+    # con 0 errores. Con errores se borran las de una corrida anterior, para que el Word
+    # no inserte una gráfica vieja como si fuera de estas cifras.
+    if verif["errores"]:
+        for viejo in Path("graficas").glob("ce*.png"):
+            viejo.unlink()
+        print(f"[CE PNG] {short}: no se generan las gráficas (la verificación tiene errores)")
+    else:
+        import graficas_ce
+        png_ok, png_avisos, _ = graficas_ce.generar_graficas_ce(output_files)
+        print(f"[CE PNG] {short}: {len(png_ok)} de {len(graficas_ce.NOMBRES)} gráficas en graficas/")
+        for m in png_avisos:
+            print(f"    AVISO PNG: {m}")
     validation_docx = create_validation_docx(report, verif=verif)
     if verif["errores"]:
         return output_files, None, verif
