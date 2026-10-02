@@ -1269,6 +1269,167 @@ def _verificar_graficas(ruta, wb):
     return problemas
 
 
+def _ultimo_num(fila):
+    """Último valor numérico de una fila (la columna del agregado o de la unidad única)."""
+    nums = [c.value for c in fila if isinstance(c.value, (int, float))]
+    return nums[-1] if nums else None
+
+
+def _verificar_comparativos(ruta, wb):
+    """Controles de la hoja Comparativos y de sus tres Chartsheets (Gorigencomp,
+    Gvbpinsumos, Gvbpvab), que _verificar_graficas no recorre. Solo LEE el
+    Excel: no cambia ninguna cifra. Comprueba:
+      1. cada Chartsheet tiene gráfica de barras con sus series, colores, rangos
+         con números, etiquetas, sin título y con el eje de valores oculto;
+      2. la hoja auxiliar DatosGorigencomp está oculta;
+      3. DatosGorigencomp trae los mismos conceptos y valores que el bloque A
+         (la gráfica no puede mostrar otra cosa que la hoja);
+      4. la fila de la industria coincide con la fuente que la produce: bloque A
+         = fila "Total ajustado" del último bloque de Origen; bloque B = % de
+         Insumos y VAB de la última columna de la hoja VAB;
+      5. la columna D "Comparación con la industria" (PLAN_EQUIPO 5.4) dice lo
+         que dicen los números de su fila, y está vacía en la fila de la industria.
+    Las celdas vacías permitidas por PLAN_EQUIPO 5.2 (agregado no calculable)
+    no son falla: se comprueba que la columna D también quede vacía."""
+    problemas = []
+    if "Comparativos" not in wb.sheetnames:
+        return problemas
+    ws = wb["Comparativos"]
+
+    # 1. Las tres Chartsheets del comparativo: (nombre, series, colores esperados, agrupación)
+    esperadas = [(comp.CHART_ORIGEN_A, 2, [comp.COLOR_INSUMOS, comp.COLOR_VAB], "stacked"),
+                 (comp.CHART_INSUMOS, 1, [comp.COLOR_INSUMOS], None),
+                 (comp.CHART_VAB, 1, [comp.COLOR_VAB], None)]
+    c, a = f"{{{_NS_C}}}", f"{{{_NS_A}}}"
+    r_id = f"{{{_NS_R}}}id"
+    with zipfile.ZipFile(ruta) as z:
+        rels_wb = _rels_de(z, "xl/workbook.xml")
+        partes = {sh.get("name"): rels_wb.get(sh.get(r_id))
+                  for sh in ET.fromstring(z.read("xl/workbook.xml")).iter(f"{{{_NS_S}}}sheet")}
+        for nombre, n_series, colores_esp, agrupacion in esperadas:
+            parte_cs = partes.get(nombre)
+            if not parte_cs or "chartsheets" not in parte_cs:
+                problemas.append(f"gráfica {nombre}: no existe como Chartsheet nativa")
+                continue
+            dib = ET.fromstring(z.read(parte_cs)).find(f"{{{_NS_S}}}drawing")
+            parte_dib = _rels_de(z, parte_cs).get(dib.get(r_id)) if dib is not None else None
+            ref = ET.fromstring(z.read(parte_dib)).find(f".//{c}chart") if parte_dib else None
+            parte_ch = _rels_de(z, parte_dib).get(ref.get(r_id)) if ref is not None else None
+            if not parte_ch:
+                problemas.append(f"gráfica {nombre}: Chartsheet sin gráfica (hoja de gráfico en blanco)")
+                continue
+            chx = ET.fromstring(z.read(parte_ch))
+            barras = chx.find(f".//{c}barChart")
+            if barras is None:
+                problemas.append(f"gráfica {nombre}: no es una gráfica de barras")
+                continue
+            series = barras.findall(f"{c}ser")
+            if len(series) != n_series:
+                problemas.append(f"gráfica {nombre}: {len(series)} series (se esperaban {n_series})")
+            colores = []
+            for s in series:
+                f_val = s.find(f"{c}val//{c}f")
+                vals = _valores_rango(wb, f_val.text if f_val is not None else None)
+                if not [v for v in (vals or []) if isinstance(v, (int, float))]:
+                    problemas.append(f"gráfica {nombre}: serie sin datos numéricos en "
+                                     f"{f_val.text if f_val is not None else '(sin rango)'}")
+                srgb = s.find(f"{c}spPr/{a}solidFill/{a}srgbClr")
+                colores.append(srgb.get("val") if srgb is not None else None)
+            if colores != colores_esp:
+                problemas.append(f"gráfica {nombre}: colores {colores}; se esperaban {colores_esp}")
+            if agrupacion:
+                nodo = barras.find(f"{c}grouping")
+                if nodo is None or nodo.get("val") != agrupacion:
+                    problemas.append(f"gráfica {nombre}: agrupación debe ser '{agrupacion}'")
+            if chx.find(f".//{c}title") is not None:
+                problemas.append(f"gráfica {nombre}: trae título (la regla es sin título)")
+            val_ax = chx.find(f".//{c}valAx")
+            borrado = val_ax.find(f"{c}delete") if val_ax is not None else None
+            if borrado is None or borrado.get("val") not in ("1", "true"):
+                problemas.append(f"gráfica {nombre}: el eje de valores no está oculto")
+            etiquetas = barras.find(f"{c}dLbls/{c}showVal")
+            if etiquetas is None or etiquetas.get("val") not in ("1", "true"):
+                problemas.append(f"gráfica {nombre}: sin etiqueta de valores")
+
+    # Bloques A y B de la hoja: {clave: [(concepto, valor1, valor2, comparación, fila)]}
+    bloques = {}
+    for clave, patron in (("A", "A. Origen"), ("B", "B. Componentes")):
+        fila = next((x.row for x in ws["A"] if str(x.value or "").startswith(patron)), None)
+        if fila is not None:
+            bloques[clave] = ([(ws.cell(r, 1).value, ws.cell(r, 2).value, ws.cell(r, 3).value,
+                                ws.cell(r, 4).value, r) for r in range(fila + 2, fila + 7)],
+                              ws.cell(fila + 1, 4).value)
+
+    # 2 y 3. Hoja auxiliar de Gorigencomp: oculta y con los mismos datos que el bloque A
+    aux_nombre = comp.HOJA_DATOS_A
+    if aux_nombre in wb.sheetnames:
+        aux = wb[aux_nombre]
+        if aux.sheet_state != "hidden":
+            problemas.append(f"la hoja {aux_nombre} debe permanecer oculta")
+        if "A" in bloques:
+            en_aux = {aux.cell(r, 1).value: (aux.cell(r, 2).value, aux.cell(r, 3).value)
+                      for r in range(2, aux.max_row + 1) if aux.cell(r, 1).value}
+            en_hoja = {n: (v1, v2) for n, v1, v2, _d, _r in bloques["A"][0]
+                       if isinstance(v1, (int, float)) and isinstance(v2, (int, float))}
+            if en_aux != en_hoja:
+                problemas.append(f"gráfica {comp.CHART_ORIGEN_A}: {aux_nombre} no coincide con "
+                                 f"Comparativos bloque A (gráfica {en_aux}; hoja {en_hoja})")
+
+    # 4. Fila de la industria contra la hoja que la produce
+    fuente_a = None
+    if "Origen" in wb.sheetnames:
+        for fila in wb["Origen"].iter_rows():
+            if len(fila) > 4 and "Total ajustado" in str(fila[1].value or ""):
+                fuente_a = (fila[3].value, fila[4].value)          # el último bloque gana
+    fuente_b = None
+    if "VAB" in wb.sheetnames:
+        en_pct, ins_pct, vab_pct = False, None, None
+        for fila in wb["VAB"].iter_rows():
+            t = str(fila[0].value or "")
+            if t.startswith("B. Porcentajes"):
+                en_pct = True
+            elif en_pct and t == "Insumos":
+                ins_pct = _ultimo_num(fila)
+            elif en_pct and t == "VAB":
+                vab_pct = _ultimo_num(fila)
+        # Solo hay fuente si se encontraron los dos porcentajes; si la hoja no trae
+        # su bloque B, eso lo reporta el control propio de VAB, no este.
+        fuente_b = (ins_pct, vab_pct) if ins_pct is not None and vab_pct is not None else None
+    for clave, fuente, hoja_fuente in (("A", fuente_a, "Origen (Total ajustado)"),
+                                       ("B", fuente_b, "VAB (porcentajes)")):
+        if clave not in bloques or fuente is None:
+            continue
+        filas = bloques[clave][0]
+        if len(filas) <= comp.FILA_INDUSTRIA:
+            continue
+        nombre, v1, v2, _d, r = filas[comp.FILA_INDUSTRIA]
+        if (v1, v2) != fuente:
+            problemas.append(f"hoja Comparativos!B{r}:C{r} ({nombre}): {v1} / {v2} no coincide "
+                             f"con {hoja_fuente}: {fuente[0]} / {fuente[1]}")
+
+    # 5. Columna D "Comparación con la industria" (A: Insumos nacionales; B: VAB)
+    for clave, idx in (("A", 1), ("B", 2)):
+        if clave not in bloques:
+            continue
+        filas, encabezado = bloques[clave]
+        if encabezado != comp.ENCABEZADO_COMPARACION:
+            problemas.append(f"hoja Comparativos bloque {clave}: falta el encabezado "
+                             f"'{comp.ENCABEZADO_COMPARACION}' en la columna D")
+            continue
+        ind = filas[comp.FILA_INDUSTRIA][idx] if len(filas) > comp.FILA_INDUSTRIA else None
+        for k, fila in enumerate(filas):
+            nombre, valor, escrito, r = fila[0], fila[idx], fila[3], fila[4]
+            if k == comp.FILA_INDUSTRIA or not isinstance(ind, (int, float)) \
+                    or not isinstance(valor, (int, float)):
+                esperado = None
+            else:
+                esperado = "mayor" if ind > valor else "menor" if ind < valor else "igual"
+            if escrito != esperado:
+                problemas.append(f"hoja Comparativos!D{r} ({nombre}): dice {escrito!r}; "
+                                 f"según los números de la fila debe ser {esperado!r}")
+    return problemas
+
+
 def _es_comercio_codigo(v):
     """Comercio SCIAN por prefijo (43 mayoreo, 46 menudeo). Reimplementado
     aquí a propósito para que el auto-chequeo no dependa del detector del
@@ -1306,6 +1467,7 @@ def verificar_excel(ruta):
         problemas.append(f"hojas = {wb.sheetnames}; se esperaban {esperadas}")
     if not sin_calculos:
         problemas += _verificar_graficas(ruta, wb)
+        problemas += _verificar_comparativos(ruta, wb)
     for h in HOJAS_OBLIGATORIAS:
         if h not in wb.sheetnames:
             continue
