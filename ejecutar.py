@@ -377,6 +377,28 @@ def generar_ce_industria(dir_ind, blocks, industry, short):
     return output_files, verif
 
 
+def agregado_de_pestana(blocks):
+    """Bloque que representa una pestaña COMPLETA, para sumar una industria integrada.
+    Un solo bloque: ese. Varios: el bloque 1 (la fila "Suma de..." o la rama), si su
+    universo -unidades económicas y personal ocupado de cada estrato- es la suma del de
+    los demás bloques; si no, devuelve None: no se adivina cuál bloque es el total.
+    Las diferencias en los OTROS campos son anomalías de la base que verificar_ce ya
+    reporta en esa pestaña; se publica lo que dice el bloque 1, la misma regla que con
+    una sola pestaña (en Cemento, AS "Emisión de títulos de deuda": rama 0, clases 1)."""
+    if len(blocks) == 1:
+        return blocks[0]
+    resto = ce.sumar_bloques(blocks[1:], "resto")
+    r1 = {ce.norm(r["estrato"]): r for r in blocks[0]["rows"]}
+    rr = {ce.norm(r["estrato"]): r for r in resto["rows"]}
+    if set(r1) != set(rr):
+        return None
+    for e in r1:
+        for k in ("ue", "personal"):
+            if abs(r1[e][k] - rr[e][k]) > 1e-6:
+                return None
+    return blocks[0]
+
+
 def estado_ce(output_files, verif):
     """Texto de la parte CE para el RESUMEN, con el resultado de verificar_ce."""
     n = len(output_files)
@@ -617,8 +639,20 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
             print("           datos/ solo la base vigente y vuelve a correr.")
             continue
         partes = [b for _, _, blocks in piezas for b in blocks]
+        # La suma usa UN bloque por pestaña, el que la representa completa. Sumar todos
+        # los bloques contaría dos veces una pestaña que trae su total y además sus
+        # ramas o clases (CE1, oct 2026).
+        agregados = [agregado_de_pestana(blocks) for _, _, blocks in piezas]
+        if any(a is None for a in agregados):
+            dudosas = [s for (s, _, _), a in zip(piezas, agregados) if a is None]
+            print(f"\n[ATENCIÓN] '{industry}': en la(s) pestaña(s) {', '.join(dudosas)} el primer")
+            print("           bloque no suma las unidades y el personal de los demás, así que")
+            print("           no se sabe cuál es el total de la pestaña.")
+            print("           NO se genera la industria integrada:")
+            print("           sumar todos sus bloques podría contar dos veces. Revisa la base.")
+            continue
         titulo = f"Suma de las partes ({' + '.join(s for s, _, _ in piezas)})"
-        blocks_int = [ce.sumar_bloques(partes, titulo)] + partes
+        blocks_int = [ce.sumar_bloques(agregados, titulo)] + partes
         short = ce.safe_name(industry)
         dir_ind = RESULTADOS / short
         output_files, verif_ce = generar_ce_industria(dir_ind, blocks_int, industry, short)
