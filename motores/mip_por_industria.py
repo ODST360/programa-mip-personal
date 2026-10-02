@@ -3,9 +3,12 @@
 MIP POR INDUSTRIA — implementación del "Prompt Autónomo MIP por Industria"
 ===========================================================================
 Genera, por cada industria definida en el archivo de parámetros, UN Excel
-MIP_[Industria]_Resultados.xlsx con exactamente seis hojas:
+MIP_[Industria]_Resultados.xlsx con seis hojas de datos:
   InsTot | Origen | Demandas | Clientes | VAB | Validacion
-y empaqueta todo en un único ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip.
+más la hoja Comparativos, seis Chartsheets y dos hojas auxiliares ocultas: 15
+hojas en el orden de ORDEN_CON_GRAFICAS (prompts/02_Graficas_Excel.md), y la
+carpeta graficas/ con los PNG para el Word. Con todas las industrias, ejecutar.py
+empaqueta los Excel en ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip.
 
 Reemplaza el esquema anterior de productos A-E por clase. Sin Producto E.
 
@@ -61,7 +64,7 @@ ARCHIVO_PARAMETROS = "Parametros_Industrias.xlsx"
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import lector_mip as base  # MIPMatrix + es_comercio (lector validado de la MIP)
-import comparativos as comp        # hoja Comparativos (bloque B)
+import comparativos as comp        # hoja Comparativos (bloques A y B) y sus tres Chartsheets
 import graficas_png as png         # PNG para el Word (02_Graficas_Excel.md, carpeta graficas/)
 
 # ------------------- formato -------------------
@@ -80,7 +83,7 @@ BORDE_HDR = Border(bottom=Side(style="thin", color="7F7F7F"))
 FMT_PCT = "0.0"
 FMT_ABS = "#,##0.0"
 
-# --- gráficas (prompt "PROMPT_graficas_excel") ---
+# --- gráficas (prompts/02_Graficas_Excel.md) ---
 COLOR_NACIONAL = "7030A0"      # relleno de barras (Gproveedores, Gclientes y serie Nacional)
 COLOR_IMPORTADA = "D0ACBB"     # relleno de la serie Importada en Gorigen
 HOJA_DATOS_GORIGEN = "DatosGorigen"   # hoja auxiliar OCULTA con los datos de Gorigen
@@ -687,7 +690,7 @@ def hoja_vab(ws, unidades, agregado):
 
 
 # ------------------- gráficas (Chartsheets nativas) -------------------
-# Reglas del prompt "PROMPT_graficas_excel": cada gráfica vive en una
+# Reglas de prompts/02_Graficas_Excel.md: cada gráfica vive en una
 # Chartsheet nativa (no incrustada en una hoja de datos), sin título, con el
 # eje de valores oculto y con etiquetas de valor; textos en Arial 12; barras
 # moradas 7030A0 sin borde. Los rangos B7:B17 / B6:B21 del prompt describen su
@@ -1498,7 +1501,7 @@ def verificar_excel(ruta):
     """Auto-chequeo previo al ZIP (regla 14 del prompt): reabre el Excel y
     verifica hojas, contenido y códigos limpios. Devuelve lista de problemas.
 
-    No sustituye a la auditoría independiente descrita en PROMPT_AUDITORIA.md:
+    No sustituye a la auditoría independiente descrita en prompts/04_Auditoria.md:
     es un smoke test barato que corre en cada corrida para atrapar regresiones
     obvias antes de empaquetar el ZIP."""
     problemas = []

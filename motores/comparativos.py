@@ -3,7 +3,8 @@
 COMPARATIVOS — hoja de comparación de cinco conceptos
 ======================================================
 Crea la hoja "Comparativos" dentro del Excel que arma
-motores/mip_por_industria.py, junto con las Chartsheets Gvbpinsumos y Gvbpvab.
+motores/mip_por_industria.py, junto con sus tres Chartsheets: Gorigencomp
+(bloque A, barras apiladas) y Gvbpinsumos y Gvbpvab (bloque B, columnas).
 
 ALCANCE ACTUAL: BLOQUES A Y B IMPLEMENTADOS
 --------------------------------------------
@@ -36,13 +37,13 @@ Validación con Elaboración de cerveza (312120) contra la referencia:
 La diferencia de 0.1 que antes tenía Servicios no era redondeo: venía de la
 agrupación (incluía el sector 22 y excluía el 93). Corregida en sep 2026.
 
-AGRUPACIONES SCIAN (pendiente 9.3 de PLAN_EQUIPO.md)
------------------------------------------------------
+AGRUPACIONES SCIAN (PLAN_EQUIPO.md 9.3, resuelto; confirmadas por la auditoría 9.15)
+-------------------------------------------------------------------------------------
 La MIP18 publica algunos grupos de sectores bajo el primer código del grupo:
 las manufacturas completas están en la columna "31" (no "31-33") y transportes
 en "48" (no "48-49"). Los códigos de abajo son los que la MIP publica
 realmente, no los rangos del catálogo SCIAN. Estas agrupaciones se documentan
-en la hoja Validacion, como pide el pendiente 9.3.
+en la hoja Validacion, con los códigos sumados en cada fila (sección 3b).
 """
 
 from openpyxl.chart import BarChart, Reference
@@ -52,7 +53,7 @@ from openpyxl.chart.legend import Legend
 import mip_por_industria as motor
 
 
-# ------------------- agrupaciones (pendiente 9.3) -------------------
+# ------------------- agrupaciones (PLAN_EQUIPO 9.3) -------------------
 
 SECTOR_MANUFACTURERAS = ["31"]
 SECTORES_COMERCIOS = ["43", "46"]
@@ -63,7 +64,7 @@ SECTORES_COMERCIOS = ["43", "46"]
 SECTORES_SERVICIOS = ["48", "51", "52", "53", "54", "55", "56",
                       "61", "62", "71", "72", "81", "93"]
 
-# Texto que se documenta en Validacion (pendiente 9.3)
+# Texto que se documenta en Validacion (PLAN_EQUIPO 9.3)
 DOC_AGRUPACIONES = (
     "Industrias manufactureras = sector 31 (la MIP18 publica 31-33 completo en "
     "esa columna); Economía nacional = suma de todos los sectores publicados; "
