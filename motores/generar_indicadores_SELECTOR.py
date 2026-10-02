@@ -494,7 +494,7 @@ def make_cuales_tics(blocks, short):
         row_b += 10; row_c += 10
     for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
         title(tab, 2, start, b["title"], start + 7); headers(tab, 3, ["Tipo de TIC´s", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
-        for off, h in enumerate(["", "", "Hasta 2", "3 a 5", "De 6 a 10", "De 11 a   50", "De 51 a 250", "De 251 y más"]):
+        for off, h in enumerate(["", ""] + STRATA):
             if h: style_cell(tab.cell(4, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
         vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_value(rec["tech"][i], rec["digital_si"]))
                 for i, name in enumerate(TECH_NAMES)}
@@ -522,7 +522,7 @@ def make_fuentes_financiamiento(blocks, short):
     title(tab, 1, 2, f"Fuente de financiamiento de las unidades económicas en {short}, según estrato", 12); style_cell(tab.cell(2, 2, "(Porcentaje)"), border=False)
     for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
         title(tab, 3, start, b["title"], start + 7); headers(tab, 4, ["Fuentes", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
-        for off, h in enumerate(["", "", "Hasta 2", "3 a 5", "De 6 a 10", "De 11 a   50", "De 51 a 250", "De 251 y más"]):
+        for off, h in enumerate(["", ""] + STRATA):
             if h: style_cell(tab.cell(5, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
         vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_value(rec["sources"][i], rec["fin_si"]))
                 for i, name in enumerate(SOURCE_NAMES)}
@@ -545,13 +545,13 @@ def make_ingresos_internet(blocks, short):
             bc.cell(row, 7).value = formula_pct(f"F{row}", f"D{row}"); style_cell(bc.cell(row, 7), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
         row += 1
     for b, start in zip(blocks, [2 + i * 10 for i in range(len(blocks))]):
-        title(tab, start, 4, b["denom_source"], 6); headers(tab, start + 1, ["Grupos", "Grupos", "%"], 4)
+        title(tab, start, 4, b["denom_source"], 6); headers(tab, start + 1, ["Grupos", "Estrato", "%"], 4)
         for i, rec in enumerate(b["rows"]):
             r = start + 2 + i
             if i == 0: style_cell(tab.cell(r, 5, "Total"))
             else:
                 if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"]: style_cell(tab.cell(r, 4, rec["grupo"]))
-                style_cell(tab.cell(r, 5, label_fin(rec["estrato"])))
+                style_cell(tab.cell(r, 5, norm(rec["estrato"])))
             set_val(tab.cell(r, 6), pct_value(rec["ing_si"], rec["ing_total"])); style_cell(tab.cell(r, 6), align=ALIGN_RIGHT, numfmt=PCT_FMT)
     finish_workbook(wb); wb.save(filename); return filename
 
@@ -559,19 +559,22 @@ def make_por_sexo(blocks, short):
     filename = f"09_Por_sexo_{short}_ajustado_FINAL.xlsx"
     wb = Workbook(); base = wb.active; base.title = "Base"; tab = wb.create_sheet("Tablas")
     base_rows = []; records = []
-    for b in blocks:
+    for i, b in enumerate(blocks):
         rec = b["rows"][0]; etiqueta = first_activity_label(b)
         base_rows.append([etiqueta, rec["personal"], rec["hombres"], rec["mujeres"]])
-        records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"])])
+        nivel = "Agregado" if i == 0 else ""
+        records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"]), nivel])
     records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: round(x[2] / x[1] * 100, 1) if x[1] else -1, reverse=True)
     headers(base, 1, ["Actividad económica", "Personal ocupado", "Hombres", "Mujeres", "Hombres", "Mujeres"])
     for r, rowdata in enumerate(base_rows, 2):
         for c, val in enumerate(rowdata, 1): style_cell(base.cell(r, c, val), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=None if c == 1 else NUM_FMT)
         base.cell(r, 5).value = formula_pct(f"C{r}", f"B{r}"); base.cell(r, 6).value = formula_pct(f"D{r}", f"B{r}")
         for c in [5, 6]: style_cell(base.cell(r, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
-    headers(tab, 1, ["Actividad económica", "Hombres", "Mujeres"])
+    headers(tab, 1, ["Actividad económica", "Hombres", "Mujeres", "Nivel"])
     for r, rowdata in enumerate(records, 2):
-        for c, val in enumerate(rowdata, 1): set_val(tab.cell(r, c), val if c > 1 else val, PCT_FMT if c > 1 else None); style_cell(tab.cell(r, c), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=PCT_FMT if c > 1 else None)
+        for c, val in enumerate(rowdata, 1):
+            is_pct = c in [2, 3]
+            set_val(tab.cell(r, c), val, PCT_FMT if is_pct else None); style_cell(tab.cell(r, c), align=ALIGN_RIGHT if is_pct else ALIGN_LEFT, numfmt=PCT_FMT if is_pct else None)
     finish_workbook(wb); wb.save(filename); return filename
 
 def make_po_sexo_estratos(blocks, short):
