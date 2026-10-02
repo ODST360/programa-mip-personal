@@ -1145,6 +1145,8 @@ def create_zip(files, zip_name):
 # ============================================================
 def procesar_industria(blocks, industry, short):
     """Genera los 12 Excel + validación + ZIP de UNA industria en la carpeta actual.
+    Devuelve (output_files, zip_final, verif): verif es el resultado de verificar_ce,
+    para que ejecutar.py lo muestre en el RESUMEN y no arme el PAQUETE si hay errores.
     Si verificar_ce encuentra errores, no se arma el ZIP de este motor (zip_final = None)."""
     output_files = []
     output_files.append(make_estratos(blocks, industry, short))
@@ -1170,10 +1172,10 @@ def procesar_industria(blocks, industry, short):
         print(f"    AVISO DATOS: {m}")
     validation_docx = create_validation_docx(report, verif=verif)
     if verif["errores"]:
-        return output_files, None
+        return output_files, None, verif
     zip_final = f"ZIP_FINAL_{short}_Todos_los_Indicadores.zip"
     create_zip(output_files + [validation_docx], zip_final)
-    return output_files, zip_final
+    return output_files, zip_final, verif
 
 
 
