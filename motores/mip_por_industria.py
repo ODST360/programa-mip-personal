@@ -810,7 +810,8 @@ def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
     return descripciones
 
 
-def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
+def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
+                    comparativos_abs=None):
     """Hoja Validacion rediseñada (pedido de la responsable del proyecto, ago 2026): solo lo
     que un lector necesita para confiar en los números y reproducirlos.
     Cuatro secciones: qué se corrió, cómo se calculó, el ajuste de comercio
@@ -842,8 +843,11 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
           (", ".join(u["cod"] for u in unidades) + f" — {niveles}") if unidades
           else "ninguno (ver avisos y errores en la sección 4)")
     linea("Hojas de la MIP consultadas",
-          ", ".join(f"Total{n} / Doméstica{n} / Importada{n}"
-                    for n in sorted({u["nivel"] for u in unidades})) or "ninguna")
+          (", ".join(f"Total{n} / Doméstica{n} / Importada{n}"
+                     for n in sorted({u["nivel"] for u in unidades})) or "ninguna")
+          + ("; además TotalSector / DomésticaSector / ImportadaSector para los cuatro "
+             "agregados de Comparativos (manufactureras, economía nacional, servicios y "
+             "comercios)" if comparativos_abs else ""))
     if not str(ARCHIVO_PARAMETROS).startswith("(no aplica"):
         linea("Archivo de parámetros", Path(ARCHIVO_PARAMETROS).name)
     else:
@@ -881,7 +885,16 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
           "valores ORIGINALES de la MIP (Doméstica e Importada sobre el Total); la "
           "industria usa los insumos AJUSTADOS sin comercio, los mismos de la hoja "
           "Origen. Se suman los valores absolutos de cada grupo y el porcentaje se "
-          "calcula al final. Validado contra la maqueta de cerveza: 5 de 5 filas.")
+          "calcula al final. Método ratificado por la tutora; su justificación "
+          "económica está pendiente con la responsable del proyecto (PLAN_EQUIPO "
+          "9.22 i). Con él, la industria de cerveza reprodujo 5 de 5 filas de la "
+          "maqueta (sep 2026). Cifras de esta corrida en la sección 3b.")
+    linea("Comparativos — bloque B (componentes del VBP)",
+          "Porcentajes sobre VBP = Insumos + VAB con valores ORIGINALES de la matriz "
+          "Total (UETONI para Insumos y fila B.1bV para VAB), sin ajuste de comercio, "
+          "en las cinco filas: el mismo criterio que la hoja VAB. Se suman los valores "
+          "absolutos de cada grupo y el porcentaje se calcula al final. Si falta un "
+          "código de un grupo, la fila queda vacía (nunca una suma parcial).")
     linea("Comparativos — agrupaciones SCIAN", comp.DOC_AGRUPACIONES)
     linea("Redondeo", "Un decimal. 'Resto de las actividades' = 100 menos la suma de los "
           "porcentajes ya redondeados, para que cada bloque cierre en 100.0 exacto.")
@@ -979,6 +992,40 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=()):
         linea(f"{u['cod']} — comercio restado a proveedores", det_p)
         linea(f"{u['cod']} — comercio restado a clientes", det_c)
     r += 1
+
+    # ---- 3b. Comparativos con números -------------------------------------
+    # Las cifras de las que salen los porcentajes de Comparativos, para comprobarlos
+    # a mano: Nacional % = Nacionales / Insumos (A); VAB % = VAB / VBP (B).
+    if comparativos_abs:
+        seccion("3b. Comparativos con números (millones de pesos a precios básicos, 2018)")
+        _celda(ws, r, 1, "Bloque A: insumos de origen nacional e importado sobre los insumos "
+                         "totales. Bloque B: insumos y VAB sobre VBP = Insumos + VAB. La fila "
+                         "de la industria usa en A sus insumos SIN comercio (los de la hoja "
+                         "Origen) y en B sus insumos originales (los de la hoja VAB): por eso "
+                         "su total de insumos no es el mismo en A y en B.", align="titulo")
+        r += 2
+        for c, h in enumerate(["Concepto", "A: Insumos totales", "A: Nacionales",
+                               "A: Importados", "B: Insumos totales", "B: VAB",
+                               "B: VBP", "Códigos SCIAN sumados"], 1):
+            _celda(ws, r, c, h, header=True)
+        r += 1
+        fijos = ["Industrias manufactureras", "Economía nacional", "Servicios", "Comercios"]
+        industria_fila = [k for k in comparativos_abs if k not in fijos]
+        for concepto in fijos[:2] + industria_fila + fijos[2:]:
+            datos = comparativos_abs.get(concepto, {})
+            a_vals = datos.get("A", (None, None, None))
+            b_vals = datos.get("B", (None, None))
+            b_vbp = (b_vals[0] + b_vals[1]) if None not in b_vals else None
+            # El rótulo lleva el prefijo para que ninguna fila de esta tabla empiece
+            # con "Industria" en la columna A (esa etiqueta ya la usa la sección 1).
+            _celda(ws, r, 1, f"Comparativos — {concepto}")
+            for c, v in enumerate(list(a_vals) + list(b_vals) + [b_vbp], 2):
+                _celda(ws, r, c, round(v, 3) if isinstance(v, float) else v,
+                       num=FMT_ABS, align="r")
+            _celda(ws, r, 8, ", ".join(datos.get("codigos", [])) or
+                   "no calculable (ver avisos)")
+            r += 1
+        r += 1
 
     # ---- 4. Gráficas y avisos ---------------------------------------------
     seccion("4. Gráficas y avisos")
@@ -1133,8 +1180,10 @@ def build_industria(industria, registros, out_dir="."):
         rng_cli = hoja_clientes(hojas["Clientes"], ext)
         hoja_vab(hojas["VAB"], unidades, agg)
         graficas = agregar_graficas(wb, ws, hojas["Clientes"], rng_ins, datos_org, rng_cli)
+        comparativos_abs = {}   # millones de pesos de cada fila, para la sección 3b de Validacion
         desc_comp, avisos_comp = comp.agregar_comparativos(
-            wb, unidades, nombre_en_comparativos(unidades, industria), carpeta_png=out_dir)
+            wb, unidades, nombre_en_comparativos(unidades, industria), carpeta_png=out_dir,
+            absolutos=comparativos_abs)
         graficas += desc_comp
         errores += avisos_comp
         # Los siete PNG restantes para el Word (02_Graficas_Excel.md): salen de las
@@ -1145,11 +1194,13 @@ def build_industria(industria, registros, out_dir="."):
     else:
         agg = None
         graficas = []
+        comparativos_abs = None
         for nombre_h, wsx in [("InsTot", ws)] + list(hojas.items()):
             if nombre_h != "Validacion":
                 _celda(wsx, 1, 1, f"No se generaron cálculos para '{industria}': "
                                   "error de localización o estructura (ver Validacion).", bold=True)
-    hoja_validacion(hojas["Validacion"], industria, unidades, agg, errores, graficas)
+    hoja_validacion(hojas["Validacion"], industria, unidades, agg, errores, graficas,
+                    comparativos_abs)
     ruta = Path(out_dir) / f"MIP_{safe_name(industria)}_Resultados.xlsx"
     wb.save(ruta)
     return str(ruta), unidades, errores
