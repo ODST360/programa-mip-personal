@@ -1,6 +1,6 @@
 | **Etapa**       | 1 de 3: cálculo                                                        |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot, las dos del mapa en Clientes la columna Total del bloque D de Demandas y la columna Destacado de Origen (tarea E1)) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más lo vigente del PROMPT_MIP_POR_INDUSTRIA.md original; 2.1, 29 de septiembre de 2026: filas "Principales proveedores", "Mapa: resto desde el séptimo" y "Mapa: total" en InsTot, las dos del mapa en Clientes la columna Total del bloque D de Demandas y la columna Destacado de Origen (tarea E1); 2.2, 2 de octubre de 2026: Validacion documenta Comparativos con cifras absolutas (sección 3b) y las hojas de nivel Sector, rama `alejandro/cierre-comparativos`) |
 | **Programa**    | `ejecutar.py` + `motores/mip_por_industria.py` + `motores/lector_mip.py` |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
 
@@ -18,7 +18,7 @@ Este documento es el contrato metodológico: el motor se contrasta contra él y 
 | Parámetros | `datos/Parametros*.xlsx`: hoja Parametros o primera hoja; columnas codigo_scian, nombre_completo_ref, nombre_corto |
 | Salida | Un `MIP_[Industria]_Resultados.xlsx` por industria, cada uno en su propia carpeta (`resultados/MIP_por_industria/<industria>/` en la opción 2, `resultados/<industria>/MIP/` en la 3) junto a su carpeta `graficas/`, y, cuando se corren todas, `ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip`. Una carpeta por industria es obligatoria: los PNG llevan nombre fijo y en una carpeta común se sobrescriben entre industrias (24 sep 2026) |
 | Hojas de datos exactas | InsTot, Origen, Demandas, Clientes, VAB, Validacion |
-| Hojas de gráfica | En el programa actual las Chartsheets de la etapa 2 (Gproveedores, Gorigen, Gclientes) y su auxiliar oculta DatosGorigen van DENTRO del mismo archivo. Ver 02_Graficas_Excel.md y el pendiente P-1 al final. |
+| Hojas de gráfica | En el programa actual van DENTRO del mismo archivo la hoja Comparativos, las seis Chartsheets de la etapa 2 (Gproveedores, Gorigen, Gclientes, Gorigencomp, Gvbpinsumos, Gvbpvab) y sus dos auxiliares ocultas (DatosGorigen, DatosGorigencomp): 15 hojas en total. Ver 02_Graficas_Excel.md y el pendiente P-1 al final. |
 
 # Reglas rectoras
 
@@ -112,9 +112,10 @@ Validaciones del ajuste, con tolerancia de 0.1 por redondeo:
 
 Documenta la corrida completa para que se pueda reproducir a mano. Cuatro secciones:
 
-1. Qué se corrió: fecha, industria, archivo MIP, unidad monetaria (millones de pesos a precios básicos, 2018), códigos SCIAN y nivel, hojas reales consultadas y de dónde salieron las unidades SCIAN.
-2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes, Total del bloque D de Demandas = Consumo Privado + Exportaciones redondeados, Destacado de Origen = regla de bienes antes que servicios sin 5613, Comparación de Comparativos = mayor/menor/igual a un decimal).
+1. Qué se corrió: fecha, industria, archivo MIP, unidad monetaria (millones de pesos a precios básicos, 2018), códigos SCIAN y nivel, hojas reales consultadas (las del nivel de la industria y, para los agregados de Comparativos, las de nivel Sector) y de dónde salieron las unidades SCIAN.
+2. Cómo se calculó: las decisiones metodológicas de este documento (comercio, Doméstica/UPPB, VBP, redondeo, Resto = 100 − suma de redondeados, Principales proveedores = suma de los cuatro primeros redondeados, resto del mapa = 100 − suma de los seis primeros redondeados, en InsTot y en Clientes, Total del bloque D de Demandas = Consumo Privado + Exportaciones redondeados, Destacado de Origen = regla de bienes antes que servicios sin 5613, Comparación de Comparativos = mayor/menor/igual a un decimal; bloques A y B de Comparativos, con el criterio del bloque A y la nota de que su justificación económica está pendiente con la responsable, PLAN_EQUIPO 9.22 i).
 3. Ajuste de comercio con números: por unidad y, cuando la industria tenga dos o más unidades SCIAN, una fila adicional "Agregado de industria"; muestra insumos originales / comercio restado / ajustados / nacionales / importados, y DI original / comercio restado / ajustada; además documenta qué códigos de comercio se restaron y por cuánto.
+3b. Comparativos con números (2 oct 2026): por cada una de las cinco filas, en millones de pesos, los insumos totales, nacionales e importados del bloque A; los insumos, el VAB y el VBP del bloque B; y los códigos SCIAN sumados. Con estas cifras se reproduce a mano cada porcentaje de Comparativos (Nacional % = Nacionales / Insumos totales del bloque A; VAB % = VAB / VBP del bloque B). La fila de la industria muestra en A sus insumos sin comercio y en B los originales, por eso los dos totales difieren. Una fila no calculable dice "no calculable (ver avisos)". Los rótulos llevan el prefijo "Comparativos — " para que ninguna fila nueva empiece con "Industria" en la columna A.
 4. Gráficas y avisos: rangos fuente de cada Chartsheet, bloque graficado (unidad única o agregado), errores o advertencias.
 
 La hoja Validacion es lo que el motor DICE que hizo; la auditoría lo demuestra desde MIP18Completa.xlsx.
@@ -122,7 +123,7 @@ La hoja Validacion es lo que el motor DICE que hizo; la auditoría lo demuestra 
 # Formato
 
 - Arial 12; encabezados en negrita, centrados, fondo #DCE6F1; porcentajes 0.0; absolutos #,##0.0; texto a la izquierda y números a la derecha; ajustar texto y anchos.
-- Sin filas ni columnas ocultas en las hojas de datos ni bordes negros internos. La única hoja oculta permitida es DatosGorigen (etapa 2).
+- Sin filas ni columnas ocultas en las hojas de datos ni bordes negros internos. Las únicas hojas ocultas permitidas son DatosGorigen y DatosGorigencomp (etapa 2).
 
 # Validaciones finales, errores y entrega
 
@@ -133,5 +134,5 @@ La hoja Validacion es lo que el motor DICE que hizo; la auditoría lo demuestra 
 
 # Pendientes por decidir en equipo (8 sep 2026)
 
-- **P-1. ¿Gráficas dentro del mismo Excel o en un archivo aparte?** El prompt de la tutora separa la etapa 2 en `MIP_[Industria]_Resultados_con_Graficas.xlsx`. El programa actual, la auditoría (sección 3 de 04_Auditoria.md) y el Word esperan un solo archivo con 10 hojas. Decidir con la responsable y el EQUIPO EXCEL; si se separa, cambian ejecutar.py, 02, 03 y 04.
+- **P-1. ¿Gráficas dentro del mismo Excel o en un archivo aparte?** El prompt de la tutora separa la etapa 2 en `MIP_[Industria]_Resultados_con_Graficas.xlsx`. El programa actual, la auditoría (sección 3 de 04_Auditoria.md) y el Word esperan un solo archivo con 15 hojas. Decidir con la responsable y el EQUIPO EXCEL; si se separa, cambian ejecutar.py, 02, 03 y 04.
 - **P-2. Nombre de industria en Validacion.** Hoy se guarda el nombre de la carpeta ("1Juguete", "TextilConfecc"). El Word lo usa para la prosa ("la industria Textil Confecc"). Si se quiere un nombre limpio ("Industria textil y de la confección"), la etapa 1 debería escribirlo en Validacion o en Parametros (columna nueva). Ver también 03, pendiente P-8.

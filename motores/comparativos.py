@@ -3,7 +3,8 @@
 COMPARATIVOS — hoja de comparación de cinco conceptos
 ======================================================
 Crea la hoja "Comparativos" dentro del Excel que arma
-motores/mip_por_industria.py, junto con las Chartsheets Gvbpinsumos y Gvbpvab.
+motores/mip_por_industria.py, junto con sus tres Chartsheets: Gorigencomp
+(bloque A, barras apiladas) y Gvbpinsumos y Gvbpvab (bloque B, columnas).
 
 ALCANCE ACTUAL: BLOQUES A Y B IMPLEMENTADOS
 --------------------------------------------
@@ -36,13 +37,13 @@ Validación con Elaboración de cerveza (312120) contra la referencia:
 La diferencia de 0.1 que antes tenía Servicios no era redondeo: venía de la
 agrupación (incluía el sector 22 y excluía el 93). Corregida en sep 2026.
 
-AGRUPACIONES SCIAN (pendiente 9.3 de PLAN_EQUIPO.md)
------------------------------------------------------
+AGRUPACIONES SCIAN (PLAN_EQUIPO.md 9.3, resuelto; confirmadas por la auditoría 9.15)
+-------------------------------------------------------------------------------------
 La MIP18 publica algunos grupos de sectores bajo el primer código del grupo:
 las manufacturas completas están en la columna "31" (no "31-33") y transportes
 en "48" (no "48-49"). Los códigos de abajo son los que la MIP publica
 realmente, no los rangos del catálogo SCIAN. Estas agrupaciones se documentan
-en la hoja Validacion, como pide el pendiente 9.3.
+en la hoja Validacion, con los códigos sumados en cada fila (sección 3b).
 """
 
 from openpyxl.chart import BarChart, Reference
@@ -52,7 +53,7 @@ from openpyxl.chart.legend import Legend
 import mip_por_industria as motor
 
 
-# ------------------- agrupaciones (pendiente 9.3) -------------------
+# ------------------- agrupaciones (PLAN_EQUIPO 9.3) -------------------
 
 SECTOR_MANUFACTURERAS = ["31"]
 SECTORES_COMERCIOS = ["43", "46"]
@@ -63,14 +64,16 @@ SECTORES_COMERCIOS = ["43", "46"]
 SECTORES_SERVICIOS = ["48", "51", "52", "53", "54", "55", "56",
                       "61", "62", "71", "72", "81", "93"]
 
-# Texto que se documenta en Validacion (pendiente 9.3)
+# Texto que se documenta en Validacion (PLAN_EQUIPO 9.3)
 DOC_AGRUPACIONES = (
     "Industrias manufactureras = sector 31 (la MIP18 publica 31-33 completo en "
     "esa columna); Economía nacional = suma de todos los sectores publicados; "
     "Servicios = 48, 51, 52, 53, 54, 55, 56, 61, 62, 71, 72, 81 y 93 "
     "(actividades terciarias sin comercio; sin el 22, que es secundaria); "
-    "Comercios = 43 y 46. Validadas contra Componentes_VBP_Cerv.xlsx: "
-    "5 de 5 filas coinciden."
+    "Comercios = 43 y 46. Agrupaciones fijadas en sep 2026: con ellas la "
+    "industria de cerveza (312120) reprodujo 5 de 5 filas de la referencia "
+    "Componentes_VBP_Cerv.xlsx y la auditoría independiente (PLAN_EQUIPO 9.15) "
+    "lo confirmó. Es una validación de referencia, no una prueba de esta corrida."
 )
 
 
@@ -143,15 +146,20 @@ def _sectores_publicados():
     return sorted(codigos.keys())
 
 
-def calcular_bloque_b(unidades, industria_nombre):
+def calcular_bloque_b(unidades, industria_nombre, absolutos=None):
     """Las cinco filas del bloque B, en el orden fijo del prompt.
 
     unidades: la lista que arma build_industria (cada una con 'cod' y 'nivel').
     Devuelve ([(concepto, insumos_pct, vab_pct), ...], avisos).
     Un concepto que no se pueda calcular devuelve None, NO 0: la regla del
     prompt es dejar la celda vacía.
+    absolutos (opcional): dict que se llena con {concepto: {"B": (insumos, vab)}},
+    los millones de pesos de los que salen los porcentajes, para que Validacion
+    permita reproducirlos a mano. No cambia ningún cálculo.
     """
     avisos = []
+    if absolutos is None:
+        absolutos = {}
 
     def agregado(nombre, codigos, nivel="Sector"):
         if not codigos:
@@ -159,27 +167,41 @@ def calcular_bloque_b(unidades, industria_nombre):
             return (nombre, None, None)
         insumos, vab, faltantes = _sumar(codigos, nivel)
         if faltantes:
+            # Misma regla que el bloque A (PLAN_EQUIPO 5.2): si falta un código
+            # del grupo, la fila queda VACÍA. Una suma parcial daría una cifra
+            # que parece válida (cierra en 100) y no lo es.
             avisos.append(f"Comparativos — {nombre}: no se encontraron en la "
-                          f"MIP los códigos {', '.join(faltantes)}")
+                          f"MIP los códigos {', '.join(faltantes)}; celdas vacías")
+            return (nombre, None, None)
         vbp = insumos + vab
         if not vbp:
             avisos.append(f"Comparativos — {nombre}: VBP cero, celdas vacías")
             return (nombre, None, None)
+        absolutos.setdefault(nombre, {})["B"] = (insumos, vab)
         return (nombre, round(insumos / vbp * 100, 1), round(vab / vbp * 100, 1))
 
     # La industria procesada: suma de sus unidades SCIAN, en su propio nivel.
+    # Si a una unidad le falta el dato, la fila queda vacía: no se suma 0 ni se
+    # reporta la industria con solo una parte de sus unidades.
     ins_ind = vab_ind = 0.0
-    hubo_industria = False
+    hubo_industria = bool(unidades)
     for u in unidades:
         try:
             i, v = _insumos_y_vab(u["cod"], u["nivel"])
-            ins_ind += i or 0.0
-            vab_ind += v or 0.0
-            hubo_industria = True
         except Exception as e:
-            avisos.append(f"Comparativos — industria {u.get('cod')}: {e}")
+            avisos.append(f"Comparativos — industria {u.get('cod')}: {e}; celdas vacías")
+            hubo_industria = False
+            continue
+        if i is None or v is None:
+            avisos.append(f"Comparativos — industria {u.get('cod')}: sin insumos "
+                          f"o sin VAB en la MIP; celdas vacías")
+            hubo_industria = False
+            continue
+        ins_ind += i
+        vab_ind += v
     vbp_ind = ins_ind + vab_ind
     if hubo_industria and vbp_ind:
+        absolutos.setdefault(industria_nombre, {})["B"] = (ins_ind, vab_ind)
         fila_industria = (industria_nombre,
                           round(ins_ind / vbp_ind * 100, 1),
                           round(vab_ind / vbp_ind * 100, 1))
@@ -232,7 +254,7 @@ def _fila_origen(nombre, total, nacional, importado, avisos):
     return (nombre, p_nac, p_imp)
 
 
-def calcular_bloque_a(unidades, industria_nombre):
+def calcular_bloque_a(unidades, industria_nombre, absolutos=None):
     """Las cinco filas del bloque A, en el orden fijo del prompt.
 
     Metodología (validada sep 2026 contra la maqueta de cerveza y
@@ -246,8 +268,14 @@ def calcular_bloque_a(unidades, industria_nombre):
     Devuelve ([(concepto, nacional_pct, importado_pct), ...], avisos).
     Si falta un código de un agregado, la fila queda en None (celda vacía),
     nunca con una suma parcial.
+    absolutos (opcional): dict que se llena con {concepto: {"A": (total,
+    nacional, importado), "codigos": [...]}}, los millones de pesos de cada fila
+    y los códigos SCIAN sumados, para Validacion.
+    No cambia ningún cálculo.
     """
     avisos = []
+    if absolutos is None:
+        absolutos = {}
 
     def agregado(nombre, codigos, nivel="Sector"):
         if not codigos:
@@ -271,16 +299,21 @@ def calcular_bloque_a(unidades, industria_nombre):
             avisos.append(f"Comparativos A — {nombre}: no se encontraron en la "
                           f"MIP los códigos {', '.join(faltantes)}; celdas vacías")
             return (nombre, None, None)
-        return _fila_origen(nombre, total, nacional, importado, avisos)
+        fila = _fila_origen(nombre, total, nacional, importado, avisos)
+        if fila[1] is not None:
+            absolutos.setdefault(nombre, {})["A"] = (total, nacional, importado)
+            absolutos[nombre]["codigos"] = list(codigos)
+        return fila
 
     # Industria analizada: ajustados sin comercio, igual que la hoja Origen
     if unidades:
-        fila_industria = _fila_origen(
-            industria_nombre,
-            sum(u["origen"]["gen"] for u in unidades),
-            sum(u["origen"]["dom"] for u in unidades),
-            sum(u["origen"]["imp"] for u in unidades),
-            avisos)
+        tot_ind = sum(u["origen"]["gen"] for u in unidades)
+        nac_ind = sum(u["origen"]["dom"] for u in unidades)
+        imp_ind = sum(u["origen"]["imp"] for u in unidades)
+        fila_industria = _fila_origen(industria_nombre, tot_ind, nac_ind, imp_ind, avisos)
+        if fila_industria[1] is not None:
+            absolutos.setdefault(industria_nombre, {})["A"] = (tot_ind, nac_ind, imp_ind)
+            absolutos[industria_nombre]["codigos"] = [u["cod"] for u in unidades]
     else:
         avisos.append("Comparativos A — industria: sin unidades calculadas")
         fila_industria = (industria_nombre, None, None)
@@ -427,6 +460,10 @@ def _barras_apiladas():
     ch.title = None
     ch.y_axis.delete = True
     ch.y_axis.majorGridlines = None
+    # Cada barra suma 100: el eje va de 0 a 100 para que las barras lleguen al
+    # borde derecho (con el máximo automático Excel dejaba un hueco, sep 2026).
+    ch.y_axis.scaling.min = 0
+    ch.y_axis.scaling.max = 100
     ch.x_axis.delete = False
     ch.x_axis.txPr = motor._texto_arial12()
     ch.x_axis.scaling.orientation = "maxMin"     # la mayor arriba
@@ -470,13 +507,17 @@ def _chart_bloque_a(wb, filas):
     motor._chartsheet_tras(wb, CHART_ORIGEN_A, NOMBRE_HOJA, ch)
     return len(datos)
 
-def agregar_comparativos(wb, unidades, industria_nombre, carpeta_png=None):
-    """Punto de entrada. Crea la hoja Comparativos y sus dos Chartsheets.
+def agregar_comparativos(wb, unidades, industria_nombre, carpeta_png=None,
+                         absolutos=None):
+    """Punto de entrada. Crea la hoja Comparativos y sus tres Chartsheets
+    (Gorigencomp, Gvbpinsumos y Gvbpvab).
 
     Devuelve (descripciones, avisos) para documentarlos en Validacion.
+    absolutos (opcional): dict que se llena con las cifras en millones de pesos
+    de cada fila (ver calcular_bloque_a y calcular_bloque_b).
     """
-    filas_a, avisos = calcular_bloque_a(unidades, industria_nombre)
-    filas_b, avisos_b = calcular_bloque_b(unidades, industria_nombre)
+    filas_a, avisos = calcular_bloque_a(unidades, industria_nombre, absolutos)
+    filas_b, avisos_b = calcular_bloque_b(unidades, industria_nombre, absolutos)
     avisos += avisos_b
 
     ws = wb.create_sheet(NOMBRE_HOJA, wb.sheetnames.index(HOJA_PREVIA) + 1)
@@ -486,8 +527,9 @@ def agregar_comparativos(wb, unidades, industria_nombre, carpeta_png=None):
     previa = NOMBRE_HOJA
     if _chart_bloque_a(wb, filas_a):
         descripciones.append(
-            f"{CHART_ORIGEN_A} <- {HOJA_DATOS_A} (oculta; bloque A ordenado de "
-            f"mayor a menor % nacional)")
+            f"{CHART_ORIGEN_A} <- {HOJA_DATOS_A} (oculta; copia de "
+            f"{NOMBRE_HOJA}!A{rango_a[0]}:C{rango_a[1]}, filas completas, ordenadas "
+            f"de mayor a menor % nacional)")
         previa = CHART_ORIGEN_A
 
 
