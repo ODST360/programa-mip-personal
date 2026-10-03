@@ -1,0 +1,329 @@
+# -*- coding: utf-8 -*-
+"""
+GRÁFICAS PNG DE CENSOS ECONÓMICOS PARA EL WORD
+(prompt 05, "Estructura según la maqueta" y "Lo que se pide al EQUIPO EXCEL", punto 1;
+PLAN_EQUIPO.md 9.25 b y 5.3)
+==================================================================================
+Este archivo NO se ejecuta solo: lo llama motores/generar_indicadores_SELECTOR.py
+(procesar_industria) cuando los 12 Excel CE ya están escritos Y verificar_ce no
+encontró errores. Con errores no se dibuja nada: una gráfica de cifras con errores
+no debe llegar al Word.
+
+QUÉ HACE
+    Deja en Indicadores_CE/graficas/ los doce PNG que el Word inserta tal cual:
+        ce01_tamano.png                 01 TablasCon100  columnas, 3 series, 6 estratos (sin Total)
+        ce02_tecnologia.png             02 Hoja1         columnas, Total + 6 estratos
+        ce03_ventas_internet.png        03 Hoja1         columnas, 6 estratos (sin Total, como la maqueta)
+        ce04_financiamiento.png         04 Hoja1         columnas, Total + 6 estratos
+        ce05_informales.png             05 Tabla         columnas, una por renglón (agregado y clases)
+        ce06_tipos_tecnologia.png       06 Tablas        tabla, tecnologías × Total + 6 estratos
+        ce07_fuentes_financiamiento.png 07 Tablas        tabla, fuentes × Total + 6 estratos
+        ce08_ingresos_internet.png      08 Tablas        columnas, Total + 6 estratos
+        ce09_sexo.png                   09 Tablas        barras horizontales, mujeres y hombres por renglón
+        ce10_sexo_estrato.png           10 Final         columnas, mujeres y hombres, Total + 6 estratos
+        ce11_discapacidad.png           11 Final         columnas, Total + 6 estratos
+        ce12_informales_sexo.png        12 Final         barras horizontales, mujeres y hombres por bloque
+    Salvo 05, 09 y 12, se grafica el PRIMER bloque de cada hoja, que es el agregado de
+    la industria (prompt 05, "Nivel de detalle").
+
+    SOLO LEE las hojas finales ya escritas y verificadas: no calcula ni redondea nada.
+    Cada cifra se busca por su rótulo (estrato, tecnología, fuente, encabezado), nunca
+    por posición. Una celda vacía (sin universo) se dibuja como "n.d.", nunca como 0.
+
+    Aspecto (medido en la maqueta, prompt 05): azul #156082 para una serie; en el 01,
+    azul, naranja #E97132 y verde #196B24; en las de sexo, mujeres azul y hombres
+    naranja; una cifra con un decimal sobre cada barra; letra Arial; fondo blanco;
+    200 ppp; sin título ni fuente dentro (los pone el Word). Cada PNG se dibuja al
+    ancho de texto del Word (7.5" = 19.05 cm), así que el tamaño de letra de aquí es
+    el que se imprime.
+"""
+import textwrap
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+CARPETA_PNG = "graficas"
+DPI_PNG = 200
+ANCHO = 7.5                     # pulgadas: ancho de texto del Word (19.05 cm)
+TAM = 9                         # pt impresos
+AZUL, NARANJA, VERDE = "#156082", "#E97132", "#196B24"
+FUENTE = ["Arial", "Liberation Sans", "DejaVu Sans"]
+
+STRATA = ["Hasta 2", "3 a 5", "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 y más"]
+TOTALES = {"Total", "Total de la actividad"}
+GRUPOS = [("Micros", 3), ("Pequeñas", 1), ("Medianas", 1), ("Grandes", 1)]   # 01: 6 estratos en 4 tamaños
+
+NOMBRES = {"01": "ce01_tamano.png", "02": "ce02_tecnologia.png", "03": "ce03_ventas_internet.png",
+           "04": "ce04_financiamiento.png", "05": "ce05_informales.png",
+           "06": "ce06_tipos_tecnologia.png", "07": "ce07_fuentes_financiamiento.png",
+           "08": "ce08_ingresos_internet.png", "09": "ce09_sexo.png", "10": "ce10_sexo_estrato.png",
+           "11": "ce11_discapacidad.png", "12": "ce12_informales_sexo.png"}
+
+
+def _norm(v):
+    return " ".join(str(v).split()) if v is not None else ""
+
+
+def _num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _etiqueta(v):
+    return "n.d." if v is None else f"{v:.1f}"
+
+
+def _plt():
+    import matplotlib
+    matplotlib.use("Agg")
+    matplotlib.rcParams["font.family"] = "sans-serif"
+    matplotlib.rcParams["font.sans-serif"] = FUENTE + list(matplotlib.rcParams["font.sans-serif"])
+    import matplotlib.pyplot as plt
+    return plt
+
+
+# ------------------------------------------------------------------ lectores
+def _primer_bloque(ws, col_etq, cols, col_total=None):
+    """{"Total": [...], "<estrato>": [...]} del PRIMER bloque de una hoja vertical:
+    desde su primera fila Total hasta antes de la siguiente. col_total: columna donde
+    está el rótulo del Total si no es col_etq (01: 'Total' en la A y estratos en la B)."""
+    out, dentro = {}, False
+    for r in range(1, ws.max_row + 1):
+        e_tot = _norm(ws.cell(r, col_total or col_etq).value)
+        e = _norm(ws.cell(r, col_etq).value)
+        if e_tot in TOTALES:
+            if dentro:
+                break
+            dentro = True
+            out["Total"] = [_num(ws.cell(r, c).value) for c in cols]
+        elif dentro and e in STRATA:
+            out[e] = [_num(ws.cell(r, c).value) for c in cols]
+    return out
+
+
+def _col_por_encabezado(ws, fila, texto):
+    for c in range(1, ws.max_column + 1):
+        if _norm(ws.cell(fila, c).value).lower().startswith(texto.lower()):
+            return c
+    raise KeyError(f"no se encontró el encabezado '{texto}' en la fila {fila} de {ws.title}")
+
+
+def _tabla_primer_bloque(ws):
+    """06 y 07: (nombres, columnas, valores) del primer bloque de 'Tablas', en el orden
+    de la hoja. Columnas = 'Total de la actividad' + los 6 estratos, leídas de sus
+    encabezados; renglones = nombres de la columna B hasta el primer vacío."""
+    fila_tot = next(r for r in range(1, 12) if _norm(ws.cell(r, 3).value) == "Total de la actividad")
+    cols = {"Total de la actividad": 3}
+    for c in range(4, 10):
+        e = _norm(ws.cell(fila_tot + 1, c).value)
+        if e in STRATA:
+            cols[e] = c
+    faltan = [e for e in STRATA if e not in cols]
+    if faltan:
+        raise KeyError(f"{ws.title}: faltan los encabezados de estrato {faltan}")
+    orden = ["Total de la actividad"] + STRATA
+    nombres, valores = [], []
+    r = fila_tot + 2
+    while _norm(ws.cell(r, 2).value):
+        nombres.append(_norm(ws.cell(r, 2).value))
+        valores.append([_num(ws.cell(r, cols[e]).value) for e in orden])
+        r += 1
+    return nombres, orden, valores
+
+
+# ------------------------------------------------------------------ dibujos
+def _columnas(ruta, etiquetas, series, grupos=None, alto=3.0):
+    """Columnas (agrupadas si hay varias series) con la cifra sobre cada barra.
+    series: [(nombre, color, valores)]; un valor None se dibuja como 'n.d.'."""
+    plt = _plt()
+    fig, ax = plt.subplots(figsize=(ANCHO, alto), dpi=DPI_PNG)
+    n, k = len(etiquetas), len(series)
+    ancho = 0.8 / k
+    tope = max([v for _, _, vals in series for v in vals if v is not None] + [1])
+    for i, (nombre, color, vals) in enumerate(series):
+        xs = [x - 0.4 + ancho * (i + 0.5) for x in range(n)]
+        ax.bar(xs, [v or 0 for v in vals], width=ancho * 0.92, color=color, label=nombre)
+        for x, v in zip(xs, vals):
+            ax.text(x, (v or 0) + tope * 0.02, _etiqueta(v), ha="center", va="bottom",
+                    fontsize=TAM - (1 if k > 2 else 0))
+    ax.set_xticks(range(n))
+    ax.set_xticklabels(["\n".join(textwrap.wrap(e, 16)) for e in etiquetas], fontsize=TAM)
+    ax.set_ylim(0, tope * 1.15)
+    ax.get_yaxis().set_visible(False)
+    for lado in ("top", "right", "left"):
+        ax.spines[lado].set_visible(False)
+    if grupos:
+        x0 = 0
+        for nombre, m in grupos:
+            ax.annotate(nombre, xy=((x0 + x0 + m - 1) / 2, 0), xycoords=("data", "axes fraction"),
+                        xytext=(0, -26), textcoords="offset points", ha="center", va="top",
+                        fontsize=TAM, fontweight="bold")
+            x0 += m
+    if k > 1:
+        ax.legend(frameon=False, fontsize=TAM, loc="upper center", bbox_to_anchor=(0.5, -0.2 if grupos else -0.12),
+                  ncol=k)
+    fig.tight_layout()
+    fig.savefig(ruta, facecolor="white")
+    plt.close(fig)
+
+
+def _barras_pares(ruta, nombres, mujeres, hombres):
+    """Barras horizontales, un par mujeres/hombres por renglón, en el orden recibido."""
+    plt = _plt()
+    n = len(nombres)
+    fig, ax = plt.subplots(figsize=(ANCHO, 0.55 * n + 0.9), dpi=DPI_PNG)
+    alto = 0.38
+    ys = list(range(n))[::-1]                       # el primer renglón arriba
+    for desp, color, nombre, vals in ((alto / 2, AZUL, "Mujeres", mujeres), (-alto / 2, NARANJA, "Hombres", hombres)):
+        y = [v + desp for v in ys]
+        ax.barh(y, [v or 0 for v in vals], height=alto * 0.95, color=color, label=nombre)
+        for yy, v in zip(y, vals):
+            ax.text((v or 0) + 1, yy, _etiqueta(v), va="center", fontsize=TAM)
+    ax.set_yticks(ys)
+    ax.set_yticklabels(["\n".join(textwrap.wrap(x, 42)) for x in nombres], fontsize=TAM)
+    ax.set_xlim(0, 112)
+    ax.get_xaxis().set_visible(False)
+    for lado in ("top", "right", "bottom"):
+        ax.spines[lado].set_visible(False)
+    ax.legend(frameon=False, fontsize=TAM, loc="upper center", bbox_to_anchor=(0.5, 0), ncol=2)
+    fig.tight_layout()
+    fig.savefig(ruta, facecolor="white")
+    plt.close(fig)
+
+
+def _tabla(ruta, nombres, columnas, valores, titulo_col):
+    """Tabla con encabezado de dos niveles (tamaño / estrato) y cifras con un decimal.
+    Los nombres largos se parten en líneas y su renglón crece: nada se sale de su celda.
+    La columna Total ocupa los dos niveles del encabezado."""
+    plt = _plt()
+    anchos = [0.30] + [0.10] * 7                       # fracción del ancho total
+    xs = [sum(anchos[:i]) for i in range(len(anchos))]
+    linea, pad = 0.15, 0.09                            # pulgadas por línea de texto y margen
+    nombres_partidos = ["\n".join(textwrap.wrap(n, 40)) for n in nombres]
+    altos_cuerpo = [linea * (t.count("\n") + 1) + pad for t in nombres_partidos]
+    h1, h2 = linea + pad, linea + pad                  # dos niveles de encabezado
+    alto_total = h1 + h2 + sum(altos_cuerpo)
+    fig = plt.figure(figsize=(ANCHO, alto_total + 0.05), dpi=DPI_PNG)
+    ax = fig.add_axes([0, 0, 1, 1]); ax.axis("off")
+    ax.set_xlim(0, 1); ax.set_ylim(0, alto_total + 0.05)
+
+    def celda(x, y, w, h, texto, negrita=False, fondo="white", ha="center", tam=TAM - 1):
+        ax.add_patch(plt.Rectangle((x, y), w, h, facecolor=fondo, edgecolor="#BFBFBF", lw=0.6))
+        tx = x + (0.008 if ha == "left" else w / 2)
+        ax.text(tx, y + h / 2, texto, ha=ha, va="center", fontsize=tam, linespacing=1.15,
+                fontweight="bold" if negrita else "normal", color="white" if fondo == AZUL else "black")
+
+    y_top = alto_total
+    # Columna de nombres y columna Total: abarcan los dos niveles del encabezado
+    celda(xs[0], y_top - h1 - h2, anchos[0], h1 + h2, "", True, AZUL)
+    celda(xs[1], y_top - h1 - h2, anchos[1], h1 + h2, "Total de la\nactividad", True, AZUL)
+    c = 2                                              # nivel 1: tamaños
+    for g, m in GRUPOS:
+        celda(xs[c], y_top - h1, sum(anchos[c:c + m]), h1, g, True, AZUL); c += m
+    for k, e in enumerate(STRATA):                     # nivel 2: estratos
+        celda(xs[2 + k], y_top - h1 - h2, anchos[2 + k], h2, e, True, AZUL, tam=TAM - 1.5)
+    y = y_top - h1 - h2
+    for nom, vals, h in zip(nombres_partidos, valores, altos_cuerpo):
+        y -= h
+        celda(xs[0], y, anchos[0], h, nom, ha="left")
+        for i, v in enumerate(vals, 1):
+            celda(xs[i], y, anchos[i], h, _etiqueta(v))
+    fig.savefig(ruta, facecolor="white")
+    plt.close(fig)
+
+
+# ------------------------------------------------------------------ entrada
+def generar_graficas_ce(files, carpeta=CARPETA_PNG):
+    """Dibuja los 12 PNG a partir de las hojas finales de `files` (los 12 Excel CE de
+    UNA industria, en la carpeta actual). Devuelve (generados, avisos): un PNG que no
+    se puede dibujar (falta su Excel, su hoja o un rótulo) no se genera y se avisa;
+    nunca se rellena con una cifra inventada. Devuelve también, en `datos`, lo que se
+    dibujó en cada PNG, para que las pruebas lo comparen contra su origen."""
+    destino = Path(carpeta); destino.mkdir(exist_ok=True)
+    for viejo in destino.glob("ce*.png"):               # nunca dejar un PNG de otra corrida
+        viejo.unlink()
+    por_num = {Path(f).name[:2]: f for f in files}
+    generados, avisos, datos = [], [], {}
+
+    def hoja(num, nombre):
+        return load_workbook(por_num[num], data_only=True)[nombre]
+
+    def tarea(num, fn):
+        try:
+            datos[num] = fn(destino / NOMBRES[num])
+            generados.append(NOMBRES[num])
+        except Exception as e:                           # se avisa; el Word pone su [PENDIENTE]
+            avisos.append(f"{NOMBRES[num]} no se generó: {type(e).__name__}: {e}")
+
+    def g01(ruta):
+        b = _primer_bloque(hoja("01", "TablasCon100"), 2, (3, 4, 5), col_total=1)
+        vals = [b[e] for e in STRATA]
+        series = [("Unidades económicas", AZUL, [v[0] for v in vals]),
+                  ("Personal ocupado", NARANJA, [v[1] for v in vals]),
+                  ("Producción bruta", VERDE, [v[2] for v in vals])]
+        _columnas(ruta, STRATA, series, grupos=GRUPOS, alto=3.4)
+        return {s[0]: s[2] for s in series}
+
+    def una_serie(num, nombre_hoja, col_etq, col_val, con_total=True):
+        def g(ruta):
+            b = _primer_bloque(hoja(num, nombre_hoja), col_etq, (col_val,))
+            etq = (["Total"] if con_total else []) + STRATA
+            vals = [b[e][0] for e in etq]
+            _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq],
+                      [("", AZUL, vals)])
+            return dict(zip(etq, vals))
+        return g
+
+    def g05(ruta):
+        ws = hoja("05", "Tabla")
+        filas = [(_norm(ws.cell(r, 1).value), _num(ws.cell(r, 2).value))
+                 for r in range(2, ws.max_row + 1) if _norm(ws.cell(r, 1).value)]
+        _columnas(ruta, [n for n, _ in filas], [("", AZUL, [v for _, v in filas])], alto=3.4)
+        return dict(filas)
+
+    def g_tabla(num, titulo):
+        def g(ruta):
+            nombres, cols, vals = _tabla_primer_bloque(hoja(num, "Tablas"))
+            _tabla(ruta, nombres, cols, vals, titulo)
+            return {n: dict(zip(cols, v)) for n, v in zip(nombres, vals)}
+        return g
+
+    def g09(ruta):
+        ws = hoja("09", "Tablas")
+        cm, ch = _col_por_encabezado(ws, 1, "Mujeres"), _col_por_encabezado(ws, 1, "Hombres")
+        filas = [(_norm(ws.cell(r, 1).value), _num(ws.cell(r, cm).value), _num(ws.cell(r, ch).value))
+                 for r in range(2, ws.max_row + 1) if _norm(ws.cell(r, 1).value)]
+        _barras_pares(ruta, [f[0] for f in filas], [f[1] for f in filas], [f[2] for f in filas])
+        return {f[0]: (f[1], f[2]) for f in filas}
+
+    def g10(ruta):
+        b = _primer_bloque(hoja("10", "Final"), 2, (3, 4))
+        etq = ["Total"] + STRATA
+        series = [("Mujeres", AZUL, [b[e][0] for e in etq]), ("Hombres", NARANJA, [b[e][1] for e in etq])]
+        _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq], series)
+        return {e: (b[e][0], b[e][1]) for e in etq}
+
+    def g12(ruta):
+        ws = hoja("12", "Final")
+        cm, ch = _col_por_encabezado(ws, 2, "% Mujeres"), _col_por_encabezado(ws, 2, "% Hombres")
+        filas, bloque = [], None
+        for r in range(3, ws.max_row + 1):
+            if _norm(ws.cell(r, 1).value):
+                bloque = _norm(ws.cell(r, 1).value)
+            if _norm(ws.cell(r, 2).value) == "Total de la actividad":
+                filas.append((bloque, _num(ws.cell(r, cm).value), _num(ws.cell(r, ch).value)))
+        _barras_pares(ruta, [f[0] for f in filas], [f[1] for f in filas], [f[2] for f in filas])
+        return {f[0]: (f[1], f[2]) for f in filas}
+
+    tarea("01", g01)
+    tarea("02", una_serie("02", "Hoja1", 2, 3))
+    tarea("03", una_serie("03", "Hoja1", 2, 3, con_total=False))
+    tarea("04", una_serie("04", "Hoja1", 2, 3))
+    tarea("05", g05)
+    tarea("06", g_tabla("06", "Total de la actividad"))
+    tarea("07", g_tabla("07", "Total de la actividad"))
+    tarea("08", una_serie("08", "Tablas", 5, 6))
+    tarea("09", g09)
+    tarea("10", g10)
+    tarea("11", una_serie("11", "Final", 3, 4))
+    tarea("12", g12)
+    return generados, avisos, datos

@@ -31,6 +31,7 @@ DEPENDE DE que el Excel de entrada conserve la estructura de columnas del mapa
 de la sección 1; si el insumo cambia de formato, ahí es donde se ajusta.
 """
 
+import math
 import re
 import zipfile
 from pathlib import Path
@@ -54,16 +55,33 @@ INDUSTRIA_CORTA = ""
 # ============================================================
 # 1. COLUMNAS DEL ARCHIVO BASE
 # ============================================================
-# Ajustar únicamente si cambia la estructura del insumo.
+# Ajustar únicamente si cambia la estructura del insumo. Base: VariablesCE*.xlsx, una hoja
+# por industria, encabezados en la fila 3 (validar_estructura los comprueba antes de
+# calcular). Columna = letra de la base; todas son conteos o montos del estrato.
 C = {
-    "denom": 2, "estrato": 3, "ue": 4, "personal": 5, "prod": 6, "rem": 7,
-    "inf_ue": 8, "mujeres": 9, "hombres": 10,
-    "inf_pers": 11, "inf_muj": 12, "inf_hom": 13,
-    "disc_total_ue": 14, "disc_si_ue": 16,
-    "digital_si": 20, "digital_no": 21,
-    "internet_si_ue": 33,
-    "ing_total": 34, "ing_no": 35, "ing_si": 36,
-    "fin_si": 38,
+    "denom": 2,             # B  Denominación (rama, clase o "Suma de...")
+    "estrato": 3,           # C  Estrato: "Total de la actividad" y los 6 de personal ocupado
+    "ue": 4,                # D  Total de unidades económicas (UE). En la base 02NOV25,
+                            #    D = N = AE = T + U en las 168 filas leídas (2 oct 2026)
+    "personal": 5,          # E  Personal ocupado total (personas)
+    "prod": 6,              # F  Producción bruta total (en la unidad de la base; los % no dependen de ella)
+    "rem": 7,               # G  Remuneraciones (solo se valida el encabezado; no entra a ningún indicador)
+    "inf_ue": 8,            # H  UE informales (solo existen en Hasta 2 y 3 a 5)
+    "mujeres": 9,           # I  Mujeres en el personal ocupado
+    "hombres": 10,          # J  Hombres en el personal ocupado (I + J = E en las 168 filas)
+    "inf_pers": 11,         # K  Personal ocupado informal
+    "inf_muj": 12,          # L  Mujeres informales
+    "inf_hom": 13,          # M  Hombres informales (L + M = K)
+    "disc_total_ue": 14,    # N  "Total" de la sección de discapacidad: UE que respondieron
+                            #    (N = O + P; O = No contrataron, P = Sí). Denominador del 11
+    "disc_si_ue": 16,       # P  UE que SÍ contrataron personal con discapacidad
+    "digital_si": 20,       # T  UE que SÍ utilizaron algún tipo de tecnología digital
+    "digital_no": 21,       # U  UE que NO utilizaron tecnología digital
+    "internet_si_ue": 33,   # AG UE que SÍ realizaron ventas por internet
+    "ing_total": 34,        # AH Total de los ingresos
+    "ing_no": 35,           # AI Ingresos de las UE que NO venden por internet (fórmula =AH-AJ en Cerveza)
+    "ing_si": 36,           # AJ Ingresos TOTALES de las UE que SÍ venden por internet
+    "fin_si": 38,           # AL UE que SÍ obtuvieron financiamiento
 }
 
 TECH_COLS = [
@@ -158,6 +176,19 @@ def validar_estructura(ws):
         C["fin_si"]: "si",
     }
     problemas = []
+    # Denominador del indicador 11 (columna N, 'disc_total_ue'). Su encabezado es solo
+    # "Total", igual que el de la columna Q, y su sección (fila de arriba) dice solo
+    # "Unidades económicas": ninguno basta. Se identifica por su sección de discapacidad:
+    # N = "Total" EXACTO y la columna siguiente (O) = "No contrataron personal con
+    # discapacidad"; P ("Sí contrataron…") se valida abajo. En la base real N = O + P
+    # en las 168 filas leídas (2 oct 2026).
+    col_n = C["disc_total_ue"]
+    v_n = _norm_hdr(ws.cell(hdr_row, col_n).value)
+    v_o = _norm_hdr(ws.cell(hdr_row, col_n + 1).value)
+    if v_n != "total" or "no contrataron personal" not in v_o:
+        problemas.append(f"Hoja '{ws.title}', columna {col_n}: se esperaba 'Total' (denominador "
+                         f"del indicador 11) seguido de 'No contrataron personal con "
+                         f"discapacidad'; dice '{v_n or '(vacío)'}' y '{v_o or '(vacío)'}'.")
     for col, frag in esperados.items():
         v = _norm_hdr(ws.cell(hdr_row, col).value)
         ok = (v == frag) if len(frag) <= 3 else (frag in v)
@@ -249,14 +280,29 @@ def pct_value(num, den):
         return "#DIV/0!"
     return round((num or 0) / den * 100, 1)
 
+# Columnas de las hojas "Tablas" del 06 y del 07, en el orden de sus encabezados.
+COLUMNAS_TABLAS = ["Total de la actividad"] + STRATA
+
+def por_estrato(rows, fn):
+    """Valores de un bloque en el orden de COLUMNAS_TABLAS, buscando cada estrato
+    por su NOMBRE. Si a un bloque le falta un estrato, su celda queda vacía (None):
+    así ningún valor se recorre a la columna de otro estrato."""
+    idx = {norm(r["estrato"]): r for r in rows}
+    return [fn(idx[e]) if e in idx else None for e in COLUMNAS_TABLAS]
+
 def formula_pct(num_ref, den_ref):
     # No usar IFERROR/SI.ERROR. Si el denominador es cero, Excel mostrará #DIV/0!.
     return f"=ROUND({num_ref}/{den_ref}*100,1)"
 
 def set_val(cell, val, numfmt=PCT_FMT):
+    # Hojas FINALES: un porcentaje sin universo (denominador 0, p. ej. un estrato
+    # sin unidades económicas) queda como celda VACÍA, no como el error #DIV/0!.
+    # Celda vacía = "no aplica" (no es 0 %): mismo criterio que el Excel MIP
+    # (PLAN_EQUIPO 5.2) y lo que pide el Word (prompt 05, 9.25 d); el PNG lo
+    # muestra como "n.d.". Las hojas de CÁLCULO conservan su fórmula ROUND(...),
+    # que sí muestra #DIV/0! para que se vea la división (ver formula_pct).
     if val == "#DIV/0!":
-        cell.value = "#DIV/0!"
-        cell.data_type = "e"
+        cell.value = None
     else:
         cell.value = val
         if numfmt:
@@ -299,6 +345,14 @@ def finish_workbook(wb):
                     max_len = max(max_len, len(str(cell.value)))
             ws.column_dimensions[letter].width = min(max(max_len + 3, 12), 70)
 
+# Columnas numéricas que lee read_blocks_ws, para registrar sus celdas vacías (CE7).
+CAMPOS_ABSOLUTOS = ["ue", "personal", "prod", "inf_ue", "inf_pers", "inf_muj", "inf_hom",
+                    "mujeres", "hombres", "disc_total_ue", "disc_si_ue", "digital_si",
+                    "digital_no", "internet_si_ue", "ing_total", "ing_no", "ing_si", "fin_si"]
+COLUMNAS_LEIDAS = ([(k, C[k]) for k in CAMPOS_ABSOLUTOS]
+                   + [(f"tecnología: {TECH_NAMES[i]}", col) for i, (col, _) in enumerate(TECH_COLS)]
+                   + [(f"fuente: {SOURCE_NAMES[i]}", col) for i, (col, _) in enumerate(SOURCE_COLS)])
+
 def first_activity_label(block):
     """Devuelve la denominación tal como aparece en el archivo base, sin hardcodear industria."""
     return block["denom_source"]
@@ -328,12 +382,22 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
             if current:
                 blocks.append(current)
             d = norm(denom)
-            current = {"denom_source": d, "title": d, "rows": []}
+            # "vacios" y "no_reconocidos": metadatos para verificar_ce (CE7). Las
+            # cifras no cambian: una celda vacía se sigue leyendo como 0 (abajo), pero
+            # queda registrada para avisarlo. Los generadores no leen estas llaves.
+            current = {"denom_source": d, "title": d, "rows": [], "hoja": ws.title,
+                       "vacios": [], "no_reconocidos": []}
             e = "Total de la actividad"
         elif current and estrato is not None and norm(estrato) in STRATA:
             e = norm(estrato)
         else:
+            if current and norm(estrato):
+                current["no_reconocidos"].append(
+                    (f"{get_column_letter(C['estrato'])}{r}", str(estrato).strip()))
             continue
+        for nombre, col in COLUMNAS_LEIDAS:
+            if ws.cell(r, col).value is None:
+                current["vacios"].append((f"{get_column_letter(col)}{r}", nombre, e))
 
         rec = {
             "estrato": e, "grupo": group_for(e),
@@ -479,9 +543,10 @@ def make_cuales_tics(blocks, short):
         row_b += 10; row_c += 10
     for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
         title(tab, 2, start, b["title"], start + 7); headers(tab, 3, ["Tipo de TIC´s", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
-        for off, h in enumerate(["", "", "Hasta 2", "3 a 5", "De 6 a 10", "De 11 a   50", "De 51 a 250", "De 251 y más"]):
+        for off, h in enumerate(["", ""] + STRATA):
             if h: style_cell(tab.cell(4, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
-        vals = {name: [pct_value(rec["tech"][i], rec["digital_si"]) for rec in b["rows"]] for i, name in enumerate(TECH_NAMES)}
+        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_value(rec["tech"][i], rec["digital_si"]))
+                for i, name in enumerate(TECH_NAMES)}
         order = sorted(TECH_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), TECH_NAMES.index(nm)))
         for r, name in enumerate(order, 5):
             style_cell(tab.cell(r, start, name))
@@ -506,9 +571,10 @@ def make_fuentes_financiamiento(blocks, short):
     title(tab, 1, 2, f"Fuente de financiamiento de las unidades económicas en {short}, según estrato", 12); style_cell(tab.cell(2, 2, "(Porcentaje)"), border=False)
     for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
         title(tab, 3, start, b["title"], start + 7); headers(tab, 4, ["Fuentes", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
-        for off, h in enumerate(["", "", "Hasta 2", "3 a 5", "De 6 a 10", "De 11 a   50", "De 51 a 250", "De 251 y más"]):
+        for off, h in enumerate(["", ""] + STRATA):
             if h: style_cell(tab.cell(5, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
-        vals = {name: [pct_value(rec["sources"][i], rec["fin_si"]) for rec in b["rows"]] for i, name in enumerate(SOURCE_NAMES)}
+        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_value(rec["sources"][i], rec["fin_si"]))
+                for i, name in enumerate(SOURCE_NAMES)}
         order = sorted(SOURCE_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), SOURCE_NAMES.index(nm)))
         for r, name in enumerate(order, 6):
             style_cell(tab.cell(r, start, name))
@@ -528,13 +594,13 @@ def make_ingresos_internet(blocks, short):
             bc.cell(row, 7).value = formula_pct(f"F{row}", f"D{row}"); style_cell(bc.cell(row, 7), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
         row += 1
     for b, start in zip(blocks, [2 + i * 10 for i in range(len(blocks))]):
-        title(tab, start, 4, b["denom_source"], 6); headers(tab, start + 1, ["Grupos", "Grupos", "%"], 4)
+        title(tab, start, 4, b["denom_source"], 6); headers(tab, start + 1, ["Grupos", "Estrato", "%"], 4)
         for i, rec in enumerate(b["rows"]):
             r = start + 2 + i
             if i == 0: style_cell(tab.cell(r, 5, "Total"))
             else:
                 if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"]: style_cell(tab.cell(r, 4, rec["grupo"]))
-                style_cell(tab.cell(r, 5, label_fin(rec["estrato"])))
+                style_cell(tab.cell(r, 5, norm(rec["estrato"])))
             set_val(tab.cell(r, 6), pct_value(rec["ing_si"], rec["ing_total"])); style_cell(tab.cell(r, 6), align=ALIGN_RIGHT, numfmt=PCT_FMT)
     finish_workbook(wb); wb.save(filename); return filename
 
@@ -542,19 +608,22 @@ def make_por_sexo(blocks, short):
     filename = f"09_Por_sexo_{short}_ajustado_FINAL.xlsx"
     wb = Workbook(); base = wb.active; base.title = "Base"; tab = wb.create_sheet("Tablas")
     base_rows = []; records = []
-    for b in blocks:
+    for i, b in enumerate(blocks):
         rec = b["rows"][0]; etiqueta = first_activity_label(b)
         base_rows.append([etiqueta, rec["personal"], rec["hombres"], rec["mujeres"]])
-        records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"])])
+        nivel = "Agregado" if i == 0 else ""
+        records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"]), nivel])
     records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: round(x[2] / x[1] * 100, 1) if x[1] else -1, reverse=True)
     headers(base, 1, ["Actividad económica", "Personal ocupado", "Hombres", "Mujeres", "Hombres", "Mujeres"])
     for r, rowdata in enumerate(base_rows, 2):
         for c, val in enumerate(rowdata, 1): style_cell(base.cell(r, c, val), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=None if c == 1 else NUM_FMT)
         base.cell(r, 5).value = formula_pct(f"C{r}", f"B{r}"); base.cell(r, 6).value = formula_pct(f"D{r}", f"B{r}")
         for c in [5, 6]: style_cell(base.cell(r, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
-    headers(tab, 1, ["Actividad económica", "Hombres", "Mujeres"])
+    headers(tab, 1, ["Actividad económica", "Hombres", "Mujeres", "Nivel"])
     for r, rowdata in enumerate(records, 2):
-        for c, val in enumerate(rowdata, 1): set_val(tab.cell(r, c), val if c > 1 else val, PCT_FMT if c > 1 else None); style_cell(tab.cell(r, c), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=PCT_FMT if c > 1 else None)
+        for c, val in enumerate(rowdata, 1):
+            is_pct = c in [2, 3]
+            set_val(tab.cell(r, c), val, PCT_FMT if is_pct else None); style_cell(tab.cell(r, c), align=ALIGN_RIGHT if is_pct else ALIGN_LEFT, numfmt=PCT_FMT if is_pct else None)
     finish_workbook(wb); wb.save(filename); return filename
 
 def make_po_sexo_estratos(blocks, short):
@@ -741,7 +810,300 @@ def validate_workbooks(files):
         report.append((fn, wb.sheetnames, calc_formulas, final_formulas))
     return report
 
-def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx"):
+HOJAS_FINALES = ["Tabla", "Tablas", "Final", "Hoja1", "TablasCon100"]
+TOL_01 = 0.3       # 6 estratos redondeados a un decimal: hasta 6 × 0.05
+TOL_SEXO = 0.1     # 2 valores redondeados a un decimal: hasta 2 × 0.05
+
+
+HOJAS_CALCULO = ["Calc", "BaseCalc", "BaseCal", "BaseCalcEstratos"]   # y "Base" en el 09
+_RE_ROUND = re.compile(r"^=ROUND\((\$?[A-Z]+\$?\d+)/(\$?[A-Z]+\$?\d+)\*100,1\)$")
+_RE_REF = re.compile(r"\$?([A-Z]+)\$?(\d+)")
+
+
+def _valor_celda(ws, ref, prof=0):
+    """Valor numérico de una celda de hoja de cálculo. Evalúa las únicas fórmulas
+    auxiliares que escribe el motor (=SUM(X:Y) y =X+Y); None si no es número."""
+    v = ws[ref.replace("$", "")].value
+    if isinstance(v, str) and v.startswith("=") and prof < 3:
+        m = re.match(r"^=SUM\((\$?[A-Z]+\$?\d+):(\$?[A-Z]+\$?\d+)\)$", v)
+        if m:
+            (c1, r1), (c2, r2) = _RE_REF.match(m.group(1)).groups(), _RE_REF.match(m.group(2)).groups()
+            return sum((_valor_celda(ws, f"{c1}{r}", prof + 1) or 0) for r in range(int(r1), int(r2) + 1))
+        partes = v[1:].split("+")
+        if len(partes) > 1 and all(_RE_REF.fullmatch(x) for x in partes):
+            return sum((_valor_celda(ws, x, prof + 1) or 0) for x in partes)
+        return None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _round_excel(num, den):
+    """ROUND(num/den*100,1) como lo calcula Excel: cociente en doble precisión
+    (15 cifras significativas) y redondeo mitad hacia arriba."""
+    from decimal import Decimal, ROUND_HALF_UP
+    q = num / den * 100
+    return float(Decimal(format(q, ".15g")).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def _etiquetas_celda(ws, r, c, titulos, renglones):
+    """Rótulos de una celda: (bloque, renglón, columna).
+    bloque  = título de bloque conocido más cercano arriba (y, si empata, a la izquierda);
+    renglón = primer texto a la izquierda que sea estrato, tecnología, fuente o bloque;
+    columna = primer encabezado de texto hacia arriba en la misma columna."""
+    bloque = None
+    for rr in range(r, 0, -1):
+        hits = [cc for cc in range(c, 0, -1) if norm(ws.cell(rr, cc).value) in titulos]
+        if hits:
+            bloque = norm(ws.cell(rr, max(hits)).value); break
+    renglon = next((norm(ws.cell(r, cc).value) for cc in range(c - 1, 0, -1)
+                    if norm(ws.cell(r, cc).value) in renglones), None)
+    columna = None
+    for rr in range(r - 1, 0, -1):
+        v = ws.cell(rr, c).value
+        if isinstance(v, str) and v.strip() and not v.startswith("="):
+            columna = _norm_hdr(v); break
+    return bloque, renglon, columna
+
+
+def _llave(bloque, renglon, columna):
+    """Llave sin orden entre renglón y columna: el 06 y el 07 están transpuestos
+    (en la hoja de cálculo la tecnología es columna; en la final, renglón)."""
+    # Renglón y columna se limpian IGUAL (en el 06 y el 07 un mismo rótulo es renglón de
+    # un lado y columna del otro): minúsculas, sin acentos, sin "%" ni paréntesis (la hoja
+    # de cálculo del 01 dice "Unidades económicas %" y la final "Unidades económicas"), y
+    # "Total" = "Total de la actividad".
+    def limpio(x):
+        x = re.sub(r"[%()]", "", _norm_hdr(x or "")).strip()
+        return "total de la actividad" if x in {"total", "total de la actividad"} else x
+    return (bloque, frozenset({limpio(renglon), limpio(columna)}))
+
+
+def comparar_final_con_calculo(blocks, files, res):
+    """CE7-B: cada porcentaje de una hoja FINAL contra la fórmula que lo respalda en su
+    hoja de CÁLCULO del mismo Excel, emparejados por rótulos (bloque, renglón, columna),
+    nunca por posición. La fórmula se evalúa con la regla de Excel (mitad hacia arriba).
+      - igual                                      -> correcto
+      - distinto solo por la regla de redondeo     -> res["redondeo"] (AVISO REDONDEO)
+      - distinto por otra causa, o sin pareja      -> res["errores"]
+    Se omiten las columnas de autodivisión (=ROUND(X/X*100,1), siempre 100) del 06 y el 11,
+    que no pasan a la hoja final. Solo lee; no cambia ninguna cifra."""
+    titulos = {norm(b["title"]) for b in blocks}
+    # Normalizados igual que las celdas: algunos nombres de fuentes y tecnologías traen
+    # un espacio al final ("Uniones de crédito ").
+    renglones = {norm(x) for x in ({"Total", "Total de la actividad", "Hasta 5", "Hasta 5 (suma)"}
+                                   | set(STRATA) | set(TECH_NAMES) | set(SOURCE_NAMES))} | titulos
+    res["controles"].append("Hoja final = hoja de cálculo: cada porcentaje final contra su fórmula "
+                            "ROUND(a/b*100,1), emparejados por bloque, renglón y columna")
+    res.setdefault("redondeo", []); res.setdefault("parejas", 0)
+    for f in files:
+        nombre = Path(f).name; num_ind = nombre[:2]
+        wb = load_workbook(f, data_only=False)
+        hojas_calc = [h for h in wb.sheetnames if h in HOJAS_CALCULO or (num_ind == "09" and h == "Base")]
+        calc = {}
+        for h in hojas_calc:
+            ws = wb[h]
+            cols_pct = {c.column for fila in ws.iter_rows() for c in fila
+                        if isinstance(c.value, str) and _RE_ROUND.match(c.value)}
+            for fila in ws.iter_rows():
+                for c in fila:
+                    if c.column not in cols_pct:
+                        continue
+                    m = _RE_ROUND.match(c.value) if isinstance(c.value, str) else None
+                    if m and m.group(1).replace("$", "") == m.group(2).replace("$", ""):
+                        continue                                    # autodivisión: siempre 100
+                    if m:
+                        a, b = _valor_celda(ws, m.group(1)), _valor_celda(ws, m.group(2))
+                        if a is None or b is None:
+                            res["errores"].append(f"{nombre} {h}!{c.coordinate}: la fórmula no se pudo evaluar")
+                            continue
+                        par = (None, None) if b == 0 else (round(a / b * 100, 1), _round_excel(a, b))
+                    elif isinstance(c.value, (int, float)) and not isinstance(c.value, bool):
+                        par = (c.value, c.value)                    # constante en columna de % (01: Total = 100)
+                    else:
+                        continue
+                    bl, rn, co = _etiquetas_celda(ws, c.row, c.column, titulos, renglones)
+                    if num_ind == "05":
+                        rn = "Hasta 5"
+                    calc[_llave(bl, rn, co)] = (f"{h}!{c.coordinate}",) + par
+        usadas = set()
+        for h in HOJAS_FINALES:
+            if h not in wb.sheetnames:
+                continue
+            ws = wb[h]
+            for fila in ws.iter_rows():
+                for c in fila:
+                    v = c.value
+                    es_num = isinstance(v, (int, float)) and not isinstance(v, bool)
+                    if not es_num:
+                        continue
+                    bl, rn, co = _etiquetas_celda(ws, c.row, c.column, titulos, renglones)
+                    if num_ind == "05":
+                        rn = "Hasta 5"
+                    k = _llave(bl, rn, co)
+                    if k not in calc:
+                        res["errores"].append(f"{nombre} {h}!{c.coordinate}: {v} no tiene fórmula que lo "
+                                              f"respalde en la hoja de cálculo ({bl}; {rn}; {co})")
+                        continue
+                    usadas.add(k); ref, py, xl = calc[k]; res["parejas"] += 1
+                    if py is None:
+                        res["errores"].append(f"{nombre} {h}!{c.coordinate} = {v}, pero su cálculo {ref} no tiene "
+                                              f"universo (denominador 0): la celda debe quedar vacía")
+                    elif not math.isclose(v, py, abs_tol=1e-9):
+                        res["errores"].append(f"{nombre} {h}!{c.coordinate} = {v}, pero su cálculo {ref} da {xl}")
+                    elif not math.isclose(py, xl, abs_tol=1e-9):
+                        res["redondeo"].append(f"{nombre} {h}!{c.coordinate} = {v} (round de Python); "
+                                               f"la fórmula {ref} da {xl} en Excel (mitad hacia arriba)")
+        # Fórmulas con valor que ningún porcentaje final usa: la hoja final perdió una cifra.
+        # (Las de denominador 0 corresponden a celdas finales VACÍAS: es lo correcto.)
+        for k, (ref, py, xl) in calc.items():
+            if k not in usadas and py is not None:
+                res["errores"].append(f"{nombre}: la fórmula {ref} da {xl} y no tiene porcentaje en la hoja final")
+    return res
+
+
+def verificar_ce(blocks, files):
+    """Controles de cifras y de contrato de los 12 Excel CE de UNA industria (CE7).
+    No sustituye a validate_workbooks (fórmulas y formatos): la complementa. Solo LEE;
+    no cambia ninguna cifra. Devuelve un dict con listas de mensajes:
+      errores       el programa produjo algo incorrecto o violó el contrato con el Word;
+      datos         la anomalía ya está en la base del INEGI: se informa, NO se corrige;
+      metodologicos decisiones conscientes del cálculo que el lector debe conocer;
+      controles     qué se revisó (para el documento de validación).
+    Cada control se describe junto a su código."""
+    import math
+    res = {"errores": [], "datos": [], "metodologicos": [], "controles": [], "redondeo": [], "parejas": 0}
+    err, dat = res["errores"].append, res["datos"].append
+    igual = lambda a, b: math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-6)
+
+    # --- 1. Estructura de cada bloque: Total de la actividad + los 6 estratos, sin duplicados
+    res["controles"].append("Cada bloque: 'Total de la actividad' + los 6 estratos, sin duplicados ni estratos no reconocidos")
+    for b in blocks:
+        nombres = [norm(r["estrato"]) for r in b["rows"]]
+        for e in sorted({x for x in nombres if nombres.count(x) > 1}):
+            err(f"Bloque '{b['title']}': el estrato '{e}' aparece {nombres.count(e)} veces")
+        for celda, texto in b.get("no_reconocidos", []):
+            err(f"Hoja '{b.get('hoja')}' {celda}: estrato '{texto}' no reconocido; sus cifras no se leyeron")
+        for e in STRATA:
+            if e not in nombres:
+                dat(f"Bloque '{b['title']}': la base no trae el estrato '{e}'; sus celdas quedan vacías")
+
+    # --- 2. Celdas vacías de la base que el lector tomó como 0
+    res["controles"].append("Celdas vacías de la base leídas como 0, en las columnas que usa el motor")
+    for b in blocks:
+        for celda, var, estrato in b.get("vacios", []):
+            dat(f"Hoja '{b.get('hoja')}' {celda}: celda vacía leída como 0 ({var}; '{b['title']}', {estrato})")
+
+    # --- 3. Identidades de la base: H + M = Personal; mujeres + hombres informales = personal informal
+    res["controles"].append("Base: Hombres + Mujeres = Personal ocupado; Mujeres + Hombres informales = Personal informal")
+    sexo_ok = inf_ok = True
+    for b in blocks:
+        for r in b["rows"]:
+            if not igual(r["hombres"] + r["mujeres"], r["personal"]):
+                sexo_ok = False
+                dat(f"'{b['title']}', {r['estrato']}: Hombres + Mujeres = {r['hombres'] + r['mujeres']} "
+                    f"y Personal ocupado = {r['personal']}")
+            if not igual(r["inf_muj"] + r["inf_hom"], r["inf_pers"]):
+                inf_ok = False
+                dat(f"'{b['title']}', {r['estrato']}: Mujeres + Hombres informales = "
+                    f"{r['inf_muj'] + r['inf_hom']} y Personal informal = {r['inf_pers']}")
+
+    # --- 4. Bloque 1 (agregado) = suma de los demás bloques, campo por campo y estrato por estrato
+    integrada = bool(blocks) and blocks[0]["title"].startswith("Suma de las partes")
+    if len(blocks) > 1 and not integrada:
+        res["controles"].append("Bloque 1 (agregado) = suma de los demás bloques, en los 40 campos absolutos y los 7 renglones")
+        idx = [{norm(r["estrato"]): r for r in b["rows"]} for b in blocks]
+        for e, r1 in idx[0].items():
+            otros = [d[e] for d in idx[1:] if e in d]
+            pares = [(k, r1[k], sum(o[k] for o in otros)) for k in CAMPOS_ABSOLUTOS]
+            pares += [(f"tecnología: {TECH_NAMES[i]}", r1["tech"][i], sum(o["tech"][i] for o in otros)) for i in range(len(TECH_NAMES))]
+            pares += [(f"fuente: {SOURCE_NAMES[i]}", r1["sources"][i], sum(o["sources"][i] for o in otros)) for i in range(len(SOURCE_NAMES))]
+            for campo, agregado, suma in pares:
+                if not igual(agregado, suma):
+                    dat(f"'{blocks[0]['title']}', {e}, {campo}: el agregado dice {agregado} y la suma de "
+                        f"los demás bloques da {suma}. Se publica lo que dice el agregado")
+    elif integrada:
+        res["controles"].append("Bloque 1 construido por el programa (industria integrada): no se compara contra sus partes")
+
+    # --- 5. Avisos metodológicos fijos
+    res["metodologicos"].append("Indicadores 05 y 12: 'Hasta 5' = Hasta 2 + 3 a 5. La informalidad se mide "
+                                "solo en las unidades de hasta 5 personas ocupadas, no en toda la industria")
+
+    # --- 6. Hojas finales: cada porcentaje entre 0 y 100; sin errores escritos como dato
+    por_num = {Path(f).name[:2]: f for f in files}
+    res["controles"].append("Hojas finales: cada porcentaje entre 0 y 100 y ninguna celda de error (#DIV/0! etc.)")
+    for f in files:
+        wb = load_workbook(f, data_only=False)
+        for h in HOJAS_FINALES:
+            if h not in wb.sheetnames:
+                continue
+            for fila in wb[h].iter_rows():
+                for c in fila:
+                    v = c.value
+                    if c.data_type == "e" or (isinstance(v, str) and v.startswith("#")):
+                        err(f"{Path(f).name} {h}!{c.coordinate}: celda de error '{v}' (debe quedar vacía)")
+                    elif isinstance(v, (int, float)) and not isinstance(v, bool) and not 0 <= v <= 100:
+                        err(f"{Path(f).name} {h}!{c.coordinate}: {v} fuera de 0 a 100")
+
+    def num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    # --- 7. 01: los 6 estratos de cada columna suman ~100 (bajo cada fila 'Total')
+    if "01" in por_num:
+        res["controles"].append(f"01: en UE, personal y producción, los 6 estratos suman 100 ± {TOL_01}")
+        base01_ok = all(igual(sum(r[k] for r in b["rows"][1:]), b["rows"][0][k])
+                        for b in blocks for k in ("ue", "personal", "prod"))
+        ws = load_workbook(por_num["01"])["TablasCon100"]
+        for r in range(1, ws.max_row + 1):
+            if ws.cell(r, 1).value != "Total":
+                continue
+            for col in (3, 4, 5):
+                vals = [ws.cell(r + k, col).value for k in range(1, 7)]
+                if all(num(v) for v in vals) and abs(sum(vals) - 100) > TOL_01:
+                    msg = f"01 TablasCon100 columna {get_column_letter(col)}, bajo la fila {r}: los 6 estratos suman {round(sum(vals), 1)}"
+                    (err if base01_ok else dat)(msg + ("" if base01_ok else " (en la base, los estratos no suman el Total)"))
+
+    # --- 8. 09: un solo 'Agregado', que es el bloque 1; Hombres + Mujeres ~100 en cada renglón
+    if "09" in por_num:
+        res["controles"].append(f"09: exactamente un renglón con Nivel = 'Agregado' (el bloque 1) y Hombres + Mujeres = 100 ± {TOL_SEXO}")
+        ws = load_workbook(por_num["09"])["Tablas"]
+        if ws.cell(1, 4).value != "Nivel":
+            err("09 Tablas: falta la columna 'Nivel' en D1")
+        agregados = [r for r in range(2, ws.max_row + 1) if ws.cell(r, 4).value == "Agregado"]
+        if len(agregados) != 1:
+            err(f"09 Tablas: {len(agregados)} renglones con Nivel = 'Agregado' (debe haber exactamente uno)")
+        elif blocks and ws.cell(agregados[0], 1).value != first_activity_label(blocks[0]):
+            err(f"09 Tablas: el renglón 'Agregado' es '{ws.cell(agregados[0], 1).value}' y el bloque 1 es '{first_activity_label(blocks[0])}'")
+        for r in range(2, ws.max_row + 1):
+            h_, m_ = ws.cell(r, 2).value, ws.cell(r, 3).value
+            if num(h_) and num(m_) and abs(h_ + m_ - 100) > TOL_SEXO:
+                (err if sexo_ok else dat)(f"09 Tablas renglón {r}: Hombres + Mujeres = {round(h_ + m_, 1)}")
+
+    # --- 9. 10: Mujeres + Hombres ~100 en cada estrato
+    if "10" in por_num:
+        res["controles"].append(f"10: Mujeres + Hombres = 100 ± {TOL_SEXO} en cada estrato")
+        ws = load_workbook(por_num["10"])["Final"]
+        for r in range(1, ws.max_row + 1):
+            m_, h_ = ws.cell(r, 3).value, ws.cell(r, 4).value
+            if num(m_) and num(h_) and abs(m_ + h_ - 100) > TOL_SEXO:
+                (err if sexo_ok else dat)(f"10 Final renglón {r}: Mujeres + Hombres = {round(m_ + h_, 1)}")
+
+    # --- 10. 12: % Mujeres + % Hombres del personal informal ~100
+    if "12" in por_num:
+        res["controles"].append(f"12: % Mujeres + % Hombres del personal informal = 100 ± {TOL_SEXO}")
+        ws = load_workbook(por_num["12"])["Final"]
+        for r in range(1, ws.max_row + 1):
+            m_, h_ = ws.cell(r, 3).value, ws.cell(r, 4).value
+            if num(m_) and num(h_) and abs(m_ + h_ - 100) > TOL_SEXO:
+                (err if inf_ok else dat)(f"12 Final renglón {r}: % Mujeres + % Hombres = {round(m_ + h_, 1)}")
+
+    # --- 11. Hoja final = hoja de cálculo (CE7-B)
+    comparar_final_con_calculo(blocks, files, res)
+    return res
+
+
+def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx", verif=None):
+    """Documento de validación de UNA industria. report: conteo de fórmulas de
+    validate_workbooks. verif: resultado de verificar_ce (CE7). El "Resultado" depende
+    de lo que se encontró; ya no es una frase fija."""
     doc = Document(); section = doc.sections[0]
     section.top_margin = Inches(0.7); section.bottom_margin = Inches(0.7); section.left_margin = Inches(0.7); section.right_margin = Inches(0.7)
     doc.styles["Normal"].font.name = "Arial"; doc.styles["Normal"].font.size = Pt(10)
@@ -757,7 +1119,37 @@ def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx"):
     for item in report:
         cells = table.add_row().cells
         for i, val in enumerate(item): cells[i].text = str(val)
-    p = doc.add_paragraph(); p.add_run("Resultado: validación correcta. ").bold = True; p.add_run("Todos los archivos cumplen: fórmulas en hojas de cálculo y cero fórmulas en hojas finales.")
+    p = doc.add_paragraph(); p.add_run("Fórmulas: correcto. ").bold = True; p.add_run("Todos los archivos tienen fórmulas en sus hojas de cálculo y cero fórmulas en sus hojas finales.")
+    if verif is None:
+        p = doc.add_paragraph(); p.add_run("Este documento NO incluye la verificación de cifras.").bold = True
+        doc.save(filename); return filename
+
+    # --- Verificación de cifras (verificar_ce, CE7)
+    p = doc.add_paragraph(); run = p.add_run("Verificación de cifras"); run.bold = True; run.font.size = Pt(13)
+    clases = [("Errores", verif["errores"], "El programa produjo algo incorrecto o violó el contrato con el Word. Impide la entrega."),
+              ("Avisos de datos", verif["datos"], "La anomalía ya está en la base del INEGI. Se informa; no se corrige."),
+              ("Avisos metodológicos", verif["metodologicos"], "Decisión consciente del cálculo que el lector debe conocer."),
+              ("Avisos de redondeo", verif.get("redondeo", []), "La hoja final (round de Python) difiere en 0.1 de su fórmula (ROUND de Excel, mitad hacia arriba). Regla oficial pendiente de decidir.")]
+    t = doc.add_table(rows=1, cols=3); t.alignment = WD_TABLE_ALIGNMENT.CENTER; t.style = "Table Grid"
+    for i, h in enumerate(["Clase", "Cantidad", "Qué significa"]): t.rows[0].cells[i].text = h; shade_cell(t.rows[0].cells[i], "94DCF8")
+    for nombre, lista, que in clases:
+        c = t.add_row().cells; c[0].text = nombre; c[1].text = str(len(lista)); c[2].text = que
+    p = doc.add_paragraph(); p.add_run("Porcentajes finales comparados con su fórmula: ").bold = True; p.add_run(str(verif.get("parejas", 0)))
+    p = doc.add_paragraph(); p.add_run("Controles ejecutados").bold = True
+    for ctl in verif["controles"]:
+        doc.add_paragraph(ctl, style="List Bullet")
+    for nombre, lista, _ in clases:
+        if lista:
+            p = doc.add_paragraph(); p.add_run(f"{nombre} ({len(lista)})").bold = True
+            for m in lista:
+                doc.add_paragraph(m, style="List Bullet")
+    p = doc.add_paragraph()
+    if verif["errores"]:
+        p.add_run(f"Resultado: {len(verif['errores'])} ERRORES. ").bold = True
+        p.add_run("Los Excel de esta industria no deben entregarse hasta corregirlos.")
+    else:
+        p.add_run("Resultado: 0 errores en los controles listados. ").bold = True
+        p.add_run("Los avisos se informan para su revisión y no impiden la entrega.")
     doc.save(filename); return filename
 
 def create_zip(files, zip_name):
@@ -768,8 +1160,93 @@ def create_zip(files, zip_name):
 # ============================================================
 # 7. MAIN
 # ============================================================
+FUENTE_CE = "Fuente: INEGI. Censos Económicos (CE), 2024."
+
+def _col(k):
+    return get_column_letter(C[k])
+
+# Ficha de cada indicador: qué mide, de qué columnas sale y cómo leerlo (PLAN 9.22 n, o, p).
+FICHAS = {
+    "01": ("Distribución por estrato de personal ocupado",
+           f"Valor del estrato: UE ({_col('ue')}), personal ocupado ({_col('personal')}) y producción bruta ({_col('prod')})",
+           "El mismo valor en 'Total de la actividad' del bloque",
+           "Los 6 estratos suman 100 (± 0.3 por redondeo)."),
+    "02": ("Unidades económicas que utilizaron tecnología digital",
+           f"UE que sí utilizaron tecnología digital ({_col('digital_si')})",
+           f"Total de UE del estrato ({_col('ue')})",
+           f"En esta base {_col('ue')} = {_col('digital_si')} + {_col('digital_no')} (Sí + No)."),
+    "03": ("Unidades económicas que realizaron ventas por internet",
+           f"UE que sí realizaron ventas por internet ({_col('internet_si_ue')})",
+           f"Total de UE del estrato ({_col('ue')})",
+           f"El universo de la pregunta (AE) es igual a {_col('ue')} en esta base. No se usa AF + AG porque AF "
+           "viene vacía en algunas hojas (Cerveza)."),
+    "04": ("Unidades económicas que obtuvieron financiamiento",
+           f"UE que sí obtuvieron financiamiento ({_col('fin_si')})",
+           f"Total de UE del estrato ({_col('ue')})", ""),
+    "05": ("Unidades económicas informales (hasta 5 personas)",
+           f"UE informales ({_col('inf_ue')}) de los estratos Hasta 2 y 3 a 5",
+           f"Total de UE ({_col('ue')}) de los mismos estratos",
+           "Mide la informalidad SOLO en las unidades de hasta 5 personas ocupadas (definición de los "
+           "Censos Económicos); no es la informalidad de toda la industria."),
+    "06": ("Tipo de tecnología digital utilizada",
+           f"UE que usaron cada tecnología ({get_column_letter(TECH_COLS[0][0])} a {get_column_letter(TECH_COLS[-1][0])})",
+           f"UE que sí utilizaron tecnología digital ({_col('digital_si')})",
+           "Respuesta múltiple: los porcentajes no suman 100."),
+    "07": ("Fuentes de financiamiento",
+           f"UE que obtuvieron cada fuente ({get_column_letter(SOURCE_COLS[0][0])} a {get_column_letter(SOURCE_COLS[-1][0])})",
+           f"UE que sí obtuvieron financiamiento ({_col('fin_si')})",
+           "Respuesta múltiple: los porcentajes no suman 100."),
+    "08": ("Ingresos de las unidades que venden por internet",
+           f"Ingresos TOTALES de las UE que sí venden por internet ({_col('ing_si')})",
+           f"Total de los ingresos ({_col('ing_total')})",
+           "Mide qué parte de los ingresos totales corresponde a las unidades que venden por internet; "
+           "NO es el porcentaje de las ventas hechas por internet."),
+    "09": ("Personal ocupado según sexo",
+           f"Hombres ({_col('hombres')}) y mujeres ({_col('mujeres')}), renglón 'Total de la actividad' de cada bloque",
+           f"Personal ocupado total ({_col('personal')})",
+           "La columna Nivel marca con 'Agregado' el renglón de la industria (bloque 1)."),
+    "10": ("Personal ocupado por estrato según sexo",
+           f"Mujeres ({_col('mujeres')}) y hombres ({_col('hombres')}) del estrato",
+           f"Personal ocupado total del estrato ({_col('personal')})", ""),
+    "11": ("Unidades económicas que contrataron personal con discapacidad",
+           f"UE que sí contrataron personal con discapacidad ({_col('disc_si_ue')})",
+           f"UE de la sección de discapacidad ({_col('disc_total_ue')} = O + P)",
+           f"En esta base {_col('disc_total_ue')} = {_col('ue')} (total de UE)."),
+    "12": ("Personal ocupado informal según sexo (hasta 5 personas)",
+           f"Mujeres ({_col('inf_muj')}) y hombres ({_col('inf_hom')}) informales; tasas: {_col('inf_muj')}/{_col('mujeres')}, "
+           f"{_col('inf_hom')}/{_col('hombres')} y {_col('inf_pers')}/{_col('personal')}",
+           f"Personal ocupado informal ({_col('inf_pers')}); en las tasas, el personal de cada sexo o el total",
+           "Solo existe personal informal en los estratos Hasta 2 y 3 a 5 (hasta 5 personas)."),
+}
+
+def agregar_hoja_fuente(filename, hoja_base):
+    """Agrega al final del Excel la hoja 'Fuente': fuente, ficha del indicador y cómo
+    leerlo. Es una hoja nueva: no cambia ninguna hoja final ni de cálculo, que son las
+    que leen el Word, las gráficas y verificar_ce."""
+    indicador, numerador, denominador, nota = FICHAS[Path(filename).name[:2]]
+    wb = load_workbook(filename)
+    ws = wb.create_sheet("Fuente")
+    filas = [(FUENTE_CE, True), ("", False),
+             (f"Indicador: {indicador}", True),
+             (f"Numerador: {numerador}", False),
+             (f"Denominador: {denominador}", False),
+             (f"Hoja de la base: {hoja_base}", False)]
+    if nota:
+        filas.append((f"Nota: {nota}", False))
+    filas += [("Porcentajes con un decimal. Celda vacía en una hoja final = sin universo "
+               "(denominador 0): no aplica, no es 0 %.", False),
+              ("Las hojas de cálculo conservan las fórmulas ROUND(numerador/denominador*100,1).", False)]
+    for r, (texto, negrita) in enumerate(filas, 1):
+        style_cell(ws.cell(r, 1, texto), bold=negrita, border=False)
+    ws.column_dimensions["A"].width = 120
+    wb.save(filename)
+
+
 def procesar_industria(blocks, industry, short):
-    """Genera los 11 Excel + validación + ZIP de UNA industria en la carpeta actual."""
+    """Genera los 12 Excel + validación + ZIP de UNA industria en la carpeta actual.
+    Devuelve (output_files, zip_final, verif): verif es el resultado de verificar_ce,
+    para que ejecutar.py lo muestre en el RESUMEN y no arme el PAQUETE si hay errores.
+    Si verificar_ce encuentra errores, no se arma el ZIP de este motor (zip_final = None)."""
     output_files = []
     output_files.append(make_estratos(blocks, industry, short))
     output_files.append(make_uso_tics(blocks, short))
@@ -783,11 +1260,37 @@ def procesar_industria(blocks, industry, short):
     output_files.append(make_po_sexo_estratos(blocks, short))
     output_files.append(make_discapacidad(blocks, short))
     output_files.append(make_informales_sexo(blocks, short))
+    hoja_base = ", ".join(sorted({b.get("hoja") for b in blocks if b.get("hoja")})) or "(no registrada)"
+    for f in output_files:
+        agregar_hoja_fuente(f, hoja_base)
     report = validate_workbooks(output_files)
-    validation_docx = create_validation_docx(report)
+    verif = verificar_ce(blocks, output_files)
+    print(f"[CE VERIF] {short}: {len(verif['errores'])} errores, {len(verif['datos'])} avisos de datos, "
+          f"{len(verif['metodologicos'])} avisos metodológicos, {len(verif['redondeo'])} avisos de redondeo "
+          f"({verif['parejas']} porcentajes finales comparados con su fórmula)")
+    for m in verif["errores"]:
+        print(f"    ERROR: {m}")
+    for m in verif["datos"]:
+        print(f"    AVISO DATOS: {m}")
+    # Gráficas PNG para el Word (motores/graficas_ce.py, prompt 05 y PLAN 9.25 b): solo
+    # con 0 errores. Con errores se borran las de una corrida anterior, para que el Word
+    # no inserte una gráfica vieja como si fuera de estas cifras.
+    if verif["errores"]:
+        for viejo in Path("graficas").glob("ce*.png"):
+            viejo.unlink()
+        print(f"[CE PNG] {short}: no se generan las gráficas (la verificación tiene errores)")
+    else:
+        import graficas_ce
+        png_ok, png_avisos, _ = graficas_ce.generar_graficas_ce(output_files)
+        print(f"[CE PNG] {short}: {len(png_ok)} de {len(graficas_ce.NOMBRES)} gráficas en graficas/")
+        for m in png_avisos:
+            print(f"    AVISO PNG: {m}")
+    validation_docx = create_validation_docx(report, verif=verif)
+    if verif["errores"]:
+        return output_files, None, verif
     zip_final = f"ZIP_FINAL_{short}_Todos_los_Indicadores.zip"
     create_zip(output_files + [validation_docx], zip_final)
-    return output_files, zip_final
+    return output_files, zip_final, verif
 
 
 

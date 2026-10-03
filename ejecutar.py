@@ -364,16 +364,60 @@ def generar_mip_industria(dir_ind, blocks):
 
 
 def generar_ce_industria(dir_ind, blocks, industry, short):
-    """Parte CE de una industria: corre el motor dentro de dir_ind/Indicadores_CE/."""
+    """Parte CE de una industria: corre el motor dentro de dir_ind/Indicadores_CE/.
+    Devuelve (output_files, verif); verif = resultado de verificar_ce del motor."""
     dir_ce = dir_ind / "Indicadores_CE"
     dir_ce.mkdir(parents=True, exist_ok=True)
     cwd0 = os.getcwd()
     os.chdir(dir_ce)
     try:
-        output_files, _zip = ce.procesar_industria(blocks, industry, short)
+        output_files, _zip, verif = ce.procesar_industria(blocks, industry, short)
     finally:
         os.chdir(cwd0)
-    return output_files
+    return output_files, verif
+
+
+def agregado_de_pestana(blocks):
+    """Bloque que representa una pestaña COMPLETA, para sumar una industria integrada.
+    Un solo bloque: ese. Varios: el bloque 1 (la fila "Suma de..." o la rama), si su
+    universo -unidades económicas y personal ocupado de cada estrato- es la suma del de
+    los demás bloques; si no, devuelve None: no se adivina cuál bloque es el total.
+    Las diferencias en los OTROS campos son anomalías de la base que verificar_ce ya
+    reporta en esa pestaña; se publica lo que dice el bloque 1, la misma regla que con
+    una sola pestaña (en Cemento, AS "Emisión de títulos de deuda": rama 0, clases 1)."""
+    if len(blocks) == 1:
+        return blocks[0]
+    resto = ce.sumar_bloques(blocks[1:], "resto")
+    r1 = {ce.norm(r["estrato"]): r for r in blocks[0]["rows"]}
+    rr = {ce.norm(r["estrato"]): r for r in resto["rows"]}
+    if set(r1) != set(rr):
+        return None
+    for e in r1:
+        for k in ("ue", "personal"):
+            if abs(r1[e][k] - rr[e][k]) > 1e-6:
+                return None
+    return blocks[0]
+
+
+def estado_ce(output_files, verif):
+    """Texto de la parte CE para el RESUMEN, con el resultado de verificar_ce."""
+    n = len(output_files)
+    if verif["errores"]:
+        return f"{n} Excel, VERIFICACIÓN CON {len(verif['errores'])} ERRORES"
+    avisos = [f"{len(verif[k])} {t}" for k, t in (("datos", "avisos de datos"),
+                                                    ("redondeo", "avisos de redondeo")) if verif.get(k)]
+    return f"{n} Excel, verificación OK" + (f" ({', '.join(avisos)})" if avisos else "")
+
+
+def retirar_paquete(dir_industria):
+    """Con errores en la verificación CE la industria NO se entrega: no se arma su
+    PAQUETE y se borra el de una corrida anterior (si quedara, se entregaría una
+    versión vieja como si fuera la vigente)."""
+    for viejo in dir_industria.glob("PAQUETE_*.zip"):
+        viejo.unlink()
+        print(f"[ZIP]   se borró el paquete de una corrida anterior: {viejo.name}")
+    print(f"[ZIP]   NO se genera el paquete de {dir_industria.name}: la verificación CE "
+          f"tiene errores (ver Indicadores_CE/VALIDACION_FORMULAS.docx)")
 
 
 # ---------------------------------------------------------------------
@@ -564,15 +608,18 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
         por_industria.setdefault(industry, []).append((sheetname, base, blocks))
 
         dir_ind = RESULTADOS / short
-        output_files = generar_ce_industria(dir_ind, blocks, industry, short)
-        print(f"\n[CE OK] {sheetname} (base {base}): {len(blocks)} bloques -> "
-              f"{short}/Indicadores_CE/ ({len(output_files)} Excel)")
+        output_files, verif_ce = generar_ce_industria(dir_ind, blocks, industry, short)
+        print(f"\n[CE {'ERR' if verif_ce['errores'] else 'OK'}] {sheetname} (base {base}): "
+              f"{len(blocks)} bloques -> {short}/Indicadores_CE/ ({len(output_files)} Excel)")
 
         estado_mip = generar_mip_industria(dir_ind, blocks) if con_mip else "no solicitada"
         if con_mip:
-            zp = zip_paquete(dir_ind, nombre_paquete(short, estado_mip))
-            print(f"[ZIP]   {zp.name}")
-        resumen.append((sheetname, len(output_files), estado_mip))
+            if verif_ce["errores"]:
+                retirar_paquete(dir_ind)
+            else:
+                zp = zip_paquete(dir_ind, nombre_paquete(short, estado_mip))
+                print(f"[ZIP]   {zp.name}")
+        resumen.append((sheetname, estado_ce(output_files, verif_ce), estado_mip))
 
     # Industrias integradas (misma industria repartida en varias pestañas): suma de partes
     for industry, piezas in por_industria.items():
@@ -592,22 +639,37 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
             print("           datos/ solo la base vigente y vuelve a correr.")
             continue
         partes = [b for _, _, blocks in piezas for b in blocks]
+        # La suma usa UN bloque por pestaña, el que la representa completa. Sumar todos
+        # los bloques contaría dos veces una pestaña que trae su total y además sus
+        # ramas o clases (CE1, oct 2026).
+        agregados = [agregado_de_pestana(blocks) for _, _, blocks in piezas]
+        if any(a is None for a in agregados):
+            dudosas = [s for (s, _, _), a in zip(piezas, agregados) if a is None]
+            print(f"\n[ATENCIÓN] '{industry}': en la(s) pestaña(s) {', '.join(dudosas)} el primer")
+            print("           bloque no suma las unidades y el personal de los demás, así que")
+            print("           no se sabe cuál es el total de la pestaña.")
+            print("           NO se genera la industria integrada:")
+            print("           sumar todos sus bloques podría contar dos veces. Revisa la base.")
+            continue
         titulo = f"Suma de las partes ({' + '.join(s for s, _, _ in piezas)})"
-        blocks_int = [ce.sumar_bloques(partes, titulo)] + partes
+        blocks_int = [ce.sumar_bloques(agregados, titulo)] + partes
         short = ce.safe_name(industry)
         dir_ind = RESULTADOS / short
-        output_files = generar_ce_industria(dir_ind, blocks_int, industry, short)
-        print(f"\n[CE OK] INDUSTRIA INTEGRADA '{industry}' "
+        output_files, verif_ce = generar_ce_industria(dir_ind, blocks_int, industry, short)
+        print(f"\n[CE {'ERR' if verif_ce['errores'] else 'OK'}] INDUSTRIA INTEGRADA '{industry}' "
               f"({', '.join(s for s, _, _ in piezas)}) -> {len(output_files)} Excel")
         estado_mip = generar_mip_industria(dir_ind, partes) if con_mip else "no solicitada"
         if con_mip:
-            zp = zip_paquete(dir_ind, nombre_paquete(short, estado_mip))
-            print(f"[ZIP]   {zp.name}")
-        resumen.append((f"(integrada) {industry[:20]}", len(output_files), estado_mip))
+            if verif_ce["errores"]:
+                retirar_paquete(dir_ind)
+            else:
+                zp = zip_paquete(dir_ind, nombre_paquete(short, estado_mip))
+                print(f"[ZIP]   {zp.name}")
+        resumen.append((f"(integrada) {industry[:20]}", estado_ce(output_files, verif_ce), estado_mip))
 
     print("\n===================== RESUMEN =====================")
-    for nombre, n_ce, estado_mip in resumen:
-        print(f"  {nombre:24s} | CE: {n_ce} Excel | MIP: {estado_mip}")
+    for nombre, est_ce, estado_mip in resumen:
+        print(f"  {nombre:24s} | CE: {est_ce} | MIP: {estado_mip}")
     print(f"\nIndustrias procesadas: {len(resumen)}")
     print(f"Resultados en: {RESULTADOS}")
 
