@@ -497,7 +497,7 @@ def correr_mip_lote(archivo_mip, archivo_params):
         sys.exit(1)
 
     # ZIP general solo cuando se corrieron TODAS: preserva la referencia
-    # auditable de PROMPT_AUDITORIA.md (ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip).
+    # auditable de prompts/04_Auditoria.md (ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip).
     if len(elegidas) == len(todas) and not pendientes_mip:
         zip_final = salida / "ZIP_FINAL_MIP_TODAS_LAS_INDUSTRIAS.zip"
         with zipfile.ZipFile(zip_final, "w", zipfile.ZIP_DEFLATED) as z:
