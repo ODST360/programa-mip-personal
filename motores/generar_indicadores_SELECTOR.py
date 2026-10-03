@@ -55,16 +55,33 @@ INDUSTRIA_CORTA = ""
 # ============================================================
 # 1. COLUMNAS DEL ARCHIVO BASE
 # ============================================================
-# Ajustar únicamente si cambia la estructura del insumo.
+# Ajustar únicamente si cambia la estructura del insumo. Base: VariablesCE*.xlsx, una hoja
+# por industria, encabezados en la fila 3 (validar_estructura los comprueba antes de
+# calcular). Columna = letra de la base; todas son conteos o montos del estrato.
 C = {
-    "denom": 2, "estrato": 3, "ue": 4, "personal": 5, "prod": 6, "rem": 7,
-    "inf_ue": 8, "mujeres": 9, "hombres": 10,
-    "inf_pers": 11, "inf_muj": 12, "inf_hom": 13,
-    "disc_total_ue": 14, "disc_si_ue": 16,
-    "digital_si": 20, "digital_no": 21,
-    "internet_si_ue": 33,
-    "ing_total": 34, "ing_no": 35, "ing_si": 36,
-    "fin_si": 38,
+    "denom": 2,             # B  Denominación (rama, clase o "Suma de...")
+    "estrato": 3,           # C  Estrato: "Total de la actividad" y los 6 de personal ocupado
+    "ue": 4,                # D  Total de unidades económicas (UE). En la base 02NOV25,
+                            #    D = N = AE = T + U en las 168 filas leídas (2 oct 2026)
+    "personal": 5,          # E  Personal ocupado total (personas)
+    "prod": 6,              # F  Producción bruta total (en la unidad de la base; los % no dependen de ella)
+    "rem": 7,               # G  Remuneraciones (solo se valida el encabezado; no entra a ningún indicador)
+    "inf_ue": 8,            # H  UE informales (solo existen en Hasta 2 y 3 a 5)
+    "mujeres": 9,           # I  Mujeres en el personal ocupado
+    "hombres": 10,          # J  Hombres en el personal ocupado (I + J = E en las 168 filas)
+    "inf_pers": 11,         # K  Personal ocupado informal
+    "inf_muj": 12,          # L  Mujeres informales
+    "inf_hom": 13,          # M  Hombres informales (L + M = K)
+    "disc_total_ue": 14,    # N  "Total" de la sección de discapacidad: UE que respondieron
+                            #    (N = O + P; O = No contrataron, P = Sí). Denominador del 11
+    "disc_si_ue": 16,       # P  UE que SÍ contrataron personal con discapacidad
+    "digital_si": 20,       # T  UE que SÍ utilizaron algún tipo de tecnología digital
+    "digital_no": 21,       # U  UE que NO utilizaron tecnología digital
+    "internet_si_ue": 33,   # AG UE que SÍ realizaron ventas por internet
+    "ing_total": 34,        # AH Total de los ingresos
+    "ing_no": 35,           # AI Ingresos de las UE que NO venden por internet (fórmula =AH-AJ en Cerveza)
+    "ing_si": 36,           # AJ Ingresos TOTALES de las UE que SÍ venden por internet
+    "fin_si": 38,           # AL UE que SÍ obtuvieron financiamiento
 }
 
 TECH_COLS = [
@@ -1143,6 +1160,88 @@ def create_zip(files, zip_name):
 # ============================================================
 # 7. MAIN
 # ============================================================
+FUENTE_CE = "Fuente: INEGI. Censos Económicos (CE), 2024."
+
+def _col(k):
+    return get_column_letter(C[k])
+
+# Ficha de cada indicador: qué mide, de qué columnas sale y cómo leerlo (PLAN 9.22 n, o, p).
+FICHAS = {
+    "01": ("Distribución por estrato de personal ocupado",
+           f"Valor del estrato: UE ({_col('ue')}), personal ocupado ({_col('personal')}) y producción bruta ({_col('prod')})",
+           "El mismo valor en 'Total de la actividad' del bloque",
+           "Los 6 estratos suman 100 (± 0.3 por redondeo)."),
+    "02": ("Unidades económicas que utilizaron tecnología digital",
+           f"UE que sí utilizaron tecnología digital ({_col('digital_si')})",
+           f"Total de UE del estrato ({_col('ue')})",
+           f"En esta base {_col('ue')} = {_col('digital_si')} + {_col('digital_no')} (Sí + No)."),
+    "03": ("Unidades económicas que realizaron ventas por internet",
+           f"UE que sí realizaron ventas por internet ({_col('internet_si_ue')})",
+           f"Total de UE del estrato ({_col('ue')})",
+           f"El universo de la pregunta (AE) es igual a {_col('ue')} en esta base. No se usa AF + AG porque AF "
+           "viene vacía en algunas hojas (Cerveza)."),
+    "04": ("Unidades económicas que obtuvieron financiamiento",
+           f"UE que sí obtuvieron financiamiento ({_col('fin_si')})",
+           f"Total de UE del estrato ({_col('ue')})", ""),
+    "05": ("Unidades económicas informales (hasta 5 personas)",
+           f"UE informales ({_col('inf_ue')}) de los estratos Hasta 2 y 3 a 5",
+           f"Total de UE ({_col('ue')}) de los mismos estratos",
+           "Mide la informalidad SOLO en las unidades de hasta 5 personas ocupadas (definición de los "
+           "Censos Económicos); no es la informalidad de toda la industria."),
+    "06": ("Tipo de tecnología digital utilizada",
+           f"UE que usaron cada tecnología ({get_column_letter(TECH_COLS[0][0])} a {get_column_letter(TECH_COLS[-1][0])})",
+           f"UE que sí utilizaron tecnología digital ({_col('digital_si')})",
+           "Respuesta múltiple: los porcentajes no suman 100."),
+    "07": ("Fuentes de financiamiento",
+           f"UE que obtuvieron cada fuente ({get_column_letter(SOURCE_COLS[0][0])} a {get_column_letter(SOURCE_COLS[-1][0])})",
+           f"UE que sí obtuvieron financiamiento ({_col('fin_si')})",
+           "Respuesta múltiple: los porcentajes no suman 100."),
+    "08": ("Ingresos de las unidades que venden por internet",
+           f"Ingresos TOTALES de las UE que sí venden por internet ({_col('ing_si')})",
+           f"Total de los ingresos ({_col('ing_total')})",
+           "Mide qué parte de los ingresos totales corresponde a las unidades que venden por internet; "
+           "NO es el porcentaje de las ventas hechas por internet."),
+    "09": ("Personal ocupado según sexo",
+           f"Hombres ({_col('hombres')}) y mujeres ({_col('mujeres')}), renglón 'Total de la actividad' de cada bloque",
+           f"Personal ocupado total ({_col('personal')})",
+           "La columna Nivel marca con 'Agregado' el renglón de la industria (bloque 1)."),
+    "10": ("Personal ocupado por estrato según sexo",
+           f"Mujeres ({_col('mujeres')}) y hombres ({_col('hombres')}) del estrato",
+           f"Personal ocupado total del estrato ({_col('personal')})", ""),
+    "11": ("Unidades económicas que contrataron personal con discapacidad",
+           f"UE que sí contrataron personal con discapacidad ({_col('disc_si_ue')})",
+           f"UE de la sección de discapacidad ({_col('disc_total_ue')} = O + P)",
+           f"En esta base {_col('disc_total_ue')} = {_col('ue')} (total de UE)."),
+    "12": ("Personal ocupado informal según sexo (hasta 5 personas)",
+           f"Mujeres ({_col('inf_muj')}) y hombres ({_col('inf_hom')}) informales; tasas: {_col('inf_muj')}/{_col('mujeres')}, "
+           f"{_col('inf_hom')}/{_col('hombres')} y {_col('inf_pers')}/{_col('personal')}",
+           f"Personal ocupado informal ({_col('inf_pers')}); en las tasas, el personal de cada sexo o el total",
+           "Solo existe personal informal en los estratos Hasta 2 y 3 a 5 (hasta 5 personas)."),
+}
+
+def agregar_hoja_fuente(filename, hoja_base):
+    """Agrega al final del Excel la hoja 'Fuente': fuente, ficha del indicador y cómo
+    leerlo. Es una hoja nueva: no cambia ninguna hoja final ni de cálculo, que son las
+    que leen el Word, las gráficas y verificar_ce."""
+    indicador, numerador, denominador, nota = FICHAS[Path(filename).name[:2]]
+    wb = load_workbook(filename)
+    ws = wb.create_sheet("Fuente")
+    filas = [(FUENTE_CE, True), ("", False),
+             (f"Indicador: {indicador}", True),
+             (f"Numerador: {numerador}", False),
+             (f"Denominador: {denominador}", False),
+             (f"Hoja de la base: {hoja_base}", False)]
+    if nota:
+        filas.append((f"Nota: {nota}", False))
+    filas += [("Porcentajes con un decimal. Celda vacía en una hoja final = sin universo "
+               "(denominador 0): no aplica, no es 0 %.", False),
+              ("Las hojas de cálculo conservan las fórmulas ROUND(numerador/denominador*100,1).", False)]
+    for r, (texto, negrita) in enumerate(filas, 1):
+        style_cell(ws.cell(r, 1, texto), bold=negrita, border=False)
+    ws.column_dimensions["A"].width = 120
+    wb.save(filename)
+
+
 def procesar_industria(blocks, industry, short):
     """Genera los 12 Excel + validación + ZIP de UNA industria en la carpeta actual.
     Devuelve (output_files, zip_final, verif): verif es el resultado de verificar_ce,
@@ -1161,6 +1260,9 @@ def procesar_industria(blocks, industry, short):
     output_files.append(make_po_sexo_estratos(blocks, short))
     output_files.append(make_discapacidad(blocks, short))
     output_files.append(make_informales_sexo(blocks, short))
+    hoja_base = ", ".join(sorted({b.get("hoja") for b in blocks if b.get("hoja")})) or "(no registrada)"
+    for f in output_files:
+        agregar_hoja_fuente(f, hoja_base)
     report = validate_workbooks(output_files)
     verif = verificar_ce(blocks, output_files)
     print(f"[CE VERIF] {short}: {len(verif['errores'])} errores, {len(verif['datos'])} avisos de datos, "
