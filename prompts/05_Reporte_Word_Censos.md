@@ -385,7 +385,7 @@ manufactura).
 - **C-8. Informalidad.** DECIDIDO el 29 sep 2026 por la maqueta: hasta 5 personas, con la definición censal (ver arriba). Pregunta original: ¿Se presenta como lo que es (micro de hasta 5 personas) o se pide
   a la tutora una base con informalidad para todos los estratos? No se puede decir "de la
   industria" con los datos de hoy.
-- **C-9. Oraciones comparativas** (29 sep 2026). Ocho oraciones de la maqueta comparan
+- **C-9. Oraciones comparativas** (29 sep 2026). DECIDIDO el 3 oct 2026 (Lázaro y Alejandro): las escribe la etapa 1, un campo por oración, con reglas y umbrales acordados con la responsable; el Word solo las lee (PLAN_EQUIPO.md 6.2, tareas E11 y W8). Ocho oraciones de la maqueta comparan
   estratos o eligen el mayor (secciones 1, 2, 3, 4, 6, 7, 10 y 11 de la estructura). Por
   el contrato del 28 sep el Word no compara. Opciones: (a) el EQUIPO EXCEL escribe un campo
   por oración con una regla acordada con la responsable (por ejemplo, "más utilizada" = la

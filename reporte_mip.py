@@ -87,8 +87,8 @@ en PLAN_EQUIPO.md, sección 11. Lo que este programa lee del Excel MIP:
       la producción", base UPPB) → DI y DF, que el código llama "A".
       Bloque D ("Composición simplificada", base CP + CG + P.6) → Consumo
       privado y Exportaciones, que el código llama "B"; si falta, el C.
-      La columna "Consumo Privado" del Excel es CP + CG; el Word la nombra
-      "consumo privado", igual que el Excel. Lectura: a dónde va la producción.
+      La columna de consumo del bloque D es CP + CG; el Word la nombra
+      "consumo privado y de gobierno" (decisión del 3 oct 2026). Lectura: a dónde va la producción.
   §8  Clientes, último bloque, desde "DI - Demanda intermedia ajustada":
       col A "código - denominación", col B %. Etapa 1: fila de la industria
       en la matriz Doméstica, columnas de demanda intermedia, sin comercio.
@@ -436,6 +436,14 @@ def _fila_datos_bloque(filas, i_titulo, columnas):
     return out
 
 
+# Consumo del bloque D de Demandas (CP + CG). Nombre en el Word y rótulos del
+# Excel que se aceptan, del vigente al más antiguo (decisión 7 de la revisión
+# del programa de la tutora, 3 oct 2026).
+CONSUMO = "Consumo privado y de gobierno"
+ROTULOS_CONSUMO = ("Consumo privado y de gobierno", "Consumo Privado",
+                   "Consumo privado + gobierno")
+
+
 def parse_demandas(ws):
     """(A, B, bloque_usado, total_D) de la hoja Demandas, fila del agregado de
     cada bloque. Etapa 1: fila de la industria en la matriz Doméstica, sin
@@ -443,8 +451,10 @@ def parse_demandas(ws):
     hoja (base UPPB, la producción) con Demanda intermedia y Demanda final; "B"
     de este código = bloque D de la hoja (base CP + CG + P.6) con Consumo
     Privado y Exportaciones, o el bloque C si el D no existe (entonces no suman
-    100 porque faltan FBKF y VarExist). "Consumo Privado" en el Excel es CP +
-    CG: el Word la nombra "consumo privado", igual que el Excel. total_D es la
+    100 porque faltan FBKF y VarExist). El consumo del Excel es CP + CG: el
+    Word la nombra "consumo privado y de gobierno" (decisión del 3 oct 2026,
+    PLAN_EQUIPO.md 6.2, W7). Acepta el rótulo nuevo del Excel ("Consumo
+    privado y de gobierno", tarea E10) y los anteriores. total_D es la
     columna "Total" del bloque D (Consumo Privado + Exportaciones, PLAN_EQUIPO.md
     5.4): la línea Total del bloque Demanda final del mapa. None si el bloque
     usado no es el D o no trae esa columna."""
@@ -455,7 +465,8 @@ def parse_demandas(ws):
     if iA is not None:
         A = _fila_datos_bloque(filas, iA, ["Demanda intermedia", "Demanda final"])
     # §7B: composición simplificada (bloque D del programa) o el comparable.
-    # El encabezado del consumo varía por formato: se aceptan los dos.
+    # El encabezado del consumo varía por formato y por versión del Excel: el
+    # nuevo (E10, 3 oct 2026) y los anteriores; se toma el primero que traiga dato.
     B, bloque_usado, total_D = None, None, None
     for patron, nombre in [
         (r"composici[oó]n\s+simplificada", "D"),
@@ -465,12 +476,11 @@ def parse_demandas(ws):
         if i is not None:
             fila = _fila_datos_bloque(
                 filas, i,
-                ["Consumo Privado", "Consumo privado + gobierno", "Exportaciones", "Total"])
-            consumo = (fila.get("Consumo Privado")
-                       if fila.get("Consumo Privado") is not None
-                       else fila.get("Consumo privado + gobierno"))
+                list(ROTULOS_CONSUMO) + ["Exportaciones", "Total"])
+            consumo = next((fila[k] for k in ROTULOS_CONSUMO
+                            if fila.get(k) is not None), None)
             if consumo is not None and fila.get("Exportaciones") is not None:
-                B = {"Consumo privado": consumo,
+                B = {CONSUMO: consumo,
                      "Exportaciones": fila["Exportaciones"]}
                 bloque_usado = nombre
                 total_D = fila.get("Total") if nombre == "D" else None
@@ -2042,11 +2052,11 @@ def generar_reporte(xls, outdir, industria_arg=None):
             max((len(u.split("-")[0].strip()) for u in unidades), default=0),
             "Código SCIAN")
         B = res.get("demandas_B")
-        demanda_final = ([("Consumo privado", B["Consumo privado"]),
+        demanda_final = ([(CONSUMO, B[CONSUMO]),
                           ("Exportaciones", B["Exportaciones"])]
                          if B and None not in B.values() else [])
         if not demanda_final:
-            mapa_sin.append("Consumo privado y Exportaciones (Demandas, bloque D)")
+            mapa_sin.append("Consumo privado y de gobierno y Exportaciones (Demandas, bloque D)")
         resumen = []
         pct = res.get("vab_pct", {})
         if {"Insumos", "VAB"} <= pct.keys():
@@ -2354,29 +2364,30 @@ def generar_reporte(xls, outdir, industria_arg=None):
 
     # 7. Componentes de la demanda final
     # Origen: "demanda final X%" = la misma cifra de la sección 6 (bloque B,
-    # porcentaje de la producción); exportaciones y consumo privado = bloque D
+    # porcentaje de la producción); exportaciones y consumo = bloque D
     # de la hoja (porcentaje de la demanda final sin FBKF ni VarExist, en el
     # código demandas_B): "esta se distribuyó" se refiere a la demanda final.
-    # "Consumo Privado" es el rótulo del Excel (CP + CG); el Word lo llama
-    # igual, "consumo privado" (decisión del equipo, 28 sep 2026). Regla de
+    # El consumo es CP + CG y el Word lo llama "consumo privado y de gobierno"
+    # (decisión del 3 oct 2026; sustituye a la del 28 sep). Regla de
     # redacción que se queda en el Word (PLAN_EQUIPO.md 5.4): "en su totalidad"
     # cuando el otro componente vale 0.0 tal como viene del Excel.
     encabezado(doc, "Componentes de la demanda final")
     B = res.get("demandas_B")
     if B and None not in B.values() and df is not None:
-        exp, cp = B["Exportaciones"], B["Consumo privado"]
+        exp, cp = B["Exportaciones"], B[CONSUMO]
         if exp == 0.0:
-            reparto = "correspondió en su totalidad al consumo privado"
+            reparto = "correspondió en su totalidad al consumo privado y de gobierno"
         elif cp == 0.0:
             reparto = "correspondió en su totalidad a las exportaciones"
         else:
             reparto = (f"esta se distribuyó en {f1(exp)}% a las exportaciones y "
-                       f"{f1(cp)}% al consumo privado")
+                       f"{f1(cp)}% al consumo privado y de gobierno")
         parrafo(doc, "Como se mostró en la gráfica anterior, la demanda final* fue de "
                 f"{f1(df)}% y {reparto}.")
-        parrafo(doc, "El consumo privado se refiere al consumo que realizan las familias "
-                "de manera directa en los hogares, mientras que las exportaciones son "
-                "las ventas de la producción nacional al resto del mundo.")
+        parrafo(doc, "El consumo privado y de gobierno comprende el gasto en bienes y "
+                "servicios de consumo final que realizan las familias y el gobierno, "
+                "mientras que las exportaciones son las ventas de la producción "
+                "nacional al resto del mundo.")
         titulo_grafica(doc, f"Componentes de la demanda final de {IND}",
                        "Porcentaje respecto al total de la demanda final")
         cierre(grafica("dem_b", 5.0), ["dem_b"])

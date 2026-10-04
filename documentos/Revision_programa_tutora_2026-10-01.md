@@ -155,3 +155,39 @@ queda validada dos veces. Las diferencias son de alcance, diseño y disciplina.
 - Si sus gráficas tabla+barras se enciman con 16 filas y nombres largos (van equiespaciadas sin
   medir el texto; no se renderizaron).
 - Si existe una versión posterior a la carpeta entregada (sus salidas no coinciden con su código).
+
+## 8. Decisiones del 3 de octubre de 2026 (Lázaro y Alejandro)
+
+Tomadas en la reunión sobre el resumen en Word (`Revision_programa_tutora_2026-10-01.docx`,
+anotaciones en mayúsculas). Las tareas que generan están en PLAN_EQUIPO.md, sección 6.2.
+
+| # | Tema | Decisión | Quién |
+|---|---|---|---|
+| 1 | Código rector | SÍ: usar el criterio rector cuando la industria tenga código propio en la MIP (la rama 3162 de Calzado, la 3273 de Cemento); las clases quedan como desglose | Alejandro (etapa 1); la responsable aprueba porque cambian las tablas |
+| 2 | Origen | SÍ: Top 10 + fila Resto con su nacional e importado, como la tutora | Alejandro (etapa 1); Lázaro ajusta el Word |
+| 3 | Páginas por unidad SCIAN | POR REVISAR: no se decidió | Queda en P-3/P-7 |
+| 4 | Nombres editoriales | SÍ, con tabla fija por industria, "a criterio de lo más eficiente" (ver la propuesta de abajo) | Alejandro escribe; Lázaro lee |
+| 5 | Oraciones comparativas de Censos (C-9) | SÍ: un campo por oración, escrito por la etapa 1, con reglas y umbrales acordados con la responsable | Alejandro escribe el campo; Lázaro lo lee |
+| 6 | Demanda final con FBKF relevante | PENDIENTE: no adoptar la regla binaria de la tutora; llevar a la responsable qué se muestra | Responsable |
+| 7 | Rótulo "Consumo Privado" (CP + CG) | CORREGIRLO a "Consumo privado y de gobierno" en Excel y Word. Sustituye a lo acordado el 28 sep (9.23), cuando se dejó como "consumo privado" | Ambos |
+| 8 | Tequila y Mezcal | APROBADO: clase 312142 (SCIAN 2018) | Alejandro |
+| 9 | Censos en un solo Excel | Pidieron la sugerencia de la IA (ver abajo) | Por confirmar |
+| 10 | Qué ofrecerle a la tutora | CORRECTO: Comparativos calculados desde la MIP, lector con caché y "cifra faltante = celda vacía, nunca 0", más los defectos de la sección 5 | Ambos |
+
+**Propuesta para el punto 4 (lo más eficiente), por confirmar.** Un solo catálogo de
+industrias, versionado en git y mantenido por el EQUIPO EXCEL (por ejemplo
+`motores/catalogo_industrias.py`), que reúna por industria: códigos, código rector y rol de
+cada código (punto 1), nombre editorial ("la industria de la cerveza") y, si aplica, la
+clase 312142 de Tequila y Mezcal (punto 8). La etapa 1 escribe el nombre editorial en
+Validacion y el Word solo lo lee (regla de que el Word no calcula ni decide). Por qué ahí y
+no en `Parametros_Industrias.xlsx`: `datos/` no está en git, así que cada quien tendría
+su propia copia, y CLAUDE.md prohíbe modificar `datos/`. Una sola tabla resuelve a la vez
+los puntos 1, 4 y 8.
+
+**Sugerencia para el punto 9.** No hacerlo en esta ronda. El `#DIV/0!` ya está resuelto:
+desde el PR #33 hay cero celdas con ese texto en los 72 Excel de Censos. Lo que queda es
+juntar los 12 archivos en uno, y eso no corrige ninguna cifra. En cambio, rehace lo que se
+acaba de cerrar y verificar: el contrato C-6, `verificar_ce`, la hoja Fuente, los 12 PNG y
+el lector del Word, que localiza los archivos por su prefijo `01_` a `12_`. Si la tutora o
+la responsable quieren un solo archivo para consultar, se puede agregar después un libro de
+resumen además de los 12, sin cambiar los contratos.
