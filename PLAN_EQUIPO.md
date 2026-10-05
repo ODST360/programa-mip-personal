@@ -177,6 +177,32 @@ cuando un componente del bloque D vale 0.0.
 Mientras un campo no exista, el Word no lo sustituye con un cálculo propio: escribe la
 oración sin esa cifra o sin esa comparación, marca [PENDIENTE] y lo avisa en consola.
 
+### 5.5 Catálogo de industrias y nombre editorial (E8; contrato de implementación)
+La fuente versionada de los metadatos de industria será `motores/catalogo_industrias.py`,
+mantenida por el EQUIPO EXCEL. No sustituye las bases de `datos/` ni las modifica. E8
+solo declara metadatos; el cambio de cálculo para usar el código rector corresponde a E7.
+
+Cada industria tendrá una clave canónica y estos campos:
+- `nombre_editorial`: texto exacto que debe usar el Word (incluye artículo y preposición).
+- `codigos`: códigos SCIAN asociados. Cuando un código participa en la jerarquía MIP de
+  la industria puede llevar rol `rector` o `desglose`: `rector` significa que representa
+  a la industria en la MIP cuando E7 lo active; `desglose` identifica las unidades
+  subordinadas y no sustituye al rector mediante suma. Si no hay un rector documentado,
+  el catálogo conserva el código sin inventarle un rol. Los códigos fuente 312144
+  (Tequila) y 312145 (Mezcal) tampoco reciben por inferencia uno de esos roles.
+- `codigo_mip`: opcional, solo para una correspondencia MIP aprobada distinta del código
+  de la fuente. Para Tequila y Mezcal se registra `312142` (SCIAN 2018), según la decisión
+  del 3 oct; E8 no activa por sí solo esa sustitución en los cálculos.
+- `aliases`: nombres alternativos de entrada solo cuando los flujos reales no coinciden
+  con la clave canónica. Hoy: `textilconfecc` → `textil_y_confeccion` y
+  `chocolate` → `chocolate_y_confiteria`.
+
+Contrato Excel → Word: en la hoja `Validacion`, sección "1. Qué se corrió", la etapa 1
+escribe en columna A el rótulo exacto `Nombre editorial` y en columna B el
+`nombre_editorial` del catálogo. Si falta la industria o ese campo, la celda queda vacía y
+la etapa 1 emite un AVISO; no se inventa ni se reconstruye el nombre. El EQUIPO WORD lo
+lee en W6 y no mantiene una segunda tabla ni decide el nombre por su cuenta.
+
 ## 6. Tareas de cada equipo
 
 EQUIPO EXCEL
@@ -276,11 +302,14 @@ exacto, columna), igual que en la 5.4; el Word no lo lee hasta que esté escrito
 
 Alejandro (EQUIPO EXCEL):
 - E7. Código rector (decisión 1): usar el código propio de la industria cuando exista en la
-  MIP y dejar las clases como desglose. Cambian las tablas de 9 industrias: mostrarlas a la
-  responsable antes de fusionar.
+  MIP y dejar las clases como desglose. Hay 7 industrias comprobadas y documentadas:
+  Calzado, Cemento, Hule, Farmacéutica, Restaurantes, Mensajería y Construcción. Cualquier
+  rector adicional queda por confirmar. Mostrar las tablas antes y después a la responsable
+  antes de fusionar.
 - E8. Catálogo de industrias versionado (decisiones 1, 4 y 8; propuesta en la sección 8 de
-  la revisión): códigos, rector y rol de cada código, nombre editorial por industria y la
-  clase 312142 para Tequila y Mezcal. La etapa 1 escribe el nombre editorial en Validacion.
+  la revisión): códigos, código rector y rol `rector`/`desglose` cuando esa jerarquía esté
+  documentada, nombre editorial por industria y la clase 312142 para Tequila y Mezcal.
+  La etapa 1 escribe el nombre editorial en Validacion.
 - E9. Origen con Top 10 + fila "Resto" con su nacional e importado (decisión 2); resuelve 9.5.
 - E10. Rótulo "Consumo privado y de gobierno" en Demandas, sus gráficas y sus PNG (decisión
   7). Coordinar el día con Lázaro: el Word busca hoy el encabezado "Consumo Privado".
@@ -431,6 +460,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-02 | EXCEL  | Rama `alejandro/cierre-comparativos` (cierre del comparativo de insumos nacionales e importados), cinco commits sobre `03a3683`. Antes, revisión de `correccion-e2` (PR #30, ya fusionada sin la revisión que pedía la fila anterior): `ejecutar.py` opción 3 con 6 industrias, 0 errores, verificación OK; Cerveza 10 de 10 contra la maqueta en Comparativos y columna D correcta; fila de la industria igual a Origen y VAB; abre en Excel sin reparar. Sin observaciones. Commits: C1 `comparativos.py`: el bloque B deja la fila vacía si falta un código o un dato de una unidad, como ya hacía el bloque A (antes escribía una suma parcial que cerraba en 100; demostrado con datos sintéticos). C2 `mip_por_industria.py`: `verificar_excel` llama a la nueva `_verificar_comparativos` (Chartsheets Gorigencomp, Gvbpinsumos y Gvbpvab; DatosGorigencomp oculta e igual al bloque A; fila de la industria igual a Origen y VAB; coherencia de la columna D): 9 de 9 fallas detectadas en copias del Excel real de Cerveza, contra 0 de 9 del control anterior. C3: Validacion lista las hojas de nivel Sector, explica el bloque B, ya no presenta como validación de la corrida el "5 de 5" de referencia y suma la sección 3b con cifras absolutas y códigos SCIAN; el rango de Gorigencomp queda registrado. G1: Gorigencomp con eje de 0 a 100 (Excel dejaba un hueco a la derecha). C5: comentarios y docstrings al día (código ejecutable idéntico), prompts 01 (v2.2) y 02 (v2.2) y este plan: 9.3 y 9.10 resueltos, avance de 9.22, nueva 9.27. Verificado: `ejecutar.py` opción 3 después de C1, C2, C3 y G1, 6 industrias, 0 errores, verificación OK cada vez; Cerveza celda por celda contra la corrida anterior tras C1 (0 diferencias) y tras C3 (0 diferencias fuera de Validacion; 10 de 10 porcentajes reproducidos desde la sección 3b); G1 cambia solo la gráfica Gorigencomp (comprobado en el XML) y se revisó en Excel. Ningún archivo del EQUIPO WORD tocado. |
 | 2026-10-03 | AMBOS  | Decisiones de la revisión del programa de la tutora (sección 8 de `documentos/Revision_programa_tutora_2026-10-01.md`): rector, Origen Top 10 + Resto, nombres editoriales por tabla, campos para las oraciones de Censos (C-9), "Consumo privado y de gobierno" y 312142 para Tequila y Mezcal; pendientes: páginas por unidad y demanda final con FBKF. Nueva 6.2 con las tareas E7 a E11 y W6 a W9; notas en 9.5, 9.8, 9.23 y 9.25. Propuestas de la IA, por confirmar: catálogo de industrias versionado (puntos 1, 4 y 8) y no juntar los Excel de Censos en esta ronda (punto 9). |
 | 2026-10-03 | WORD   | W7, directo a `main` por indicación del dueño del repo: el Word dice "consumo privado y de gobierno" en la sección 7 y en el mapa, con definición nueva (familias y gobierno), y acepta en Demandas tanto el encabezado nuevo "Consumo privado y de gobierno" (E10) como el anterior "Consumo Privado": Alejandro puede cambiar el rótulo cuando quiera sin romper el Word. Prompt 03 actualizado. Verificado: 17 Word, 0 errores; el rótulo cabe en el mapa. |
+| 2026-10-05 | EXCEL  | E8, rama `alejandro/e8-catalogo-industrias`: nuevo `motores/catalogo_industrias.py` con códigos de las 15 industrias actuales, 7 rectores documentados, aliases reales `TextilConfecc` y `Chocolate`, nombres editoriales propuestos y correspondencia 312144/312145 → 312142 para Tequila/Mezcal sin activarla en el cálculo. `mip_por_industria.py` escribe `Nombre editorial` en `Validacion`; si falta, deja la celda vacía y emite `AVISO DE CATALOGO` sin sumar un error. Pruebas: `py_compile` OK; 15/15 claves cubiertas; Cerveza y Chocolate con nombre esperado; caso sin catálogo: vacío + aviso + 0 errores + 0 fallas; `python ejecutar.py`, opción 3: 6 industrias activas, MIP 0 errores y verificación OK en las 6, 6/6 nombres editoriales presentes y sin avisos de catálogo. CE conserva solo sus avisos conocidos. E7 no se activa aquí. DEPENDENCIA EQUIPO WORD: W6 lee `Nombre editorial` de `Validacion`. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
