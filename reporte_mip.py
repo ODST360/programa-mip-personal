@@ -105,7 +105,10 @@ en PLAN_EQUIPO.md, sección 11. Lo que este programa lee del Excel MIP:
       dos, col D "Comparación con la industria" (mayor/menor/igual) para las
       oraciones de las secciones 4 y 5. Los cuatro agregados salen de las
       hojas de nivel Sector de la MIP.
-  §9c Validacion: fila "Industria", col B (nombre para la prosa).
+  §9c Validacion: fila "Nombre editorial", col B (nombre para la prosa,
+      escrito por la etapa 1 desde motores/catalogo_industrias.py; tarea
+      W6, PLAN_EQUIPO.md 5.5). Si la celda falta o está vacía, respaldo:
+      fila "Industria", col B, con el nombre adaptativo, y aviso en consola.
   EL WORD NO CALCULA NADA (contrato del 28 sep 2026, PLAN_EQUIPO.md 5.4;
   tarea W2, 1 oct 2026). Lo que antes derivaba aquí lo escribe la etapa 1:
     - sección 2, "El X%": fila "Principales proveedores" de InsTot;
@@ -989,6 +992,10 @@ def nombre_limpio(texto):
 
 
 def nombre_industria(nombre_act, es_agregado, industria_legible):
+    """Nombre ADAPTATIVO de la industria (PLAN_EQUIPO.md 7). Desde W6 (5 oct
+    2026) es solo el respaldo cuando Validacion no trae "Nombre editorial":
+    una unidad → "la industria de <actividad>"; agregado → "la industria
+    <Nombre>" limpiado con nombre_limpio."""
     if not es_agregado and nombre_act:
         return "la industria de " + nombre_act[0].lower() + nombre_act[1:]
     return f"la industria {nombre_limpio(industria_legible)}"
@@ -1005,6 +1012,25 @@ def nombre_desde_validacion(wb):
         if r and isinstance(r[0], str) and r[0].strip().lower() == "industria" \
                 and len(r) > 1 and isinstance(r[1], str) and r[1].strip():
             return r[1].strip()
+    return None
+
+
+def nombre_editorial_desde_validacion(wb):
+    """Nombre editorial de la industria, tal como lo escribe la etapa 1 en la
+    hoja Validacion (sección 1, fila "Nombre editorial", columna B) desde el
+    catálogo versionado motores/catalogo_industrias.py (EQUIPO EXCEL, tarea
+    E8; contrato en PLAN_EQUIPO.md 5.5). Ya trae artículo y preposición
+    ("la industria de la cerveza", "los servicios de mensajería y
+    paquetería"): el Word lo usa tal cual y no mantiene una segunda tabla.
+    None si la hoja, la fila o el texto faltan; entonces el Word recurre al
+    nombre adaptativo y lo avisa en consola (decisión 9.8, 3 oct 2026)."""
+    if "Validacion" not in wb.sheetnames:
+        return None
+    for r in wb["Validacion"].iter_rows(values_only=True):
+        if r and isinstance(r[0], str) and r[0].strip().lower() == "nombre editorial":
+            if len(r) > 1 and isinstance(r[1], str) and r[1].strip():
+                return r[1].strip()
+            return None
     return None
 
 
@@ -2026,9 +2052,19 @@ def generar_reporte(xls, outdir, industria_arg=None):
     comp = parse_comparativos(wb["Comparativos"]) if "Comparativos" in hojas else {}
     res["comparativos"] = comp
 
-    # ---- Nombre para la prosa (PLAN_EQUIPO.md 7: texto adaptativo)
-    IND = nombre_industria(nombre_act, es_agregado,
-                           nombre_desde_validacion(wb) or industria_legible)
+    # ---- Nombre para la prosa (tarea W6, 5 oct 2026): el nombre editorial que
+    # la etapa 1 escribe en Validacion desde el catálogo de industrias (E8,
+    # PLAN_EQUIPO.md 5.5). Respaldo, solo si falta: el nombre adaptativo
+    # anterior (PLAN_EQUIPO.md 7), avisado en consola; nunca se inventa.
+    IND = nombre_editorial_desde_validacion(wb)
+    res["nombre_editorial"] = IND
+    if not IND:
+        IND = nombre_industria(nombre_act, es_agregado,
+                               nombre_desde_validacion(wb) or industria_legible)
+        res["aviso_nombre"] = ("Validacion no trae la fila \"Nombre editorial\" o está "
+                               f"vacía; se usa el nombre adaptativo \"{IND}\". Pedir al "
+                               "EQUIPO EXCEL que la industria esté en "
+                               "motores/catalogo_industrias.py (PLAN_EQUIPO.md 5.5).")
     IND_C = IND[0].upper() + IND[1:]
     # clientes sin código, para las oraciones de las secciones 6 y 8
     cl_nombres = [sin_codigo(d) for d, _p in res.get("clientes_filas", [])]
@@ -2435,7 +2471,11 @@ def generar_reporte(xls, outdir, industria_arg=None):
     print("3. Gráficas incluidas: " + "; ".join(incluidas) + ".")
     print(f"4. Archivo: {salida.name}")
     print(f"5. Ruta: {salida.resolve()}")
-    print(f"6. Nombre usado en la prosa: {IND}")
+    print(f"6. Nombre usado en la prosa: {IND}"
+          + (" (nombre editorial de Validacion)" if res.get("nombre_editorial")
+             else " (RESPALDO adaptativo; ver aviso)"))
+    if res.get("aviso_nombre"):
+        print(f"    AVISO: {res['aviso_nombre']}")
     # Trazabilidad (tutora, 28 sep 2026): de qué archivo y qué hojas salió cada
     # cifra de este Word, y qué bloque de Demandas dio el consumo y las
     # exportaciones (D, o C si el D no existe).
