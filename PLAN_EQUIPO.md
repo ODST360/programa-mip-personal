@@ -76,7 +76,7 @@ alguno de estos anclajes el Word deja de leer y hay que anotarlo en la Bitácora
 |------------|---------------------------------------------------------------------------------------------------------------------------|
 | `InsTot`   | Columna B: fila "Total" y fila que empieza con "Resto de las actividades". Entre ellas, col A = código SCIAN, col B = concepto, col C = %. Título del bloque dos filas arriba de "Total" en col A. Se usa el ÚLTIMO bloque de la hoja. NUEVO (28 sep 2026, decisión del equipo: el Word no calcula): en la fila que sigue a "Resto de las actividades" de cada bloque, col A vacía, col B = "Principales proveedores (suma de los cuatro primeros)" y col C = el % que concentran los cuatro primeros proveedores del Top (todos, si hay menos de cuatro), con un decimal. Es la cifra "El X% … proviene de" de la sección 2 del Word. La calcula la etapa 1 (el EQUIPO EXCEL decide si suma los % redondeados o calcula desde absolutos, y lo anota en Validacion). Mientras no exista, el Word escribe la oración sin cifra y marca [PENDIENTE]. |
 | `Origen`   | Columna B: fila que empieza con "Total ajustado". Desde ahí hasta la primera fila vacía: col A código, col B concepto, col C total, col D "Nacional %", col E "Importada %". |
-| `Demandas` | Títulos de bloque en col A que contengan "Con FBKF ... utilización" y "Composición simplificada". La fila siguiente son encabezados con los textos exactos "Demanda intermedia", "Demanda final", "Consumo Privado", "Exportaciones". Se toma la ÚLTIMA fila con texto en col A del bloque (el agregado de industria). |
+| `Demandas` | Títulos de bloque en col A que contengan "Con FBKF ... utilización" y "Composición simplificada". La fila siguiente son encabezados con los textos exactos "Demanda intermedia", "Demanda final", "Consumo privado y de gobierno", "Exportaciones" (desde el 4 oct 2026, tarea E10; antes "Consumo Privado", que el Word sigue aceptando por W7). Se toma la ÚLTIMA fila con texto en col A del bloque (el agregado de industria). |
 | `Clientes` | Columna A: fila que empieza con "DI - Demanda intermedia" y fila "Resto de las actividades". Entre ellas: col A = "código - denominación", col B = %. Último bloque de la hoja. |
 | `VAB`      | Títulos en col A "A. ... absolutos" y "B. ... porcentajes"; debajo, filas "Insumos", "VAB", "VBP". Se toma la última columna numérica de cada fila. |
 
@@ -137,7 +137,7 @@ que convertirlo en imagen. Propuesta:
   | `vbp_insumos.png`                  | Columnas "Insumos totales", 5 agregados (hoja Comparativos B)    |
   | `vbp_vab.png`                      | Columnas "Valor agregado bruto", 5 agregados (hoja Comparativos B)|
   | `demanda_intermedia_final.png`     | Pastel DI vs DF                                                  |
-  | `demanda_final_componentes.png`    | Pastel Consumo privado vs Exportaciones                          |
+  | `demanda_final_componentes.png`    | Pastel Consumo privado y de gobierno vs Exportaciones            |
   | `clientes.png`                     | Tabla Clase SCIAN / Actividad / % (Total + Top N + Resto)        |
 
 - Requisitos de las imágenes: PNG, fondo blanco, 200 ppp o más, SIN título ni fuente
@@ -166,7 +166,7 @@ calcular, nunca 0 inventado.
 | InsTot | Fila siguiente | col B "Mapa: resto desde el séptimo" → col C: 100 menos los seis primeros | Mapa, fila Resto de proveedores |
 | InsTot | Fila siguiente | col B "Mapa: total" → col C: seis primeros + resto del mapa | Mapa, línea Total de proveedores |
 | Clientes | Filas que siguen a "Resto de las actividades" | col A "Mapa: resto desde el séptimo" y "Mapa: total" → col B | Mapa, bloque Clientes |
-| Demandas | Bloque D, columna nueva a la derecha | encabezado "Total" → Consumo Privado + Exportaciones | Mapa, línea Total de demanda final |
+| Demandas | Bloque D, columna nueva a la derecha | encabezado "Total" → Consumo privado y de gobierno + Exportaciones | Mapa, línea Total de demanda final |
 | Comparativos | Bloques A y B, columna D nueva | encabezado "Comparación con la industria" → "mayor", "menor" o "igual" en cada fila de agregado: si la industria es mayor, menor o igual que ese agregado (A: Insumos nacionales; B: Valor agregado bruto) | Secciones 4 y 5, oraciones "mayor a … y menor a …" |
 | Origen | Columna F nueva | encabezado "Destacado" → "Sí" en los tres proveedores que cita el Word, elegidos entre los diez primeros con la regla del prompt 03 (bienes de los sectores 11, 21, 22 y 31-33 antes que servicios, de mayor a menor Nacional %, nunca 5613 ni filas n.d.) | Sección 3, terna de proveedores destacados |
 
