@@ -1,6 +1,6 @@
 | **Etapa**       | 2 de 3: visualización en Excel                                         |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más el PROMPT_graficas_excel.docx original de la responsable y el contrato de PLAN_EQUIPO.md; 2.1, 29 de septiembre de 2026: columna "Comparación con la industria" en Comparativos (tarea E1); 2.2, 2 de octubre de 2026: especificación de las Chartsheets de Comparativos, eje de 0 a 100 en Gorigencomp, celdas vacías también en el bloque B y controles automáticos de Comparativos, rama `alejandro/cierre-comparativos`) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (base: prompt optimizado de la tutora, 1 sep 2026, más el PROMPT_graficas_excel.docx original de la responsable y el contrato de PLAN_EQUIPO.md; 2.1, 29 de septiembre de 2026: columna "Comparación con la industria" en Comparativos (tarea E1); 2.2, 2 de octubre de 2026: especificación de las Chartsheets de Comparativos, eje de 0 a 100 en Gorigencomp, celdas vacías también en el bloque B y controles automáticos de Comparativos, rama `alejandro/cierre-comparativos`; 2.3, 4 de octubre de 2026: pastel "Consumo privado y de gobierno", tarea E10; 2.4, 4 de octubre de 2026: Origen Top 10 + Resto, tarea E9) |
 | **Programa**    | `motores/mip_por_industria.py` (las Chartsheets se crean en la misma corrida de `ejecutar.py`) |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3)                               |
 
@@ -32,7 +32,7 @@ Añadir a los resultados de la etapa 1 las gráficas editables y compatibles con
 
 ## Gorigen
 
-- Fuente: Total ajustado y proveedores visibles del último bloque de Origen.
+- Fuente: Total ajustado + Top 10 + Resto del último bloque de Origen.
 - Gráfica divergente horizontal alimentada por la hoja auxiliar oculta DatosGorigen: mismas categorías, Nacional multiplicada por −1 e Importada positiva. No modificar Origen. El valor absoluto de cada dato de DatosGorigen debe coincidir con Origen (tolerancia 0.1).
 - Nacional a la izquierda, #7030A0; Importada a la derecha, #D0ACBB. Sin bordes; superposición 100 %; ancho del intervalo 30 %; etiquetas con la magnitud positiva y un decimal. Categorías independientes a la izquierda y leyenda clara.
 
@@ -91,12 +91,12 @@ Junto a cada `MIP_[Industria]_Resultados.xlsx`, en la MISMA carpeta que ese Exce
 | Archivo | Contenido (bloque de la maqueta) |
 |---|---|
 | proveedores.png | Barras horizontales, Top 10 + Resto del último bloque de InsTot |
-| origen.png | Barras divergentes Nacional / Importada, Total ajustado + Top 15 del último bloque de Origen |
+| origen.png | Barras divergentes Nacional / Importada, Total ajustado + Top 10 + Resto del último bloque de Origen |
 | origen_comparativo.png | Barras apiladas horizontales, 5 conceptos (Comparativos A) |
 | vbp_insumos.png | Columnas "Insumos totales", 5 conceptos (Comparativos B) |
 | vbp_vab.png | Columnas "Valor agregado bruto", 5 conceptos (Comparativos B) |
 | demanda_intermedia_final.png | Pastel DI frente a DF (bloque B de Demandas) |
-| demanda_final_componentes.png | Pastel Consumo privado frente a Exportaciones (bloque D) |
+| demanda_final_componentes.png | Pastel Consumo privado y de gobierno frente a Exportaciones (bloque D) |
 | clientes.png | Barras horizontales, Top visible + Resto del último bloque de Clientes |
 
 - PNG, fondo blanco, 200 ppp o más, SIN título ni fuente dentro de la imagen (los pone el Word).

@@ -449,14 +449,26 @@ def calcular_unidad(cod, nombre, nivel):
     com_d = sum(v for c, _n, v in dom.insumos(cod) if base.es_comercio(c) and v > 0)
     com_i = sum(v for c, _n, v in imp.insumos(cod) if base.es_comercio(c) and v > 0)
     gen_sc, dom_sc, imp_sc = den_aj, den_d0 - com_d, den_i0 - com_i
-    top15 = []
-    for c, n, v in ranking[:15]:
-        vd, vi = dom.valor_proveedor(c, cod), imp.valor_proveedor(c, cod)
-        top15.append((c, n, v, pct(vd, v), pct(vi, v)))
+    desg_origen = {c: (dom.valor_proveedor(c, cod), imp.valor_proveedor(c, cod))
+                   for c, _n, _v in ranking}
+    top_origen = []
+    for c, n, v in ranking[:10]:
+        vd, vi = desg_origen[c]
+        top_origen.append((c, n, v, pct(vd, v), pct(vi, v)))
+    restantes = ranking[10:]
+    desg_resto = [desg_origen[c] for c, _n, _v in restantes]
+    resto_completo = all(vd is not None and vi is not None for vd, vi in desg_resto)
+    resto_total = sum(v for _c, _n, v in restantes)
+    resto_dom = sum(vd for vd, _vi in desg_resto) if resto_completo else None
+    resto_imp = sum(vi for _vd, vi in desg_resto) if resto_completo else None
     u["origen"] = {"gen0": den0, "gen": gen_sc, "dom0": den_d0, "dom": dom_sc,
                    "imp0": den_i0, "imp": imp_sc, "com_d": com_d, "com_i": com_i,
                    "nac_pct": pct(dom_sc, gen_sc), "imp_pct": pct(imp_sc, gen_sc),
-                   "top": top15}
+                   "top": top_origen,
+                   "resto": (resto_total, pct(resto_dom, resto_total),
+                             pct(resto_imp, resto_total)),
+                   "resto_incompleto": bool(restantes) and not resto_completo}
+    u["_origen_desglose"] = desg_origen
 
     # --- Demandas (matriz DOMÉSTICA, valores originales, SIN ajuste de comercio)
     # Validado contra la referencia 03_Demandas: el universo del bloque
@@ -545,7 +557,7 @@ def hoja_instot(ws, unidades):
 
 def hoja_origen(ws, unidades):
     """Devuelve [(concepto, nacional_pct, importada_pct), ...] del ÚLTIMO bloque
-    (Total ajustado + Top 15), datos de la gráfica divergente Gorigen."""
+    (Total ajustado + Top 10 + Resto), datos de la gráfica divergente Gorigen."""
     _celda(ws, 1, 1, "Origen — Composición del origen de los insumos principales (sin comercio)", bold=True)
     r = 3
     datos_graf = None
@@ -569,7 +581,13 @@ def hoja_origen(ws, unidades):
             _celda(ws, r, 5, ni, num=FMT_PCT, align="r")
             _celda(ws, r, 6, "Sí" if k in destacados else None); r += 1
             datos_graf.append((n, nd, ni))
-        r += 1
+        rv, rnd, rni = o["resto"]
+        _celda(ws, r, 2, "Resto de las actividades")
+        _celda(ws, r, 3, rv, num=FMT_ABS, align="r")
+        _celda(ws, r, 4, rnd, num=FMT_PCT, align="r")
+        _celda(ws, r, 5, rni, num=FMT_PCT, align="r")
+        datos_graf.append(("Resto de las actividades", rnd, rni))
+        r += 2
     _anchos_auto(ws, [16, 54, 16, 13, 13, 12])
     return datos_graf
 
@@ -598,19 +616,19 @@ def hoja_demandas(ws, unidades, agregado):
     df = lambda d: d["CP"] + d["CG"] + d["P51b"] + d["P52"] + d["P6"]
     r = 3
     r = bloque(r, "A. Sin FBKF ni VarExist — sobre el universo DI + Consumo + Exportaciones",
-               ["Demanda intermedia", "Demanda final", "Consumo Privado", "Exportaciones"],
+               ["Demanda intermedia", "Demanda final", png.ROTULO_CONSUMO, "Exportaciones"],
                lambda d: [pct(d["DI"], uni(d)), pct(d["CP"] + d["CG"] + d["P6"], uni(d)),
                           pct(d["CP"] + d["CG"], uni(d)), pct(d["P6"], uni(d))])
     r = bloque(r, "B. Con FBKF y VarExist — sobre la utilización de la producción (UPPB)",
-               ["Demanda intermedia", "Demanda final", "Consumo Privado", "FBKF", "VarExist", "Exportaciones"],
+               ["Demanda intermedia", "Demanda final", png.ROTULO_CONSUMO, "FBKF", "VarExist", "Exportaciones"],
                lambda d: [pct(d["DI"], d["UPPB"]), pct(df(d), d["UPPB"]), pct(d["CP"] + d["CG"], d["UPPB"]),
                           pct(d["P51b"], d["UPPB"]), pct(d["P52"], d["UPPB"]), pct(d["P6"], d["UPPB"])])
     r = bloque(r, "C. Composición interna de la demanda final (con FBKF y VarExist)",
-               ["Consumo Privado", "FBKF", "VarExist", "Exportaciones"],
+               [png.ROTULO_CONSUMO, "FBKF", "VarExist", "Exportaciones"],
                lambda d: [pct(d["CP"] + d["CG"], df(d)), pct(d["P51b"], df(d)),
                           pct(d["P52"], df(d)), pct(d["P6"], df(d))])
     def bloque_d(d):
-        """Consumo Privado, Exportaciones y "Total" (PLAN_EQUIPO 5.4, tarea E1).
+        """Consumo privado y de gobierno, Exportaciones y "Total" (PLAN_EQUIPO 5.4, tarea E1).
         Total = suma de los dos porcentajes YA REDONDEADOS: es la línea Total del
         bloque Demanda final del mapa del Word, que muestra la suma de lo dibujado
         (puede dar 99.9 o 100.1 por redondeo; no se fuerza a 100). Celda vacía si
@@ -621,7 +639,7 @@ def hoja_demandas(ws, unidades, agregado):
         return [cp, ex, total]
 
     bloque(r, "D. Composición simplificada de la demanda final (sin FBKF ni VarExist)",
-           ["Consumo Privado", "Exportaciones", "Total"], bloque_d)
+           [png.ROTULO_CONSUMO, "Exportaciones", "Total"], bloque_d)
     _anchos_auto(ws, [44, 22, 22, 22, 22, 22, 22])
 
 
@@ -802,7 +820,7 @@ def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
     ch.legend.txPr = _texto_arial12()
     _chartsheet_tras(wb, "Gorigen", "Origen", ch)
     descripciones.append(f"Gorigen <- {HOJA_DATOS_GORIGEN} (oculta; copia de Origen: "
-                         f"Total ajustado + Top 15, Nacional x -1)")
+                         f"Total ajustado + Top 10 + Resto, Nacional x -1)")
 
     # --- Gclientes: barras del Top 10 + Resto de Clientes (columnas A y B)
     r0, r1 = rng_cli
@@ -883,7 +901,9 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
       "del bloque de demanda intermedia. El denominador parte de DI y se ajusta restando comercio positivo; "
       "el agregado usa directamente el código rector documentado cuando existe.")
     linea("Demandas", "Matriz DOMÉSTICA con valores originales; el ajuste de comercio no aplica "
-          "en esta hoja.")
+          "en esta hoja. 'Consumo privado y de gobierno' = CP + CG: consumo final de los hogares "
+          "y del gobierno (rótulo del 3 oct 2026; antes 'Consumo Privado', que no decía que "
+          "incluye al gobierno).")
     linea("Fuente MIP — Demandas",
       "Fila SCIAN de cada unidad en la matriz Doméstica: UPPB como denominador y, de esa misma fila, "
       "DI, CP, CG, P.51b, P.52 y P.6 para construir los bloques de demanda; "
@@ -936,7 +956,7 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
           "+ ese resto (100.0). Si hay seis clientes o menos, el resto del mapa es el Resto de "
           "la tabla. Es presentación del mapa, no una cifra económica nueva.")
     linea("Demandas — columna Total del bloque D",
-          "Consumo Privado + Exportaciones del bloque D, sumando los porcentajes ya "
+          "Consumo privado y de gobierno + Exportaciones del bloque D, sumando los porcentajes ya "
           "redondeados: es la línea Total del bloque Demanda final del mapa de "
           "encadenamientos. Puede dar 99.9 o 100.1 por redondeo y no se corrige: muestra "
           "la suma real de lo que se dibuja.")
@@ -951,6 +971,11 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
           "completan la terna si hay menos de tres bienes; nunca servicios de empleo (5613) ni "
           "filas sin Nacional %. A igual porcentaje manda el orden de la tabla. Muestra qué "
           "insumos físicos se abastecen principalmente en el país.")
+    linea("Origen — Top 10 y Resto",
+          "Después de los diez proveedores principales se escribe 'Resto de las actividades'. "
+          "Su Total es la suma de los montos de todos los proveedores restantes; Nacional % e "
+          "Importada % se calculan después de sumar sus montos domésticos e importados. No se "
+          "suman porcentajes de proveedores distintos.")
     r += 1
 
     # ---- 3. Ajuste de comercio, con números -------------------------------
@@ -1108,20 +1133,46 @@ def agregado_bloques(unidades):
               "den": den, "top": top_agg,
               "resto": round(100 - sum(p for _c, _n, p in top_agg), 1)}
 
-    # Origen: totales ajustados sumados; Nacional/Importada por proveedor agregado
-    vd, _ = suma([u["_prov_dom"] for u in unidades])
-    vi, _ = suma([u["_prov_imp"] for u in unidades])
+    # Origen: totales ajustados sumados; Nacional/Importada por proveedor agregado.
+    # Para cada proveedor solo se exige desglose en las unidades donde su Total es
+    # distinto de cero; así un cero real no se confunde con información faltante.
+    total_por_unidad = [{c: v for c, _n, v in u["_prov_tot"]} for u in unidades]
+
+    def desglose_agregado(cod_prov):
+        dom_vals, imp_vals = [], []
+        for u, tot_u in zip(unidades, total_por_unidad):
+            if tot_u.get(cod_prov, 0.0) == 0:
+                continue
+            desg = u["_origen_desglose"].get(cod_prov)
+            if desg is None or desg[0] is None or desg[1] is None:
+                return None, None
+            dom_vals.append(desg[0])
+            imp_vals.append(desg[1])
+        return sum(dom_vals), sum(imp_vals)
+
     gen = sum(u["origen"]["gen"] for u in unidades)
     dom_t = sum(u["origen"]["dom"] for u in unidades)
     imp_t = sum(u["origen"]["imp"] for u in unidades)
+    top_origen = []
+    for c, n, v in ranking[:10]:
+        vd_c, vi_c = desglose_agregado(c)
+        top_origen.append((c, n, v, pct(vd_c, v), pct(vi_c, v)))
+    restantes = ranking[10:]
+    desg_resto = [desglose_agregado(c) for c, _n, _v in restantes]
+    resto_completo = all(vd is not None and vi is not None for vd, vi in desg_resto)
+    resto_total = sum(v for _c, _n, v in restantes)
+    resto_dom = sum(vd for vd, _vi in desg_resto) if resto_completo else None
+    resto_imp = sum(vi for _vd, vi in desg_resto) if resto_completo else None
     origen = {"gen0": sum(u["origen"]["gen0"] for u in unidades), "gen": gen,
               "dom0": sum(u["origen"]["dom0"] for u in unidades), "dom": dom_t,
               "imp0": sum(u["origen"]["imp0"] for u in unidades), "imp": imp_t,
               "com_d": sum(u["origen"]["com_d"] for u in unidades),
               "com_i": sum(u["origen"]["com_i"] for u in unidades),
               "nac_pct": pct(dom_t, gen), "imp_pct": pct(imp_t, gen),
-              "top": [(c, n, v, pct(vd.get(c, 0.0), v), pct(vi.get(c, 0.0), v))
-                      for c, n, v in ranking[:15]]}
+              "top": top_origen,
+              "resto": (resto_total, pct(resto_dom, resto_total),
+                        pct(resto_imp, resto_total)),
+              "resto_incompleto": bool(restantes) and not resto_completo}
 
     # Clientes: demandantes agregados (matriz Doméstica), DI = suma de ajustadas
     cv, cn = suma([u["_cli_dom"] for u in unidades])
@@ -1245,6 +1296,11 @@ def build_industria(industria, registros, out_dir="."):
         # Bloque "Agregado de industria" en InsTot/Origen/Clientes solo cuando
         # la industria tiene 2+ unidades (con una sola sería un duplicado).
         ext = unidades + [bloque_agregado] if len(unidades) > 1 else unidades
+        for u in ext:
+            if u["origen"].get("resto_incompleto"):
+                errores.append(
+                    f"AVISO: Origen ({u['nombre']}): el Resto no tiene desglose completo "
+                    "Doméstica/Importada; Nacional % e Importada % quedan vacíos.")
         rng_ins = hoja_instot(ws, ext)
         datos_org = hoja_origen(hojas["Origen"], ext)
         hoja_demandas(hojas["Demandas"], unidades, agg)
@@ -1673,12 +1729,44 @@ def verificar_excel(ruta):
                     problemas.append(f"hoja {h}: un bloque suma {s:.2f} en vez de 100.0 (tolerancia {tol:.2f})")
                 bloque, en_bloque = [], False
     if "Origen" in wb.sheetnames:
-        for row in wb["Origen"].iter_rows(min_row=2):
-            if "Total ajustado" in str(row[1].value or ""):
-                nac, imp = row[3].value, row[4].value
-                if isinstance(nac, (int, float)) and isinstance(imp, (int, float)) \
-                        and round(abs(nac + imp - 100.0), 2) > 0.1:
-                    problemas.append(f"hoja Origen: Nacional {nac} + Importada {imp} != 100.0")
+        ws_o = wb["Origen"]
+        for r in range(2, ws_o.max_row + 1):
+            if "Total ajustado" not in str(ws_o.cell(r, 2).value or ""):
+                continue
+            total = ws_o.cell(r, 3).value
+            nac, imp = ws_o.cell(r, 4).value, ws_o.cell(r, 5).value
+            if isinstance(nac, (int, float)) and isinstance(imp, (int, float)) \
+                    and round(abs(nac + imp - 100.0), 2) > 0.1:
+                problemas.append(f"hoja Origen!D{r}: Nacional {nac} + Importada {imp} != 100.0")
+
+            top_n, restos, suma = 0, 0, 0.0
+            rr = r + 1
+            while rr <= ws_o.max_row and any(ws_o.cell(rr, c).value is not None for c in range(1, 7)):
+                cod = ws_o.cell(rr, 1).value
+                concepto = str(ws_o.cell(rr, 2).value or "")
+                valor = ws_o.cell(rr, 3).value
+                rn, ri = ws_o.cell(rr, 4).value, ws_o.cell(rr, 5).value
+                if concepto == "Resto de las actividades":
+                    restos += 1
+                    if cod not in (None, ""):
+                        problemas.append(f"hoja Origen!A{rr}: la fila Resto debe dejar vacío el código SCIAN")
+                elif cod not in (None, ""):
+                    top_n += 1
+                if isinstance(valor, (int, float)):
+                    suma += valor
+                if isinstance(rn, (int, float)) and isinstance(ri, (int, float)) \
+                        and round(abs(rn + ri - 100.0), 2) > 0.1:
+                    problemas.append(
+                        f"hoja Origen!D{rr}: Nacional {rn} + Importada {ri} != 100.0")
+                rr += 1
+
+            if top_n > 10:
+                problemas.append(f"hoja Origen: bloque con {top_n} proveedores; máximo 10")
+            if restos != 1:
+                problemas.append(f"hoja Origen: bloque con {restos} filas Resto; se esperaba 1")
+            if isinstance(total, (int, float)) and round(abs(suma - total), 2) > 0.1:
+                problemas.append(
+                    f"hoja Origen: Top 10 + Resto = {suma:.2f}, Total ajustado = {total:.2f}")
     if "VAB" in wb.sheetnames:
         en_pct, fila_ins = False, None
         for row in wb["VAB"].iter_rows():

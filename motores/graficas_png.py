@@ -12,10 +12,10 @@ QUÉ HACE
     genera comparativos.py):
 
         proveedores.png                 barras horizontales, Top 10 + Resto (último bloque de InsTot, sin Total)
-        origen.png                      barras divergentes Nacional / Importada, Total ajustado + Top 15
+        origen.png                      barras divergentes Nacional / Importada, Total ajustado + Top 10 + Resto
         clientes.png                    barras horizontales, Top + Resto (último bloque de Clientes, sin DI)
         demanda_intermedia_final.png    pastel Demanda intermedia / Demanda final (bloque B de Demandas)
-        demanda_final_componentes.png   pastel Consumo privado / Exportaciones (bloque D de Demandas)
+        demanda_final_componentes.png   pastel Consumo privado y de gobierno / Exportaciones (bloque D de Demandas)
         vbp_insumos.png                 columnas "Insumos totales", cinco conceptos (Comparativos B)
         vbp_vab.png                     columnas "Valor agregado bruto", cinco conceptos (Comparativos B)
 
@@ -48,7 +48,14 @@ from pathlib import Path
 # ------------------- paleta (maqueta de la responsable) -------------------
 ENCABEZADO_INSUMOS = "94DCF8"     # azul: tablas de proveedores y de origen
 ENCABEZADO_CLIENTES = "E49EDD"    # rosa: tabla de clientes
-PASTEL_AZUL = "1F6E8C"            # demanda intermedia / consumo privado (texto blanco)
+PASTEL_AZUL = "1F6E8C"            # demanda intermedia / consumo privado y de gobierno (texto blanco)
+
+# Rótulo del consumo final en la hoja Demandas y en su pastel: es CP + CG (consumo de los
+# hogares y del gobierno), por eso no dice solo "privado" (decisión 7 del 3 oct 2026, tarea
+# E10; antes "Consumo Privado", PLAN_EQUIPO 9.22 e). Una sola constante: mip_por_industria.py
+# escribe con ella el encabezado y aquí se busca el mismo texto, así no pueden desalinearse.
+# El Word acepta este rótulo y el anterior (W7).
+ROTULO_CONSUMO = "Consumo privado y de gobierno"
 PASTEL_NARANJA = "ED7D31"         # demanda final / exportaciones (texto negro)
 COLUMNAS_INSUMOS = "BDD7EE"       # mismos colores que las Chartsheets Gvbpinsumos y Gvbpvab
 COLUMNAS_VAB = "F8CBAD"           # (comparativos.py: COLOR_INSUMOS y COLOR_VAB)
@@ -532,7 +539,7 @@ def exportar_graficas(wb, carpeta):
             f"PNG {ARCHIVOS['proveedores']}: InsTot sin bloque legible; no se generó"
         )
 
-    # 2) origen.png: último bloque de Origen, Total ajustado + Top 15
+    # 2) origen.png: último bloque de Origen, Total ajustado + Top 10 + Resto
     b = _ultimo_bloque_origen(wb["Origen"]) if "Origen" in hojas else None
     if b and b["filas"] and b["total"]:
         filas = [("Total ajustado", b["total"][0], b["total"][1])]
@@ -548,7 +555,7 @@ def exportar_graficas(wb, carpeta):
 
         descripciones.append(
             f"{ARCHIVOS['origen']} <- Origen!A{b['ini'] + 1}:E{b['fin'] + 1} "
-            f"(Total ajustado + Top 15, {bloque_txt(b['titulo'])})"
+            f"(Total ajustado + Top 10 + Resto, {bloque_txt(b['titulo'])})"
         )
     else:
         avisos.append(
@@ -578,7 +585,7 @@ def exportar_graficas(wb, carpeta):
             f"PNG {ARCHIVOS['clientes']}: Clientes sin bloque legible; no se generó"
         )
 
-    # 4) y 5) pasteles: bloque B (DI / DF) y bloque D (Consumo privado / Exportaciones)
+    # 4) y 5) pasteles: bloque B (DI / DF) y bloque D (Consumo privado y de gobierno / Exportaciones)
     if "Demandas" in hojas:
         fila, d = _ultima_fila_demandas(wb["Demandas"], r"^B\..*FBKF")
         di, df = (d or {}).get("Demanda intermedia"), (d or {}).get("Demanda final")
@@ -589,9 +596,9 @@ def exportar_graficas(wb, carpeta):
         else:
             avisos.append(f"PNG {ARCHIVOS['demanda_ab']}: bloque B de Demandas sin DI y DF; no se generó")
         fila, d = _ultima_fila_demandas(wb["Demandas"], r"^D\..*simplificada")
-        cp, ex = (d or {}).get("Consumo Privado"), (d or {}).get("Exportaciones")
+        cp, ex = (d or {}).get(ROTULO_CONSUMO), (d or {}).get("Exportaciones")
         if cp is not None and ex is not None:
-            _pastel(destino / ARCHIVOS["demanda_d"], [("Consumo privado", cp, PASTEL_AZUL, "FFFFFF"),
+            _pastel(destino / ARCHIVOS["demanda_d"], [(ROTULO_CONSUMO, cp, PASTEL_AZUL, "FFFFFF"),
                                                        ("Exportaciones", ex, PASTEL_NARANJA, "000000")])
             descripciones.append(f"{ARCHIVOS['demanda_d']} <- Demandas!B{fila + 1}:C{fila + 1} (bloque D, última fila)")
         else:
