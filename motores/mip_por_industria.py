@@ -21,7 +21,8 @@ REGLAS CLAVE (del prompt del proyecto):
 - Ajuste de comercio (sectores 43/46, identificados por código) SOLO en
   InsTot, Origen y Clientes: se resta el comercio positivo del denominador
   y se excluye del ranking. Demandas y VAB usan valores originales.
-- Agregado de industria: sumar absolutos y luego calcular %; nunca promediar %.
+- Agregado de industria: usa el código rector documentado cuando existe; en
+  otro caso suma absolutos y luego calcula %; nunca promedia porcentajes.
 
 DECISIÓN METODOLÓGICA RATIFICADA POR LA RESPONSABLE DEL PROYECTO (ago 2026):
 - La hoja Clientes usa la matriz DOMÉSTICA (quién compra la producción
@@ -448,14 +449,26 @@ def calcular_unidad(cod, nombre, nivel):
     com_d = sum(v for c, _n, v in dom.insumos(cod) if base.es_comercio(c) and v > 0)
     com_i = sum(v for c, _n, v in imp.insumos(cod) if base.es_comercio(c) and v > 0)
     gen_sc, dom_sc, imp_sc = den_aj, den_d0 - com_d, den_i0 - com_i
-    top15 = []
-    for c, n, v in ranking[:15]:
-        vd, vi = dom.valor_proveedor(c, cod), imp.valor_proveedor(c, cod)
-        top15.append((c, n, v, pct(vd, v), pct(vi, v)))
+    desg_origen = {c: (dom.valor_proveedor(c, cod), imp.valor_proveedor(c, cod))
+                   for c, _n, _v in ranking}
+    top_origen = []
+    for c, n, v in ranking[:10]:
+        vd, vi = desg_origen[c]
+        top_origen.append((c, n, v, pct(vd, v), pct(vi, v)))
+    restantes = ranking[10:]
+    desg_resto = [desg_origen[c] for c, _n, _v in restantes]
+    resto_completo = all(vd is not None and vi is not None for vd, vi in desg_resto)
+    resto_total = sum(v for _c, _n, v in restantes)
+    resto_dom = sum(vd for vd, _vi in desg_resto) if resto_completo else None
+    resto_imp = sum(vi for _vd, vi in desg_resto) if resto_completo else None
     u["origen"] = {"gen0": den0, "gen": gen_sc, "dom0": den_d0, "dom": dom_sc,
                    "imp0": den_i0, "imp": imp_sc, "com_d": com_d, "com_i": com_i,
                    "nac_pct": pct(dom_sc, gen_sc), "imp_pct": pct(imp_sc, gen_sc),
-                   "top": top15}
+                   "top": top_origen,
+                   "resto": (resto_total, pct(resto_dom, resto_total),
+                             pct(resto_imp, resto_total)),
+                   "resto_incompleto": bool(restantes) and not resto_completo}
+    u["_origen_desglose"] = desg_origen
 
     # --- Demandas (matriz DOMÉSTICA, valores originales, SIN ajuste de comercio)
     # Validado contra la referencia 03_Demandas: el universo del bloque
@@ -544,7 +557,7 @@ def hoja_instot(ws, unidades):
 
 def hoja_origen(ws, unidades):
     """Devuelve [(concepto, nacional_pct, importada_pct), ...] del ÚLTIMO bloque
-    (Total ajustado + Top 15), datos de la gráfica divergente Gorigen."""
+    (Total ajustado + Top 10 + Resto), datos de la gráfica divergente Gorigen."""
     _celda(ws, 1, 1, "Origen — Composición del origen de los insumos principales (sin comercio)", bold=True)
     r = 3
     datos_graf = None
@@ -568,7 +581,13 @@ def hoja_origen(ws, unidades):
             _celda(ws, r, 5, ni, num=FMT_PCT, align="r")
             _celda(ws, r, 6, "Sí" if k in destacados else None); r += 1
             datos_graf.append((n, nd, ni))
-        r += 1
+        rv, rnd, rni = o["resto"]
+        _celda(ws, r, 2, "Resto de las actividades")
+        _celda(ws, r, 3, rv, num=FMT_ABS, align="r")
+        _celda(ws, r, 4, rnd, num=FMT_PCT, align="r")
+        _celda(ws, r, 5, rni, num=FMT_PCT, align="r")
+        datos_graf.append(("Resto de las actividades", rnd, rni))
+        r += 2
     _anchos_auto(ws, [16, 54, 16, 13, 13, 12])
     return datos_graf
 
@@ -801,7 +820,7 @@ def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
     ch.legend.txPr = _texto_arial12()
     _chartsheet_tras(wb, "Gorigen", "Origen", ch)
     descripciones.append(f"Gorigen <- {HOJA_DATOS_GORIGEN} (oculta; copia de Origen: "
-                         f"Total ajustado + Top 15, Nacional x -1)")
+                         f"Total ajustado + Top 10 + Resto, Nacional x -1)")
 
     # --- Gclientes: barras del Top 10 + Resto de Clientes (columnas A y B)
     r0, r1 = rng_cli
@@ -816,7 +835,7 @@ def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
 
 def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
                     comparativos_abs=None, nombre_editorial="",
-                    aviso_catalogo=None):
+                    aviso_catalogo=None, unidad_rector=None):
     """Hoja Validacion rediseñada (pedido de la responsable del proyecto, ago 2026): solo lo
     que un lector necesita para confiar en los números y reproducirlos.
     Cuatro secciones: qué se corrió, cómo se calculó, el ajuste de comercio
@@ -839,18 +858,24 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
 
     # ---- 1. Qué se corrió -------------------------------------------------
     seccion("1. Qué se corrió")
-    niveles = ", ".join(sorted({u["nivel"] for u in unidades}))
+    unidades_mip = unidades + ([unidad_rector] if unidad_rector else [])
     linea("Fecha de generación", f"{datetime.now():%Y-%m-%d %H:%M}")
     linea("Industria", industria)
     linea("Nombre editorial", nombre_editorial or "")
     linea("Archivo MIP utilizado", Path(ARCHIVO_MIP_COMPLETO).name)
     linea("Unidad monetaria", "Millones de pesos a precios básicos, 2018")
-    linea("Codigos SCIAN procesados y nivel",
-          (", ".join(u["cod"] for u in unidades) + f" — {niveles}") if unidades
-          else "ninguno (ver avisos y errores en la sección 4)")
+    if unidades:
+        codigos_txt = ", ".join(u["cod"] for u in unidades)
+        codigos_txt += f" — desglose ({', '.join(sorted({u['nivel'] for u in unidades}))})"
+        if unidad_rector:
+            codigos_txt += (f"; rector: {unidad_rector['cod']} — "
+                            f"{unidad_rector['nivel']}")
+    else:
+        codigos_txt = "ninguno (ver avisos y errores en la sección 4)"
+    linea("Codigos SCIAN procesados y nivel", codigos_txt)
     linea("Hojas de la MIP consultadas",
           (", ".join(f"Total{n} / Doméstica{n} / Importada{n}"
-                     for n in sorted({u["nivel"] for u in unidades})) or "ninguna")
+                     for n in sorted({u["nivel"] for u in unidades_mip})) or "ninguna")
           + ("; además TotalSector / DomésticaSector / ImportadaSector para los cuatro "
              "agregados de Comparativos (manufactureras, economía nacional, servicios y "
              "comercios)" if comparativos_abs else ""))
@@ -867,41 +892,47 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
           "excluyen del ranking de proveedores.")
     linea("Fuente MIP — InsTot y Origen",
       "Insumos totales: fila de cierre UETONI en matriz Total; origen nacional: UON en matriz Doméstica; "
-      "origen importado: UOIET en matriz Importada. Se usa la columna SCIAN de cada unidad.")
+      "origen importado: UOIET en matriz Importada. Se usa la columna SCIAN de cada unidad; "
+      "el agregado usa directamente el código rector documentado cuando existe.")
     linea("Clientes", "Matriz DOMÉSTICA (a quién le vende la producción nacional). Denominador: "
           "demanda intermedia doméstica menos el comercio positivo.")
     linea("Fuente MIP — Clientes",
       "Fila SCIAN de cada unidad en la matriz Doméstica; los clientes se leen de las columnas SCIAN "
-      "del bloque de demanda intermedia. El denominador parte de DI y se ajusta restando comercio positivo.")
+      "del bloque de demanda intermedia. El denominador parte de DI y se ajusta restando comercio positivo; "
+      "el agregado usa directamente el código rector documentado cuando existe.")
     linea("Demandas", "Matriz DOMÉSTICA con valores originales; el ajuste de comercio no aplica "
           "en esta hoja. 'Consumo privado y de gobierno' = CP + CG: consumo final de los hogares "
           "y del gobierno (rótulo del 3 oct 2026; antes 'Consumo Privado', que no decía que "
           "incluye al gobierno).")
     linea("Fuente MIP — Demandas",
       "Fila SCIAN de cada unidad en la matriz Doméstica: UPPB como denominador y, de esa misma fila, "
-      "DI, CP, CG, P.51b, P.52 y P.6 para construir los bloques de demanda.")
-    pb_txt = ", ".join(f"{u['cod']} = {u['pb_mip']:,.3f}" for u in unidades
+      "DI, CP, CG, P.51b, P.52 y P.6 para construir los bloques de demanda; "
+      "el agregado usa directamente el código rector documentado cuando existe.")
+    pb_txt = ", ".join(f"{u['cod']} = {u['pb_mip']:,.3f}" for u in unidades_mip
                        if u.get("pb_mip") is not None)
     linea("VAB", "Porcentajes sobre VBP = Insumos + VAB; el ajuste de comercio no aplica. "
           "NO se usa la fila P.1 de la MIP porque incluye impuestos netos sobre los productos"
           + (f" (P.1 de referencia: {pb_txt})." if pb_txt else "."))
     linea("Fuente MIP — VAB",
       "Columna SCIAN de cada unidad en la matriz Total: UETONI para Insumos y fila B.1bV para VAB. "
-      "VBP se obtiene como Insumos + VAB; la fila P.1 se conserva solo como referencia informativa.")
+      "VBP se obtiene como Insumos + VAB; la fila P.1 se conserva solo como referencia informativa. "
+      "El agregado usa directamente el código rector documentado cuando existe.")
     linea("Comparativos — bloque A (origen de los insumos)",
           "Porcentajes sobre los insumos totales. Los cuatro referentes usan los "
           "valores ORIGINALES de la MIP (Doméstica e Importada sobre el Total); la "
           "industria usa los insumos AJUSTADOS sin comercio, los mismos de la hoja "
-          "Origen. Se suman los valores absolutos de cada grupo y el porcentaje se "
-          "calcula al final. Método ratificado por la tutora; su justificación "
+          "Origen. Para la industria se usa directamente el código rector documentado "
+          "cuando existe; en otro caso se suman los valores absolutos de sus unidades "
+          "y el porcentaje se calcula al final. Método ratificado por la tutora; su justificación "
           "económica está pendiente con la responsable del proyecto (PLAN_EQUIPO "
           "9.22 i). Con él, la industria de cerveza reprodujo 5 de 5 filas de la "
           "maqueta (sep 2026). Cifras de esta corrida en la sección 3b.")
     linea("Comparativos — bloque B (componentes del VBP)",
           "Porcentajes sobre VBP = Insumos + VAB con valores ORIGINALES de la matriz "
           "Total (UETONI para Insumos y fila B.1bV para VAB), sin ajuste de comercio, "
-          "en las cinco filas: el mismo criterio que la hoja VAB. Se suman los valores "
-          "absolutos de cada grupo y el porcentaje se calcula al final. Si falta un "
+          "en las cinco filas: el mismo criterio que la hoja VAB. Para la industria se "
+          "usa directamente el código rector documentado cuando existe; en otro caso se "
+          "suman los valores absolutos de sus unidades y el porcentaje se calcula al final. Si falta un "
           "código de un grupo, la fila queda vacía (nunca una suma parcial).")
     linea("Comparativos — agrupaciones SCIAN", comp.DOC_AGRUPACIONES)
     linea("Redondeo", "Un decimal. 'Resto de las actividades' = 100 menos la suma de los "
@@ -940,6 +971,11 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
           "completan la terna si hay menos de tres bienes; nunca servicios de empleo (5613) ni "
           "filas sin Nacional %. A igual porcentaje manda el orden de la tabla. Muestra qué "
           "insumos físicos se abastecen principalmente en el país.")
+    linea("Origen — Top 10 y Resto",
+          "Después de los diez proveedores principales se escribe 'Resto de las actividades'. "
+          "Su Total es la suma de los montos de todos los proveedores restantes; Nacional % e "
+          "Importada % se calculan después de sumar sus montos domésticos e importados. No se "
+          "suman porcentajes de proveedores distintos.")
     r += 1
 
     # ---- 3. Ajuste de comercio, con números -------------------------------
@@ -976,23 +1012,29 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
     # Fila del agregado solo con 2+ unidades: con una sola repetiría sus cifras
     # (Cerveza), y sin unidades no hay nada que sumar.
     if len(unidades) > 1:
-        vals = [
-            sum(u["instot"]["den0"] for u in unidades),
-            sum(u["instot"]["com"] for u in unidades),
-            sum(u["instot"]["den"] for u in unidades),
-            sum(u["origen"]["dom"] for u in unidades),
-            sum(u["origen"]["imp"] for u in unidades),
-            sum(u["clientes"]["di0"] for u in unidades),
-            sum(u["clientes"]["com"] for u in unidades),
-            sum(u["clientes"]["di"] for u in unidades),
-        ]
+        if unidad_rector:
+            vals = [unidad_rector["instot"]["den0"], unidad_rector["instot"]["com"],
+                    unidad_rector["instot"]["den"], unidad_rector["origen"]["dom"],
+                    unidad_rector["origen"]["imp"], unidad_rector["clientes"]["di0"],
+                    unidad_rector["clientes"]["com"], unidad_rector["clientes"]["di"]]
+        else:
+            vals = [
+                sum(u["instot"]["den0"] for u in unidades),
+                sum(u["instot"]["com"] for u in unidades),
+                sum(u["instot"]["den"] for u in unidades),
+                sum(u["origen"]["dom"] for u in unidades),
+                sum(u["origen"]["imp"] for u in unidades),
+                sum(u["clientes"]["di0"] for u in unidades),
+                sum(u["clientes"]["com"] for u in unidades),
+                sum(u["clientes"]["di"] for u in unidades),
+            ]
         _celda(ws, r, 1, "Agregado de industria", bold=True)
         for c, v in enumerate(vals, 2):
             _celda(ws, r, c, round(v, 3), num=FMT_ABS, align="r", bold=True)
         r += 1
     _celda(ws, r, 1, "* Nacionales + Importados = Ajustados: son los numeradores de los "
                      "porcentajes de la hoja Origen.", align="titulo"); r += 2
-    for u in unidades:
+    for u in unidades_mip:
         det_p = "; ".join(f"{c} = {v:,.1f}" for c, v in u["instot"]["com_det"]) \
                 or "ninguno (sin comercio positivo)"
         det_c = "; ".join(f"{c} = {v:,.1f}" for c, v in u["clientes"]["com_det"]) \
@@ -1041,8 +1083,13 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
         nombre, _, fuente = g.partition(" <- ")
         linea(f"Gráfica {nombre}", fuente)
     if graficas:
-        linea("Bloque graficado", "Agregado de industria (suma de sus unidades SCIAN)"
-              if len(unidades) > 1 else "Unidad única de la industria")
+        if unidad_rector:
+            bloque_graficado = (f"Agregado de industria (código rector "
+                                f"{unidad_rector['cod']}, nivel {unidad_rector['nivel']})")
+        else:
+            bloque_graficado = ("Agregado de industria (suma de sus unidades SCIAN)"
+                                if len(unidades) > 1 else "Unidad única de la industria")
+        linea("Bloque graficado", bloque_graficado)
     for e in errores:
         # Los AVISO documentan cobertura (código incluido en otra columna de la
         # MIP), no fallas; se etiquetan distinto para que no se lean como errores.
@@ -1086,20 +1133,46 @@ def agregado_bloques(unidades):
               "den": den, "top": top_agg,
               "resto": round(100 - sum(p for _c, _n, p in top_agg), 1)}
 
-    # Origen: totales ajustados sumados; Nacional/Importada por proveedor agregado
-    vd, _ = suma([u["_prov_dom"] for u in unidades])
-    vi, _ = suma([u["_prov_imp"] for u in unidades])
+    # Origen: totales ajustados sumados; Nacional/Importada por proveedor agregado.
+    # Para cada proveedor solo se exige desglose en las unidades donde su Total es
+    # distinto de cero; así un cero real no se confunde con información faltante.
+    total_por_unidad = [{c: v for c, _n, v in u["_prov_tot"]} for u in unidades]
+
+    def desglose_agregado(cod_prov):
+        dom_vals, imp_vals = [], []
+        for u, tot_u in zip(unidades, total_por_unidad):
+            if tot_u.get(cod_prov, 0.0) == 0:
+                continue
+            desg = u["_origen_desglose"].get(cod_prov)
+            if desg is None or desg[0] is None or desg[1] is None:
+                return None, None
+            dom_vals.append(desg[0])
+            imp_vals.append(desg[1])
+        return sum(dom_vals), sum(imp_vals)
+
     gen = sum(u["origen"]["gen"] for u in unidades)
     dom_t = sum(u["origen"]["dom"] for u in unidades)
     imp_t = sum(u["origen"]["imp"] for u in unidades)
+    top_origen = []
+    for c, n, v in ranking[:10]:
+        vd_c, vi_c = desglose_agregado(c)
+        top_origen.append((c, n, v, pct(vd_c, v), pct(vi_c, v)))
+    restantes = ranking[10:]
+    desg_resto = [desglose_agregado(c) for c, _n, _v in restantes]
+    resto_completo = all(vd is not None and vi is not None for vd, vi in desg_resto)
+    resto_total = sum(v for _c, _n, v in restantes)
+    resto_dom = sum(vd for vd, _vi in desg_resto) if resto_completo else None
+    resto_imp = sum(vi for _vd, vi in desg_resto) if resto_completo else None
     origen = {"gen0": sum(u["origen"]["gen0"] for u in unidades), "gen": gen,
               "dom0": sum(u["origen"]["dom0"] for u in unidades), "dom": dom_t,
               "imp0": sum(u["origen"]["imp0"] for u in unidades), "imp": imp_t,
               "com_d": sum(u["origen"]["com_d"] for u in unidades),
               "com_i": sum(u["origen"]["com_i"] for u in unidades),
               "nac_pct": pct(dom_t, gen), "imp_pct": pct(imp_t, gen),
-              "top": [(c, n, v, pct(vd.get(c, 0.0), v), pct(vi.get(c, 0.0), v))
-                      for c, n, v in ranking[:15]]}
+              "top": top_origen,
+              "resto": (resto_total, pct(resto_dom, resto_total),
+                        pct(resto_imp, resto_total)),
+              "resto_incompleto": bool(restantes) and not resto_completo}
 
     # Clientes: demandantes agregados (matriz Doméstica), DI = suma de ajustadas
     cv, cn = suma([u["_cli_dom"] for u in unidades])
@@ -1148,6 +1221,13 @@ def nombre_en_comparativos(unidades, industria):
     return "Industria " + t[0].upper() + t[1:] if t else "Industria"
 
 
+def nombre_codigo_mip(codigo, nivel):
+    """Denominación publicada por la MIP para un código SCIAN."""
+    total = matrices(nivel)[0]
+    fila = total.fila_de(codigo)
+    return base._limpia_nombre(total.grid[fila][total.concept_col])
+
+
 def build_industria(industria, registros, out_dir="."):
     """registros: [(codigo, nombre_completo, nombre_corto)] -> ruta del Excel."""
     meta = catalogo.obtener(safe_name(industria))
@@ -1157,6 +1237,12 @@ def build_industria(industria, registros, out_dir="."):
         aviso_catalogo = (f"No se encontró nombre editorial para '{industria}' en "
                            "catalogo_industrias.py; se deja vacío.")
         print(f"    AVISO: {aviso_catalogo}")
+    rectores = ([x["codigo"] for x in meta.get("codigos", [])
+                 if x.get("rol") == "rector"] if meta else [])
+    if len(rectores) > 1:
+        raise ErrorEstructural(f"Catálogo de '{industria}': más de un código rector "
+                               f"({', '.join(rectores)}).")
+    codigo_rector = rectores[0] if rectores else None
     errores = []
     unidades = []
     for cod, nombre, _corto in registros:
@@ -1181,25 +1267,50 @@ def build_industria(industria, registros, out_dir="."):
                     f"No falta información; la industria se reporta con {absorbe}.")
             else:
                 errores.append(f"Código '{cod}' ({nivel}): {e}")
+    unidad_rector = None
+    if unidades and codigo_rector:
+        nivel_rector = nivel_de(codigo_rector)
+        if not nivel_rector:
+            raise ErrorEstructural(f"Código rector '{codigo_rector}': longitud no válida "
+                                   "para nivel SCIAN.")
+        try:
+            nombre_rector = nombre_codigo_mip(codigo_rector, nivel_rector)
+            unidad_rector = calcular_unidad(codigo_rector, nombre_rector, nivel_rector)
+        except Exception as e:
+            raise ErrorEstructural(f"No se pudo calcular el código rector "
+                                   f"'{codigo_rector}' de '{industria}': {e}") from e
     wb = Workbook()
     ws = wb.active; ws.title = "InsTot"
     hojas = {"Origen": None, "Demandas": None, "Clientes": None, "VAB": None, "Validacion": None}
     for h in hojas:
         hojas[h] = wb.create_sheet(h)
     if unidades:
-        agg = agregar_industria(unidades)
+        if unidad_rector:
+            agg = dict(unidad_rector)
+            agg["cod"] = None
+            agg["nombre"] = "Agregado de industria"
+            bloque_agregado = agg
+        else:
+            agg = agregar_industria(unidades)
+            bloque_agregado = agregado_bloques(unidades)
         # Bloque "Agregado de industria" en InsTot/Origen/Clientes solo cuando
         # la industria tiene 2+ unidades (con una sola sería un duplicado).
-        ext = unidades + [agregado_bloques(unidades)] if len(unidades) > 1 else unidades
+        ext = unidades + [bloque_agregado] if len(unidades) > 1 else unidades
+        for u in ext:
+            if u["origen"].get("resto_incompleto"):
+                errores.append(
+                    f"AVISO: Origen ({u['nombre']}): el Resto no tiene desglose completo "
+                    "Doméstica/Importada; Nacional % e Importada % quedan vacíos.")
         rng_ins = hoja_instot(ws, ext)
         datos_org = hoja_origen(hojas["Origen"], ext)
         hoja_demandas(hojas["Demandas"], unidades, agg)
         rng_cli = hoja_clientes(hojas["Clientes"], ext)
         hoja_vab(hojas["VAB"], unidades, agg)
         graficas = agregar_graficas(wb, ws, hojas["Clientes"], rng_ins, datos_org, rng_cli)
+        unidades_comparativos = [unidad_rector] if unidad_rector else unidades
         comparativos_abs = {}   # millones de pesos de cada fila, para la sección 3b de Validacion
         desc_comp, avisos_comp = comp.agregar_comparativos(
-            wb, unidades, nombre_en_comparativos(unidades, industria), carpeta_png=out_dir,
+            wb, unidades_comparativos, nombre_en_comparativos(unidades, industria), carpeta_png=out_dir,
             absolutos=comparativos_abs)
         graficas += desc_comp
         errores += avisos_comp
@@ -1218,7 +1329,7 @@ def build_industria(industria, registros, out_dir="."):
                                   "error de localización o estructura (ver Validacion).", bold=True)
     hoja_validacion(hojas["Validacion"], industria, unidades, agg, errores, graficas,
                     comparativos_abs, nombre_editorial=nombre_editorial,
-                    aviso_catalogo=aviso_catalogo)
+                    aviso_catalogo=aviso_catalogo, unidad_rector=unidad_rector)
     ruta = Path(out_dir) / f"MIP_{safe_name(industria)}_Resultados.xlsx"
     wb.save(ruta)
     return str(ruta), unidades, errores
@@ -1618,12 +1729,44 @@ def verificar_excel(ruta):
                     problemas.append(f"hoja {h}: un bloque suma {s:.2f} en vez de 100.0 (tolerancia {tol:.2f})")
                 bloque, en_bloque = [], False
     if "Origen" in wb.sheetnames:
-        for row in wb["Origen"].iter_rows(min_row=2):
-            if "Total ajustado" in str(row[1].value or ""):
-                nac, imp = row[3].value, row[4].value
-                if isinstance(nac, (int, float)) and isinstance(imp, (int, float)) \
-                        and round(abs(nac + imp - 100.0), 2) > 0.1:
-                    problemas.append(f"hoja Origen: Nacional {nac} + Importada {imp} != 100.0")
+        ws_o = wb["Origen"]
+        for r in range(2, ws_o.max_row + 1):
+            if "Total ajustado" not in str(ws_o.cell(r, 2).value or ""):
+                continue
+            total = ws_o.cell(r, 3).value
+            nac, imp = ws_o.cell(r, 4).value, ws_o.cell(r, 5).value
+            if isinstance(nac, (int, float)) and isinstance(imp, (int, float)) \
+                    and round(abs(nac + imp - 100.0), 2) > 0.1:
+                problemas.append(f"hoja Origen!D{r}: Nacional {nac} + Importada {imp} != 100.0")
+
+            top_n, restos, suma = 0, 0, 0.0
+            rr = r + 1
+            while rr <= ws_o.max_row and any(ws_o.cell(rr, c).value is not None for c in range(1, 7)):
+                cod = ws_o.cell(rr, 1).value
+                concepto = str(ws_o.cell(rr, 2).value or "")
+                valor = ws_o.cell(rr, 3).value
+                rn, ri = ws_o.cell(rr, 4).value, ws_o.cell(rr, 5).value
+                if concepto == "Resto de las actividades":
+                    restos += 1
+                    if cod not in (None, ""):
+                        problemas.append(f"hoja Origen!A{rr}: la fila Resto debe dejar vacío el código SCIAN")
+                elif cod not in (None, ""):
+                    top_n += 1
+                if isinstance(valor, (int, float)):
+                    suma += valor
+                if isinstance(rn, (int, float)) and isinstance(ri, (int, float)) \
+                        and round(abs(rn + ri - 100.0), 2) > 0.1:
+                    problemas.append(
+                        f"hoja Origen!D{rr}: Nacional {rn} + Importada {ri} != 100.0")
+                rr += 1
+
+            if top_n > 10:
+                problemas.append(f"hoja Origen: bloque con {top_n} proveedores; máximo 10")
+            if restos != 1:
+                problemas.append(f"hoja Origen: bloque con {restos} filas Resto; se esperaba 1")
+            if isinstance(total, (int, float)) and round(abs(suma - total), 2) > 0.1:
+                problemas.append(
+                    f"hoja Origen: Top 10 + Resto = {suma:.2f}, Total ajustado = {total:.2f}")
     if "VAB" in wb.sheetnames:
         en_pct, fila_ins = False, None
         for row in wb["VAB"].iter_rows():
