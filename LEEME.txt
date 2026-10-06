@@ -202,6 +202,8 @@ ANTES DE ENTREGAR RESULTADOS A LA RESPONSABLE DEL PROYECTO
   Excel de datos/, e imprime su firma SHA-256. Antes de escribir nada
   revisa que esten los Excel de entrada; si falta alguno, no genera el
   ZIP y dice cual falta.
+  Una base que este en datos/en_espera/ (suspendida hasta que llegue
+  corregida) no viaja en el ZIP: el empaquetado sigue con un AVISO.
 
 DOCUMENTACION COMPLETA
 ----------------------

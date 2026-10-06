@@ -17,7 +17,8 @@ que SÍ tienen que ir. Empaquetar con `git archive` o clonando el repositorio
 entrega datos/ vacía y el programa no corre en la máquina de quien lo recibe.
 
 Queda FUERA: resultados/ (todo es generado; quien reciba el programa lo produce
-corriendo ejecutar.py), .git/, .venv/, __pycache__/, .DS_Store y los ZIP de
+corriendo ejecutar.py), datos/en_espera/ (bases suspendidas que no se deben
+usar, PLAN_EQUIPO.md 9.13), .git/, .venv/, __pycache__/, .DS_Store y los ZIP de
 corridas anteriores.
 
 Antes de escribir nada verifica que estén los Excel de entrada frágiles y, si
@@ -87,13 +88,23 @@ BASURA_NOMBRES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 BASURA_SUFIJOS = {".pyc", ".pyo", ".zip"}
 BASURA_CARPETAS = {"__pycache__", ".git", ".venv", "_charts_tmp", ".ipynb_checkpoints"}
 
+# Bases suspendidas (stand-by de la tutora, 11 sep 2026, PLAN_EQUIPO.md 9.13):
+# viven en datos/en_espera/ hasta que llegue la versión corregida. No viajan en
+# el ZIP, porque traen errores de captura conocidos, pero cuentan para el mínimo
+# de REQUERIDOS_DATOS: si una base falta en datos/ y está aquí, se empaqueta con
+# AVISO en lugar de detenerse; si no está en ningún lado, sigue siendo ERROR.
+EN_ESPERA = "en_espera"
+
 
 def es_basura(ruta, base):
     """True si el archivo es residuo del entorno y no parte del programa."""
     if ruta.name in BASURA_NOMBRES or ruta.suffix.lower() in BASURA_SUFIJOS:
         return True
     # Basta con que UNA carpeta del camino sea de las excluidas.
-    return any(parte in BASURA_CARPETAS for parte in ruta.relative_to(base).parts[:-1])
+    carpetas = ruta.relative_to(base).parts[:-1]
+    if carpetas[:2] == ("datos", EN_ESPERA):
+        return True
+    return any(parte in BASURA_CARPETAS for parte in carpetas)
 
 
 def verificar_entradas():
@@ -106,7 +117,14 @@ def verificar_entradas():
 
     for patron, minimo, para_que in REQUERIDOS_DATOS:
         halladas = sorted(f for f in datos.glob(patron) if f.is_file())
-        if len(halladas) < minimo:
+        en_espera = sorted(f for f in (datos / EN_ESPERA).glob(patron) if f.is_file())
+        if len(halladas) < minimo <= len(halladas) + len(en_espera):
+            print(f"[AVISO] datos/{patron}: se esperaban {minimo} y hay "
+                  f"{len(halladas)}; el resto está en datos/{EN_ESPERA}/ "
+                  f"(stand-by, PLAN_EQUIPO.md 9.13) y NO viaja en el ZIP:")
+            for f in en_espera:
+                print(f"        - {f.name}")
+        elif len(halladas) < minimo:
             problemas.append(
                 f"datos/{patron}: se esperaban {minimo} y hay {len(halladas)} "
                 f"({para_que})")
@@ -191,8 +209,8 @@ def main():
     for clave in sorted(por_carpeta):
         print(f"   {clave:<12} {por_carpeta[clave]:>3} archivo(s)")
 
-    print("\nQueda fuera a propósito: resultados/, auditorias/, .git/, "
-          "__pycache__/, .DS_Store")
+    print("\nQueda fuera a propósito: resultados/, auditorias/, "
+          f"datos/{EN_ESPERA}/, .git/, __pycache__/, .DS_Store")
 
     mb = destino.stat().st_size / (1024 * 1024)
     print(f"\nLISTO: {destino.name} ({mb:.1f} MB)")
