@@ -66,6 +66,7 @@ sys.path.insert(0, str(AQUI))
 import lector_mip as base  # MIPMatrix + es_comercio (lector validado de la MIP)
 import comparativos as comp        # hoja Comparativos (bloques A y B) y sus tres Chartsheets
 import graficas_png as png         # PNG para el Word (02_Graficas_Excel.md, carpeta graficas/)
+import catalogo_industrias as catalogo  # metadatos versionados por industria (E8)
 
 # ------------------- formato -------------------
 F_N = Font(name="Arial", size=12)
@@ -814,7 +815,8 @@ def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
 
 
 def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
-                    comparativos_abs=None):
+                    comparativos_abs=None, nombre_editorial="",
+                    aviso_catalogo=None):
     """Hoja Validacion rediseñada (pedido de la responsable del proyecto, ago 2026): solo lo
     que un lector necesita para confiar en los números y reproducirlos.
     Cuatro secciones: qué se corrió, cómo se calculó, el ajuste de comercio
@@ -840,6 +842,7 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
     niveles = ", ".join(sorted({u["nivel"] for u in unidades}))
     linea("Fecha de generación", f"{datetime.now():%Y-%m-%d %H:%M}")
     linea("Industria", industria)
+    linea("Nombre editorial", nombre_editorial or "")
     linea("Archivo MIP utilizado", Path(ARCHIVO_MIP_COMPLETO).name)
     linea("Unidad monetaria", "Millones de pesos a precios básicos, 2018")
     linea("Codigos SCIAN procesados y nivel",
@@ -1046,7 +1049,9 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
         es_aviso = str(e).startswith("AVISO:")
         linea("AVISO DE COBERTURA" if es_aviso else "ERROR/ADVERTENCIA",
               str(e)[6:].strip() if es_aviso else e)
-    if not errores:
+    if aviso_catalogo:
+        linea("AVISO DE CATALOGO", aviso_catalogo)
+    if not errores and not aviso_catalogo:
         linea("Errores o advertencias", "Ninguno")
     _anchos_auto(ws, [42] + [20] * 8)
 
@@ -1145,6 +1150,13 @@ def nombre_en_comparativos(unidades, industria):
 
 def build_industria(industria, registros, out_dir="."):
     """registros: [(codigo, nombre_completo, nombre_corto)] -> ruta del Excel."""
+    meta = catalogo.obtener(safe_name(industria))
+    nombre_editorial = meta.get("nombre_editorial") if meta else None
+    aviso_catalogo = None
+    if not nombre_editorial:
+        aviso_catalogo = (f"No se encontró nombre editorial para '{industria}' en "
+                           "catalogo_industrias.py; se deja vacío.")
+        print(f"    AVISO: {aviso_catalogo}")
     errores = []
     unidades = []
     for cod, nombre, _corto in registros:
@@ -1205,7 +1217,8 @@ def build_industria(industria, registros, out_dir="."):
                 _celda(wsx, 1, 1, f"No se generaron cálculos para '{industria}': "
                                   "error de localización o estructura (ver Validacion).", bold=True)
     hoja_validacion(hojas["Validacion"], industria, unidades, agg, errores, graficas,
-                    comparativos_abs)
+                    comparativos_abs, nombre_editorial=nombre_editorial,
+                    aviso_catalogo=aviso_catalogo)
     ruta = Path(out_dir) / f"MIP_{safe_name(industria)}_Resultados.xlsx"
     wb.save(ruta)
     return str(ruta), unidades, errores
