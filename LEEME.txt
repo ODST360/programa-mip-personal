@@ -32,7 +32,11 @@ No hay que programar ni configurar nada. El flujo son dos pasos:
   Paso 1:  python3 ejecutar.py      (calculos + graficas en Excel)
   Paso 2:  python3 reporte_mip.py   (reporte Word por industria)
 Cada uno muestra un menu; con puro Enter se toman las opciones
-recomendadas.
+recomendadas. La consola va avisando que industria se esta procesando,
+marca con un simbolo lo que salio bien (OK), lo que conviene saber (!!)
+y lo que fallo (XX), y cierra con un resumen. Si corres el paso 2 sin
+haber corrido el paso 1, el programa lo detecta, lo explica y te ofrece
+correr el paso 1 ahi mismo.
 
 REQUISITOS (se hace UNA sola vez)
 ---------------------------------

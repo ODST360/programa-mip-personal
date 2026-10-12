@@ -164,6 +164,16 @@ except ImportError as e:
     print(f'       "{sys.executable}" -m pip install --user -r requirements.txt')
     sys.exit(1)
 
+# Mensajes de consola legibles (consola.py, archivo COMPARTIDO en la raíz; no
+# necesita instalar nada). Si alguien copió solo este archivo, se le dice qué falta.
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import consola as con
+except ImportError:
+    print("ERROR: falta el archivo consola.py junto a reporte_mip.py.")
+    print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
+    sys.exit(1)
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -1892,10 +1902,9 @@ def validar(res):
 # ----------------------------------------------------------------------
 # Programa principal
 # ----------------------------------------------------------------------
-def elegir_excels(raiz):
-    """Sin argumento: busca los Excel MIP generados por ejecutar.py y
-    pregunta cuál convertir (menú estilo ejecutar.py). Si la misma
-    industria está en dos carpetas, se queda la más reciente."""
+def buscar_excels_mip(raiz):
+    """Excel MIP que dejó el paso 1 (ejecutar.py), ordenados por nombre. Si la
+    misma industria está en dos carpetas, se queda la más reciente."""
     # Opción 2 del paso 1: una carpeta por industria (desde el 24 sep 2026) y,
     # para corridas anteriores, los Excel sueltos en MIP_por_industria/.
     cands = sorted(raiz.glob("resultados/MIP_por_industria/*/MIP_*_Resultados.xlsx"))
@@ -1906,22 +1915,98 @@ def elegir_excels(raiz):
         prev = por_nombre.get(c.name)
         if prev is None or c.stat().st_mtime > prev.stat().st_mtime:
             por_nombre[c.name] = c
-    lista = sorted(por_nombre.values(), key=lambda p: p.name.lower())
-    if not lista:
-        sys.exit("No hay ningún MIP_*_Resultados.xlsx en resultados/. "
-                 "Primero corre 'python3 ejecutar.py' (opción 2 o 3) para generarlos.")
-    print("\n¿De qué industria quieres el reporte Word?")
+    return sorted(por_nombre.values(), key=lambda p: p.name.lower())
+
+
+def sin_excels_mip(raiz):
+    """El paso 2 se corrió sin que el paso 1 haya dejado Excel MIP (le pasó a
+    la tutora, 12 oct 2026). Explica la situación en un recuadro y ofrece
+    correr el paso 1 completo aquí mismo (opción 3, todas las industrias).
+    Devuelve la lista de Excel encontrados después, o termina el programa."""
+    ejecutar = raiz / "ejecutar.py"
+    solo_ce = sorted(d.parent.name for d in raiz.glob("resultados/*/Indicadores_CE")
+                     if d.is_dir())
+    # Cada elemento es un párrafo; consola.py lo parte al ancho del recuadro.
+    if solo_ce:
+        causa = ("En resultados/ hay carpetas de industria con sus indicadores de "
+                 "Censos (" + ", ".join(solo_ce) + ") pero sin el Excel MIP: el "
+                 "PASO 1 corrió con la opción 1 (solo Censos). El Word necesita "
+                 "la opción 2 o 3.")
+    elif (raiz / "resultados").is_dir():
+        causa = ("La carpeta resultados/ existe pero no tiene ningún Excel MIP "
+                 "(MIP_<industria>_Resultados.xlsx). El PASO 1 todavía no corrió "
+                 "en esta copia del programa, o se borraron sus resultados.")
+    else:
+        causa = ("No existe la carpeta resultados/: el PASO 1 todavía no corrió "
+                 "en esta copia del programa.")
+    lineas = ["El reporte Word se arma con los Excel que fabrica el PASO 1 "
+              "(python3 ejecutar.py), y aquí no hay ninguno.", "", causa, ""]
+    if ejecutar.exists():
+        lineas += ["Opciones:",
+                   "  S) Correr ahora el PASO 1 completo (opción 3: Censos + MIP de "
+                   "todas las industrias de datos/; tarda unos minutos) y seguir "
+                   "con el Word.",
+                   "  N) Salir. Lo corres tú con:  python3 ejecutar.py"]
+    else:
+        lineas += ["No encuentro ejecutar.py junto a este programa, así que no "
+                   "puedo correr el PASO 1 desde aquí. Copia la carpeta completa "
+                   "del programa y corre primero:  python3 ejecutar.py"]
+    con.caja_alerta("No encontré ningún Excel MIP en resultados/", lineas)
+    if not ejecutar.exists():
+        sys.exit(1)
+    resp = con.pregunta("¿Corro el PASO 1 ahora? [S/n] (Enter = S): ", "S")
+    if resp.strip().lower() not in ("s", "si", "sí", "y"):
+        con.nota("Sin Excel no hay Word. Corre 'python3 ejecutar.py' y luego "
+                 "'python3 reporte_mip.py'.", sangria=3)
+        sys.exit(1)
+    con.paso("Corriendo el PASO 1 (python3 ejecutar.py, opción 3, todas las industrias)...")
+    print()
+    import subprocess
+    # Se le contestan sus dos menús (3 = paquete completo; Enter = todas) por
+    # la entrada estándar; su salida se ve tal cual en esta misma consola.
+    proc = subprocess.run([sys.executable, str(ejecutar)], input="3\n\n",
+                          text=True, cwd=str(raiz))
+    print()
+    lista = buscar_excels_mip(raiz)
+    if proc.returncode != 0 or not lista:
+        con.caja_alerta("El PASO 1 terminó sin dejar Excel MIP",
+                        ["Revisa arriba el mensaje de ejecutar.py: ahí dice qué",
+                         "faltó (datos, permisos o un error de cálculo). Cuando lo",
+                         "resuelvas, vuelve a correr 'python3 reporte_mip.py'."],
+                        color=con.ROJO)
+        sys.exit(1)
+    con.ok(f"PASO 1 terminado: {len(lista)} Excel MIP en resultados/. Sigo con el Word.")
+    return lista
+
+
+def avisar_excels_viejos(raiz, lista):
+    """Si algún archivo de datos/ es más nuevo que los Excel MIP, el Word
+    saldría de una corrida anterior a esos datos: se avisa, no se detiene."""
+    datos = [f for f in (raiz / "datos").glob("*.xlsx") if f.is_file()]
+    if not datos or not lista:
+        return
+    t_datos = max(f.stat().st_mtime for f in datos)
+    viejos = [x for x in lista if x.stat().st_mtime < t_datos]
+    if viejos:
+        con.aviso(f"{len(viejos)} de {len(lista)} Excel MIP son anteriores a la última "
+                  "modificación de datos/. Si cambiaste las bases, vuelve a correr "
+                  "'python3 ejecutar.py' antes del Word.")
+
+
+def elegir_excels(raiz):
+    """Sin argumento: busca los Excel MIP generados por ejecutar.py y
+    pregunta cuál convertir (menú estilo ejecutar.py)."""
+    lista = buscar_excels_mip(raiz) or sin_excels_mip(raiz)
+    avisar_excels_viejos(raiz, lista)
+    con.seccion("¿De qué industria quieres el reporte Word?")
     print("  0) TODAS")
     for i, c in enumerate(lista, 1):
         print(f"  {i}) {c.relative_to(raiz)}")
-    try:
-        resp = input("Escribe el número (Enter = TODAS): ").strip()
-    except (EOFError, OSError):
-        resp = ""
+    resp = con.pregunta("Escribe el número (Enter = TODAS): ", "")
     if resp.isdigit() and 1 <= int(resp) <= len(lista):
         return [lista[int(resp) - 1]]
     if resp not in ("", "0"):
-        print(f"[AVISO] Opción '{resp}' no reconocida; se generarán TODAS.")
+        con.aviso(f"Opción '{resp}' no reconocida; se generarán TODAS.")
     return lista
 
 
@@ -1933,40 +2018,50 @@ def main():
     ap.add_argument("--outdir", default=None, help="Directorio de salida")
     args = ap.parse_args()
 
+    con.portada("REPORTE WORD POR INDUSTRIA — Encadenamientos productivos y Censos",
+                2, 2, "python3 reporte_mip.py (después de python3 ejecutar.py)")
     if FUENTE_SUSTITUTA:
-        print("Aviso tipográfico: Arial no está instalada; las gráficas usan "
-              "Liberation Sans (métricamente idéntica). El Word declara Arial.")
+        con.aviso("Tipografía: Arial no está instalada; las gráficas usan "
+                  "Liberation Sans (métricamente idéntica). El Word declara Arial.")
 
     raiz = Path(__file__).resolve().parent
     if args.excel:
         excels = [Path(args.excel)]
         if not excels[0].exists():
-            sys.exit(f"No existe el archivo: {excels[0]}")
+            con.error(f"No existe el archivo: {excels[0]}")
+            sys.exit(1)
         outdir = Path(args.outdir or ".")
     else:
         excels = elegir_excels(raiz)
         # sin argumento (p. ej. botón de play del editor) los Word van a
         # resultados/Reportes_Word, no al directorio desde donde se corrió
         outdir = Path(args.outdir) if args.outdir else raiz / "resultados" / "Reportes_Word"
-        print(f"\nLos Word se guardarán en: {outdir}")
+        print()
+        con.nota(f"Los Word se guardarán en: {outdir}", sangria=3)
     outdir.mkdir(parents=True, exist_ok=True)
 
-    generados = []
-    for xls in excels:
-        if len(excels) > 1:
-            print(f"\n>>> {xls.name}")
+    generados, marcador = [], []
+    for i, xls in enumerate(excels, 1):
+        # nombre de la industria tal como va en el archivo (MIP_<industria>_Resultados)
+        m = re.match(r"MIP[_ ](.+?)[_ ]Resultados", xls.stem, re.I)
+        etiqueta = nombre_limpio(m.group(1)) if m else xls.stem
+        t0 = con.nivel(i, len(excels), f"{etiqueta}  ({xls.name})")
         generados.append(generar_reporte(xls, outdir,
-                                         args.industria if len(excels) == 1 else None))
+                                         args.industria if len(excels) == 1 else None,
+                                         marcador=marcador))
+        con.fin_nivel(t0)
     # las imágenes ya quedaron incrustadas en los Word: el temporal sobra
     shutil.rmtree(outdir / "_charts_tmp", ignore_errors=True)
-    if len(generados) > 1:
-        print("\n" + "=" * 64)
-        print(f"Reportes generados: {len(generados)}, en {outdir}")
+    con.completo(len(excels), f"{len(generados)} Word generado(s) en {outdir}")
+    con.resumen(marcador, "RESUMEN DE LOS WORD")
     return 0
 
 
-def generar_reporte(xls, outdir, industria_arg=None):
-    """Genera el Word de UN Excel MIP y devuelve la ruta del .docx."""
+def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
+    """Genera el Word de UN Excel MIP y devuelve la ruta del .docx. Si se pasa
+    `marcador` (lista), le agrega (industria, estado, detalle) para el resumen
+    final de la consola: 'ok', 'aviso' si quedó algún [PENDIENTE] o
+    advertencia, 'error' nunca aquí (un error de verdad detiene el programa)."""
     tmp = outdir / "_charts_tmp"; tmp.mkdir(exist_ok=True)
 
     wb = load_workbook(xls, data_only=True)
@@ -2464,70 +2559,80 @@ def generar_reporte(xls, outdir, industria_arg=None):
     for k, p in imgs.items():
         assert p.exists() and p.stat().st_size > 1000, f"Gráfica vacía: {k}"
 
-    # ---- §12 + validación
-    print("=" * 64)
-    print("1. Word generado correctamente.")
-    print(f"2. Actividad procesada: {actividad or nombre_act}")
-    print("3. Gráficas incluidas: " + "; ".join(incluidas) + ".")
-    print(f"4. Archivo: {salida.name}")
-    print(f"5. Ruta: {salida.resolve()}")
-    print(f"6. Nombre usado en la prosa: {IND}"
-          + (" (nombre editorial de Validacion)" if res.get("nombre_editorial")
-             else " (RESPALDO adaptativo; ver aviso)"))
-    if res.get("aviso_nombre"):
-        print(f"    AVISO: {res['aviso_nombre']}")
+    # ---- §12 + validación: mismo contenido que antes (qué se generó, de dónde
+    # salió cada cifra, qué quedó pendiente), presentado con consola.py.
+    problemas = []          # lo que deja al Word con avisos en el resumen final
+    con.ok(f"Word generado: {salida.name}")
+    con.nota(f"Ruta: {salida.resolve()}")
+    con.nota(f"Actividad procesada: {actividad or nombre_act}")
+    if res.get("nombre_editorial"):
+        con.nota(f"Nombre en la prosa: {IND} (nombre editorial de Validacion)")
+    else:
+        con.aviso(f"Nombre en la prosa: {IND} (RESPALDO adaptativo)")
+        con.nota(res.get("aviso_nombre", ""))
+        problemas.append("nombre adaptativo")
+    con.nota(f"Gráficas incluidas ({len(incluidas)}): " + "; ".join(incluidas) + ".")
     # Trazabilidad (tutora, 28 sep 2026): de qué archivo y qué hojas salió cada
     # cifra de este Word, y qué bloque de Demandas dio el consumo y las
     # exportaciones (D, o C si el D no existe).
-    print(f"   Datos leídos de: {xls.resolve()}")
-    print("   Hojas usadas: " + ", ".join(
+    con.nota(f"Datos leídos de: {xls.resolve()}")
+    con.nota("Hojas usadas: " + ", ".join(
         h for h in ("InsTot", "Origen", "Demandas", "Clientes", "VAB",
                     "Comparativos", "Validacion") if h in hojas)
           + (f"; consumo y exportaciones del bloque {res['bloque_B']} de Demandas"
              if res.get("bloque_B") else ""))
     if png_compartidos:
-        print("7. ATENCIÓN: la carpeta graficas/ de este Excel la comparten varios "
-              "MIP_*_Resultados.xlsx, así que sus PNG son de la última industria "
-              "generada, no de ésta.")
-        print(f"   Carpeta: {(xls.parent / 'graficas').resolve()}")
-        print("   Esas páginas llevan [PENDIENTE]. Vuelve a correr 'python3 ejecutar.py' "
-              "(opción 2): deja una carpeta por industria.")
+        con.aviso("ATENCIÓN: la carpeta graficas/ de este Excel la comparten varios "
+                  "MIP_*_Resultados.xlsx, así que sus PNG son de la última industria "
+                  "generada, no de ésta.")
+        con.nota(f"Carpeta: {(xls.parent / 'graficas').resolve()}")
+        con.nota("Esas páginas llevan [PENDIENTE]. Vuelve a correr 'python3 ejecutar.py' "
+                 "(opción 2): deja una carpeta por industria.")
+        problemas.append("graficas/ compartida")
     elif faltantes:
-        print("7. Gráficas NO insertadas (falta el PNG en graficas/ junto al Excel): "
-              + ", ".join(dict.fromkeys(faltantes)))
+        con.aviso("Gráficas NO insertadas (falta el PNG en graficas/ junto al Excel): "
+                  + ", ".join(dict.fromkeys(faltantes)))
+        problemas.append(f"{len(dict.fromkeys(faltantes))} PNG MIP")
     if pendientes:
-        print("8. Páginas PENDIENTES: " + " | ".join(pendientes))
+        con.aviso("Páginas PENDIENTES: " + " | ".join(pendientes))
+        problemas.append(f"{len(pendientes)} página(s) [PENDIENTE]")
     if mapa_sin:
-        print("9. Mapa de encadenamientos SIN estas cifras (no están en el Excel): "
-              + "; ".join(mapa_sin))
+        con.aviso("Mapa de encadenamientos SIN estas cifras (no están en el Excel): "
+                  + "; ".join(mapa_sin))
+        problemas.append("mapa incompleto")
     # Capítulo de Censos: de dónde salió cada cifra y qué quedó pendiente
-    print("10. Capítulo de Censos Económicos:")
+    con.paso("Capítulo de Censos Económicos:")
     if ce["carpeta"] is None:
-        print("    SIN DATOS: no hay carpeta Indicadores_CE/ para esta industria "
-              "(el capítulo lleva [PENDIENTE]).")
+        con.aviso("SIN DATOS: no hay carpeta Indicadores_CE/ para esta industria "
+                  "(el capítulo lleva [PENDIENTE]).")
+        problemas.append("sin Censos")
     else:
-        print(f"    Datos leídos de: {ce['carpeta'].resolve()}")
-        print("    Excel y hojas usados: " + (", ".join(ce["leidos"]) or "ninguno"))
-        print("    Secciones: " + "; ".join(ce["incluidas"]) + ".")
+        con.nota(f"Datos leídos de: {ce['carpeta'].resolve()}")
+        con.nota("Excel y hojas usados: " + (", ".join(ce["leidos"]) or "ninguno"))
+        con.nota("Secciones: " + "; ".join(ce["incluidas"]) + ".")
         if ce["faltan_png"]:
-            print(f"    Gráficas NO insertadas ({len(ce['faltan_png'])}; faltan en "
-                  "Indicadores_CE/graficas/, PLAN_EQUIPO.md 9.25): "
-                  + ", ".join(ce["faltan_png"]))
+            con.aviso(f"Gráficas NO insertadas ({len(ce['faltan_png'])}; faltan en "
+                      "Indicadores_CE/graficas/, PLAN_EQUIPO.md 9.25): "
+                      + ", ".join(ce["faltan_png"]))
+            problemas.append(f"{len(ce['faltan_png'])} PNG de Censos")
         if ce["comparativas"]:
-            print(f"    Oraciones comparativas con [PENDIENTE]: {ce['comparativas']} "
-                  "(esperan la decisión C-9 del prompt 05).")
-        print("    Fuera por ahora (decisión del 29 sep 2026): "
-              + "; ".join(SECCIONES_CE_FUERA) + ".")
+            con.aviso(f"Oraciones comparativas con [PENDIENTE]: {ce['comparativas']} "
+                      "(esperan la decisión C-9 del prompt 05).")
+            problemas.append(f"{ce['comparativas']} oraciones C-9")
+        con.nota("Fuera por ahora (decisión del 29 sep 2026): "
+                 + "; ".join(SECCIONES_CE_FUERA) + ".")
     otros_ce = [p for p in ce["pendientes"] if not p.startswith("falta graficas/")]
     if otros_ce:
-        print("    PENDIENTES: " + " | ".join(otros_ce))
+        con.aviso("PENDIENTES de Censos: " + " | ".join(otros_ce))
+        problemas.append(f"{len(otros_ce)} pendiente(s) de Censos")
     avisos = validar(res)
     if avisos:
-        print("-" * 64)
-        print("ADVERTENCIAS DE VALIDACIÓN (datos NO modificados, motor-only):")
-        for a in avisos:
-            print("  • " + a)
-    print("=" * 64)
+        con.aviso("ADVERTENCIAS DE VALIDACIÓN (datos NO modificados, motor-only):")
+        con.lista(avisos)
+        problemas.append(f"{len(avisos)} advertencia(s) de validación")
+    if marcador is not None:
+        marcador.append((industria, "aviso" if problemas else "ok",
+                         salida.name + (" | " + "; ".join(problemas) if problemas else "")))
     return salida
 
 
