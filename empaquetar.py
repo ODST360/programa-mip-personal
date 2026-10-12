@@ -60,6 +60,7 @@ ARCHIVOS_RAIZ = [
     "README.md",
     "ejecutar.py",
     "reporte_mip.py",
+    "consola.py",            # mensajes de consola de los dos pasos (compartido)
     "requirements.txt",
     # este mismo programa viaja en el ZIP: quien reciba la carpeta puede
     # volver a empaquetarla (p. ej. despues de actualizar un Excel de datos/)

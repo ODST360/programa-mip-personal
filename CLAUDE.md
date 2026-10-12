@@ -34,8 +34,10 @@ cuenta: son decisiones de las personas.
 
 - EQUIPO EXCEL es dueño de `ejecutar.py`, `motores/`, `datos/`, prompts 01 y 02.
 - EQUIPO WORD es dueño de `reporte_mip.py` y del prompt 03.
-- `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`, `PLAN_EQUIPO.md` y
-  el prompt 04 son compartidos: se editan avisando y anotando en la bitácora del plan.
+- `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`, `consola.py`,
+  `PLAN_EQUIPO.md` y el prompt 04 son compartidos: se editan avisando y anotando en la
+  bitácora del plan. `consola.py` solo presenta mensajes (colores, símbolos, avance,
+  resumen); los textos de cálculo y verificación los escribe cada programa.
 - Pregunta a tu usuario de qué equipo es y no edites archivos del otro equipo. Si
   necesitas algo de ese lado, anótalo como pendiente en PLAN_EQUIPO.md.
 - Contrato confirmado el 28 sep 2026: Alejandro (EQUIPO EXCEL) hace los pasos de Excel y
