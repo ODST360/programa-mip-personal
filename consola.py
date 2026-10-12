@@ -31,8 +31,10 @@ Vocabulario (todo en español, pensado para la responsable y la tutora):
     caja_alerta(titulo, lineas)   recuadro que explica una situación y qué hacer
     pregunta(texto, por_defecto)  input() con valor por defecto si el usuario
                                   da Enter o la entrada no es interactiva
+    sin_codigos(texto)   quita los códigos de color (para registro.txt)
 """
 import os
+import re
 import sys
 import textwrap
 import time
@@ -77,6 +79,15 @@ else:
 
 # códigos ANSI
 VERDE, AMARILLO, ROJO, AZUL, GRIS, NEGRITA = "32", "33", "31", "36", "90", "1"
+
+
+_RE_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def sin_codigos(texto):
+    """Quita los códigos de color: para escribir en un archivo (registro.txt)
+    lo mismo que se ve en pantalla, pero sin basura."""
+    return _RE_ANSI.sub("", str(texto))
 
 
 def pintar(texto, codigo):

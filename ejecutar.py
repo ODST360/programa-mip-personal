@@ -43,6 +43,16 @@ AQUI = Path(__file__).resolve().parent
 DATOS = AQUI / "datos"
 RESULTADOS = AQUI / "resultados"
 
+# Mensajes de consola legibles (consola.py, archivo COMPARTIDO de la raíz; solo
+# biblioteca estándar). Cambia la presentación, no el contenido de los mensajes.
+sys.path.insert(0, str(AQUI))
+try:
+    import consola as con
+except ImportError:
+    print("ERROR: falta el archivo consola.py junto a ejecutar.py.")
+    print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
+    sys.exit(1)
+
 # ---------------------------------------------------------------------
 # OPCIONES AVANZADAS (rara vez se tocan; el resto es automático)
 # ---------------------------------------------------------------------
@@ -75,18 +85,18 @@ sys.path.insert(0, str(AQUI / "motores"))
 def _importar(nombre):
     """Importa un motor distinguiendo 'archivo ausente' de 'error interno'."""
     if not (AQUI / "motores" / f"{nombre}.py").exists():
-        print(f"ERROR: no existe motores/{nombre}.py en: {AQUI / 'motores'}")
+        con.error(f"No existe motores/{nombre}.py en: {AQUI / 'motores'}")
         sys.exit(1)
     try:
         return __import__(nombre)
     except Exception as e:
-        print(f"ERROR al cargar motores/{nombre}.py (el archivo SÍ está; el problema es interno):")
-        print(f"   {type(e).__name__}: {e}")
+        con.error(f"Error al cargar motores/{nombre}.py (el archivo SÍ está; el problema es interno):")
+        con.nota(f"{type(e).__name__}: {e}")
         if isinstance(e, ModuleNotFoundError):
             faltante = str(e).split("'")[1] if "'" in str(e) else "la librería"
             pip_name = "python-docx" if faltante == "docx" else faltante
-            print("   Solución: instalar la librería en ESTE Python:")
-            print(f"   {sys.executable} -m pip install --user {pip_name}")
+            con.nota("Solución: instalar la librería en ESTE Python:")
+            con.nota(f"{sys.executable} -m pip install --user {pip_name}")
         sys.exit(1)
 
 
@@ -115,15 +125,12 @@ def _elegir_entre(cands, pregunta):
     """Si hay varios candidatos, pregunta cuál usar (Enter = 1)."""
     if len(cands) == 1:
         return cands[0]
-    print(f"\n{pregunta}")
+    con.seccion(pregunta)
     for i, c in enumerate(cands, 1):
         print(f"  {i}) {c.name}")
-    try:
-        resp = input("Escribe el número (Enter = 1): ").strip()
-    except (EOFError, OSError):
-        resp = ""
+    resp = con.pregunta("Escribe el número (Enter = 1): ", "")
     idx = int(resp) - 1 if resp.isdigit() and 1 <= int(resp) <= len(cands) else 0
-    print(f"[ARCHIVO] Usando: {cands[idx].name}")
+    con.nota(f"Archivo usado: {cands[idx].name}", sangria=3)
     return cands[idx]
 
 
@@ -135,8 +142,9 @@ def detectar_archivos_ce():
     de industrias muestra la unión de las hojas de todas."""
     cands = _buscar("VariablesCE")
     if not cands:
-        print(f"ERROR: no hay ningún Excel de variables CE (VariablesCE*.xlsx) en {DATOS}/")
-        print("       Copia ahí tu archivo de variables y vuelve a correr.")
+        con.caja_alerta(f"No hay ningún Excel de variables CE (VariablesCE*.xlsx) en {DATOS}/",
+                        ["Copia ahí tu archivo de variables y vuelve a correr."],
+                        color=con.ROJO)
     return cands
 
 
@@ -163,26 +171,20 @@ def elegir_parametros():
 # Menús
 # ---------------------------------------------------------------------
 def menu_modo():
-    print("\n¿Qué quieres generar?")
+    con.seccion("¿Qué quieres generar?")
     print("  1) Indicadores CE (12 Excel por industria)")
     print("  2) MIP por industria (según el archivo de parámetros)")
-    print("  3) Paquete completo CE + MIP")
-    try:
-        resp = input("Escribe el número (Enter = 3): ").strip()
-    except (EOFError, OSError):
-        resp = ""
+    print("  3) Paquete completo CE + MIP  (recomendado)")
+    resp = con.pregunta("Escribe el número (Enter = 3): ", "3")
     return resp if resp in ("1", "2", "3") else "3"
 
 
 def elegir_hojas(hojas):
-    print("\n¿Qué industria quieres procesar?")
+    con.seccion("¿Qué industria quieres procesar?")
     print("  0) TODAS")
     for i, h in enumerate(hojas, 1):
         print(f"  {i}) {h}")
-    try:
-        resp = input("Escribe el número (o Enter para TODAS): ").strip()
-    except (EOFError, OSError):
-        resp = ""
+    resp = con.pregunta("Escribe el número (o Enter para TODAS): ", "")
     if resp in ("", "0"):
         return hojas
     if resp.isdigit() and 1 <= int(resp) <= len(hojas):
@@ -190,7 +192,7 @@ def elegir_hojas(hojas):
     for h in hojas:
         if h.strip().lower() == resp.lower():
             return [h]
-    print(f"[AVISO] Opción '{resp}' no reconocida; se procesarán TODAS.")
+    con.aviso(f"Opción '{resp}' no reconocida; se procesarán TODAS.")
     return hojas
 
 
@@ -216,7 +218,7 @@ def codigos_por_nivel(blocks):
         if nivel == "Clase":
             eq = EQUIVALENCIAS_MIP.get(cod, cod)
             if eq != cod:
-                print(f"[MIP]   equivalencia aplicada: {cod} -> {eq}")
+                con.nota(f"MIP: equivalencia aplicada: {cod} -> {eq}")
             cod = eq
         if cod in vistos[nivel]:
             continue
@@ -237,9 +239,9 @@ def aplicar_equivalencias(registros):
     for cod, *resto in registros:
         eq = EQUIVALENCIAS_MIP.get(cod, cod)
         if eq != cod:
-            print(f"    [MIP] equivalencia aplicada: {cod} -> {eq}")
+            con.nota(f"MIP: equivalencia aplicada: {cod} -> {eq}")
         if eq in vistos:
-            print(f"    [MIP] {cod} apunta a la columna {eq}, ya incluida; no se duplica.")
+            con.nota(f"MIP: {cod} apunta a la columna {eq}, ya incluida; no se duplica.")
             continue
         vistos.add(eq)
         salida.append((eq, *resto))
@@ -255,8 +257,8 @@ def separar_pendientes(cods, industria):
     if not pendientes:
         return cods, []
     for c, _ in pendientes:
-        print(f"[MIP]   {industria}: la clase {c} ({CLASES_SIN_MIP[c]}) todavía no "
-              f"existe en la MIP 2018; queda PENDIENTE (los indicadores CE sí se generan).")
+        con.aviso(f"MIP: {industria}: la clase {c} ({CLASES_SIN_MIP[c]}) todavía no "
+                  f"existe en la MIP 2018; queda PENDIENTE (los indicadores CE sí se generan).")
     limpio = {niv: [(c, n) for c, n in lista if c not in CLASES_SIN_MIP]
               for niv, lista in cods.items()}
     return limpio, pendientes
@@ -279,7 +281,7 @@ def zip_paquete(dir_industria, nombre_zip):
     quedaría en la carpeta y además entraría DENTRO del nuevo."""
     for viejo in dir_industria.glob("PAQUETE_*.zip"):
         viejo.unlink()
-        print(f"[ZIP]   se borró el paquete de una corrida anterior: {viejo.name}")
+        con.nota(f"ZIP: se borró el paquete de una corrida anterior: {viejo.name}")
     ruta = dir_industria / nombre_zip
     with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(dir_industria.rglob("*")):
@@ -295,8 +297,8 @@ def _limpiar_mip_obsoleta(dir_ind):
     viejo = dir_ind / "MIP"
     if viejo.exists():
         shutil.rmtree(viejo)
-        print(f"[MIP]   {dir_ind.name}: se borró la carpeta MIP/ de una corrida "
-              f"anterior (en ésta no se genera MIP para esta industria).")
+        con.aviso(f"MIP: {dir_ind.name}: se borró la carpeta MIP/ de una corrida "
+                  f"anterior (en ésta no se genera MIP para esta industria).")
 
 
 def _limpiar_mip_plana(salida):
@@ -318,10 +320,10 @@ def _limpiar_mip_plana(salida):
         f.unlink()
     if graficas.exists():
         shutil.rmtree(graficas)
-    print(f"[LIMPIEZA] se retiraron {len(viejos)} Excel MIP y la carpeta graficas/ "
-          f"que una corrida anterior dejó sueltos en {salida.name}/: ahí todas las "
-          f"industrias compartían las mismas imágenes y se sobrescribían entre sí.")
-    print("           Desde esta corrida va una carpeta por industria.")
+    con.aviso(f"Limpieza: se retiraron {len(viejos)} Excel MIP y la carpeta graficas/ "
+              f"que una corrida anterior dejó sueltos en {salida.name}/: ahí todas las "
+              f"industrias compartían las mismas imágenes y se sobrescribían entre sí.\n"
+              "Desde esta corrida va una carpeta por industria.")
 
 
 def nombre_paquete(short, estado_mip):
@@ -349,17 +351,22 @@ def generar_mip_industria(dir_ind, blocks):
     short = dir_ind.name
     registros = [(cod, nombre, short) for cod, nombre in clases]
     try:
+        con.paso(f"MIP: calculando nivel {nivel} ({len(registros)} unidades SCIAN)...")
         ruta_mip, unidades, errores = mpi.build_industria(short, registros, str(dir_mip))
-        print(f"[MIP]   {short}: nivel {nivel} -> {os.path.basename(ruta_mip)}")
         for e in errores:
-            print(f"        [MIP {'AVISO' if str(e).startswith('AVISO:') else 'ERR'}] {e}")
+            if str(e).startswith("AVISO:"):
+                con.aviso(f"MIP: {e}")
+            else:
+                con.error(f"MIP: {e}")
         fallas = mpi.verificar_excel(ruta_mip)
         for f in fallas:
-            print(f"        [VERIF] {f}")
+            con.error(f"Verificación MIP: {f}")
         verif = "verificación OK" if not fallas else f"VERIFICACIÓN CON {len(fallas)} FALLAS"
-        return f"{os.path.basename(ruta_mip)}: {len(unidades)} unidades, {len(errores)} errores, {verif}"
+        estado = f"{os.path.basename(ruta_mip)}: {len(unidades)} unidades, {len(errores)} errores, {verif}"
+        (con.ok if not fallas and not errores else con.aviso)(f"MIP: nivel {nivel} -> {estado}")
+        return estado
     except Exception as e:
-        print(f"[MIP]   {short}: ERROR {e}")
+        con.error(f"MIP: {short}: ERROR {e}")
         return f"ERROR: {e}"
 
 
@@ -415,9 +422,9 @@ def retirar_paquete(dir_industria):
     versión vieja como si fuera la vigente)."""
     for viejo in dir_industria.glob("PAQUETE_*.zip"):
         viejo.unlink()
-        print(f"[ZIP]   se borró el paquete de una corrida anterior: {viejo.name}")
-    print(f"[ZIP]   NO se genera el paquete de {dir_industria.name}: la verificación CE "
-          f"tiene errores (ver Indicadores_CE/VALIDACION_FORMULAS.docx)")
+        con.nota(f"ZIP: se borró el paquete de una corrida anterior: {viejo.name}")
+    con.error(f"ZIP: NO se genera el paquete de {dir_industria.name}: la verificación CE "
+              f"tiene errores (ver Indicadores_CE/VALIDACION_FORMULAS.docx)")
 
 
 # ---------------------------------------------------------------------
@@ -427,15 +434,15 @@ def correr_mip_lote(archivo_mip, archivo_params):
     """Opción 2: MIP autónoma. Pregunta qué industria del archivo de parámetros
     procesar (TODAS o una en específico) y corre solo esa selección."""
     if archivo_mip is None:
-        print(f"ERROR: no hay matriz MIP (MIP18*.xlsx) en {DATOS}/")
+        con.error(f"No hay matriz MIP (MIP18*.xlsx) en {DATOS}/")
         sys.exit(1)
     if archivo_params is None:
-        print(f"ERROR: no hay archivo de parámetros (Parametros*.xlsx) en {DATOS}/")
+        con.error(f"No hay archivo de parámetros (Parametros*.xlsx) en {DATOS}/")
         sys.exit(1)
     salida = RESULTADOS / "MIP_por_industria"
     salida.mkdir(parents=True, exist_ok=True)
     _limpiar_mip_plana(salida)
-    print(f"[ARCHIVO] Parámetros: {Path(archivo_params).name}")
+    con.nota(f"Parámetros: {Path(archivo_params).name}", sangria=3)
 
     mpi.ARCHIVO_MIP_COMPLETO = str(archivo_mip)
     mpi.ARCHIVO_PARAMETROS = str(archivo_params)
@@ -446,23 +453,27 @@ def correr_mip_lote(archivo_mip, archivo_params):
     if not elegidas:
         return
 
-    generados, pendientes_mip = [], []
-    for industria in elegidas:
+    generados, pendientes_mip, marcador = [], [], []
+    con.nota(f"Carpeta de salida: {salida}", sangria=3)
+    for i, industria in enumerate(elegidas, 1):
         registros = industrias[industria]
-        print(f"\n[{industria}] códigos: {[r[0] for r in registros]}")
+        t0 = con.nivel(i, len(elegidas), industria)
+        con.nota(f"Códigos: {', '.join(r[0] for r in registros)}")
         # Misma regla que en el flujo CE: las clases que la MIP 2018 aún no
         # publica no se sustituyen por otras; la industria se reporta PENDIENTE.
         aparte = [r for r in registros if r[0] in CLASES_SIN_MIP]
         if aparte:
             for cod, *_ in aparte:
-                print(f"    [PENDIENTE] la clase {cod} ({CLASES_SIN_MIP[cod]}) todavía "
-                      f"no existe en la MIP 2018.")
+                con.aviso(f"PENDIENTE: la clase {cod} ({CLASES_SIN_MIP[cod]}) todavía "
+                          f"no existe en la MIP 2018.")
             registros = [r for r in registros if r[0] not in CLASES_SIN_MIP]
         registros = aplicar_equivalencias(registros)
         if not registros:
-            print(f"    -> MIP PENDIENTE: no se genera Excel para '{industria}' "
-                  f"(ninguna de sus clases está en la MIP 2018).")
+            con.aviso(f"MIP PENDIENTE: no se genera Excel para '{industria}' "
+                      f"(ninguna de sus clases está en la MIP 2018).")
             pendientes_mip.append(industria)
+            marcador.append((industria, "aviso", "MIP PENDIENTE (clases no publicadas en la MIP 2018)"))
+            con.fin_nivel(t0)
             continue
         # Una carpeta por industria, con su Excel y su carpeta graficas/ adentro
         # (el mismo reparto que ya usa la opción 3). Si todas escriben en la misma
@@ -471,29 +482,43 @@ def correr_mip_lote(archivo_mip, archivo_params):
         dir_ind = salida / mpi.safe_name(industria)
         dir_ind.mkdir(parents=True, exist_ok=True)
         try:
+            con.paso("MIP: calculando...")
             ruta, unidades, errores = mpi.build_industria(industria, registros, str(dir_ind))
         except mpi.ErrorEstructural as e:
-            print(f"\nERROR estructural: {e}")
-            print("Se detiene la corrida; no se generan resultados falsos.")
+            con.caja_alerta("ERROR estructural en la MIP",
+                            [str(e), "", "Se detiene la corrida; no se generan resultados falsos."],
+                            color=con.ROJO)
             sys.exit(1)
-        print(f"    -> {Path(ruta).name} ({len(unidades)} unidades, {len(errores)} errores)")
         for e in errores:
-            print(f"       [{'AVISO' if str(e).startswith('AVISO:') else 'ERR'}] {e}")
+            if str(e).startswith("AVISO:"):
+                con.aviso(f"MIP: {e}")
+            else:
+                con.error(f"MIP: {e}")
+        (con.ok if not errores else con.aviso)(
+            f"MIP: {Path(ruta).name} ({len(unidades)} unidades, {len(errores)} errores)")
         generados.append(ruta)
+        marcador.append((industria, "ok" if not errores else "aviso",
+                         f"{Path(ruta).name}: {len(unidades)} unidades, {len(errores)} errores"))
+        con.fin_nivel(t0)
 
-    print("\nVerificando los Excel generados...")
+    con.seccion("Verificando los Excel generados")
     con_problemas = False
     for g in generados:
         problemas = mpi.verificar_excel(g)
         if problemas:
             con_problemas = True
-            print(f"    {Path(g).name}: FALLA")
-            for p in problemas:
-                print(f"       - {p}")
+            con.error(f"{Path(g).name}: FALLA")
+            con.lista(problemas)
         else:
-            print(f"    {Path(g).name}: OK")
+            con.ok(f"{Path(g).name}: verificación OK")
     if con_problemas:
-        print("\nERROR: la verificación final falló; NO se genera el ZIP (corrige antes de entregar).")
+        # el marcador refleja la falla: la industria no se entrega
+        fallidas = {Path(g).name for g in generados if mpi.verificar_excel(g)}
+        marcador = [(ind, "error" if det.split(":")[0] in fallidas else est,
+                     det + (" | VERIFICACIÓN CON FALLAS" if det.split(":")[0] in fallidas else ""))
+                    for ind, est, det in marcador]
+        con.resumen(marcador, "RESUMEN DE LA CORRIDA (MIP)")
+        con.error("La verificación final falló; NO se genera el ZIP (corrige antes de entregar).")
         sys.exit(1)
 
     # ZIP general solo cuando se corrieron TODAS: preserva la referencia
@@ -503,15 +528,19 @@ def correr_mip_lote(archivo_mip, archivo_params):
         with zipfile.ZipFile(zip_final, "w", zipfile.ZIP_DEFLATED) as z:
             for g in generados:
                 z.write(g, Path(g).name)
-        print(f"\nZIP general: {zip_final.name} ({len(generados)} Excel)")
+        con.ok(f"ZIP general: {zip_final.name} ({len(generados)} Excel)")
     else:
-        print(f"\n(ZIP general omitido: se generaron {len(generados)} de {len(todas)} industrias)")
+        con.nota(f"(ZIP general omitido: se generaron {len(generados)} de {len(todas)} industrias)",
+                 sangria=3)
 
+    con.completo(len(elegidas))
+    con.resumen(marcador, "RESUMEN DE LA CORRIDA (MIP)")
     if pendientes_mip:
-        print("\nIndustrias con MIP PENDIENTE (clases no publicadas todavía en la "
-              "MIP 2018): " + ", ".join(pendientes_mip))
-        print("Sus indicadores de Censos Económicos sí se pueden generar con la opción 1 o 3.")
-    print(f"\nListo. Resultados en: {salida}")
+        con.aviso("Industrias con MIP PENDIENTE (clases no publicadas todavía en la "
+                  "MIP 2018): " + ", ".join(pendientes_mip) + "\n"
+                  "Sus indicadores de Censos Económicos sí se pueden generar con la opción 1 o 3.")
+    con.nota(f"Resultados en: {salida}", sangria=3)
+    con.nota("Siguiente paso: python3 reporte_mip.py  (genera los Word)", sangria=3)
 
 
 def correr_ce(archivos_ce, archivo_mip, con_mip):
@@ -523,8 +552,8 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
     if not archivos_ce:
         sys.exit(1)
     if con_mip and archivo_mip is None:
-        print(f"\n[AVISO] Sin matriz MIP (MIP18*.xlsx) en {DATOS}/.")
-        print("        Se generará SOLO la parte de Censos Económicos.")
+        con.aviso(f"Sin matriz MIP (MIP18*.xlsx) en {DATOS}/.\n"
+                  "Se generará SOLO la parte de Censos Económicos.")
         con_mip = False
     if con_mip:
         mpi.ARCHIVO_MIP_COMPLETO = str(archivo_mip)
@@ -546,7 +575,7 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
     duplicadas = []
     sin_estructura = []
     for a in archivos_ce:
-        print(f"[ARCHIVO] Variables CE: {Path(a).name}")
+        con.nota(f"Variables CE: {Path(a).name}", sangria=3)
         wb = load_workbook(a, data_only=True)
         for s in wb.sheetnames:
             if ce.fila_encabezados(wb[s]) is None:
@@ -557,20 +586,20 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
             else:
                 catalogo[s] = (Path(a).name, wb[s])
     if sin_estructura:
-        print("\n[ATENCIÓN] Estas hojas no tienen la fila de encabezados")
-        print("           (Denominación/Estrato), así que quedan fuera del menú.")
-        print("           Si alguna es una industria, su formato cambió y hay que")
-        print(f"           revisarla: {', '.join(sin_estructura)}")
+        con.aviso("ATENCIÓN: estas hojas no tienen la fila de encabezados "
+                  "(Denominación/Estrato), así que quedan fuera del menú.\n"
+                  "Si alguna es una industria, su formato cambió y hay que "
+                  f"revisarla: {', '.join(sin_estructura)}")
     if duplicadas:
-        print("\nERROR: la misma hoja (industria) aparece en más de una base VariablesCE:")
-        for s, a1, a2 in duplicadas:
-            print(f"   - '{s}' está en {a1} y en {a2}")
-        print("Deja en datos/ solo la versión vigente y vuelve a correr; no se")
-        print("procesa nada para no duplicar industrias ni usar una base vieja.")
+        con.caja_alerta("La misma hoja (industria) aparece en más de una base VariablesCE:",
+                        [f"  - '{s}' está en {a1} y en {a2}" for s, a1, a2 in duplicadas]
+                        + ["", "Deja en datos/ solo la versión vigente y vuelve a correr; no se "
+                           "procesa nada para no duplicar industrias ni usar una base vieja."],
+                        color=con.ROJO)
         sys.exit(1)
 
     if not catalogo:
-        print("\nERROR: ninguna hoja de las bases VariablesCE tiene la estructura del Excel CE.")
+        con.error("Ninguna hoja de las bases VariablesCE tiene la estructura del Excel CE.")
         sys.exit(1)
 
     hojas = list(catalogo)
@@ -587,30 +616,41 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
     for sheetname in elegidas:
         problemas += ce.validar_estructura(catalogo[sheetname][1])
     if problemas:
-        print("\nERROR: la estructura del Excel CE no coincide con la que espera el programa.")
-        print("Para no generar resultados incorrectos, NO se procesa nada. Diferencias:")
-        for p in problemas:
-            print(f"   - {p}")
-        print("\nSi el formato del archivo cambió a propósito, hay que actualizar el mapa")
-        print("de columnas en motores/generar_indicadores_SELECTOR.py (sección 1).")
+        con.caja_alerta("La estructura del Excel CE no coincide con la que espera el programa.",
+                        ["Para no generar resultados incorrectos, NO se procesa nada. Diferencias:"]
+                        + [f"  - {p}" for p in problemas]
+                        + ["", "Si el formato del archivo cambió a propósito, hay que actualizar el "
+                           "mapa de columnas en motores/generar_indicadores_SELECTOR.py (sección 1)."],
+                        color=con.ROJO)
         sys.exit(1)
-    print("[ESTRUCTURA] Encabezados del Excel CE verificados: OK")
-    print(f"\nCarpeta de salida: {RESULTADOS}")
+    con.ok("Encabezados del Excel CE verificados: OK")
+    con.nota(f"Carpeta de salida: {RESULTADOS}", sangria=3)
 
-    resumen = []
+    # Primero se leen los bloques de todas las hojas elegidas (es rápido) para
+    # saber cuántas industrias habrá en total, integradas incluidas, y que la
+    # barra de avance sea exacta. El cálculo viene después, hoja por hoja.
+    lectura = []
     por_industria = {}
     for sheetname in elegidas:
         base, ws = catalogo[sheetname]
         industry, short, blocks = ce.read_blocks_ws(ws, sheetname, single_sheet=(len(hojas) == 1))
         if not blocks:
-            print(f"[AVISO] Hoja '{sheetname}': sin bloques ('Total de la actividad'). Se omite.")
+            con.aviso(f"Hoja '{sheetname}': sin bloques ('Total de la actividad'). Se omite.")
             continue
+        lectura.append((sheetname, base, industry, short, blocks))
         por_industria.setdefault(industry, []).append((sheetname, base, blocks))
+    integradas = [ind for ind, piezas in por_industria.items() if len(piezas) >= 2]
+    total = len(lectura) + len(integradas)
 
+    resumen = []
+    for i, (sheetname, base, industry, short, blocks) in enumerate(lectura, 1):
+        t0 = con.nivel(i, total, sheetname)
+        con.nota(f"Base: {base} | {len(blocks)} bloque(s) -> {short}/")
         dir_ind = RESULTADOS / short
+        con.paso("Censos: calculando los 12 indicadores...")
         output_files, verif_ce = generar_ce_industria(dir_ind, blocks, industry, short)
-        print(f"\n[CE {'ERR' if verif_ce['errores'] else 'OK'}] {sheetname} (base {base}): "
-              f"{len(blocks)} bloques -> {short}/Indicadores_CE/ ({len(output_files)} Excel)")
+        (con.error if verif_ce["errores"] else con.ok)(
+            f"Censos: {len(blocks)} bloques -> {short}/Indicadores_CE/ ({len(output_files)} Excel)")
 
         estado_mip = generar_mip_industria(dir_ind, blocks) if con_mip else "no solicitada"
         if con_mip:
@@ -618,25 +658,29 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
                 retirar_paquete(dir_ind)
             else:
                 zp = zip_paquete(dir_ind, nombre_paquete(short, estado_mip))
-                print(f"[ZIP]   {zp.name}")
+                con.ok(f"Paquete: {zp.name}")
         resumen.append((sheetname, estado_ce(output_files, verif_ce), estado_mip))
+        con.fin_nivel(t0)
 
     # Industrias integradas (misma industria repartida en varias pestañas): suma de partes
-    for industry, piezas in por_industria.items():
-        if len(piezas) < 2:
-            continue
+    for j, industry in enumerate(integradas, 1):
+        piezas = por_industria[industry]
+        t0 = con.nivel(len(lectura) + j, total,
+                       f"{industry} (integrada: {' + '.join(s for s, _, _ in piezas)})")
         # Sumar partes solo es correcto entre pestañas de la MISMA base (una
         # industria repartida en varias hojas). Si el mismo título viene de bases
         # distintas lo más probable es que sean dos versiones del mismo dato y
         # sumarlas la contaría dos veces: no se integra y se avisa.
         bases = sorted({b for _, b, _ in piezas})
         if len(bases) > 1:
-            print(f"\n[ATENCIÓN] '{industry}' aparece en más de una base "
-                  f"({', '.join(bases)}), en las pestañas "
-                  f"{', '.join(s for s, _, _ in piezas)}.")
-            print("           NO se genera la industria integrada: si son dos versiones")
-            print("           del mismo dato, sumarlas la contaría dos veces. Deja en")
-            print("           datos/ solo la base vigente y vuelve a correr.")
+            con.aviso(f"ATENCIÓN: '{industry}' aparece en más de una base "
+                      f"({', '.join(bases)}), en las pestañas "
+                      f"{', '.join(s for s, _, _ in piezas)}.\n"
+                      "NO se genera la industria integrada: si son dos versiones "
+                      "del mismo dato, sumarlas la contaría dos veces. Deja en "
+                      "datos/ solo la base vigente y vuelve a correr.")
+            resumen.append((f"(integrada) {industry[:20]}", "NO generada: la industria está en más de una base", "no aplica"))
+            con.fin_nivel(t0)
             continue
         partes = [b for _, _, blocks in piezas for b in blocks]
         # La suma usa UN bloque por pestaña, el que la representa completa. Sumar todos
@@ -645,33 +689,53 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
         agregados = [agregado_de_pestana(blocks) for _, _, blocks in piezas]
         if any(a is None for a in agregados):
             dudosas = [s for (s, _, _), a in zip(piezas, agregados) if a is None]
-            print(f"\n[ATENCIÓN] '{industry}': en la(s) pestaña(s) {', '.join(dudosas)} el primer")
-            print("           bloque no suma las unidades y el personal de los demás, así que")
-            print("           no se sabe cuál es el total de la pestaña.")
-            print("           NO se genera la industria integrada:")
-            print("           sumar todos sus bloques podría contar dos veces. Revisa la base.")
+            con.aviso(f"ATENCIÓN: '{industry}': en la(s) pestaña(s) {', '.join(dudosas)} el primer "
+                      "bloque no suma las unidades y el personal de los demás, así que "
+                      "no se sabe cuál es el total de la pestaña.\n"
+                      "NO se genera la industria integrada: "
+                      "sumar todos sus bloques podría contar dos veces. Revisa la base.")
+            resumen.append((f"(integrada) {industry[:20]}", "NO generada: no se sabe cuál bloque es el total", "no aplica"))
+            con.fin_nivel(t0)
             continue
         titulo = f"Suma de las partes ({' + '.join(s for s, _, _ in piezas)})"
         blocks_int = [ce.sumar_bloques(agregados, titulo)] + partes
         short = ce.safe_name(industry)
         dir_ind = RESULTADOS / short
+        con.paso("Censos: sumando las pestañas y calculando los 12 indicadores...")
         output_files, verif_ce = generar_ce_industria(dir_ind, blocks_int, industry, short)
-        print(f"\n[CE {'ERR' if verif_ce['errores'] else 'OK'}] INDUSTRIA INTEGRADA '{industry}' "
-              f"({', '.join(s for s, _, _ in piezas)}) -> {len(output_files)} Excel")
+        (con.error if verif_ce["errores"] else con.ok)(
+            f"Censos: INDUSTRIA INTEGRADA '{industry}' "
+            f"({', '.join(s for s, _, _ in piezas)}) -> {len(output_files)} Excel")
         estado_mip = generar_mip_industria(dir_ind, partes) if con_mip else "no solicitada"
         if con_mip:
             if verif_ce["errores"]:
                 retirar_paquete(dir_ind)
             else:
                 zp = zip_paquete(dir_ind, nombre_paquete(short, estado_mip))
-                print(f"[ZIP]   {zp.name}")
+                con.ok(f"Paquete: {zp.name}")
         resumen.append((f"(integrada) {industry[:20]}", estado_ce(output_files, verif_ce), estado_mip))
+        con.fin_nivel(t0)
 
-    print("\n===================== RESUMEN =====================")
+    # Marcador final: una línea por industria. Mismo contenido que el RESUMEN de
+    # antes (estado CE y estado MIP), con un símbolo que diga de un vistazo si
+    # está bien (✔), si trae avisos o algo pendiente (⚠) o si falló (✖).
+    con.completo(total)
+    marcador = []
     for nombre, est_ce, estado_mip in resumen:
-        print(f"  {nombre:24s} | CE: {est_ce} | MIP: {estado_mip}")
-    print(f"\nIndustrias procesadas: {len(resumen)}")
-    print(f"Resultados en: {RESULTADOS}")
+        texto = f"CE: {est_ce} | MIP: {estado_mip}"
+        if ("ERROR" in est_ce or "NO generada" in est_ce or estado_mip.startswith("ERROR")
+                or "FALLAS" in estado_mip):
+            estado = "error"
+        elif ("avisos" in est_ce or "PENDIENTE" in estado_mip or "no aplica" in estado_mip
+              or (", 0 errores" not in estado_mip and estado_mip != "no solicitada")):
+            estado = "aviso"
+        else:
+            estado = "ok"
+        marcador.append((nombre, estado, texto))
+    con.resumen(marcador, f"RESUMEN DE LA CORRIDA ({len(resumen)} industrias)")
+    con.nota(f"Resultados en: {RESULTADOS}", sangria=3)
+    if con_mip and not any(e == "error" for _, e, _ in marcador):
+        con.nota("Siguiente paso: python3 reporte_mip.py  (genera los Word)", sangria=3)
 
 
 class _Tee:
@@ -681,11 +745,19 @@ class _Tee:
 
     def write(self, s):
         self.pantalla.write(s)
-        self.archivo.write(s)
+        self.archivo.write(con.sin_codigos(s))   # el registro va sin colores
         self.archivo.flush()
 
     def flush(self):
         self.pantalla.flush()
+
+    def isatty(self):
+        """consola.py ya decidió los colores al importarse; esto es por si
+        alguien más pregunta (p. ej. matplotlib o input())."""
+        try:
+            return self.pantalla.isatty()
+        except Exception:
+            return False
 
 
 def iniciar_registro():
@@ -710,12 +782,15 @@ def iniciar_registro():
 
 def main():
     iniciar_registro()
-    print("=" * 60)
-    print("  CENSOS ECONÓMICOS + MIP — INEGI")
-    print("=" * 60)
+    con.portada("CENSOS ECONÓMICOS + MIP — INEGI", 1, 2,
+                "cálculo de indicadores y Excel MIP (python3 ejecutar.py)")
     archivo_mip = detectar_mip()
-    print(f"\nMatriz MIP detectada en datos/: "
-          f"{archivo_mip.name if archivo_mip else '(no encontrada)'}")
+    print()
+    if archivo_mip:
+        con.ok(f"Matriz MIP detectada en datos/: {archivo_mip.name}")
+    else:
+        con.aviso("Matriz MIP no encontrada en datos/ (MIP18*.xlsx): solo se podrá "
+                  "generar la parte de Censos Económicos.")
 
     modo = menu_modo()
     if modo == "2":
@@ -730,15 +805,14 @@ if __name__ == "__main__":
     except PermissionError as e:
         # Caso típico en Windows: el Excel que se va a sobrescribir está abierto.
         archivo = getattr(e, "filename", None) or "el archivo de salida"
-        print("\n" + "=" * 60)
-        print("ERROR: el programa no pudo escribir este archivo:")
-        print(f"   {archivo}")
-        print("\nCasi siempre es porque está ABIERTO en Excel (o la carpeta es de")
-        print("solo lectura). Cierra el archivo y vuelve a correr el programa.")
-        print("No se alteró ningún dato de datos/.")
-        print("=" * 60)
+        con.caja_alerta("El programa no pudo escribir este archivo:",
+                        [f"  {archivo}", "",
+                         "Casi siempre es porque está ABIERTO en Excel (o la carpeta es de "
+                         "solo lectura). Cierra el archivo y vuelve a correr el programa.",
+                         "No se alteró ningún dato de datos/."], color=con.ROJO)
         sys.exit(1)
     except KeyboardInterrupt:
-        print("\n\nCorrida cancelada por el usuario (Ctrl+C). "
-              "Los resultados ya escritos se conservan.")
+        print()
+        con.aviso("Corrida cancelada por el usuario (Ctrl+C). "
+                  "Los resultados ya escritos se conservan.")
         sys.exit(1)
