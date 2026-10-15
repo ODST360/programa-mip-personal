@@ -1,6 +1,6 @@
 | **Etapa**       | Presentación (después de la etapa 1): versión CSV de las tablas de cada industria, para quien arma la maqueta |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.2, 15 de octubre de 2026 (0.2: dos juegos de CSV; `maqueta/` reproduce las tablas del Word con el formato de los seis CSV de referencia de la tutora para Cerveza, recibidos ese mismo día; números sin ceros de relleno como en esos archivos. 0.1: primera versión a partir del "Prompt maestro para Claude_CSV" y el "Prompt específico para Hoja 3_CSV"). BORRADOR hasta que la tutora revise `resultados/Cerveza/CSV/maqueta/` contra sus archivos (pendiente CSV-1) |
+| **Versión**     | 0.3, 15 de octubre de 2026 (0.3: `maqueta/` incluye los doce indicadores de Censos con lo que dibuja cada gráfica del Word; los títulos salen de `TITULOS_GRAFICA_CE` de `reporte_mip.py`. 0.2: dos juegos de CSV; `maqueta/` reproduce las tablas del Word con el formato de los seis CSV de referencia de la tutora para Cerveza, recibidos ese mismo día; números sin ceros de relleno como en esos archivos. 0.1: primera versión a partir del "Prompt maestro para Claude_CSV" y el "Prompt específico para Hoja 3_CSV"). BORRADOR hasta que la tutora revise `resultados/Cerveza/CSV/maqueta/` contra sus archivos (pendiente CSV-1) |
 | **Programa**    | `exportar_csv.py` (raíz del repositorio; se corre después de `python3 ejecutar.py`) |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3). Solo lee los Excel de los dos equipos; reutiliza los lectores de `reporte_mip.py` |
 
@@ -32,8 +32,8 @@ gráfica; el volcado copia celda por celda.
 
 | Carpeta | Qué trae | Para quién |
 |---|---|---|
-| `CSV/maqueta/` | Las tablas del capítulo de cadenas de valor del Word, una por gráfica, solo el agregado: `InsumTot_<Ind>.csv`, `InsumosNacionalesImportados_<Ind>.csv`, `ComparativoInsumos_<Ind>.csv`, `VAB_<Ind>.csv`, `Demandas_<Ind>.csv`, `Clientes_<Ind>.csv` (nombres según los de la tutora: `InsumTotCerv.csv`, `InsumosNacioanlesImportadosCerv.csv`, `VABCerv.csv`, `DemandasCerv.csv`, `ClientesCerv.csv`; `ComparativoInsumos` es la figura de la sección 4, que ella no tenía) | Quien arma la maqueta |
-| `CSV/hojas_excel/` | Cada hoja de tabla completa, con todas las unidades SCIAN y todos los bloques: `InsTot_<Ind>.csv`, `Origen_<Ind>.csv`, `Demandas_<Ind>.csv`, `Clientes_<Ind>.csv`, `VAB_<Ind>.csv`, `Comparativos_<Ind>.csv` del MIP y un CSV por Excel de Censos con el nombre del Excel (`02_Uso_de_TICs_<Ind>.csv`, …) | Detalle y respaldo; las tablas de Censos para la maqueta salen de aquí (CSV-7) |
+| `CSV/maqueta/` | Las tablas del Word, una por gráfica. Cadenas de valor, solo el agregado: `InsumTot_<Ind>.csv`, `InsumosNacionalesImportados_<Ind>.csv`, `ComparativoInsumos_<Ind>.csv`, `VAB_<Ind>.csv`, `Demandas_<Ind>.csv`, `Clientes_<Ind>.csv` (nombres según los de la tutora: `InsumTotCerv.csv`, `InsumosNacioanlesImportadosCerv.csv`, `VABCerv.csv`, `DemandasCerv.csv`, `ClientesCerv.csv`; `ComparativoInsumos` es la figura de la sección 4, que ella no tenía). Censos: los doce indicadores con el nombre del Excel (`01_Estratos_<Ind>_COMPLETO_Formateado.csv`, `02_Uso_de_TICs_<Ind>.csv`, …) y lo que dibuja cada gráfica (tabla de abajo) | Quien arma la maqueta |
+| `CSV/hojas_excel/` | Cada hoja de tabla completa, con todas las unidades SCIAN y todos los bloques: `InsTot_<Ind>.csv`, `Origen_<Ind>.csv`, `Demandas_<Ind>.csv`, `Clientes_<Ind>.csv`, `VAB_<Ind>.csv`, `Comparativos_<Ind>.csv` del MIP y un CSV por Excel de Censos con el nombre del Excel (`02_Uso_de_TICs_<Ind>.csv`, …) | Detalle y respaldo |
 | `CSV/origen_csv.txt` | De qué Excel, hoja y lector salió cada CSV, bloques, filas, cifras comprobadas y qué se omitió | Auditoría (prompt 04) |
 
 - **Uso**: `python3 exportar_csv.py` (menú: una industria o Enter = TODAS);
@@ -82,6 +82,21 @@ CSV de la tutora donde los dio; los del Word donde no.
 | `VAB_<Ind>.csv` | 5, "Componentes del Valor de la producción" | `parse_comparativos` bloque B | cinco conceptos (la tutora traía tres: su programa no tenía Servicios ni Comercios) | `Denominación, Insumos totales, Valor agregado bruto` |
 | `Demandas_<Ind>.csv` | 6 y 7, "Demanda final e intermedia de {IND}" y "Componentes de la demanda final de {IND}" | `parse_demandas` (bloques B y D de la hoja) | dos bloques de una fila, sin etiqueta de renglón, como `DemandasCerv.csv` | `Demanda intermedia, Demanda final` y `Consumo privado y de gobierno, Exportaciones` (rótulo del Word desde W7; la tutora tenía "Consumo Privado, Exportaciones de bienes y servicios") |
 | `Clientes_<Ind>.csv` | 8, "Clientes estratégicos de {IND}" | `parse_clientes` (último bloque de `Clientes`) | DI (100), Top 10, Resto | `Actividad, %` |
+
+**Censos en `maqueta/`.** Un CSV por indicador, con el título que el Word pone sobre su
+gráfica (`TITULOS_GRAFICA_CE` de `reporte_mip.py`, el mismo diccionario que usa
+`capitulo_censos`; sin la línea de unidades) y los encabezados de la hoja final. Trae
+exactamente lo que dibuja la gráfica (`motores/graficas_ce.py`, prompt 05 "Nivel de
+detalle"), leído con la misma detección dinámica de bloques de `hojas_excel/`:
+
+| Indicadores | Lo que dibuja el Word | CSV de `maqueta/` |
+|---|---|---|
+| 01, 02, 03, 04, 06, 07, 08, 10, 11 | El primer bloque de la hoja final, que es el agregado de la industria | Ese bloque, una tabla |
+| 05 y 09 | Todos los renglones (agregado y cada unidad) | La tabla completa (09 sin la columna `Nivel`, marcador del Word) |
+| 12 | Todos los bloques, uno por unidad | Todos los bloques, separados por fila vacía, con el título repetido |
+
+Si cambian las gráficas de Censos (qué bloque dibujan), se ajusta `BLOQUES_CE_MAQUETA` en
+`exportar_csv.py` y esta tabla.
 
 Lo que el Word dejaría en [PENDIENTE] (falta una hoja o un bloque) no se escribe: se avisa
 en consola y en `origen_csv.txt`. El mapa de encadenamientos (sección 1) no tiene CSV: sus
@@ -143,7 +158,8 @@ comprobadas y omisiones.
 **Comprobación automática.** Cada CSV se vuelve a leer y cada cifra se compara con el
 valor del que salió. Una discrepancia es ERROR en consola, en el resumen y en
 `origen_csv.txt`. Corrida del 15 oct 2026 (6 industrias de la opción 3 y 15 de la
-opción 2): 0 discrepancias, 0 avisos.
+opción 2): 36 CSV por industria completa, 0 discrepancias, 0 avisos. El Word de las 21
+carpetas se regeneró después de mover los títulos de Censos al diccionario: texto idéntico.
 
 # Consola
 
@@ -156,9 +172,9 @@ hay Excel de resultados, lo explica y pide correr primero `ejecutar.py`.
 # Control de calidad (antes de dar algo por terminado)
 
 - Correr `python3 exportar_csv.py` con Enter (TODAS) y confirmar 0 errores y 0 avisos.
-- Abrir `maqueta/` de una industria: seis archivos, cada uno con el título de su gráfica
-  en el Word y las mismas cifras que esa gráfica; ningún "%" en los valores; números sin
-  ceros de relleno.
+- Abrir `maqueta/` de una industria: dieciocho archivos (seis de cadenas de valor y doce de
+  Censos), cada uno con el título de su gráfica en el Word y las mismas cifras que esa
+  gráfica; ningún "%" en los valores; números sin ceros de relleno.
 - Abrir dos o tres CSV de `hojas_excel/`: bloques separados por fila vacía con título y
   encabezados repetidos; ninguna fila "Mapa:", "Nota:" ni columna "Destacado".
 - `origen_csv.txt` debe listar todos los CSV con su Excel, hoja y lector.
@@ -194,6 +210,7 @@ hay Excel de resultados, lo explica y pide correr primero `ejecutar.py`.
   `exportar_csv.py` al final para que los CSV entren actualizados.
 - **CSV-6 (archivos compartidos, W5).** Agregar el paso a `LEEME.txt`, `README.md`,
   `empaquetar.py` y al manual.
-- **CSV-7 (tutora).** Censos para la maqueta: hoy las doce tablas están en `hojas_excel/`
-  con todas las unidades (cada hoja final ya es la tabla de su gráfica). ¿Quiere también
-  versiones solo del agregado en `maqueta/`, con los títulos del capítulo de Censos del Word?
+- **CSV-7 (tutora).** RESUELTO el 15 oct 2026 (decisión de Lázaro): los doce indicadores
+  de Censos van también a `maqueta/`, con lo que dibuja cada gráfica del Word. Queda por
+  confirmar con la tutora que el recorte (primer bloque = agregado; 05, 09 y 12 completos)
+  es lo que necesita quien arma la maqueta.

@@ -8,14 +8,16 @@ Insumo : los Excel que genera ejecutar.py en resultados/<Industria>/MIP/ y en
          anterior resultados/MIP_por_industria/<industria>/).
 Salida : resultados/<Industria>/CSV/ con DOS juegos de archivos y un origen_csv.txt:
 
-  CSV/maqueta/      Las tablas del Word, para quien arma la maqueta: una por gráfica
-                    del capítulo de cadenas de valor (proveedores, insumos nacionales
-                    e importados, comparativo de insumos, componentes del VBP,
-                    demandas y clientes), solo el agregado de la industria, con el
-                    mismo título que lleva la gráfica en el Word. Mismo formato que
-                    los CSV de referencia de la tutora (ClientesCerv.csv,
-                    DemandasCerv.csv, VABCerv.csv, InsumTotCerv.csv,
-                    InsumosNacioanlesImportadosCerv.csv, 15 oct 2026).
+  CSV/maqueta/      Las tablas del Word, para quien arma la maqueta, una por gráfica y
+                    con el mismo título que lleva la gráfica en el Word. Capítulo de
+                    cadenas de valor: proveedores, insumos nacionales e importados,
+                    comparativo de insumos, componentes del VBP, demandas y clientes,
+                    solo el agregado de la industria (formato de los CSV de referencia
+                    de la tutora, 15 oct 2026). Capítulo de Censos: los doce
+                    indicadores con lo que dibuja cada gráfica (prompt 05 y
+                    motores/graficas_ce.py): el primer bloque de la hoja final, que es
+                    el agregado, salvo 05 y 09 (todos los renglones) y 12 (todos los
+                    bloques, uno por unidad).
   CSV/hojas_excel/  El volcado completo de cada hoja de tabla de los Excel (todas las
                     unidades SCIAN y todos los bloques), por si se necesita el detalle:
                     InsTot, Origen, Demandas, Clientes, VAB y Comparativos del MIP y la
@@ -32,8 +34,9 @@ Uso:
 Contrato: prompts/06_Exportacion_CSV.md. Este programa es de la etapa de
 PRESENTACIÓN: no calcula, no normaliza, no redondea por su cuenta y no inventa
 nada. Las tablas del Word se leen con los MISMOS lectores de reporte_mip.py
-(parse_instot, parse_origen, parse_comparativos, parse_demandas, parse_clientes),
-así que cada CSV de maqueta/ trae exactamente las filas de la gráfica del Word.
+(parse_instot, parse_origen, parse_comparativos, parse_demandas, parse_clientes)
+y los títulos de Censos salen de su diccionario TITULOS_GRAFICA_CE, así que cada
+CSV de maqueta/ trae exactamente las filas y el título de la gráfica del Word.
 
 Reglas del formato CSV (prompt maestro de la tutora; el número es el de su regla):
   1  No inventa datos: solo copia celdas; una celda vacía es un campo vacío (nunca 0).
@@ -139,6 +142,11 @@ PREFIJOS_CALCULO = ("Base", "Calc")
 # columna "Nivel" de CE 09, que marca el agregado para el Word y el PNG (E4).
 FILAS_SOLO_WORD = ("Mapa:", "Principales proveedores (suma de los cuatro primeros)")
 COLUMNAS_SOLO_WORD = ("Destacado", "Comparación con la industria", "Nivel")
+# Censos en maqueta/: qué parte de la hoja final dibuja la gráfica del Word
+# (motores/graficas_ce.py): "primero" = el primer bloque, que es el agregado de la
+# industria; "todos" = todos los renglones o bloques (05 y 09: un renglón por
+# unidad; 12: un bloque por unidad).
+BLOQUES_CE_MAQUETA = {"05": "todos", "09": "todos", "12": "todos"}
 # Filas de unidad sueltas y filas de nota (reglas 3 a 7).
 FILAS_UNIDAD = ("%", "(porcentaje)", "porcentaje")
 PREFIJOS_NOTA = ("nota:", "nota.", "nota ")
@@ -362,6 +370,7 @@ def bloques_de_hoja(ws, titulo_respaldo=None):
             if not filas_b:
                 continue
             bloques.append({"titulo": " — ".join(p for p in partes if p),
+                            "subtitulo": " — ".join(titulos),
                             "encabezado": enc, "filas": filas_b})
     return bloques, registro
 
@@ -518,6 +527,34 @@ def tablas_word(wb, IND):
     else:
         avisos.append("maqueta: sin tabla de clientes (falta la hoja Clientes).")
     return tablas, avisos
+
+
+def numero_ce(xls):
+    """'01'…'12' del nombre del Excel de Censos (01_Estratos_…), o None."""
+    m = re.match(r"(\d{2})_", xls.name)
+    return m.group(1) if m and m.group(1) in rm.TITULOS_GRAFICA_CE else None
+
+
+def tabla_word_ce(num, ws, IND, respaldo):
+    """La tabla de la gráfica del indicador `num` tal como la dibuja el Word:
+    bloques de la hoja final (lectura dinámica de bloques_de_hoja) recortados a
+    lo que grafica motores/graficas_ce.py (BLOQUES_CE_MAQUETA), con el título de
+    la gráfica del Word (TITULOS_GRAFICA_CE). Devuelve ([bloques], detalle, registro)."""
+    bloques, reg = bloques_de_hoja(ws, respaldo)
+    titulo, _unidades = rm.titulo_grafica_ce(num, IND)
+    modo = BLOQUES_CE_MAQUETA.get(num, "primero")
+    if modo == "primero":
+        bloques = bloques[:1]
+        detalle = (f"hoja {ws.title}, primer bloque (el agregado de la industria, como la "
+                   f"gráfica ce{num} del Word)")
+    else:
+        detalle = f"hoja {ws.title}, todos los bloques (como la gráfica ce{num} del Word)"
+    salida = []
+    for b in bloques:
+        sub = b.get("subtitulo", "") if (modo == "todos" and len(bloques) > 1) else ""
+        salida.append({"titulo": f"{titulo} — {sub}" if sub else titulo,
+                       "encabezado": b["encabezado"], "filas": b["filas"]})
+    return salida, detalle, reg
 
 
 # ----------------------------------------------------------------------
@@ -694,29 +731,41 @@ def _escribir_y_comprobar(ruta, bloques, destino, origen, rel, detalle_origen, c
         con.ok(f"{nombre}  ({len(bloques)} bloque(s), {cifras} cifras comprobadas)")
 
 
-def exportar_excel(xls, destino, industria, origen, raiz, cuenta):
-    """CSV de UN Excel: maqueta/ (solo el MIP) y hojas_excel/. Devuelve avisos."""
+def exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta):
+    """CSV de UN Excel: maqueta/ y hojas_excel/. `IND` es el nombre editorial de
+    la industria (nombre_editorial), el mismo que usa el Word. Devuelve avisos."""
     tipo = "mip" if es_mip(xls) else "ce"
     wb = load_workbook(xls, data_only=True)
     rel = relativa(xls, raiz)
     avisos = []
-
-    # ---- maqueta/: las tablas del Word, solo del Excel MIP
-    if tipo == "mip":
-        IND, aviso_nombre = nombre_editorial(wb, rm.nombre_limpio(industria))
-        if aviso_nombre:
-            avisos.append(aviso_nombre)
-        tablas, av = tablas_word(wb, IND)
-        avisos += av
-        (destino / SUB_MAQUETA).mkdir(parents=True, exist_ok=True)
-        for base, bloques, detalle in tablas:
-            _escribir_y_comprobar(destino / SUB_MAQUETA / f"{base}_{industria}.csv", bloques,
-                                  destino, origen, rel, detalle, cuenta)
-
-    # ---- hojas_excel/: volcado completo de cada hoja de tabla
+    (destino / SUB_MAQUETA).mkdir(parents=True, exist_ok=True)
     hojas, av = hojas_exportables(wb, tipo)
     avisos += av
     respaldo = titulo_fuente(wb) if tipo == "ce" else None
+
+    # ---- maqueta/: las tablas del Word
+    if tipo == "mip":
+        tablas, av = tablas_word(wb, IND)
+        avisos += av
+        for base, bloques, detalle in tablas:
+            _escribir_y_comprobar(destino / SUB_MAQUETA / f"{base}_{industria}.csv", bloques,
+                                  destino, origen, rel, detalle, cuenta)
+    else:
+        num = numero_ce(xls)
+        if num is None:
+            avisos.append(f"{xls.name}: no es uno de los 12 indicadores de Censos; sin CSV de maqueta.")
+        for ws in hojas:
+            if num is None:
+                break
+            bloques, detalle, _reg = tabla_word_ce(num, ws, IND, respaldo)
+            if not bloques:
+                avisos.append(f"maqueta: {xls.name}, hoja {ws.title} sin bloques con datos.")
+                continue
+            nombre = nombre_csv_hoja(xls, ws.title, tipo, industria, len(hojas) > 1)
+            _escribir_y_comprobar(destino / SUB_MAQUETA / nombre, bloques,
+                                  destino, origen, rel, detalle, cuenta)
+
+    # ---- hojas_excel/: volcado completo de cada hoja de tabla
     if not hojas:
         avisos.append(f"{xls.name}: ninguna hoja de tabla reconocida para hojas_excel/.")
     (destino / SUB_HOJAS).mkdir(parents=True, exist_ok=True)
@@ -760,9 +809,21 @@ def exportar_carpeta(nombre, excels, destino, raiz):
               "Ningún CSV calcula nada; formato: prompts/06_Exportacion_CSV.md.", ""]
     cuenta = [0, 0, []]                 # n_csv, n_cifras, errores
     avisos = []
+    # Nombre editorial para los títulos, una vez por industria: del Excel MIP
+    # (igual que el Word). Sin Excel MIP se usa el nombre adaptativo y se avisa.
+    mips = [x for x in excels if es_mip(x)]
+    if mips:
+        IND, aviso_nombre = nombre_editorial(load_workbook(mips[0], data_only=True),
+                                             rm.nombre_limpio(industria))
+    else:
+        IND = rm.nombre_industria(rm.nombre_limpio(industria), False, rm.nombre_limpio(industria))
+        aviso_nombre = ("sin Excel MIP en la carpeta: los títulos de Censos usan el nombre "
+                        f"adaptativo \"{IND}\" en lugar del nombre editorial de Validacion.")
+    if aviso_nombre:
+        avisos.append(aviso_nombre)
     for xls in excels:
         con.paso(f"{xls.parent.name}/{xls.name}")
-        avisos += exportar_excel(xls, destino, industria, origen, raiz, cuenta)
+        avisos += exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta)
     for a in avisos:
         con.aviso(a)
     if avisos:

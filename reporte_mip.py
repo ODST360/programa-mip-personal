@@ -1419,6 +1419,46 @@ SECCIONES_CE_FUERA = ("número de unidades económicas 2003-2025",
                       "evolución del personal ocupado por sexo 2003-2023")
 
 
+# Títulos de las doce gráficas del capítulo de Censos, por número de indicador:
+# (título, línea de unidades). Los usa capitulo_censos (abajo) y también
+# exportar_csv.py para que el CSV de maqueta/ de cada indicador lleve el mismo
+# título que la gráfica del Word (prompt 06). {IND} es el nombre editorial.
+TITULOS_GRAFICA_CE = {
+    "01": ("Unidades económicas de {IND}, por estrato de personal", "(Porcentaje)"),
+    "02": ("Establecimientos que utilizaron algún tipo de tecnología digital en {IND}, "
+           "por estrato de personal", "(Porcentajes respecto al total de cada estrato)"),
+    "03": ("Establecimientos que realizaron ventas por internet de {IND}, por estrato "
+           "de personal", "(Porcentajes respecto al total de cada estrato)"),
+    "04": ("Establecimientos que obtuvieron financiamiento en {IND}, por estrato de "
+           "personal", "(Porcentaje)"),
+    "05": ("Establecimientos que operan bajo un esquema informal en {IND} (hasta 5 "
+           "personas)", "(Porcentaje)"),
+    "06": ("Tipo de tecnología digital utilizada en {IND}, por estrato de personal",
+           "(Porcentajes respecto a las unidades económicas que utilizaron tecnología "
+           "digital en cada estrato)"),
+    "07": ("Fuentes de financiamiento de {IND}, por estrato de personal",
+           "(Porcentajes respecto a las unidades económicas que obtuvieron "
+           "financiamiento en cada estrato)"),
+    "08": ("Ingresos de las unidades económicas que realizaron ventas por internet "
+           "respecto al total de los ingresos de {IND}, por estrato de personal",
+           "(Porcentajes respecto al total de cada estrato)"),
+    "09": ("Personal ocupado en {IND} según sexo", "(Porcentaje)"),
+    "10": ("Personal ocupado de {IND} según sexo por estrato de personal",
+           "(Porcentajes respecto al total de cada estrato)"),
+    "11": ("Establecimientos de {IND} que contrataron personal ocupado con "
+           "discapacidad, por estrato de personal",
+           "(Porcentajes respecto al total de cada estrato)"),
+    "12": ("Personal ocupado que opera bajo un esquema informal en {IND} por sexo "
+           "(hasta 5 personas)", "(Porcentaje)"),
+}
+
+
+def titulo_grafica_ce(num, IND):
+    """(título, unidades) de la gráfica del indicador `num` con el nombre editorial."""
+    titulo, unidades = TITULOS_GRAFICA_CE[num]
+    return titulo.replace("{IND}", IND), unidades
+
+
 def carpeta_censos(xls, industria):
     """Carpeta Indicadores_CE/ de la misma industria que el Excel MIP, o None.
 
@@ -1677,8 +1717,7 @@ def capitulo_censos(doc, xls, industria, IND):
     nota_centrada(doc, FUENTE_RANGOS)
     comparativa("oración sobre en qué tamaños se concentran la producción bruta y el "
                 "personal ocupado")
-    titulo_grafica(doc, f"Unidades económicas de {IND}, por estrato de personal",
-                   "(Porcentaje)")
+    titulo_grafica(doc, *titulo_grafica_ce("01", IND))
     grafica_ce("tamano", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Tamaño según el personal ocupado")
     salto_pagina(doc)
@@ -1687,9 +1726,7 @@ def capitulo_censos(doc, xls, industria, IND):
     encabezado_ce(doc, "¿Quiénes utilizaron algún tipo de tecnología digital?")
     comparativa("oración sobre cómo cambia el uso de tecnología digital según el "
                 "tamaño de las unidades económicas")
-    titulo_grafica(doc, "Establecimientos que utilizaron algún tipo de tecnología digital "
-                        f"en {IND}, por estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    titulo_grafica(doc, *titulo_grafica_ce("02", IND))
     grafica_ce("tecnologia", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Uso de tecnología digital")
     salto_pagina(doc)
@@ -1701,10 +1738,7 @@ def capitulo_censos(doc, xls, industria, IND):
     comparativa("oración con la tecnología más utilizada",
                 "En la tabla siguiente se observa el grado de utilización tecnológica "
                 "según el tamaño del establecimiento.")
-    titulo_grafica(doc, f"Tipo de tecnología digital utilizada en {IND}, por estrato de "
-                        "personal",
-                   "(Porcentajes respecto a las unidades económicas que utilizaron "
-                   "tecnología digital en cada estrato)")
+    titulo_grafica(doc, *titulo_grafica_ce("06", IND))
     grafica_ce("tipos_tecnologia", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Tipo de tecnología digital")
     salto_pagina(doc)
@@ -1713,9 +1747,7 @@ def capitulo_censos(doc, xls, industria, IND):
     encabezado_ce(doc, "¿Quiénes realizaron ventas por internet?")
     comparativa("oración sobre qué tamaños de unidades económicas realizaron más "
                 "ventas por internet")
-    titulo_grafica(doc, "Establecimientos que realizaron ventas por internet de "
-                        f"{IND}, por estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    titulo_grafica(doc, *titulo_grafica_ce("03", IND))
     grafica_ce("ventas", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ventas por internet")
     salto_pagina(doc)
@@ -1735,10 +1767,7 @@ def capitulo_censos(doc, xls, industria, IND):
                 f"internet concentraron el {f1(v)}% de los ingresos totales.")
     else:
         marcador(f"oración de ingresos por internet: {motivo}")
-    titulo_grafica(doc, "Ingresos de las unidades económicas que realizaron ventas por "
-                        f"internet respecto al total de los ingresos de {IND}, por "
-                        "estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    titulo_grafica(doc, *titulo_grafica_ce("08", IND))
     grafica_ce("ingresos_internet", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ingresos de las unidades que venden por internet")
     salto_pagina(doc)
@@ -1747,8 +1776,7 @@ def capitulo_censos(doc, xls, industria, IND):
     encabezado_ce(doc, "¿Quiénes obtuvieron financiamiento?")
     comparativa("oración sobre cómo cambia la obtención de financiamiento según el "
                 "tamaño de las unidades económicas")
-    titulo_grafica(doc, f"Establecimientos que obtuvieron financiamiento en {IND}, por "
-                        "estrato de personal", "(Porcentaje)")
+    titulo_grafica(doc, *titulo_grafica_ce("04", IND))
     grafica_ce("financiamiento", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Financiamiento")
     salto_pagina(doc)
@@ -1758,9 +1786,7 @@ def capitulo_censos(doc, xls, industria, IND):
     # las principales es comparar (C-9).
     encabezado_ce(doc, "Fuentes de financiamiento")
     comparativa("oración con las principales fuentes de financiamiento")
-    titulo_grafica(doc, f"Fuentes de financiamiento de {IND}, por estrato de personal",
-                   "(Porcentajes respecto a las unidades económicas que obtuvieron "
-                   "financiamiento en cada estrato)")
+    titulo_grafica(doc, *titulo_grafica_ce("07", IND))
     grafica_ce("fuentes_financiamiento", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Fuentes de financiamiento")
     salto_pagina(doc)
@@ -1769,8 +1795,7 @@ def capitulo_censos(doc, xls, industria, IND):
     # el texto: definición censal fija (C-8: solo unidades de hasta 5 personas).
     encabezado_ce(doc, "Establecimientos que operan bajo un esquema informal")
     parrafo(doc, INTRO_INFORMAL_UE)
-    titulo_grafica(doc, "Establecimientos que operan bajo un esquema informal en "
-                        f"{IND} (hasta 5 personas)", "(Porcentaje)")
+    titulo_grafica(doc, *titulo_grafica_ce("05", IND))
     grafica_ce("informales", ANCHO_GRAFICA_CE)
     parrafo(doc, DEFINICION_INFORMAL, space_after=4)
     for c in CONDICIONES_INFORMAL:
@@ -1792,7 +1817,7 @@ def capitulo_censos(doc, xls, industria, IND):
                 f"fue de {f1(mh[0])}% y de los hombres {f1(mh[1])} por ciento.")
     else:
         marcador(f"oración de personal ocupado según sexo: {motivo}")
-    titulo_grafica(doc, f"Personal ocupado en {IND} según sexo", "(Porcentaje)")
+    titulo_grafica(doc, *titulo_grafica_ce("09", IND))
     grafica_ce("sexo", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado según sexo")
     salto_pagina(doc)
@@ -1801,8 +1826,7 @@ def capitulo_censos(doc, xls, industria, IND):
     encabezado_ce(doc, "Personal ocupado por estratos, según sexo")
     comparativa("oración que compara la participación de mujeres y hombres en los "
                 "estratos")
-    titulo_grafica(doc, f"Personal ocupado de {IND} según sexo por estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    titulo_grafica(doc, *titulo_grafica_ce("10", IND))
     grafica_ce("sexo_estrato", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado por estratos, según sexo")
     salto_pagina(doc)
@@ -1812,9 +1836,7 @@ def capitulo_censos(doc, xls, industria, IND):
                        "discapacidad")
     comparativa("oración sobre cómo cambia la contratación de personal con "
                 "discapacidad según el tamaño de las unidades económicas")
-    titulo_grafica(doc, f"Establecimientos de {IND} que contrataron personal ocupado con "
-                        "discapacidad, por estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    titulo_grafica(doc, *titulo_grafica_ce("11", IND))
     grafica_ce("discapacidad", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Contratación de personal con discapacidad")
     salto_pagina(doc)
@@ -1824,8 +1846,7 @@ def capitulo_censos(doc, xls, industria, IND):
     # personal informal)" y "% Hombres …"). Sin cifra en el texto.
     encabezado_ce(doc, "Personal ocupado que labora bajo un esquema informal, según sexo")
     parrafo(doc, INTRO_INFORMAL_PO)
-    titulo_grafica(doc, "Personal ocupado que opera bajo un esquema informal en "
-                        f"{IND} por sexo (hasta 5 personas)", "(Porcentaje)")
+    titulo_grafica(doc, *titulo_grafica_ce("12", IND))
     grafica_ce("informales_sexo", ANCHO_GRAFICA_CE)
     parrafo(doc, DEFINICION_INFORMAL, space_after=4)
     for c in CONDICIONES_INFORMAL:
