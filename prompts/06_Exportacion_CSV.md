@@ -6,6 +6,8 @@
 
 # Propósito
 
+Referencias de la tutora, tal como llegaron el 15 oct 2026, en `prompts/referencias/csv_tutora_2026-10-15/`: los dos prompts (`Prompt maestro para Claude_CSV.docx`, `Prompt específico para Hoja 3_CSV.docx`) y sus seis CSV de Cerveza (`ClientesCerv.csv`, `DemandasCerv.csv`, `VABCerv.csv`, `InsumTotCerv.csv`, `InsumosNacioanlesImportadosCerv.csv`, `ImpactosCerv.csv`). Se conservan sin tocar (Latin-1, la errata del nombre y el bloque de textil incluidos): son evidencia, no material para corregir.
+
 La tutora pidió que las tablas de la maqueta sectorial existan también como archivos CSV
 con un formato fijo, "listos para exportar", para quien arma la maqueta a partir del Word.
 Su prompt maestro estaba pensado para pedirle a una IA, tabla por tabla, la conversión a
