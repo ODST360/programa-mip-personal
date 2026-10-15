@@ -10,7 +10,7 @@ Dos pasos, sin configuración:
 
     python3 ejecutar.py      indicadores de Censos Económicos + Excel MIP por industria
     python3 reporte_mip.py   reporte Word por industria a partir de esos Excel
-    python3 exportar_csv.py  (opcional) CSV de las tablas de esos Excel, listos para exportar
+    python3 exportar_csv.py  (opcional) CSV para la maqueta: tablas del Word y hojas del Excel
 
 Tres etapas lógicas: 1) cálculo MIP (`ejecutar.py`, `motores/`), 2) gráficas en el
 Excel (`motores/mip_por_industria.py`), 3) Word (`reporte_mip.py`). La etapa 1 es la
@@ -25,8 +25,8 @@ que necesite, la etapa 1 lo escribe en el Excel (PLAN_EQUIPO.md, 5.4).
 2. `prompts/02_Graficas_Excel.md` — Chartsheets, hoja Comparativos y PNG para el Word.
 3. `prompts/03_Reporte_Word.md` — el Word según la maqueta de la responsable.
 4. `prompts/04_Auditoria.md` — cómo se audita todo lo anterior.
-5. `prompts/06_Exportacion_CSV.md` — CSV de las tablas validadas (formato de la tutora,
-   15 oct 2026); `exportar_csv.py` solo lee los Excel y no calcula nada.
+5. `prompts/06_Exportacion_CSV.md` — CSV para la maqueta (formato de la tutora, 15 oct
+   2026): `exportar_csv.py` reutiliza los lectores de `reporte_mip.py` y no calcula nada.
 6. `PLAN_EQUIPO.md` — reparto de trabajo, contratos entre equipos, pendientes.
 7. `prompts/referencias/ModeloMaqueta_2.docx` — referencia visual del Word.
 
