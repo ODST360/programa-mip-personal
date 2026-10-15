@@ -10,6 +10,7 @@ Dos pasos, sin configuración:
 
     python3 ejecutar.py      indicadores de Censos Económicos + Excel MIP por industria
     python3 reporte_mip.py   reporte Word por industria a partir de esos Excel
+    python3 exportar_csv.py  (opcional) CSV de las tablas de esos Excel, listos para exportar
 
 Tres etapas lógicas: 1) cálculo MIP (`ejecutar.py`, `motores/`), 2) gráficas en el
 Excel (`motores/mip_por_industria.py`), 3) Word (`reporte_mip.py`). La etapa 1 es la
@@ -24,8 +25,10 @@ que necesite, la etapa 1 lo escribe en el Excel (PLAN_EQUIPO.md, 5.4).
 2. `prompts/02_Graficas_Excel.md` — Chartsheets, hoja Comparativos y PNG para el Word.
 3. `prompts/03_Reporte_Word.md` — el Word según la maqueta de la responsable.
 4. `prompts/04_Auditoria.md` — cómo se audita todo lo anterior.
-5. `PLAN_EQUIPO.md` — reparto de trabajo, contratos entre equipos, pendientes.
-6. `prompts/referencias/ModeloMaqueta_2.docx` — referencia visual del Word.
+5. `prompts/06_Exportacion_CSV.md` — CSV de las tablas validadas (formato de la tutora,
+   15 oct 2026); `exportar_csv.py` solo lee los Excel y no calcula nada.
+6. `PLAN_EQUIPO.md` — reparto de trabajo, contratos entre equipos, pendientes.
+7. `prompts/referencias/ModeloMaqueta_2.docx` — referencia visual del Word.
 
 Cada prompt termina con "Pendientes por decidir en equipo". No los resuelvas por tu
 cuenta: son decisiones de las personas.
@@ -33,7 +36,8 @@ cuenta: son decisiones de las personas.
 ## Trabajo en equipo (PLAN_EQUIPO.md, secciones 2 a 4)
 
 - EQUIPO EXCEL es dueño de `ejecutar.py`, `motores/`, `datos/`, prompts 01 y 02.
-- EQUIPO WORD es dueño de `reporte_mip.py` y del prompt 03.
+- EQUIPO WORD es dueño de `reporte_mip.py`, del prompt 03 y de `exportar_csv.py` con el
+  prompt 06 (solo lee los Excel; si cambian hojas finales o campos solo-Word, se avisa).
 - `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`, `consola.py`,
   `PLAN_EQUIPO.md` y el prompt 04 son compartidos: se editan avisando y anotando en la
   bitácora del plan. `consola.py` solo presenta mensajes (colores, símbolos, avance,
