@@ -1044,6 +1044,31 @@ def nombre_editorial_desde_validacion(wb):
     return None
 
 
+ROTULOS_RECTOR = {"código rector": "codigo", "codigo rector": "codigo",
+                  "nombre rector": "nombre", "nivel rector": "nivel"}
+
+
+def rector_desde_validacion(wb):
+    """Clave SCIAN de la industria, tal como la escribe la etapa 1 en la hoja
+    Validacion (sección 1, filas "Código rector", "Nombre rector" y "Nivel
+    rector", columna B; motores/mip_por_industria.py, unidad_clave; acuerdo
+    del 16 oct 2026 a partir de los CSV de Calzado de la tutora). Devuelve
+    {"codigo", "nombre", "nivel"} o None si falta la hoja, alguna fila o el
+    código está vacío (industria con varias unidades y sin rector): entonces
+    el Word y los CSV van sin clave y lo avisan; nunca se deduce una."""
+    if "Validacion" not in wb.sheetnames:
+        return None
+    clave = {}
+    for r in wb["Validacion"].iter_rows(values_only=True):
+        if r and isinstance(r[0], str) and r[0].strip().lower() in ROTULOS_RECTOR:
+            v = r[1] if len(r) > 1 and r[1] is not None else ""
+            clave[ROTULOS_RECTOR[r[0].strip().lower()]] = str(v).strip()
+    if not clave.get("codigo") or not clave.get("nombre"):
+        return None
+    clave.setdefault("nivel", "")
+    return clave
+
+
 def sin_codigo(denominacion):
     """'721111 - Hoteles con otros servicios integrados' → 'hoteles con...'."""
     d = re.sub(r"^\d{2,6}\s*[-–—]\s*", "", denominacion).strip()
@@ -2182,6 +2207,12 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
                                "EQUIPO EXCEL que la industria esté en "
                                "motores/catalogo_industrias.py (PLAN_EQUIPO.md 5.5).")
     IND_C = IND[0].upper() + IND[1:]
+    # Clave SCIAN de la industria (16 oct 2026): filas "Código rector",
+    # "Nombre rector" y "Nivel rector" de Validacion. Va en una línea bajo el
+    # encabezado del capítulo, como identifican sus tablas los CSV de la
+    # tutora. No está en la maqueta: es un dato de identificación, no una
+    # cifra; si falta, el Word va sin ella y se avisa solo en consola.
+    res["rector"] = rector_desde_validacion(wb)
     # clientes sin código, para las oraciones de las secciones 6 y 8
     cl_nombres = [sin_codigo(d) for d, _p in res.get("clientes_filas", [])]
     cl_con_pct = [f"{sin_codigo(d)} ({f1(p)}%)" for d, p in res.get("clientes_filas", [])]
@@ -2278,6 +2309,11 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
 
     # 1. Encadenamientos productivos + mapa de encadenamientos
     encabezado(doc, "Encadenamientos productivos y generación de valor")
+    if res.get("rector"):
+        rec = res["rector"]
+        nivel = f" ({rec['nivel'].lower()})" if rec.get("nivel") else ""
+        parrafo(doc, f"Clave SCIAN 2018 de la industria: {rec['codigo']} - "
+                f"{rec['nombre']}{nivel}", 10, align=WD_ALIGN_PARAGRAPH.LEFT)
     parrafo(doc, f"Las cadenas de valor* se refieren a las interacciones productivas "
             f"que tiene {IND} con otras actividades económicas, es decir, muestran "
             "cómo la producción de una industria es utilizada como insumo en otras "
@@ -2592,6 +2628,15 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
         con.aviso(f"Nombre en la prosa: {IND} (RESPALDO adaptativo)")
         con.nota(res.get("aviso_nombre", ""))
         problemas.append("nombre adaptativo")
+    if res.get("rector"):
+        rec = res["rector"]
+        con.nota(f"Clave SCIAN bajo el encabezado: {rec['codigo']} - {rec['nombre']}"
+                 + (f" ({rec['nivel']})" if rec.get("nivel") else "")
+                 + " (filas Código/Nombre/Nivel rector de Validacion)")
+    else:
+        con.aviso("Validacion no trae las filas \"Código rector\", \"Nombre rector\" y "
+                  "\"Nivel rector\" con dato (Excel anterior al 16 oct 2026, o industria con "
+                  "varias unidades y sin rector en el catálogo): el Word va sin clave SCIAN.")
     con.nota(f"Gráficas incluidas ({len(incluidas)}): " + "; ".join(incluidas) + ".")
     # Trazabilidad (tutora, 28 sep 2026): de qué archivo y qué hojas salió cada
     # cifra de este Word, y qué bloque de Demandas dio el consumo y las
