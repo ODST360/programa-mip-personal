@@ -833,6 +833,22 @@ def agregar_graficas(wb, ws_ins, ws_cli, rng_ins, datos_org, rng_cli):
     return descripciones
 
 
+def unidad_clave(unidades, unidad_rector=None):
+    """Unidad SCIAN que identifica a la industria ante el lector (clave para los
+    títulos de los CSV y del Word; acuerdo Lázaro–Alejandro del 16 oct 2026, a
+    partir de los CSV de Calzado de la tutora, que encabezan cada tabla con
+    "3162 - Fabricación de calzado"). Es el código rector documentado en el
+    catálogo (E7) o, con una sola unidad SCIAN, esa unidad: es la que
+    representa a la industria en la MIP y la que se grafica (prompt 02). Con
+    dos o más unidades y sin rector no hay clave: devuelve None y Validacion
+    lo avisa; nunca se elige una por cuenta del programa."""
+    if unidad_rector:
+        return unidad_rector
+    if len(unidades) == 1:
+        return unidades[0]
+    return None
+
+
 def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
                     comparativos_abs=None, nombre_editorial="",
                     aviso_catalogo=None, unidad_rector=None):
@@ -862,6 +878,16 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
     linea("Fecha de generación", f"{datetime.now():%Y-%m-%d %H:%M}")
     linea("Industria", industria)
     linea("Nombre editorial", nombre_editorial or "")
+    # Clave SCIAN de la industria (16 oct 2026): tres filas con rótulo EXACTO
+    # que el EQUIPO WORD busca por texto (reporte_mip.py y exportar_csv.py)
+    # para encabezar las tablas como lo hace la tutora: "3162 - Fabricación
+    # de calzado". Origen: unidad_clave (código rector del catálogo o la única
+    # unidad); el nombre es el que publica la MIP para ese código. Vacías, con
+    # AVISO en la sección 4, si no hay clave: no se inventa (PLAN_EQUIPO 5.5).
+    clave = unidad_clave(unidades, unidad_rector) if unidades else None
+    linea("Código rector", clave["cod"] if clave else "")
+    linea("Nombre rector", clave["nombre"] if clave else "")
+    linea("Nivel rector", clave["nivel"] if clave else "")
     linea("Archivo MIP utilizado", Path(ARCHIVO_MIP_COMPLETO).name)
     linea("Unidad monetaria", "Millones de pesos a precios básicos, 2018")
     if unidades:
@@ -1327,6 +1353,12 @@ def build_industria(industria, registros, out_dir="."):
             if nombre_h != "Validacion":
                 _celda(wsx, 1, 1, f"No se generaron cálculos para '{industria}': "
                                   "error de localización o estructura (ver Validacion).", bold=True)
+    if unidades and not unidad_clave(unidades, unidad_rector):
+        errores.append(
+            "AVISO: la industria tiene dos o más unidades SCIAN y el catálogo "
+            "(motores/catalogo_industrias.py) no documenta un código rector; las filas "
+            "'Código rector', 'Nombre rector' y 'Nivel rector' de Validacion quedan "
+            "vacías y los CSV y el Word van sin clave SCIAN.")
     hoja_validacion(hojas["Validacion"], industria, unidades, agg, errores, graficas,
                     comparativos_abs, nombre_editorial=nombre_editorial,
                     aviso_catalogo=aviso_catalogo, unidad_rector=unidad_rector)

@@ -38,6 +38,15 @@ nada. Las tablas del Word se leen con los MISMOS lectores de reporte_mip.py
 y los títulos de Censos salen de su diccionario TITULOS_GRAFICA_CE, así que cada
 CSV de maqueta/ trae exactamente las filas y el título de la gráfica del Word.
 
+Clave SCIAN (16 oct 2026, a partir de los CSV de Calzado de la tutora, que encabezan
+cada tabla con "3162 - Fabricación de calzado"): las seis tablas de cadenas de valor de
+maqueta/ llevan en el título "(SCIAN <código> - <nombre>)" y Demandas una primera
+columna con el nivel ("Rama", "Clase"…) y esa misma etiqueta de fila. La clave se LEE de
+las filas "Código rector", "Nombre rector" y "Nivel rector" de Validacion
+(reporte_mip.rector_desde_validacion); si faltan, los títulos van sin clave, la
+etiqueta queda vacía y se avisa. Los CSV de Censos no la llevan: su base es la rama de
+los Censos Económicos, que no siempre coincide con la unidad de la MIP.
+
 Reglas del formato CSV (prompt maestro de la tutora; el número es el de su regla):
   1  No inventa datos: solo copia celdas; una celda vacía es un campo vacío (nunca 0).
   2  No cambia nombres: títulos, encabezados y categorías salen con el texto de la
@@ -418,15 +427,29 @@ def _cod_con(cod, con):
     return f"{cod} - {con}" if cod else con
 
 
-def tablas_word(wb, IND):
+def etiqueta_clave(clave):
+    """'3162 - Fabricación de calzado' a partir de la clave de Validacion."""
+    return f"{clave['codigo']} - {clave['nombre']}" if clave else ""
+
+
+def tablas_word(wb, IND, clave=None):
     """Las tablas del capítulo de cadenas de valor del Word, en el orden de sus
     secciones. Devuelve [(nombre_base, [bloques], origen)] y avisos; una tabla
-    que el Word dejaría en [PENDIENTE] no se escribe y se avisa."""
+    que el Word dejaría en [PENDIENTE] no se escribe y se avisa. `clave` es la
+    clave SCIAN de la industria (rector_desde_validacion): va en los títulos y
+    como etiqueta de fila en Demandas; None = sin clave (se avisa)."""
     hojas = set(wb.sheetnames)
     tablas, avisos = [], []
+    if clave is None:
+        avisos.append("maqueta: Validacion no trae las filas \"Código rector\", \"Nombre "
+                      "rector\" y \"Nivel rector\" con dato: títulos sin clave SCIAN y "
+                      "Demandas con la etiqueta de unidad vacía.")
 
     def fila(*vals):
         return list(vals)
+
+    def titulo(t):
+        return f"{t} (SCIAN {etiqueta_clave(clave)})" if clave else t
 
     # 2. Proveedores estratégicos: InsTot, último bloque (Total + Top 10 + Resto)
     if "InsTot" in hojas:
@@ -439,7 +462,7 @@ def tablas_word(wb, IND):
             filas += [fila(_cod_con(c, d), p) for c, d, p in datos]
             if resto:
                 filas.append(fila(*resto))
-            tablas.append(("InsumTot", [{"titulo": f"Proveedores estratégicos de {IND}",
+            tablas.append(("InsumTot", [{"titulo": titulo(f"Proveedores estratégicos de {IND}"),
                                          "encabezado": ["Concepto", "%"], "filas": filas}],
                            "hoja InsTot, último bloque (parse_instot: Total + Top 10 + Resto)"))
         else:
@@ -453,7 +476,7 @@ def tablas_word(wb, IND):
         if filas_o:
             filas = [fila(_cod_con(c, d), nac, imp) for c, d, _tot, nac, imp in filas_o]
             tablas.append(("InsumosNacionalesImportados",
-                           [{"titulo": f"Integración nacional e importada de insumos de {IND}",
+                           [{"titulo": titulo(f"Integración nacional e importada de insumos de {IND}"),
                              "encabezado": ["Concepto", "Nal", "Imp"], "filas": filas}],
                            "hoja Origen, último bloque (parse_origen: Total ajustado + Top 10 + Resto; "
                            "celda vacía = sin desglose, n.d.)"))
@@ -466,7 +489,7 @@ def tablas_word(wb, IND):
     comp = rm.parse_comparativos(wb["Comparativos"]) if "Comparativos" in hojas else {}
     if comp.get("A"):
         tablas.append(("ComparativoInsumos",
-                       [{"titulo": "Comparativo de insumos: nacionales e importados",
+                       [{"titulo": titulo("Comparativo de insumos: nacionales e importados"),
                          "encabezado": ["Concepto", "Insumos nacionales", "Insumos importados"],
                          "filas": [fila(c, nac, imp) for c, nac, imp, _cmp in comp["A"]]}],
                        "hoja Comparativos, bloque A (parse_comparativos), cinco conceptos"))
@@ -474,7 +497,7 @@ def tablas_word(wb, IND):
         avisos.append("maqueta: sin comparativo de insumos (Comparativos sin bloque A).")
     if comp.get("B"):
         tablas.append(("VAB",
-                       [{"titulo": "Componentes del Valor de la producción",
+                       [{"titulo": titulo("Componentes del Valor de la producción"),
                          "encabezado": ["Denominación", "Insumos totales", "Valor agregado bruto"],
                          "filas": [fila(c, ins, vab) for c, ins, vab, _cmp in comp["B"]]}],
                        "hoja Comparativos, bloque B (parse_comparativos), cinco conceptos"))
@@ -485,16 +508,20 @@ def tablas_word(wb, IND):
     if "Demandas" in hojas:
         A, B, bloque, _total_D = rm.parse_demandas(wb["Demandas"])
         bloques = []
+        # Primera columna como en los CSV de la tutora ("Rama" / "Clase" y
+        # "3162 - Fabricación de calzado"); vacía si Validacion no trae la clave.
+        col_unidad = (clave.get("nivel") or "Unidad SCIAN") if clave else "Unidad SCIAN"
+        etiqueta = etiqueta_clave(clave)
         if A and A.get("Demanda intermedia") is not None and A.get("Demanda final") is not None:
-            bloques.append({"titulo": f"Demanda final e intermedia de {IND}",
-                            "encabezado": ["Demanda intermedia", "Demanda final"],
-                            "filas": [fila(A["Demanda intermedia"], A["Demanda final"])]})
+            bloques.append({"titulo": titulo(f"Demanda final e intermedia de {IND}"),
+                            "encabezado": [col_unidad, "Demanda intermedia", "Demanda final"],
+                            "filas": [fila(etiqueta, A["Demanda intermedia"], A["Demanda final"])]})
         else:
             avisos.append("maqueta: Demandas sin bloque B (demanda final e intermedia).")
         if B and None not in B.values():
-            bloques.append({"titulo": f"Componentes de la demanda final de {IND}",
-                            "encabezado": [rm.CONSUMO, "Exportaciones"],
-                            "filas": [fila(B[rm.CONSUMO], B["Exportaciones"])]})
+            bloques.append({"titulo": titulo(f"Componentes de la demanda final de {IND}"),
+                            "encabezado": [col_unidad, rm.CONSUMO, "Exportaciones"],
+                            "filas": [fila(etiqueta, B[rm.CONSUMO], B["Exportaciones"])]})
             if bloque != "D":
                 avisos.append(f"maqueta: componentes de la demanda final tomados del bloque {bloque} "
                               "(no existe el bloque D); no suman 100.")
@@ -519,7 +546,7 @@ def tablas_word(wb, IND):
             filas += [fila(d, p) for d, p in cl]
             if cresto:
                 filas.append(fila(*cresto))
-            tablas.append(("Clientes", [{"titulo": f"Clientes estratégicos de {IND}",
+            tablas.append(("Clientes", [{"titulo": titulo(f"Clientes estratégicos de {IND}"),
                                          "encabezado": ["Actividad", "%"], "filas": filas}],
                            "hoja Clientes, último bloque (parse_clientes: DI + Top 10 + Resto)"))
         else:
@@ -731,9 +758,10 @@ def _escribir_y_comprobar(ruta, bloques, destino, origen, rel, detalle_origen, c
         con.ok(f"{nombre}  ({len(bloques)} bloque(s), {cifras} cifras comprobadas)")
 
 
-def exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta):
+def exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta, clave=None):
     """CSV de UN Excel: maqueta/ y hojas_excel/. `IND` es el nombre editorial de
-    la industria (nombre_editorial), el mismo que usa el Word. Devuelve avisos."""
+    la industria (nombre_editorial), el mismo que usa el Word; `clave`, la clave
+    SCIAN de Validacion (solo la usan las tablas del MIP). Devuelve avisos."""
     tipo = "mip" if es_mip(xls) else "ce"
     wb = load_workbook(xls, data_only=True)
     rel = relativa(xls, raiz)
@@ -745,7 +773,7 @@ def exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta):
 
     # ---- maqueta/: las tablas del Word
     if tipo == "mip":
-        tablas, av = tablas_word(wb, IND)
+        tablas, av = tablas_word(wb, IND, clave)
         avisos += av
         for base, bloques, detalle in tablas:
             _escribir_y_comprobar(destino / SUB_MAQUETA / f"{base}_{industria}.csv", bloques,
@@ -812,9 +840,16 @@ def exportar_carpeta(nombre, excels, destino, raiz):
     # Nombre editorial para los títulos, una vez por industria: del Excel MIP
     # (igual que el Word). Sin Excel MIP se usa el nombre adaptativo y se avisa.
     mips = [x for x in excels if es_mip(x)]
+    clave = None
     if mips:
-        IND, aviso_nombre = nombre_editorial(load_workbook(mips[0], data_only=True),
-                                             rm.nombre_limpio(industria))
+        wb_mip = load_workbook(mips[0], data_only=True)
+        IND, aviso_nombre = nombre_editorial(wb_mip, rm.nombre_limpio(industria))
+        # Clave SCIAN para los títulos de maqueta/ (filas Código/Nombre/Nivel
+        # rector de Validacion); si falta, tablas_word lo avisa.
+        clave = rm.rector_desde_validacion(wb_mip)
+        origen.insert(3, "Clave SCIAN de la industria (Validacion, filas Código/Nombre/Nivel "
+                         "rector): " + (f"{etiqueta_clave(clave)} ({clave.get('nivel') or 'nivel no indicado'})"
+                                        if clave else "sin clave (ver avisos)"))
     else:
         IND = rm.nombre_industria(rm.nombre_limpio(industria), False, rm.nombre_limpio(industria))
         aviso_nombre = ("sin Excel MIP en la carpeta: los títulos de Censos usan el nombre "
@@ -823,7 +858,7 @@ def exportar_carpeta(nombre, excels, destino, raiz):
         avisos.append(aviso_nombre)
     for xls in excels:
         con.paso(f"{xls.parent.name}/{xls.name}")
-        avisos += exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta)
+        avisos += exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta, clave)
     for a in avisos:
         con.aviso(a)
     if avisos:
