@@ -1,6 +1,6 @@
 | **Etapa**       | Presentación (después de la etapa 1): versión CSV de las tablas de cada industria, para quien arma la maqueta |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.4, 16 de octubre de 2026 (0.4: clave SCIAN de la industria en el título de las seis tablas de cadenas de valor de `maqueta/` y columna de unidad en Demandas, leída de las filas "Código rector", "Nombre rector" y "Nivel rector" de Validacion; comparación con los doce CSV de Calzado de la tutora, `prompts/referencias/csv_tutora_2026-10-16/`. 0.3: `maqueta/` incluye los doce indicadores de Censos con lo que dibuja cada gráfica del Word; los títulos salen de `TITULOS_GRAFICA_CE` de `reporte_mip.py`. 0.2: dos juegos de CSV; `maqueta/` reproduce las tablas del Word con el formato de los seis CSV de referencia de la tutora para Cerveza, recibidos ese mismo día; números sin ceros de relleno como en esos archivos. 0.1: primera versión a partir del "Prompt maestro para Claude_CSV" y el "Prompt específico para Hoja 3_CSV"). BORRADOR hasta que la tutora revise `resultados/Cerveza/CSV/maqueta/` contra sus archivos (pendiente CSV-1) |
+| **Versión**     | 0.5, 19 de octubre de 2026 (0.5: `ImportanciaClases_<Ind>.csv` en `maqueta/` y la hoja `Importancia_clases` del Excel 01 en `hojas_excel/` (E13, resuelve CSV-4); la hoja `Oraciones` del 01 (E11) no se exporta. 0.4: clave SCIAN de la industria en el título de las seis tablas de cadenas de valor de `maqueta/` y columna de unidad en Demandas, leída de las filas "Código rector", "Nombre rector" y "Nivel rector" de Validacion; comparación con los doce CSV de Calzado de la tutora, `prompts/referencias/csv_tutora_2026-10-16/`. 0.3: `maqueta/` incluye los doce indicadores de Censos con lo que dibuja cada gráfica del Word; los títulos salen de `TITULOS_GRAFICA_CE` de `reporte_mip.py`. 0.2: dos juegos de CSV; `maqueta/` reproduce las tablas del Word con el formato de los seis CSV de referencia de la tutora para Cerveza, recibidos ese mismo día; números sin ceros de relleno como en esos archivos. 0.1: primera versión a partir del "Prompt maestro para Claude_CSV" y el "Prompt específico para Hoja 3_CSV"). BORRADOR hasta que la tutora revise `resultados/Cerveza/CSV/maqueta/` contra sus archivos (pendiente CSV-1) |
 | **Programa**    | `exportar_csv.py` (raíz del repositorio; se corre después de `python3 ejecutar.py`) |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3). Solo lee los Excel de los dos equipos; reutiliza los lectores de `reporte_mip.py` |
 
@@ -101,6 +101,18 @@ MIP). `origen_csv.txt` anota la clave usada en su cuarta línea.
 | `Demandas_<Ind>.csv` | 6 y 7, "Demanda final e intermedia de {IND}" y "Componentes de la demanda final de {IND}" | `parse_demandas` (bloques B y D de la hoja) | dos bloques de una fila; la primera columna es la etiqueta de la unidad ("3162 - Fabricación de calzado"), como en los CSV de Calzado de la tutora (desde 0.4; los de Cerveza no la traían) | `<Nivel>, Demanda intermedia, Demanda final` y `<Nivel>, Consumo privado y de gobierno, Exportaciones` (`<Nivel>` = "Rama", "Clase"…, de Validacion; rótulo del consumo del Word desde W7; la tutora tenía "Consumo Privado, Exportaciones de bienes y servicios") |
 | `Clientes_<Ind>.csv` | 8, "Clientes estratégicos de {IND}" | `parse_clientes` (último bloque de `Clientes`) | DI (100), Top 10, Resto | `Actividad, %` |
 
+**Importancia de las clases (`ImportanciaClases_<Ind>.csv`, 19 oct 2026).** La tabla del
+"Prompt específico para Hoja 3" de la tutora. Sale de la hoja `Importancia_clases` del
+Excel 01 (E13, prompt 05): la escribe la etapa 1 y aquí solo se presenta
+(`tabla_importancia`). Título = el general de la hoja ("Importancia de las clases que
+componen la industria") con el nombre editorial en lugar de "la industria" ("Importancia
+de las clases que componen la industria del calzado"; en Automotriz, "de las ramas … la
+industria automotriz"); encabezados `Clase` (o `Rama`, `Subsector`), `Unidades
+económicas`, `Producción bruta`, `Personal ocupado`; código y denominación unidos en la
+primera columna ("316211 Fabricación de calzado con corte de piel y cuero"), como en el
+archivo de la tutora. Solo existe si la industria tiene más de una unidad (Cerveza no lo
+tiene). Cotejado con el ejemplo de Calzado de la tutora: las 15 cifras iguales.
+
 **Censos en `maqueta/`.** Un CSV por indicador, con el título que el Word pone sobre su
 gráfica (`TITULOS_GRAFICA_CE` de `reporte_mip.py`, el mismo diccionario que usa
 `capitulo_censos`; sin la línea de unidades) y los encabezados de la hoja final. Trae
@@ -159,7 +171,7 @@ pendiente o es decisión de otros:
 | Excel | Hojas que se exportan | Hojas que NO se exportan y por qué |
 |---|---|---|
 | MIP (`MIP_*_Resultados.xlsx`) | `InsTot`, `Origen`, `Demandas`, `Clientes`, `VAB`, `Comparativos` (PLAN_EQUIPO.md 5.1 y 5.2) | `Validacion` (memoria de cálculo), `DatosGorigen` y `DatosGorigencomp` (auxiliares ocultas de las gráficas), Chartsheets |
-| Censos (`01_…` a `12_…`) | Las hojas finales que fija el prompt 05: `TablasCon100` (01), `Hoja1` (02, 03, 04), `Tabla` (05), `Tablas` (06, 07, 08, 09), `Final` (10, 11, 12) | `Fuente` (ficha de fuente), `Rama_y_clases_detectadas` (detección de la base, absolutos), `Base*`, `Calc*`, `BaseCalc*` (hojas de cálculo con fórmulas o base cruda) |
+| Censos (`01_…` a `12_…`) | Las hojas finales que fija el prompt 05: `TablasCon100` (01), `Hoja1` (02, 03, 04), `Tabla` (05), `Tablas` (06, 07, 08, 09), `Final` (10, 11, 12); y `Importancia_clases` del 01 (E13), como `01_…_Importancia_clases.csv` (el de `TablasCon100` conserva su nombre) | `Fuente` (ficha de fuente), `Rama_y_clases_detectadas` (detección de la base, absolutos), `Oraciones` (01: campos de las oraciones comparativas, solo para el Word, E11), `Base*`, `Calc*`, `BaseCalc*` (hojas de cálculo con fórmulas o base cruda) |
 
 Una hoja visible que no esté en ninguna lista se avisa en consola y no se exporta.
 
@@ -247,7 +259,9 @@ hay Excel de resultados, lo explica y pide correr primero `ejecutar.py`.
   en clientes y en nacional/importado; el Excel dice "DI - Demanda intermedia ajustada" y
   "Total ajustado (sin comercio)" (9.5). El exportador no renombra: si se quiere "Total",
   se cambia en el Excel y el Word y los CSV lo toman.
-- **CSV-4 (EQUIPO EXCEL, tarea propuesta E13).** El "Prompt específico para Hoja 3" pide la
+- **CSV-4 (EQUIPO EXCEL, tarea propuesta E13).** RESUELTO el 19 oct 2026: hoja
+  `Importancia_clases` en el Excel 01 (motor, E13) y `ImportanciaClases_<Ind>.csv` en
+  `maqueta/` (ver arriba). Texto original: El "Prompt específico para Hoja 3" pide la
   tabla "Importancia de las clases que componen la industria" (Clase | Unidades económicas
   | Producción bruta | Personal ocupado, en porcentaje de la rama). No existe en ningún
   Excel: sus cifras son la participación de cada clase en el total de la hoja

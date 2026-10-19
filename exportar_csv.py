@@ -17,11 +17,16 @@ Salida : resultados/<Industria>/CSV/ con DOS juegos de archivos y un origen_csv.
                     indicadores con lo que dibuja cada gráfica (prompt 05 y
                     motores/graficas_ce.py): el primer bloque de la hoja final, que es
                     el agregado, salvo 05 y 09 (todos los renglones) y 12 (todos los
-                    bloques, uno por unidad).
+                    bloques, uno por unidad). Más ImportanciaClases_<Ind>.csv (hoja
+                    Importancia_clases del Excel 01, E13: la tabla del "Prompt
+                    específico para Hoja 3" de la tutora), si la industria tiene más
+                    de una unidad.
   CSV/hojas_excel/  El volcado completo de cada hoja de tabla de los Excel (todas las
                     unidades SCIAN y todos los bloques), por si se necesita el detalle:
                     InsTot, Origen, Demandas, Clientes, VAB y Comparativos del MIP y la
-                    hoja final de cada uno de los 12 Excel de Censos.
+                    hoja final de cada uno de los 12 Excel de Censos (más la hoja
+                    Importancia_clases del 01). La hoja Oraciones del 01 no se
+                    exporta: son campos solo para el Word (E11).
   origen_csv.txt    De qué Excel, hoja y filas salió cada CSV, cuántas cifras se
                     comprobaron contra el Excel y qué se omitió.
 
@@ -142,9 +147,17 @@ ARCHIVO_ORIGEN = "origen_csv.txt"
 HOJAS_MIP = ("InsTot", "Origen", "Demandas", "Clientes", "VAB", "Comparativos")
 # Hojas finales de los 12 Excel de Censos (prompt 05, tabla "Ind. | Hoja").
 HOJAS_CE = ("TablasCon100", "Hoja1", "Tabla", "Tablas", "Final")
-# Hojas conocidas que NO se exportan.
+# Hojas conocidas que NO se exportan. "Oraciones" (Excel 01 de Censos, E11) trae los
+# campos de las oraciones comparativas del Word, con su regla: existe solo para que el
+# Word no calcule (PLAN_EQUIPO.md 5.6), como las filas y columnas de 5.4.
 HOJAS_OMITIDAS = ("Validacion", "Fuente", "Rama_y_clases_detectadas",
-                  "DatosGorigen", "DatosGorigencomp")
+                  "DatosGorigen", "DatosGorigencomp", "Oraciones")
+# Hoja "Importancia_clases" del Excel 01 de Censos (E13, 9.37): participación de cada
+# unidad en el total de la industria. Se exporta aparte de HOJAS_CE porque no es la
+# hoja de la gráfica ce01: va a maqueta/ como ImportanciaClases_<Ind>.csv (el
+# "Prompt específico para Hoja 3" de la tutora, 15 oct 2026) y a hojas_excel/ completa.
+HOJA_IMPORTANCIA = "Importancia_clases"
+CSV_IMPORTANCIA = "ImportanciaClases"
 # Prefijos de hojas de cálculo de Censos (conservan fórmulas o la base cruda).
 PREFIJOS_CALCULO = ("Base", "Calc")
 # Campos que existen solo para que el Word no calcule (PLAN_EQUIPO.md 5.4) y la
@@ -562,6 +575,29 @@ def numero_ce(xls):
     return m.group(1) if m and m.group(1) in rm.TITULOS_GRAFICA_CE else None
 
 
+def tabla_importancia(ws, IND):
+    """Tabla "Importancia de las clases que componen la industria" (hoja
+    Importancia_clases del Excel 01, E13) con el formato del prompt de la tutora:
+    título con el nombre editorial en lugar de "la industria" (la hoja termina con
+    ese texto), y las dos primeras columnas (código y denominación) unidas en una,
+    "316211 Fabricación de…", como InsumTot. Solo lee y une textos."""
+    bloques, _reg = bloques_de_hoja(ws)
+    salida = []
+    for b in bloques:
+        general = b["titulo"]
+        sufijo = " — " + b["subtitulo"]
+        if b["subtitulo"] and general.endswith(sufijo):
+            general = general[:-len(sufijo)]
+        titulo = re.sub(r"la industria$", IND, general) if general.endswith("la industria") \
+            else f"{general} ({IND})"
+        enc, filas = b["encabezado"], b["filas"]
+        if len(enc) >= 2 and enc[1] == "Denominación":
+            enc = [enc[0]] + enc[2:]
+            filas = [[" ".join(texto(v) for v in f[:2] if not es_vacio(v))] + f[2:] for f in filas]
+        salida.append({"titulo": titulo, "encabezado": enc, "filas": filas})
+    return salida
+
+
 def tabla_word_ce(num, ws, IND, respaldo):
     """La tabla de la gráfica del indicador `num` tal como la dibuja el Word:
     bloques de la hoja final (lectura dinámica de bloques_de_hoja) recortados a
@@ -674,8 +710,9 @@ def hojas_exportables(wb, tipo):
             continue
         if ws.title in permitidas:
             elegidas.append(ws)
-        elif ws.title in HOJAS_OMITIDAS or ws.title.startswith(PREFIJOS_CALCULO):
-            continue
+        elif ws.title in HOJAS_OMITIDAS or ws.title.startswith(PREFIJOS_CALCULO) \
+                or (tipo == "ce" and ws.title == HOJA_IMPORTANCIA):
+            continue                              # Importancia_clases se exporta aparte
         else:
             avisos.append(f"hoja '{ws.title}' no está en la lista de hojas de tabla del "
                           "prompt 06; no se exporta (si debe salir, hay que agregarla).")
@@ -792,6 +829,20 @@ def exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta, clave=Non
             nombre = nombre_csv_hoja(xls, ws.title, tipo, industria, len(hojas) > 1)
             _escribir_y_comprobar(destino / SUB_MAQUETA / nombre, bloques,
                                   destino, origen, rel, detalle, cuenta)
+        # Importancia de las clases (E13): hoja aparte del Excel 01, solo si la
+        # industria tiene más de una unidad (si no, el motor no la escribe).
+        if HOJA_IMPORTANCIA in wb.sheetnames and wb[HOJA_IMPORTANCIA].sheet_state == "visible":
+            ws_imp = wb[HOJA_IMPORTANCIA]
+            bloques = tabla_importancia(ws_imp, IND)
+            if bloques:
+                _escribir_y_comprobar(destino / SUB_MAQUETA / f"{CSV_IMPORTANCIA}_{industria}.csv",
+                                      bloques, destino, origen, rel,
+                                      f"hoja {HOJA_IMPORTANCIA} (participación de cada unidad en el "
+                                      "total de la industria; título con el nombre editorial, código "
+                                      "y denominación en una columna)", cuenta)
+            else:
+                avisos.append(f"maqueta: {xls.name}, hoja {HOJA_IMPORTANCIA} sin bloques con datos.")
+            hojas = hojas + [ws_imp]              # y completa en hojas_excel/
 
     # ---- hojas_excel/: volcado completo de cada hoja de tabla
     if not hojas:
@@ -817,7 +868,8 @@ def exportar_excel(xls, destino, industria, IND, origen, raiz, cuenta, clave=Non
         if reg["sin_encabezado"]:
             avisos.append(f"{xls.name}, hoja {ws.title}: {reg['sin_encabezado']} bloque(s) sin fila "
                           "de encabezados; se exportaron solo con título y datos.")
-        ruta = destino / SUB_HOJAS / nombre_csv_hoja(xls, ws.title, tipo, industria, len(hojas) > 1)
+        varias = len(hojas) > 1 and ws.title == HOJA_IMPORTANCIA   # 01: TablasCon100 conserva su nombre
+        ruta = destino / SUB_HOJAS / nombre_csv_hoja(xls, ws.title, tipo, industria, varias)
         _escribir_y_comprobar(ruta, bloques, destino, origen, rel, detalle, cuenta)
     return avisos
 
