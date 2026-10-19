@@ -43,10 +43,12 @@ prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
   Después, el capítulo de Censos Económicos (29 sep 2026, prompt 05 y maqueta
   documentos/Maqueta Cemento26.docx; función capitulo_censos): doce secciones
   de los 12 indicadores de resultados/<Industria>/Indicadores_CE/, una por
-  página. Lee solo dos cifras (indicadores 08 y 09); el resto son PNG de
-  Indicadores_CE/graficas/ y textos fijos, y las oraciones que comparan
-  estratos llevan [PENDIENTE] hasta la decisión C-9. Detalle junto a la
-  función.
+  página. Lee dos cifras (indicadores 08 y 09) y, desde el 19 oct 2026, los
+  campos de la hoja Oraciones del Excel 01 (E11, decisión C-9): la etapa 1
+  decide la comparación y escribe un valor por oración; aquí solo se pone
+  ese valor en la plantilla de la maqueta. El resto son PNG de
+  Indicadores_CE/graficas/ y textos fijos. Si falta la hoja o un valor, la
+  oración lleva [PENDIENTE]. Detalle junto a la función.
   Las gráficas se toman de graficas/<nombre>.png junto al Excel (las deja el
   EQUIPO EXCEL, PLAN_EQUIPO.md 5.3). Si falta una, la página lleva un marcador
   [PENDIENTE] en su lugar: desde el 27 sep 2026 este programa ya NO dibuja
@@ -1367,9 +1369,11 @@ def foto(parrafo_destino, ruta, ancho):
 # Todo lo demás son gráficas y tablas que deja el EQUIPO EXCEL como PNG en
 # Indicadores_CE/graficas/ (PLAN_EQUIPO.md 5.3 y 9.25) y textos fijos
 # copiados de la maqueta. Las oraciones de la maqueta que comparan estratos
-# o eligen el mayor NO se escriben: el Word no compara (contrato del 28 sep
-# 2026, PLAN_EQUIPO.md 5.4) y esperan la decisión C-9 del prompt 05; en su
-# lugar va un marcador [PENDIENTE].
+# o eligen el mayor NO se deciden aquí: el Word no compara (contrato del 28
+# sep 2026, PLAN_EQUIPO.md 5.4). Desde el 19 oct 2026 (E11, decisión C-9) la
+# etapa 1 escribe un valor por oración en la hoja Oraciones del Excel 01 y
+# este programa solo lo pone en la plantilla (funciones oraciones_ce,
+# estratos_prosa y oracion_tendencia); si falta, va un marcador [PENDIENTE].
 # Secciones de la maqueta que NO entran por decisión del dueño del repo
 # (29 sep 2026, "Pendiente, NO ahora" del prompt 05): número de unidades
 # económicas 2003-2025, puestos de trabajo e índice de personal ocupado,
@@ -1614,6 +1618,84 @@ def personal_por_sexo_ce(carpeta, agregado):
     return None, f"{x.name}, hoja Tablas: no tiene encabezados Mujeres y Hombres"
 
 
+# Hoja Oraciones del Excel 01 (E11, PLAN_EQUIPO.md 5.6): rótulos EXACTOS que
+# escribe motores/generar_indicadores_SELECTOR.py. Aquí no se compara nada: la
+# etapa 1 ya decidió y este programa solo pone el valor en la plantilla.
+# Criterios acordados el 19 oct 2026; falta que los revise la tutora (9.43).
+R_CONCENTRACION = "Estratos que concentran producción y personal"
+R_TEND_TIC = "Tendencia uso de tecnología por tamaño"
+R_TIC_MAS = "Tecnología más utilizada"
+R_TIC_MAS_PCT = "Tecnología más utilizada, porcentaje"
+R_VENTAS = "Estratos con más ventas por internet"
+R_TEND_FIN = "Tendencia financiamiento por tamaño"
+R_FUENTES = "Fuentes principales de financiamiento"
+R_SEXO = "Estratos con menor participación de mujeres que de hombres"
+R_TEND_DISC = "Tendencia discapacidad por tamaño"
+
+# Cómo se nombra cada estrato en la prosa (tamaño de la tabla de rangos más el
+# rango de personal, como habla la maqueta: "pequeñas, medianas y grandes").
+ESTRATO_PROSA = {
+    "Hasta 2": "micro de hasta 2 personas",
+    "3 a 5": "micro de 3 a 5 personas",
+    "De 6 a 10": "micro de 6 a 10 personas",
+    "De 11 a 50": "pequeñas (de 11 a 50 personas)",
+    "De 51 a 250": "medianas (de 51 a 250 personas)",
+    "De 251 y más": "grandes (de 251 y más personas)",
+}
+
+
+def oraciones_ce(carpeta):
+    """Indicador 01, hoja Oraciones (E11): {rótulo: valor} del agregado de la
+    industria. Localiza la fila de encabezados por los textos "Rótulo" y
+    "Valor"; una celda de Valor vacía queda como None (la etapa 1 no pudo
+    decidir). Devuelve (dict o None, motivo si falta la hoja)."""
+    x = excel_ce(carpeta, "01")
+    if x is None:
+        return None, "falta el Excel 01_… (estratos) en Indicadores_CE/"
+    wb = load_workbook(x, data_only=True)
+    if "Oraciones" not in wb.sheetnames:
+        return None, f"{x.name} no trae la hoja Oraciones (tarea E11 del EQUIPO EXCEL)"
+    filas = hoja_a_filas(wb["Oraciones"])
+    for i, r in enumerate(filas):
+        textos = [str(v).strip() if v is not None else "" for v in r]
+        if "Rótulo" in textos and "Valor" in textos:
+            j_r, j_v = textos.index("Rótulo"), textos.index("Valor")
+            campos = {}
+            for r2 in filas[i + 1:]:
+                if len(r2) > j_r and isinstance(r2[j_r], str) and r2[j_r].strip():
+                    v = r2[j_v] if len(r2) > j_v else None
+                    campos[r2[j_r].strip()] = None if v is None or str(v).strip() == "" else v
+            return campos, None
+    return None, f"{x.name}, hoja Oraciones: no tiene encabezados Rótulo y Valor"
+
+
+def estratos_prosa(valor):
+    """'De 251 y más; De 51 a 250' → 'grandes (de 251 y más personas) y medianas
+    (de 51 a 250 personas)'. Solo une textos en el orden en que vienen."""
+    partes = [e.strip() for e in str(valor).split(";") if e.strip()]
+    return lista_y([ESTRATO_PROSA.get(e, e.lower()) for e in partes])
+
+
+def oracion_tendencia(valor, sujeto):
+    """Plantilla de las secciones 2, 6 y 11 según el valor de la etapa 1:
+    'creciente', 'decreciente', 'creciente con excepción de <estrato>' o 'sin
+    tendencia'. None si el valor no es uno de esos (va [PENDIENTE])."""
+    v = str(valor).strip()
+    if v == "creciente":
+        return f"Conforme aumenta el tamaño de las unidades económicas se incrementa {sujeto}."
+    if v == "decreciente":
+        return f"Conforme aumenta el tamaño de las unidades económicas disminuye {sujeto}."
+    if v.startswith("creciente con excepción de "):
+        e = v[len("creciente con excepción de "):].strip()
+        return (f"Conforme aumenta el tamaño de las unidades económicas se incrementa {sujeto}, "
+                f"con excepción de las unidades {ESTRATO_PROSA.get(e, e.lower())}, cuyo "
+                "porcentaje es menor al del estrato anterior.")
+    if v == "sin tendencia":
+        return (f"{sujeto[0].upper()}{sujeto[1:]} no muestra una tendencia definida según el "
+                "tamaño de las unidades económicas.")
+    return None
+
+
 def imagen_ce(clave, carpeta):
     """Ruta del PNG del EQUIPO EXCEL para el capítulo de Censos, o None."""
     png = carpeta / "graficas" / IMAGENES_CE[clave]
@@ -1694,21 +1776,41 @@ def capitulo_censos(doc, xls, industria, IND):
     del prompt 05: un solo Word por industria). Sigue la tabla "Estructura
     según la maqueta" del prompt 05, sección por sección, una por página.
     Devuelve un resumen para la consola: carpeta y Excel leídos, secciones
-    incluidas, PNG que faltan, oraciones que esperan C-9 y otros pendientes."""
+    incluidas, PNG que faltan, oraciones leídas de la hoja Oraciones (E11),
+    oraciones que quedaron en [PENDIENTE] y otros pendientes."""
     info = {"carpeta": None, "leidos": [], "incluidas": [], "faltan_png": [],
-            "comparativas": 0, "pendientes": []}
+            "oraciones": 0, "comparativas": 0, "pendientes": []}
 
     def marcador(motivo):
         info["pendientes"].append(motivo)
         pendiente(doc, motivo)
 
-    def comparativa(que, extra=""):
-        """La maqueta compara estratos o elige el mayor: el Word no lo hace
-        (PLAN_EQUIPO.md 5.4). Deja el hueco resaltado; `extra` es texto fijo
-        de la maqueta que sí puede ir en el mismo párrafo."""
-        info["comparativas"] += 1
-        parrafo(doc, f"[PENDIENTE: {que}; espera la decisión C-9 del prompt 05]"
-                + (" " + extra if extra else ""))
+    def oracion(rotulos, redactar, que, extra=""):
+        """Oración comparativa de la maqueta. La comparación la hizo la etapa 1
+        (hoja Oraciones del Excel 01, E11); aquí `redactar(*valores)` solo pone
+        los valores en la plantilla. Si falta la hoja, un valor o la plantilla
+        no reconoce el valor, va [PENDIENTE] con el motivo (PLAN_EQUIPO.md 5.4:
+        nunca se compara aquí). `extra` es texto fijo de la maqueta que va en
+        el mismo párrafo."""
+        rotulos = (rotulos,) if isinstance(rotulos, str) else tuple(rotulos)
+        valores = [(oraciones or {}).get(r) for r in rotulos]
+        texto = None
+        if oraciones is None:
+            motivo = motivo_or
+        elif any(v is None for v in valores):
+            faltan = [r for r, v in zip(rotulos, valores) if v is None]
+            motivo = ("la hoja Oraciones del Excel 01 no trae valor en «"
+                      + "», «".join(faltan) + "»")
+        else:
+            texto = redactar(*valores)
+            motivo = ("valor no reconocido en la hoja Oraciones: "
+                      + ", ".join(f"«{r}» = {v!r}" for r, v in zip(rotulos, valores)))
+        if texto is None:
+            info["comparativas"] += 1
+            parrafo(doc, f"[PENDIENTE: {que}; {motivo}]" + (" " + extra if extra else ""))
+            return
+        info["oraciones"] += 1
+        parrafo(doc, texto + (" " + extra if extra else ""))
 
     def grafica_ce(clave, ancho, nota=None):
         ruta = imagen_ce(clave, carpeta)
@@ -1731,26 +1833,35 @@ def capitulo_censos(doc, xls, industria, IND):
     agregado, motivo_agr = agregado_ce(carpeta)
     if agregado:
         info["leidos"].append("01 (Rama_y_clases_detectadas)")
+    oraciones, motivo_or = oraciones_ce(carpeta)
+    if oraciones is not None:
+        info["leidos"].append("01 (Oraciones)")
 
     # 1. Tamaño según el personal ocupado. Tabla de rangos: texto fijo (C-10).
-    # Oración: comparativa (C-9). Gráfica: indicador 01, hoja TablasCon100.
+    # Oración: hoja Oraciones, "Estratos que concentran producción y personal"
+    # (E11). Gráfica: indicador 01, hoja TablasCon100.
     encabezado_ce(doc, "Tamaño según el personal ocupado")
     titulo_grafica(doc, "Rangos de personal ocupado para determinar el tamaño de los "
                         "establecimientos", None)
     tabla_rangos(doc)
     nota_centrada(doc, NOTA_RANGOS)
     nota_centrada(doc, FUENTE_RANGOS)
-    comparativa("oración sobre en qué tamaños se concentran la producción bruta y el "
-                "personal ocupado")
+    oracion(R_CONCENTRACION,
+            lambda v: (f"La producción bruta y el personal ocupado de {IND} se concentran "
+                       f"en las unidades económicas {estratos_prosa(v)}."),
+            "oración sobre en qué tamaños se concentran la producción bruta y el "
+            "personal ocupado")
     titulo_grafica(doc, *titulo_grafica_ce("01", IND))
     grafica_ce("tamano", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Tamaño según el personal ocupado")
     salto_pagina(doc)
 
-    # 2. Tecnología digital (indicador 02, hoja Hoja1). Oración comparativa.
+    # 2. Tecnología digital (indicador 02, hoja Hoja1). Oración: tendencia de
+    # la hoja Oraciones (E11).
     encabezado_ce(doc, "¿Quiénes utilizaron algún tipo de tecnología digital?")
-    comparativa("oración sobre cómo cambia el uso de tecnología digital según el "
-                "tamaño de las unidades económicas")
+    oracion(R_TEND_TIC, lambda v: oracion_tendencia(v, "el uso de tecnologías digitales"),
+            "oración sobre cómo cambia el uso de tecnología digital según el "
+            "tamaño de las unidades económicas")
     titulo_grafica(doc, *titulo_grafica_ce("02", IND))
     grafica_ce("tecnologia", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Uso de tecnología digital")
@@ -1760,18 +1871,27 @@ def capitulo_censos(doc, xls, industria, IND):
     # unidades que SÍ usaron tecnología, no el total del estrato: las
     # unidades de la tabla lo dicen (advertencia guardada 4 del prompt 05).
     encabezado_ce(doc, "Tipo de tecnología digital utilizada")
-    comparativa("oración con la tecnología más utilizada",
-                "En la tabla siguiente se observa el grado de utilización tecnológica "
-                "según el tamaño del establecimiento.")
+    oracion((R_TIC_MAS, R_TIC_MAS_PCT),
+            lambda nombre, pct: (f"La tecnología más utilizada fue «{nombre}», con el "
+                                 f"{f1(pct)} por ciento.") if es_num(pct) else None,
+            "oración con la tecnología más utilizada",
+            "En la tabla siguiente se observa el grado de utilización tecnológica "
+            "según el tamaño del establecimiento.")
     titulo_grafica(doc, *titulo_grafica_ce("06", IND))
     grafica_ce("tipos_tecnologia", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Tipo de tecnología digital")
     salto_pagina(doc)
 
-    # 4. Ventas por internet (indicador 03, hoja Hoja1). Oración comparativa.
+    # 4. Ventas por internet (indicador 03, hoja Hoja1). Oración: estratos que
+    # destacan según la hoja Oraciones (E11); "ninguno" si no hay.
     encabezado_ce(doc, "¿Quiénes realizaron ventas por internet?")
-    comparativa("oración sobre qué tamaños de unidades económicas realizaron más "
-                "ventas por internet")
+    oracion(R_VENTAS,
+            lambda v: (f"Ningún tamaño de unidad económica destacó en ventas por internet "
+                       f"respecto al conjunto de {IND}.") if str(v).strip() == "ninguno" else
+                      (f"Las unidades económicas {estratos_prosa(v)} fueron las que "
+                       "realizaron más ventas por internet."),
+            "oración sobre qué tamaños de unidades económicas realizaron más "
+            "ventas por internet")
     titulo_grafica(doc, *titulo_grafica_ce("03", IND))
     grafica_ce("ventas", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ventas por internet")
@@ -1797,20 +1917,34 @@ def capitulo_censos(doc, xls, industria, IND):
     info["incluidas"].append("Ingresos de las unidades que venden por internet")
     salto_pagina(doc)
 
-    # 6. Financiamiento (indicador 04, hoja Hoja1). Oración comparativa.
+    # 6. Financiamiento (indicador 04, hoja Hoja1). Oración: tendencia (E11).
     encabezado_ce(doc, "¿Quiénes obtuvieron financiamiento?")
-    comparativa("oración sobre cómo cambia la obtención de financiamiento según el "
-                "tamaño de las unidades económicas")
+    oracion(R_TEND_FIN,
+            lambda v: oracion_tendencia(v, "la proporción de establecimientos que "
+                                           "obtuvieron financiamiento"),
+            "oración sobre cómo cambia la obtención de financiamiento según el "
+            "tamaño de las unidades económicas")
     titulo_grafica(doc, *titulo_grafica_ce("04", IND))
     grafica_ce("financiamiento", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Financiamiento")
     salto_pagina(doc)
 
     # 7. Fuentes de financiamiento (indicador 07, hoja Tablas). Base: las que
-    # SÍ obtuvieron financiamiento (advertencia guardada 4). Oración: elegir
-    # las principales es comparar (C-9).
+    # SÍ obtuvieron financiamiento (advertencia guardada 4). Oración: las
+    # principales las eligió la etapa 1 (hoja Oraciones, E11).
     encabezado_ce(doc, "Fuentes de financiamiento")
-    comparativa("oración con las principales fuentes de financiamiento")
+
+    def oracion_fuentes(v):
+        partes = [x.strip() for x in str(v).split(";") if x.strip()]
+        if partes == ["ninguna"]:
+            return (f"Ninguna fuente de financiamiento registró unidades económicas "
+                    f"en {IND}.")
+        if len(partes) == 1:
+            return f"La fuente principal de financiamiento fue {partes[0]}."
+        return f"Las fuentes principales de financiamiento fueron {lista_y(partes)}."
+
+    oracion(R_FUENTES, oracion_fuentes,
+            "oración con las principales fuentes de financiamiento")
     titulo_grafica(doc, *titulo_grafica_ce("07", IND))
     grafica_ce("fuentes_financiamiento", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Fuentes de financiamiento")
@@ -1847,20 +1981,36 @@ def capitulo_censos(doc, xls, industria, IND):
     info["incluidas"].append("Personal ocupado según sexo")
     salto_pagina(doc)
 
-    # 10. Personal por estrato según sexo (indicador 10, hoja Final).
+    # 10. Personal por estrato según sexo (indicador 10, hoja Final). Oración:
+    # estratos con menor participación de mujeres, de la hoja Oraciones (E11).
     encabezado_ce(doc, "Personal ocupado por estratos, según sexo")
-    comparativa("oración que compara la participación de mujeres y hombres en los "
-                "estratos")
+
+    def oracion_sexo(v):
+        v = str(v).strip()
+        if v == "todos":
+            return ("La proporción de mujeres en el personal ocupado fue menor a la de los "
+                    "hombres en todos los estratos de establecimientos.")
+        if v == "ninguno":
+            return ("La proporción de mujeres en el personal ocupado no fue menor a la de "
+                    "los hombres en ningún estrato de establecimientos.")
+        return (f"La proporción de mujeres en el personal ocupado fue menor a la de los "
+                f"hombres en los estratos de unidades {estratos_prosa(v)}.")
+
+    oracion(R_SEXO, oracion_sexo,
+            "oración que compara la participación de mujeres y hombres en los estratos")
     titulo_grafica(doc, *titulo_grafica_ce("10", IND))
     grafica_ce("sexo_estrato", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado por estratos, según sexo")
     salto_pagina(doc)
 
-    # 11. Discapacidad (indicador 11, hoja Final). Oración comparativa.
+    # 11. Discapacidad (indicador 11, hoja Final). Oración: tendencia (E11).
     encabezado_ce(doc, "Establecimientos que contrataron personal ocupado con "
                        "discapacidad")
-    comparativa("oración sobre cómo cambia la contratación de personal con "
-                "discapacidad según el tamaño de las unidades económicas")
+    oracion(R_TEND_DISC,
+            lambda v: oracion_tendencia(v, "la proporción de establecimientos que "
+                                           "contrataron personal con discapacidad"),
+            "oración sobre cómo cambia la contratación de personal con "
+            "discapacidad según el tamaño de las unidades económicas")
     titulo_grafica(doc, *titulo_grafica_ce("11", IND))
     grafica_ce("discapacidad", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Contratación de personal con discapacidad")
@@ -2681,10 +2831,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
                       "Indicadores_CE/graficas/, PLAN_EQUIPO.md 9.25): "
                       + ", ".join(ce["faltan_png"]))
             problemas.append(f"{len(ce['faltan_png'])} PNG de Censos")
+        if ce["oraciones"]:
+            con.nota(f"Oraciones comparativas leídas de la hoja Oraciones del Excel 01 "
+                     f"(E11): {ce['oraciones']} de 8.")
         if ce["comparativas"]:
             con.aviso(f"Oraciones comparativas con [PENDIENTE]: {ce['comparativas']} "
-                      "(esperan la decisión C-9 del prompt 05).")
-            problemas.append(f"{ce['comparativas']} oraciones C-9")
+                      "(falta la hoja Oraciones del Excel 01 o un valor; tarea E11).")
+            problemas.append(f"{ce['comparativas']} oraciones sin valor (E11)")
         con.nota("Fuera por ahora (decisión del 29 sep 2026): "
                  + "; ".join(SECCIONES_CE_FUERA) + ".")
     otros_ce = [p for p in ce["pendientes"] if not p.startswith("falta graficas/")]
