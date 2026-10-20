@@ -33,7 +33,6 @@ de la sección 1; si el insumo cambia de formato, ahí es donde se ajusta.
 
 import math
 import re
-import zipfile
 from pathlib import Path
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -1392,11 +1391,6 @@ def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx", verif=No
         p.add_run("Los avisos se informan para su revisión y no impiden la entrega.")
     doc.save(filename); return filename
 
-def create_zip(files, zip_name):
-    with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as z:
-        for fn in files: z.write(fn)
-    return zip_name
-
 # ============================================================
 # 7. MAIN
 # ============================================================
@@ -1485,11 +1479,18 @@ def agregar_hoja_fuente(filename, hoja_base):
 
 
 def procesar_industria(blocks, industry, short):
-    """Genera los 12 Excel + validación + ZIP de UNA industria en la carpeta actual.
+    """Genera los 12 Excel + VALIDACION_FORMULAS.docx de UNA industria en la carpeta actual.
     El Excel 01 lleva además las hojas Oraciones e Importancia_clases (sección 5b).
-    Devuelve (output_files, zip_final, verif): verif es el resultado de verificar_ce,
-    para que ejecutar.py lo muestre en el RESUMEN y no arme el PAQUETE si hay errores.
-    Si verificar_ce encuentra errores, no se arma el ZIP de este motor (zip_final = None)."""
+    Devuelve (output_files, None, verif): verif es el resultado de verificar_ce, para que
+    ejecutar.py lo muestre en el RESUMEN y no arme el PAQUETE si hay errores. Desde el 20
+    oct 2026 (petición de la tutora) este motor NO arma su propio ZIP: el único paquete por
+    industria es el PAQUETE_<Industria>_*.zip de ejecutar.py; antes el ZIP interno
+    (ZIP_FINAL_<short>_Todos_los_Indicadores.zip) viajaba dentro del PAQUETE con los
+    mismos 12 Excel repetidos. El segundo valor se conserva como None para no cambiar la
+    firma. Un ZIP interno de una corrida anterior se borra para que no entre al PAQUETE."""
+    for viejo in Path(".").glob("ZIP_FINAL_*_Todos_los_Indicadores.zip"):
+        viejo.unlink()
+        print(f"[CE ZIP] {short}: se borró {viejo.name} (ya no se genera; el paquete es el PAQUETE_*.zip)")
     output_files = []
     output_files.append(make_estratos(blocks, industry, short))
     output_files.append(make_uso_tics(blocks, short))
@@ -1528,12 +1529,8 @@ def procesar_industria(blocks, industry, short):
         print(f"[CE PNG] {short}: {len(png_ok)} de {len(graficas_ce.NOMBRES)} gráficas en graficas/")
         for m in png_avisos:
             print(f"    AVISO PNG: {m}")
-    validation_docx = create_validation_docx(report, verif=verif)
-    if verif["errores"]:
-        return output_files, None, verif
-    zip_final = f"ZIP_FINAL_{short}_Todos_los_Indicadores.zip"
-    create_zip(output_files + [validation_docx], zip_final)
-    return output_files, zip_final, verif
+    create_validation_docx(report, verif=verif)
+    return output_files, None, verif
 
 
 
