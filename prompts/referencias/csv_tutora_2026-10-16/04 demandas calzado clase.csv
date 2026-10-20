@@ -1,0 +1,16 @@
+Demandas,,
+Clase,Demanda intermedia,Demanda final
+     316211 - Fabricación de calzado con corte de piel y cuero,10.8,89.2
+     316212 - Fabricación de calzado con corte de tela,17.5,82.5
+     316213 - Fabricación de calzado de plástico,39.6,60.4
+     316214 - Fabricación de calzado de hule,25.6,74.4
+     316219 - Fabricación de huaraches y calzado de otro tipo de materiales,19.2,80.8
+,,
+,,
+Componentes de la demanda final,,
+Clase,Consumo Privado,Exportaciones
+     316211 - Fabricación de calzado con corte de piel y cuero,82.4,17.6
+     316212 - Fabricación de calzado con corte de tela,51.1,48.9
+     316213 - Fabricación de calzado de plástico,95.4,4.6
+     316214 - Fabricación de calzado de hule,36.3,63.7
+     316219 - Fabricación de huaraches y calzado de otro tipo de materiales,98.7,1.3

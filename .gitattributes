@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Referencias de la tutora (15 oct 2026): se guardan byte por byte, sin convertir finales de línea
+prompts/referencias/csv_tutora_2026-10-15/* -text

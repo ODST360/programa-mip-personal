@@ -43,10 +43,12 @@ prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
   Después, el capítulo de Censos Económicos (29 sep 2026, prompt 05 y maqueta
   documentos/Maqueta Cemento26.docx; función capitulo_censos): doce secciones
   de los 12 indicadores de resultados/<Industria>/Indicadores_CE/, una por
-  página. Lee solo dos cifras (indicadores 08 y 09); el resto son PNG de
-  Indicadores_CE/graficas/ y textos fijos, y las oraciones que comparan
-  estratos llevan [PENDIENTE] hasta la decisión C-9. Detalle junto a la
-  función.
+  página. Lee dos cifras (indicadores 08 y 09) y, desde el 19 oct 2026, los
+  campos de la hoja Oraciones del Excel 01 (E11, decisión C-9): la etapa 1
+  decide la comparación y escribe un valor por oración; aquí solo se pone
+  ese valor en la plantilla de la maqueta. El resto son PNG de
+  Indicadores_CE/graficas/ y textos fijos. Si falta la hoja o un valor, la
+  oración lleva [PENDIENTE]. Detalle junto a la función.
   Las gráficas se toman de graficas/<nombre>.png junto al Excel (las deja el
   EQUIPO EXCEL, PLAN_EQUIPO.md 5.3). Si falta una, la página lleva un marcador
   [PENDIENTE] en su lugar: desde el 27 sep 2026 este programa ya NO dibuja
@@ -162,6 +164,16 @@ except ImportError as e:
     print(f"ERROR: falta la libreria '{'python-docx' if falta == 'docx' else falta}'.")
     print("       Instala los requisitos en ESTE Python:")
     print(f'       "{sys.executable}" -m pip install --user -r requirements.txt')
+    sys.exit(1)
+
+# Mensajes de consola legibles (consola.py, archivo COMPARTIDO en la raíz; no
+# necesita instalar nada). Si alguien copió solo este archivo, se le dice qué falta.
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import consola as con
+except ImportError:
+    print("ERROR: falta el archivo consola.py junto a reporte_mip.py.")
+    print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
     sys.exit(1)
 
 import matplotlib
@@ -1034,6 +1046,31 @@ def nombre_editorial_desde_validacion(wb):
     return None
 
 
+ROTULOS_RECTOR = {"código rector": "codigo", "codigo rector": "codigo",
+                  "nombre rector": "nombre", "nivel rector": "nivel"}
+
+
+def rector_desde_validacion(wb):
+    """Clave SCIAN de la industria, tal como la escribe la etapa 1 en la hoja
+    Validacion (sección 1, filas "Código rector", "Nombre rector" y "Nivel
+    rector", columna B; motores/mip_por_industria.py, unidad_clave; acuerdo
+    del 16 oct 2026 a partir de los CSV de Calzado de la tutora). Devuelve
+    {"codigo", "nombre", "nivel"} o None si falta la hoja, alguna fila o el
+    código está vacío (industria con varias unidades y sin rector): entonces
+    el Word y los CSV van sin clave y lo avisan; nunca se deduce una."""
+    if "Validacion" not in wb.sheetnames:
+        return None
+    clave = {}
+    for r in wb["Validacion"].iter_rows(values_only=True):
+        if r and isinstance(r[0], str) and r[0].strip().lower() in ROTULOS_RECTOR:
+            v = r[1] if len(r) > 1 and r[1] is not None else ""
+            clave[ROTULOS_RECTOR[r[0].strip().lower()]] = str(v).strip()
+    if not clave.get("codigo") or not clave.get("nombre"):
+        return None
+    clave.setdefault("nivel", "")
+    return clave
+
+
 def sin_codigo(denominacion):
     """'721111 - Hoteles con otros servicios integrados' → 'hoteles con...'."""
     d = re.sub(r"^\d{2,6}\s*[-–—]\s*", "", denominacion).strip()
@@ -1332,9 +1369,11 @@ def foto(parrafo_destino, ruta, ancho):
 # Todo lo demás son gráficas y tablas que deja el EQUIPO EXCEL como PNG en
 # Indicadores_CE/graficas/ (PLAN_EQUIPO.md 5.3 y 9.25) y textos fijos
 # copiados de la maqueta. Las oraciones de la maqueta que comparan estratos
-# o eligen el mayor NO se escriben: el Word no compara (contrato del 28 sep
-# 2026, PLAN_EQUIPO.md 5.4) y esperan la decisión C-9 del prompt 05; en su
-# lugar va un marcador [PENDIENTE].
+# o eligen el mayor NO se deciden aquí: el Word no compara (contrato del 28
+# sep 2026, PLAN_EQUIPO.md 5.4). Desde el 19 oct 2026 (E11, decisión C-9) la
+# etapa 1 escribe un valor por oración en la hoja Oraciones del Excel 01 y
+# este programa solo lo pone en la plantilla (funciones oraciones_ce,
+# estratos_prosa y oracion_tendencia); si falta, va un marcador [PENDIENTE].
 # Secciones de la maqueta que NO entran por decisión del dueño del repo
 # (29 sep 2026, "Pendiente, NO ahora" del prompt 05): número de unidades
 # económicas 2003-2025, puestos de trabajo e índice de personal ocupado,
@@ -1407,6 +1446,46 @@ SECCIONES_CE_FUERA = ("número de unidades económicas 2003-2025",
                       "puestos de trabajo e índice de personal ocupado",
                       "mujeres en la economía total y otros sectores",
                       "evolución del personal ocupado por sexo 2003-2023")
+
+
+# Títulos de las doce gráficas del capítulo de Censos, por número de indicador:
+# (título, línea de unidades). Los usa capitulo_censos (abajo) y también
+# exportar_csv.py para que el CSV de maqueta/ de cada indicador lleve el mismo
+# título que la gráfica del Word (prompt 06). {IND} es el nombre editorial.
+TITULOS_GRAFICA_CE = {
+    "01": ("Unidades económicas de {IND}, por estrato de personal", "(Porcentaje)"),
+    "02": ("Establecimientos que utilizaron algún tipo de tecnología digital en {IND}, "
+           "por estrato de personal", "(Porcentajes respecto al total de cada estrato)"),
+    "03": ("Establecimientos que realizaron ventas por internet de {IND}, por estrato "
+           "de personal", "(Porcentajes respecto al total de cada estrato)"),
+    "04": ("Establecimientos que obtuvieron financiamiento en {IND}, por estrato de "
+           "personal", "(Porcentaje)"),
+    "05": ("Establecimientos que operan bajo un esquema informal en {IND} (hasta 5 "
+           "personas)", "(Porcentaje)"),
+    "06": ("Tipo de tecnología digital utilizada en {IND}, por estrato de personal",
+           "(Porcentajes respecto a las unidades económicas que utilizaron tecnología "
+           "digital en cada estrato)"),
+    "07": ("Fuentes de financiamiento de {IND}, por estrato de personal",
+           "(Porcentajes respecto a las unidades económicas que obtuvieron "
+           "financiamiento en cada estrato)"),
+    "08": ("Ingresos de las unidades económicas que realizaron ventas por internet "
+           "respecto al total de los ingresos de {IND}, por estrato de personal",
+           "(Porcentajes respecto al total de cada estrato)"),
+    "09": ("Personal ocupado en {IND} según sexo", "(Porcentaje)"),
+    "10": ("Personal ocupado de {IND} según sexo por estrato de personal",
+           "(Porcentajes respecto al total de cada estrato)"),
+    "11": ("Establecimientos de {IND} que contrataron personal ocupado con "
+           "discapacidad, por estrato de personal",
+           "(Porcentajes respecto al total de cada estrato)"),
+    "12": ("Personal ocupado que opera bajo un esquema informal en {IND} por sexo "
+           "(hasta 5 personas)", "(Porcentaje)"),
+}
+
+
+def titulo_grafica_ce(num, IND):
+    """(título, unidades) de la gráfica del indicador `num` con el nombre editorial."""
+    titulo, unidades = TITULOS_GRAFICA_CE[num]
+    return titulo.replace("{IND}", IND), unidades
 
 
 def carpeta_censos(xls, industria):
@@ -1539,6 +1618,84 @@ def personal_por_sexo_ce(carpeta, agregado):
     return None, f"{x.name}, hoja Tablas: no tiene encabezados Mujeres y Hombres"
 
 
+# Hoja Oraciones del Excel 01 (E11, PLAN_EQUIPO.md 5.6): rótulos EXACTOS que
+# escribe motores/generar_indicadores_SELECTOR.py. Aquí no se compara nada: la
+# etapa 1 ya decidió y este programa solo pone el valor en la plantilla.
+# Criterios acordados el 19 oct 2026; falta que los revise la tutora (9.43).
+R_CONCENTRACION = "Estratos que concentran producción y personal"
+R_TEND_TIC = "Tendencia uso de tecnología por tamaño"
+R_TIC_MAS = "Tecnología más utilizada"
+R_TIC_MAS_PCT = "Tecnología más utilizada, porcentaje"
+R_VENTAS = "Estratos con más ventas por internet"
+R_TEND_FIN = "Tendencia financiamiento por tamaño"
+R_FUENTES = "Fuentes principales de financiamiento"
+R_SEXO = "Estratos con menor participación de mujeres que de hombres"
+R_TEND_DISC = "Tendencia discapacidad por tamaño"
+
+# Cómo se nombra cada estrato en la prosa (tamaño de la tabla de rangos más el
+# rango de personal, como habla la maqueta: "pequeñas, medianas y grandes").
+ESTRATO_PROSA = {
+    "Hasta 2": "micro de hasta 2 personas",
+    "3 a 5": "micro de 3 a 5 personas",
+    "De 6 a 10": "micro de 6 a 10 personas",
+    "De 11 a 50": "pequeñas (de 11 a 50 personas)",
+    "De 51 a 250": "medianas (de 51 a 250 personas)",
+    "De 251 y más": "grandes (de 251 y más personas)",
+}
+
+
+def oraciones_ce(carpeta):
+    """Indicador 01, hoja Oraciones (E11): {rótulo: valor} del agregado de la
+    industria. Localiza la fila de encabezados por los textos "Rótulo" y
+    "Valor"; una celda de Valor vacía queda como None (la etapa 1 no pudo
+    decidir). Devuelve (dict o None, motivo si falta la hoja)."""
+    x = excel_ce(carpeta, "01")
+    if x is None:
+        return None, "falta el Excel 01_… (estratos) en Indicadores_CE/"
+    wb = load_workbook(x, data_only=True)
+    if "Oraciones" not in wb.sheetnames:
+        return None, f"{x.name} no trae la hoja Oraciones (tarea E11 del EQUIPO EXCEL)"
+    filas = hoja_a_filas(wb["Oraciones"])
+    for i, r in enumerate(filas):
+        textos = [str(v).strip() if v is not None else "" for v in r]
+        if "Rótulo" in textos and "Valor" in textos:
+            j_r, j_v = textos.index("Rótulo"), textos.index("Valor")
+            campos = {}
+            for r2 in filas[i + 1:]:
+                if len(r2) > j_r and isinstance(r2[j_r], str) and r2[j_r].strip():
+                    v = r2[j_v] if len(r2) > j_v else None
+                    campos[r2[j_r].strip()] = None if v is None or str(v).strip() == "" else v
+            return campos, None
+    return None, f"{x.name}, hoja Oraciones: no tiene encabezados Rótulo y Valor"
+
+
+def estratos_prosa(valor):
+    """'De 251 y más; De 51 a 250' → 'grandes (de 251 y más personas) y medianas
+    (de 51 a 250 personas)'. Solo une textos en el orden en que vienen."""
+    partes = [e.strip() for e in str(valor).split(";") if e.strip()]
+    return lista_y([ESTRATO_PROSA.get(e, e.lower()) for e in partes])
+
+
+def oracion_tendencia(valor, sujeto):
+    """Plantilla de las secciones 2, 6 y 11 según el valor de la etapa 1:
+    'creciente', 'decreciente', 'creciente con excepción de <estrato>' o 'sin
+    tendencia'. None si el valor no es uno de esos (va [PENDIENTE])."""
+    v = str(valor).strip()
+    if v == "creciente":
+        return f"Conforme aumenta el tamaño de las unidades económicas se incrementa {sujeto}."
+    if v == "decreciente":
+        return f"Conforme aumenta el tamaño de las unidades económicas disminuye {sujeto}."
+    if v.startswith("creciente con excepción de "):
+        e = v[len("creciente con excepción de "):].strip()
+        return (f"Conforme aumenta el tamaño de las unidades económicas se incrementa {sujeto}, "
+                f"con excepción de las unidades {ESTRATO_PROSA.get(e, e.lower())}, cuyo "
+                "porcentaje es menor al del estrato anterior.")
+    if v == "sin tendencia":
+        return (f"{sujeto[0].upper()}{sujeto[1:]} no muestra una tendencia definida según el "
+                "tamaño de las unidades económicas.")
+    return None
+
+
 def imagen_ce(clave, carpeta):
     """Ruta del PNG del EQUIPO EXCEL para el capítulo de Censos, o None."""
     png = carpeta / "graficas" / IMAGENES_CE[clave]
@@ -1619,21 +1776,41 @@ def capitulo_censos(doc, xls, industria, IND):
     del prompt 05: un solo Word por industria). Sigue la tabla "Estructura
     según la maqueta" del prompt 05, sección por sección, una por página.
     Devuelve un resumen para la consola: carpeta y Excel leídos, secciones
-    incluidas, PNG que faltan, oraciones que esperan C-9 y otros pendientes."""
+    incluidas, PNG que faltan, oraciones leídas de la hoja Oraciones (E11),
+    oraciones que quedaron en [PENDIENTE] y otros pendientes."""
     info = {"carpeta": None, "leidos": [], "incluidas": [], "faltan_png": [],
-            "comparativas": 0, "pendientes": []}
+            "oraciones": 0, "comparativas": 0, "pendientes": []}
 
     def marcador(motivo):
         info["pendientes"].append(motivo)
         pendiente(doc, motivo)
 
-    def comparativa(que, extra=""):
-        """La maqueta compara estratos o elige el mayor: el Word no lo hace
-        (PLAN_EQUIPO.md 5.4). Deja el hueco resaltado; `extra` es texto fijo
-        de la maqueta que sí puede ir en el mismo párrafo."""
-        info["comparativas"] += 1
-        parrafo(doc, f"[PENDIENTE: {que}; espera la decisión C-9 del prompt 05]"
-                + (" " + extra if extra else ""))
+    def oracion(rotulos, redactar, que, extra=""):
+        """Oración comparativa de la maqueta. La comparación la hizo la etapa 1
+        (hoja Oraciones del Excel 01, E11); aquí `redactar(*valores)` solo pone
+        los valores en la plantilla. Si falta la hoja, un valor o la plantilla
+        no reconoce el valor, va [PENDIENTE] con el motivo (PLAN_EQUIPO.md 5.4:
+        nunca se compara aquí). `extra` es texto fijo de la maqueta que va en
+        el mismo párrafo."""
+        rotulos = (rotulos,) if isinstance(rotulos, str) else tuple(rotulos)
+        valores = [(oraciones or {}).get(r) for r in rotulos]
+        texto = None
+        if oraciones is None:
+            motivo = motivo_or
+        elif any(v is None for v in valores):
+            faltan = [r for r, v in zip(rotulos, valores) if v is None]
+            motivo = ("la hoja Oraciones del Excel 01 no trae valor en «"
+                      + "», «".join(faltan) + "»")
+        else:
+            texto = redactar(*valores)
+            motivo = ("valor no reconocido en la hoja Oraciones: "
+                      + ", ".join(f"«{r}» = {v!r}" for r, v in zip(rotulos, valores)))
+        if texto is None:
+            info["comparativas"] += 1
+            parrafo(doc, f"[PENDIENTE: {que}; {motivo}]" + (" " + extra if extra else ""))
+            return
+        info["oraciones"] += 1
+        parrafo(doc, texto + (" " + extra if extra else ""))
 
     def grafica_ce(clave, ancho, nota=None):
         ruta = imagen_ce(clave, carpeta)
@@ -1656,30 +1833,36 @@ def capitulo_censos(doc, xls, industria, IND):
     agregado, motivo_agr = agregado_ce(carpeta)
     if agregado:
         info["leidos"].append("01 (Rama_y_clases_detectadas)")
+    oraciones, motivo_or = oraciones_ce(carpeta)
+    if oraciones is not None:
+        info["leidos"].append("01 (Oraciones)")
 
     # 1. Tamaño según el personal ocupado. Tabla de rangos: texto fijo (C-10).
-    # Oración: comparativa (C-9). Gráfica: indicador 01, hoja TablasCon100.
+    # Oración: hoja Oraciones, "Estratos que concentran producción y personal"
+    # (E11). Gráfica: indicador 01, hoja TablasCon100.
     encabezado_ce(doc, "Tamaño según el personal ocupado")
     titulo_grafica(doc, "Rangos de personal ocupado para determinar el tamaño de los "
                         "establecimientos", None)
     tabla_rangos(doc)
     nota_centrada(doc, NOTA_RANGOS)
     nota_centrada(doc, FUENTE_RANGOS)
-    comparativa("oración sobre en qué tamaños se concentran la producción bruta y el "
-                "personal ocupado")
-    titulo_grafica(doc, f"Unidades económicas de {IND}, por estrato de personal",
-                   "(Porcentaje)")
+    oracion(R_CONCENTRACION,
+            lambda v: (f"La producción bruta y el personal ocupado de {IND} se concentran "
+                       f"en las unidades económicas {estratos_prosa(v)}."),
+            "oración sobre en qué tamaños se concentran la producción bruta y el "
+            "personal ocupado")
+    titulo_grafica(doc, *titulo_grafica_ce("01", IND))
     grafica_ce("tamano", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Tamaño según el personal ocupado")
     salto_pagina(doc)
 
-    # 2. Tecnología digital (indicador 02, hoja Hoja1). Oración comparativa.
+    # 2. Tecnología digital (indicador 02, hoja Hoja1). Oración: tendencia de
+    # la hoja Oraciones (E11).
     encabezado_ce(doc, "¿Quiénes utilizaron algún tipo de tecnología digital?")
-    comparativa("oración sobre cómo cambia el uso de tecnología digital según el "
-                "tamaño de las unidades económicas")
-    titulo_grafica(doc, "Establecimientos que utilizaron algún tipo de tecnología digital "
-                        f"en {IND}, por estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    oracion(R_TEND_TIC, lambda v: oracion_tendencia(v, "el uso de tecnologías digitales"),
+            "oración sobre cómo cambia el uso de tecnología digital según el "
+            "tamaño de las unidades económicas")
+    titulo_grafica(doc, *titulo_grafica_ce("02", IND))
     grafica_ce("tecnologia", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Uso de tecnología digital")
     salto_pagina(doc)
@@ -1688,24 +1871,28 @@ def capitulo_censos(doc, xls, industria, IND):
     # unidades que SÍ usaron tecnología, no el total del estrato: las
     # unidades de la tabla lo dicen (advertencia guardada 4 del prompt 05).
     encabezado_ce(doc, "Tipo de tecnología digital utilizada")
-    comparativa("oración con la tecnología más utilizada",
-                "En la tabla siguiente se observa el grado de utilización tecnológica "
-                "según el tamaño del establecimiento.")
-    titulo_grafica(doc, f"Tipo de tecnología digital utilizada en {IND}, por estrato de "
-                        "personal",
-                   "(Porcentajes respecto a las unidades económicas que utilizaron "
-                   "tecnología digital en cada estrato)")
+    oracion((R_TIC_MAS, R_TIC_MAS_PCT),
+            lambda nombre, pct: (f"La tecnología más utilizada fue «{nombre}», con el "
+                                 f"{f1(pct)} por ciento.") if es_num(pct) else None,
+            "oración con la tecnología más utilizada",
+            "En la tabla siguiente se observa el grado de utilización tecnológica "
+            "según el tamaño del establecimiento.")
+    titulo_grafica(doc, *titulo_grafica_ce("06", IND))
     grafica_ce("tipos_tecnologia", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Tipo de tecnología digital")
     salto_pagina(doc)
 
-    # 4. Ventas por internet (indicador 03, hoja Hoja1). Oración comparativa.
+    # 4. Ventas por internet (indicador 03, hoja Hoja1). Oración: estratos que
+    # destacan según la hoja Oraciones (E11); "ninguno" si no hay.
     encabezado_ce(doc, "¿Quiénes realizaron ventas por internet?")
-    comparativa("oración sobre qué tamaños de unidades económicas realizaron más "
-                "ventas por internet")
-    titulo_grafica(doc, "Establecimientos que realizaron ventas por internet de "
-                        f"{IND}, por estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    oracion(R_VENTAS,
+            lambda v: (f"Ningún tamaño de unidad económica destacó en ventas por internet "
+                       f"respecto al conjunto de {IND}.") if str(v).strip() == "ninguno" else
+                      (f"Las unidades económicas {estratos_prosa(v)} fueron las que "
+                       "realizaron más ventas por internet."),
+            "oración sobre qué tamaños de unidades económicas realizaron más "
+            "ventas por internet")
+    titulo_grafica(doc, *titulo_grafica_ce("03", IND))
     grafica_ce("ventas", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ventas por internet")
     salto_pagina(doc)
@@ -1725,32 +1912,40 @@ def capitulo_censos(doc, xls, industria, IND):
                 f"internet concentraron el {f1(v)}% de los ingresos totales.")
     else:
         marcador(f"oración de ingresos por internet: {motivo}")
-    titulo_grafica(doc, "Ingresos de las unidades económicas que realizaron ventas por "
-                        f"internet respecto al total de los ingresos de {IND}, por "
-                        "estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    titulo_grafica(doc, *titulo_grafica_ce("08", IND))
     grafica_ce("ingresos_internet", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ingresos de las unidades que venden por internet")
     salto_pagina(doc)
 
-    # 6. Financiamiento (indicador 04, hoja Hoja1). Oración comparativa.
+    # 6. Financiamiento (indicador 04, hoja Hoja1). Oración: tendencia (E11).
     encabezado_ce(doc, "¿Quiénes obtuvieron financiamiento?")
-    comparativa("oración sobre cómo cambia la obtención de financiamiento según el "
-                "tamaño de las unidades económicas")
-    titulo_grafica(doc, f"Establecimientos que obtuvieron financiamiento en {IND}, por "
-                        "estrato de personal", "(Porcentaje)")
+    oracion(R_TEND_FIN,
+            lambda v: oracion_tendencia(v, "la proporción de establecimientos que "
+                                           "obtuvieron financiamiento"),
+            "oración sobre cómo cambia la obtención de financiamiento según el "
+            "tamaño de las unidades económicas")
+    titulo_grafica(doc, *titulo_grafica_ce("04", IND))
     grafica_ce("financiamiento", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Financiamiento")
     salto_pagina(doc)
 
     # 7. Fuentes de financiamiento (indicador 07, hoja Tablas). Base: las que
-    # SÍ obtuvieron financiamiento (advertencia guardada 4). Oración: elegir
-    # las principales es comparar (C-9).
+    # SÍ obtuvieron financiamiento (advertencia guardada 4). Oración: las
+    # principales las eligió la etapa 1 (hoja Oraciones, E11).
     encabezado_ce(doc, "Fuentes de financiamiento")
-    comparativa("oración con las principales fuentes de financiamiento")
-    titulo_grafica(doc, f"Fuentes de financiamiento de {IND}, por estrato de personal",
-                   "(Porcentajes respecto a las unidades económicas que obtuvieron "
-                   "financiamiento en cada estrato)")
+
+    def oracion_fuentes(v):
+        partes = [x.strip() for x in str(v).split(";") if x.strip()]
+        if partes == ["ninguna"]:
+            return (f"Ninguna fuente de financiamiento registró unidades económicas "
+                    f"en {IND}.")
+        if len(partes) == 1:
+            return f"La fuente principal de financiamiento fue {partes[0]}."
+        return f"Las fuentes principales de financiamiento fueron {lista_y(partes)}."
+
+    oracion(R_FUENTES, oracion_fuentes,
+            "oración con las principales fuentes de financiamiento")
+    titulo_grafica(doc, *titulo_grafica_ce("07", IND))
     grafica_ce("fuentes_financiamiento", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Fuentes de financiamiento")
     salto_pagina(doc)
@@ -1759,8 +1954,7 @@ def capitulo_censos(doc, xls, industria, IND):
     # el texto: definición censal fija (C-8: solo unidades de hasta 5 personas).
     encabezado_ce(doc, "Establecimientos que operan bajo un esquema informal")
     parrafo(doc, INTRO_INFORMAL_UE)
-    titulo_grafica(doc, "Establecimientos que operan bajo un esquema informal en "
-                        f"{IND} (hasta 5 personas)", "(Porcentaje)")
+    titulo_grafica(doc, *titulo_grafica_ce("05", IND))
     grafica_ce("informales", ANCHO_GRAFICA_CE)
     parrafo(doc, DEFINICION_INFORMAL, space_after=4)
     for c in CONDICIONES_INFORMAL:
@@ -1782,29 +1976,42 @@ def capitulo_censos(doc, xls, industria, IND):
                 f"fue de {f1(mh[0])}% y de los hombres {f1(mh[1])} por ciento.")
     else:
         marcador(f"oración de personal ocupado según sexo: {motivo}")
-    titulo_grafica(doc, f"Personal ocupado en {IND} según sexo", "(Porcentaje)")
+    titulo_grafica(doc, *titulo_grafica_ce("09", IND))
     grafica_ce("sexo", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado según sexo")
     salto_pagina(doc)
 
-    # 10. Personal por estrato según sexo (indicador 10, hoja Final).
+    # 10. Personal por estrato según sexo (indicador 10, hoja Final). Oración:
+    # estratos con menor participación de mujeres, de la hoja Oraciones (E11).
     encabezado_ce(doc, "Personal ocupado por estratos, según sexo")
-    comparativa("oración que compara la participación de mujeres y hombres en los "
-                "estratos")
-    titulo_grafica(doc, f"Personal ocupado de {IND} según sexo por estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+
+    def oracion_sexo(v):
+        v = str(v).strip()
+        if v == "todos":
+            return ("La proporción de mujeres en el personal ocupado fue menor a la de los "
+                    "hombres en todos los estratos de establecimientos.")
+        if v == "ninguno":
+            return ("La proporción de mujeres en el personal ocupado no fue menor a la de "
+                    "los hombres en ningún estrato de establecimientos.")
+        return (f"La proporción de mujeres en el personal ocupado fue menor a la de los "
+                f"hombres en los estratos de unidades {estratos_prosa(v)}.")
+
+    oracion(R_SEXO, oracion_sexo,
+            "oración que compara la participación de mujeres y hombres en los estratos")
+    titulo_grafica(doc, *titulo_grafica_ce("10", IND))
     grafica_ce("sexo_estrato", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado por estratos, según sexo")
     salto_pagina(doc)
 
-    # 11. Discapacidad (indicador 11, hoja Final). Oración comparativa.
+    # 11. Discapacidad (indicador 11, hoja Final). Oración: tendencia (E11).
     encabezado_ce(doc, "Establecimientos que contrataron personal ocupado con "
                        "discapacidad")
-    comparativa("oración sobre cómo cambia la contratación de personal con "
-                "discapacidad según el tamaño de las unidades económicas")
-    titulo_grafica(doc, f"Establecimientos de {IND} que contrataron personal ocupado con "
-                        "discapacidad, por estrato de personal",
-                   "(Porcentajes respecto al total de cada estrato)")
+    oracion(R_TEND_DISC,
+            lambda v: oracion_tendencia(v, "la proporción de establecimientos que "
+                                           "contrataron personal con discapacidad"),
+            "oración sobre cómo cambia la contratación de personal con "
+            "discapacidad según el tamaño de las unidades económicas")
+    titulo_grafica(doc, *titulo_grafica_ce("11", IND))
     grafica_ce("discapacidad", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Contratación de personal con discapacidad")
     salto_pagina(doc)
@@ -1814,8 +2021,7 @@ def capitulo_censos(doc, xls, industria, IND):
     # personal informal)" y "% Hombres …"). Sin cifra en el texto.
     encabezado_ce(doc, "Personal ocupado que labora bajo un esquema informal, según sexo")
     parrafo(doc, INTRO_INFORMAL_PO)
-    titulo_grafica(doc, "Personal ocupado que opera bajo un esquema informal en "
-                        f"{IND} por sexo (hasta 5 personas)", "(Porcentaje)")
+    titulo_grafica(doc, *titulo_grafica_ce("12", IND))
     grafica_ce("informales_sexo", ANCHO_GRAFICA_CE)
     parrafo(doc, DEFINICION_INFORMAL, space_after=4)
     for c in CONDICIONES_INFORMAL:
@@ -1892,10 +2098,9 @@ def validar(res):
 # ----------------------------------------------------------------------
 # Programa principal
 # ----------------------------------------------------------------------
-def elegir_excels(raiz):
-    """Sin argumento: busca los Excel MIP generados por ejecutar.py y
-    pregunta cuál convertir (menú estilo ejecutar.py). Si la misma
-    industria está en dos carpetas, se queda la más reciente."""
+def buscar_excels_mip(raiz):
+    """Excel MIP que dejó el paso 1 (ejecutar.py), ordenados por nombre. Si la
+    misma industria está en dos carpetas, se queda la más reciente."""
     # Opción 2 del paso 1: una carpeta por industria (desde el 24 sep 2026) y,
     # para corridas anteriores, los Excel sueltos en MIP_por_industria/.
     cands = sorted(raiz.glob("resultados/MIP_por_industria/*/MIP_*_Resultados.xlsx"))
@@ -1906,22 +2111,98 @@ def elegir_excels(raiz):
         prev = por_nombre.get(c.name)
         if prev is None or c.stat().st_mtime > prev.stat().st_mtime:
             por_nombre[c.name] = c
-    lista = sorted(por_nombre.values(), key=lambda p: p.name.lower())
-    if not lista:
-        sys.exit("No hay ningún MIP_*_Resultados.xlsx en resultados/. "
-                 "Primero corre 'python3 ejecutar.py' (opción 2 o 3) para generarlos.")
-    print("\n¿De qué industria quieres el reporte Word?")
+    return sorted(por_nombre.values(), key=lambda p: p.name.lower())
+
+
+def sin_excels_mip(raiz):
+    """El paso 2 se corrió sin que el paso 1 haya dejado Excel MIP (le pasó a
+    la tutora, 12 oct 2026). Explica la situación en un recuadro y ofrece
+    correr el paso 1 completo aquí mismo (opción 3, todas las industrias).
+    Devuelve la lista de Excel encontrados después, o termina el programa."""
+    ejecutar = raiz / "ejecutar.py"
+    solo_ce = sorted(d.parent.name for d in raiz.glob("resultados/*/Indicadores_CE")
+                     if d.is_dir())
+    # Cada elemento es un párrafo; consola.py lo parte al ancho del recuadro.
+    if solo_ce:
+        causa = ("En resultados/ hay carpetas de industria con sus indicadores de "
+                 "Censos (" + ", ".join(solo_ce) + ") pero sin el Excel MIP: el "
+                 "PASO 1 corrió con la opción 1 (solo Censos). El Word necesita "
+                 "la opción 2 o 3.")
+    elif (raiz / "resultados").is_dir():
+        causa = ("La carpeta resultados/ existe pero no tiene ningún Excel MIP "
+                 "(MIP_<industria>_Resultados.xlsx). El PASO 1 todavía no corrió "
+                 "en esta copia del programa, o se borraron sus resultados.")
+    else:
+        causa = ("No existe la carpeta resultados/: el PASO 1 todavía no corrió "
+                 "en esta copia del programa.")
+    lineas = ["El reporte Word se arma con los Excel que fabrica el PASO 1 "
+              "(python3 ejecutar.py), y aquí no hay ninguno.", "", causa, ""]
+    if ejecutar.exists():
+        lineas += ["Opciones:",
+                   "  S) Correr ahora el PASO 1 completo (opción 3: Censos + MIP de "
+                   "todas las industrias de datos/; tarda unos minutos) y seguir "
+                   "con el Word.",
+                   "  N) Salir. Lo corres tú con:  python3 ejecutar.py"]
+    else:
+        lineas += ["No encuentro ejecutar.py junto a este programa, así que no "
+                   "puedo correr el PASO 1 desde aquí. Copia la carpeta completa "
+                   "del programa y corre primero:  python3 ejecutar.py"]
+    con.caja_alerta("No encontré ningún Excel MIP en resultados/", lineas)
+    if not ejecutar.exists():
+        sys.exit(1)
+    resp = con.pregunta("¿Corro el PASO 1 ahora? [S/n] (Enter = S): ", "S")
+    if resp.strip().lower() not in ("s", "si", "sí", "y"):
+        con.nota("Sin Excel no hay Word. Corre 'python3 ejecutar.py' y luego "
+                 "'python3 reporte_mip.py'.", sangria=3)
+        sys.exit(1)
+    con.paso("Corriendo el PASO 1 (python3 ejecutar.py, opción 3, todas las industrias)...")
+    print()
+    import subprocess
+    # Se le contestan sus dos menús (3 = paquete completo; Enter = todas) por
+    # la entrada estándar; su salida se ve tal cual en esta misma consola.
+    proc = subprocess.run([sys.executable, str(ejecutar)], input="3\n\n",
+                          text=True, cwd=str(raiz))
+    print()
+    lista = buscar_excels_mip(raiz)
+    if proc.returncode != 0 or not lista:
+        con.caja_alerta("El PASO 1 terminó sin dejar Excel MIP",
+                        ["Revisa arriba el mensaje de ejecutar.py: ahí dice qué",
+                         "faltó (datos, permisos o un error de cálculo). Cuando lo",
+                         "resuelvas, vuelve a correr 'python3 reporte_mip.py'."],
+                        color=con.ROJO)
+        sys.exit(1)
+    con.ok(f"PASO 1 terminado: {len(lista)} Excel MIP en resultados/. Sigo con el Word.")
+    return lista
+
+
+def avisar_excels_viejos(raiz, lista):
+    """Si algún archivo de datos/ es más nuevo que los Excel MIP, el Word
+    saldría de una corrida anterior a esos datos: se avisa, no se detiene."""
+    datos = [f for f in (raiz / "datos").glob("*.xlsx") if f.is_file()]
+    if not datos or not lista:
+        return
+    t_datos = max(f.stat().st_mtime for f in datos)
+    viejos = [x for x in lista if x.stat().st_mtime < t_datos]
+    if viejos:
+        con.aviso(f"{len(viejos)} de {len(lista)} Excel MIP son anteriores a la última "
+                  "modificación de datos/. Si cambiaste las bases, vuelve a correr "
+                  "'python3 ejecutar.py' antes del Word.")
+
+
+def elegir_excels(raiz):
+    """Sin argumento: busca los Excel MIP generados por ejecutar.py y
+    pregunta cuál convertir (menú estilo ejecutar.py)."""
+    lista = buscar_excels_mip(raiz) or sin_excels_mip(raiz)
+    avisar_excels_viejos(raiz, lista)
+    con.seccion("¿De qué industria quieres el reporte Word?")
     print("  0) TODAS")
     for i, c in enumerate(lista, 1):
         print(f"  {i}) {c.relative_to(raiz)}")
-    try:
-        resp = input("Escribe el número (Enter = TODAS): ").strip()
-    except (EOFError, OSError):
-        resp = ""
+    resp = con.pregunta("Escribe el número (Enter = TODAS): ", "")
     if resp.isdigit() and 1 <= int(resp) <= len(lista):
         return [lista[int(resp) - 1]]
     if resp not in ("", "0"):
-        print(f"[AVISO] Opción '{resp}' no reconocida; se generarán TODAS.")
+        con.aviso(f"Opción '{resp}' no reconocida; se generarán TODAS.")
     return lista
 
 
@@ -1933,40 +2214,50 @@ def main():
     ap.add_argument("--outdir", default=None, help="Directorio de salida")
     args = ap.parse_args()
 
+    con.portada("REPORTE WORD POR INDUSTRIA — Encadenamientos productivos y Censos",
+                2, 2, "python3 reporte_mip.py (después de python3 ejecutar.py)")
     if FUENTE_SUSTITUTA:
-        print("Aviso tipográfico: Arial no está instalada; las gráficas usan "
-              "Liberation Sans (métricamente idéntica). El Word declara Arial.")
+        con.aviso("Tipografía: Arial no está instalada; las gráficas usan "
+                  "Liberation Sans (métricamente idéntica). El Word declara Arial.")
 
     raiz = Path(__file__).resolve().parent
     if args.excel:
         excels = [Path(args.excel)]
         if not excels[0].exists():
-            sys.exit(f"No existe el archivo: {excels[0]}")
+            con.error(f"No existe el archivo: {excels[0]}")
+            sys.exit(1)
         outdir = Path(args.outdir or ".")
     else:
         excels = elegir_excels(raiz)
         # sin argumento (p. ej. botón de play del editor) los Word van a
         # resultados/Reportes_Word, no al directorio desde donde se corrió
         outdir = Path(args.outdir) if args.outdir else raiz / "resultados" / "Reportes_Word"
-        print(f"\nLos Word se guardarán en: {outdir}")
+        print()
+        con.nota(f"Los Word se guardarán en: {outdir}", sangria=3)
     outdir.mkdir(parents=True, exist_ok=True)
 
-    generados = []
-    for xls in excels:
-        if len(excels) > 1:
-            print(f"\n>>> {xls.name}")
+    generados, marcador = [], []
+    for i, xls in enumerate(excels, 1):
+        # nombre de la industria tal como va en el archivo (MIP_<industria>_Resultados)
+        m = re.match(r"MIP[_ ](.+?)[_ ]Resultados", xls.stem, re.I)
+        etiqueta = nombre_limpio(m.group(1)) if m else xls.stem
+        t0 = con.nivel(i, len(excels), f"{etiqueta}  ({xls.name})")
         generados.append(generar_reporte(xls, outdir,
-                                         args.industria if len(excels) == 1 else None))
+                                         args.industria if len(excels) == 1 else None,
+                                         marcador=marcador))
+        con.fin_nivel(t0)
     # las imágenes ya quedaron incrustadas en los Word: el temporal sobra
     shutil.rmtree(outdir / "_charts_tmp", ignore_errors=True)
-    if len(generados) > 1:
-        print("\n" + "=" * 64)
-        print(f"Reportes generados: {len(generados)}, en {outdir}")
+    con.completo(len(excels), f"{len(generados)} Word generado(s) en {outdir}")
+    con.resumen(marcador, "RESUMEN DE LOS WORD")
     return 0
 
 
-def generar_reporte(xls, outdir, industria_arg=None):
-    """Genera el Word de UN Excel MIP y devuelve la ruta del .docx."""
+def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
+    """Genera el Word de UN Excel MIP y devuelve la ruta del .docx. Si se pasa
+    `marcador` (lista), le agrega (industria, estado, detalle) para el resumen
+    final de la consola: 'ok', 'aviso' si quedó algún [PENDIENTE] o
+    advertencia, 'error' nunca aquí (un error de verdad detiene el programa)."""
     tmp = outdir / "_charts_tmp"; tmp.mkdir(exist_ok=True)
 
     wb = load_workbook(xls, data_only=True)
@@ -2066,6 +2357,12 @@ def generar_reporte(xls, outdir, industria_arg=None):
                                "EQUIPO EXCEL que la industria esté en "
                                "motores/catalogo_industrias.py (PLAN_EQUIPO.md 5.5).")
     IND_C = IND[0].upper() + IND[1:]
+    # Clave SCIAN de la industria (16 oct 2026): filas "Código rector",
+    # "Nombre rector" y "Nivel rector" de Validacion. Va en una línea bajo el
+    # encabezado del capítulo, como identifican sus tablas los CSV de la
+    # tutora. No está en la maqueta: es un dato de identificación, no una
+    # cifra; si falta, el Word va sin ella y se avisa solo en consola.
+    res["rector"] = rector_desde_validacion(wb)
     # clientes sin código, para las oraciones de las secciones 6 y 8
     cl_nombres = [sin_codigo(d) for d, _p in res.get("clientes_filas", [])]
     cl_con_pct = [f"{sin_codigo(d)} ({f1(p)}%)" for d, p in res.get("clientes_filas", [])]
@@ -2162,6 +2459,11 @@ def generar_reporte(xls, outdir, industria_arg=None):
 
     # 1. Encadenamientos productivos + mapa de encadenamientos
     encabezado(doc, "Encadenamientos productivos y generación de valor")
+    if res.get("rector"):
+        rec = res["rector"]
+        nivel = f" ({rec['nivel'].lower()})" if rec.get("nivel") else ""
+        parrafo(doc, f"Clave SCIAN 2018 de la industria: {rec['codigo']} - "
+                f"{rec['nombre']}{nivel}", 10, align=WD_ALIGN_PARAGRAPH.LEFT)
     parrafo(doc, f"Las cadenas de valor* se refieren a las interacciones productivas "
             f"que tiene {IND} con otras actividades económicas, es decir, muestran "
             "cómo la producción de una industria es utilizada como insumo en otras "
@@ -2464,70 +2766,92 @@ def generar_reporte(xls, outdir, industria_arg=None):
     for k, p in imgs.items():
         assert p.exists() and p.stat().st_size > 1000, f"Gráfica vacía: {k}"
 
-    # ---- §12 + validación
-    print("=" * 64)
-    print("1. Word generado correctamente.")
-    print(f"2. Actividad procesada: {actividad or nombre_act}")
-    print("3. Gráficas incluidas: " + "; ".join(incluidas) + ".")
-    print(f"4. Archivo: {salida.name}")
-    print(f"5. Ruta: {salida.resolve()}")
-    print(f"6. Nombre usado en la prosa: {IND}"
-          + (" (nombre editorial de Validacion)" if res.get("nombre_editorial")
-             else " (RESPALDO adaptativo; ver aviso)"))
-    if res.get("aviso_nombre"):
-        print(f"    AVISO: {res['aviso_nombre']}")
+    # ---- §12 + validación: mismo contenido que antes (qué se generó, de dónde
+    # salió cada cifra, qué quedó pendiente), presentado con consola.py.
+    problemas = []          # lo que deja al Word con avisos en el resumen final
+    con.ok(f"Word generado: {salida.name}")
+    con.nota(f"Ruta: {salida.resolve()}")
+    con.nota(f"Actividad procesada: {actividad or nombre_act}")
+    if res.get("nombre_editorial"):
+        con.nota(f"Nombre en la prosa: {IND} (nombre editorial de Validacion)")
+    else:
+        con.aviso(f"Nombre en la prosa: {IND} (RESPALDO adaptativo)")
+        con.nota(res.get("aviso_nombre", ""))
+        problemas.append("nombre adaptativo")
+    if res.get("rector"):
+        rec = res["rector"]
+        con.nota(f"Clave SCIAN bajo el encabezado: {rec['codigo']} - {rec['nombre']}"
+                 + (f" ({rec['nivel']})" if rec.get("nivel") else "")
+                 + " (filas Código/Nombre/Nivel rector de Validacion)")
+    else:
+        con.aviso("Validacion no trae las filas \"Código rector\", \"Nombre rector\" y "
+                  "\"Nivel rector\" con dato (Excel anterior al 16 oct 2026, o industria con "
+                  "varias unidades y sin rector en el catálogo): el Word va sin clave SCIAN.")
+    con.nota(f"Gráficas incluidas ({len(incluidas)}): " + "; ".join(incluidas) + ".")
     # Trazabilidad (tutora, 28 sep 2026): de qué archivo y qué hojas salió cada
     # cifra de este Word, y qué bloque de Demandas dio el consumo y las
     # exportaciones (D, o C si el D no existe).
-    print(f"   Datos leídos de: {xls.resolve()}")
-    print("   Hojas usadas: " + ", ".join(
+    con.nota(f"Datos leídos de: {xls.resolve()}")
+    con.nota("Hojas usadas: " + ", ".join(
         h for h in ("InsTot", "Origen", "Demandas", "Clientes", "VAB",
                     "Comparativos", "Validacion") if h in hojas)
           + (f"; consumo y exportaciones del bloque {res['bloque_B']} de Demandas"
              if res.get("bloque_B") else ""))
     if png_compartidos:
-        print("7. ATENCIÓN: la carpeta graficas/ de este Excel la comparten varios "
-              "MIP_*_Resultados.xlsx, así que sus PNG son de la última industria "
-              "generada, no de ésta.")
-        print(f"   Carpeta: {(xls.parent / 'graficas').resolve()}")
-        print("   Esas páginas llevan [PENDIENTE]. Vuelve a correr 'python3 ejecutar.py' "
-              "(opción 2): deja una carpeta por industria.")
+        con.aviso("ATENCIÓN: la carpeta graficas/ de este Excel la comparten varios "
+                  "MIP_*_Resultados.xlsx, así que sus PNG son de la última industria "
+                  "generada, no de ésta.")
+        con.nota(f"Carpeta: {(xls.parent / 'graficas').resolve()}")
+        con.nota("Esas páginas llevan [PENDIENTE]. Vuelve a correr 'python3 ejecutar.py' "
+                 "(opción 2): deja una carpeta por industria.")
+        problemas.append("graficas/ compartida")
     elif faltantes:
-        print("7. Gráficas NO insertadas (falta el PNG en graficas/ junto al Excel): "
-              + ", ".join(dict.fromkeys(faltantes)))
+        con.aviso("Gráficas NO insertadas (falta el PNG en graficas/ junto al Excel): "
+                  + ", ".join(dict.fromkeys(faltantes)))
+        problemas.append(f"{len(dict.fromkeys(faltantes))} PNG MIP")
     if pendientes:
-        print("8. Páginas PENDIENTES: " + " | ".join(pendientes))
+        con.aviso("Páginas PENDIENTES: " + " | ".join(pendientes))
+        problemas.append(f"{len(pendientes)} página(s) [PENDIENTE]")
     if mapa_sin:
-        print("9. Mapa de encadenamientos SIN estas cifras (no están en el Excel): "
-              + "; ".join(mapa_sin))
+        con.aviso("Mapa de encadenamientos SIN estas cifras (no están en el Excel): "
+                  + "; ".join(mapa_sin))
+        problemas.append("mapa incompleto")
     # Capítulo de Censos: de dónde salió cada cifra y qué quedó pendiente
-    print("10. Capítulo de Censos Económicos:")
+    con.paso("Capítulo de Censos Económicos:")
     if ce["carpeta"] is None:
-        print("    SIN DATOS: no hay carpeta Indicadores_CE/ para esta industria "
-              "(el capítulo lleva [PENDIENTE]).")
+        con.aviso("SIN DATOS: no hay carpeta Indicadores_CE/ para esta industria "
+                  "(el capítulo lleva [PENDIENTE]).")
+        problemas.append("sin Censos")
     else:
-        print(f"    Datos leídos de: {ce['carpeta'].resolve()}")
-        print("    Excel y hojas usados: " + (", ".join(ce["leidos"]) or "ninguno"))
-        print("    Secciones: " + "; ".join(ce["incluidas"]) + ".")
+        con.nota(f"Datos leídos de: {ce['carpeta'].resolve()}")
+        con.nota("Excel y hojas usados: " + (", ".join(ce["leidos"]) or "ninguno"))
+        con.nota("Secciones: " + "; ".join(ce["incluidas"]) + ".")
         if ce["faltan_png"]:
-            print(f"    Gráficas NO insertadas ({len(ce['faltan_png'])}; faltan en "
-                  "Indicadores_CE/graficas/, PLAN_EQUIPO.md 9.25): "
-                  + ", ".join(ce["faltan_png"]))
+            con.aviso(f"Gráficas NO insertadas ({len(ce['faltan_png'])}; faltan en "
+                      "Indicadores_CE/graficas/, PLAN_EQUIPO.md 9.25): "
+                      + ", ".join(ce["faltan_png"]))
+            problemas.append(f"{len(ce['faltan_png'])} PNG de Censos")
+        if ce["oraciones"]:
+            con.nota(f"Oraciones comparativas leídas de la hoja Oraciones del Excel 01 "
+                     f"(E11): {ce['oraciones']} de 8.")
         if ce["comparativas"]:
-            print(f"    Oraciones comparativas con [PENDIENTE]: {ce['comparativas']} "
-                  "(esperan la decisión C-9 del prompt 05).")
-        print("    Fuera por ahora (decisión del 29 sep 2026): "
-              + "; ".join(SECCIONES_CE_FUERA) + ".")
+            con.aviso(f"Oraciones comparativas con [PENDIENTE]: {ce['comparativas']} "
+                      "(falta la hoja Oraciones del Excel 01 o un valor; tarea E11).")
+            problemas.append(f"{ce['comparativas']} oraciones sin valor (E11)")
+        con.nota("Fuera por ahora (decisión del 29 sep 2026): "
+                 + "; ".join(SECCIONES_CE_FUERA) + ".")
     otros_ce = [p for p in ce["pendientes"] if not p.startswith("falta graficas/")]
     if otros_ce:
-        print("    PENDIENTES: " + " | ".join(otros_ce))
+        con.aviso("PENDIENTES de Censos: " + " | ".join(otros_ce))
+        problemas.append(f"{len(otros_ce)} pendiente(s) de Censos")
     avisos = validar(res)
     if avisos:
-        print("-" * 64)
-        print("ADVERTENCIAS DE VALIDACIÓN (datos NO modificados, motor-only):")
-        for a in avisos:
-            print("  • " + a)
-    print("=" * 64)
+        con.aviso("ADVERTENCIAS DE VALIDACIÓN (datos NO modificados, motor-only):")
+        con.lista(avisos)
+        problemas.append(f"{len(avisos)} advertencia(s) de validación")
+    if marcador is not None:
+        marcador.append((industria, "aviso" if problemas else "ok",
+                         salida.name + (" | " + "; ".join(problemas) if problemas else "")))
     return salida
 
 

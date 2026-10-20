@@ -475,6 +475,8 @@ def make_estratos(blocks, industry, short):
     for i, b in enumerate(blocks, 2):
         vals = [i - 1, b["title"], b["rows"][0]["ue"], b["rows"][0]["personal"], b["rows"][0]["prod"]]
         for c, val in enumerate(vals, 1): style_cell(wv.cell(i, c, val), align=ALIGN_RIGHT if c != 2 else ALIGN_LEFT, numfmt=NUM_DEC_FMT if c == 5 else (NUM_FMT if c in [1, 3, 4] else None))
+    hoja_importancia_clases(wb, blocks)      # E13 (sección 5b)
+    hoja_oraciones(wb, blocks)               # E11 (sección 5b)
     finish_workbook(wb); wb.save(filename); return filename
 
 def make_indicator(blocks, filename, title_text, value_key, den_key, pct_header):
@@ -795,6 +797,240 @@ def make_informales_sexo(blocks, short):
 # ============================================================
 # 6. VALIDACIÓN, WORD Y ZIP
 # ============================================================
+# ============================================================
+# 5b. HOJAS DEL EXCEL 01 QUE SOLO LEEN EL WORD Y LOS CSV (19 oct 2026)
+#     E11: hoja "Oraciones"           (PLAN_EQUIPO.md 5.6, prompt 05, decisión C-9)
+#     E13: hoja "Importancia_clases"  (PLAN_EQUIPO.md 9.37, "Prompt específico para
+#                                      Hoja 3" de la tutora, 15 oct 2026)
+# Las dos son hojas de VALORES (sin fórmulas), fuera de HOJAS_FINALES: no cambian
+# ninguna hoja final ni de cálculo, así que verificar_ce, las gráficas y el Word
+# siguen leyendo lo mismo de siempre. Los criterios de "Oraciones" los acordaron
+# Lázaro y Alejandro el 19 oct 2026 y FALTA que los revise la tutora (PLAN 9.43).
+# ============================================================
+HOJA_ORACIONES = "Oraciones"
+HOJA_IMPORTANCIA = "Importancia_clases"
+
+# Rótulos EXACTOS de la hoja Oraciones: el Word (reporte_mip.py) los busca por texto,
+# igual que los campos de la sección 5.4. Un valor vacío = no se pudo decidir con los
+# datos (falta un estrato o un denominador es 0); el Word deja [PENDIENTE] en su lugar.
+R_CONCENTRACION = "Estratos que concentran producción y personal"
+R_TEND_TIC = "Tendencia uso de tecnología por tamaño"
+R_TIC_MAS = "Tecnología más utilizada"
+R_TIC_MAS_PCT = "Tecnología más utilizada, porcentaje"
+R_VENTAS = "Estratos con más ventas por internet"
+R_TEND_FIN = "Tendencia financiamiento por tamaño"
+R_FUENTES = "Fuentes principales de financiamiento"
+R_SEXO = "Estratos con menor participación de mujeres que de hombres"
+R_TEND_DISC = "Tendencia discapacidad por tamaño"
+
+# Umbrales acordados el 19 oct 2026 (por revisar con la tutora, PLAN 9.43).
+UMBRAL_CONCENTRACION = 50.0   # % acumulado de producción Y de personal que "concentra"
+FACTOR_VENTAS = 2.0           # un estrato "destaca" si duplica el % del total de la industria
+N_FUENTES = 2                 # fuentes "principales": las dos mayores del total
+
+_RE_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d+)\s+(.+)$")
+PLURAL_NIVEL = {"Clase": "las clases", "Rama": "las ramas", "Subrama": "las subramas",
+                "Subsector": "los subsectores", "Sector": "los sectores"}
+
+
+def _num(v):
+    """El valor si es un número (lo que escribe pct_value en una hoja final); None si
+    es '#DIV/0!' (sin universo) o no hay dato."""
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _por_estrato_dict(rows, fn):
+    """{estrato: valor numérico o None} para los seis estratos de STRATA, buscados por
+    NOMBRE (nunca por posición), con el mismo redondeo que la hoja final."""
+    idx = {norm(r["estrato"]): r for r in rows}
+    return {e: (_num(fn(idx[e])) if e in idx else None) for e in STRATA}
+
+
+def _tendencia(valores):
+    """Compara cada estrato con el anterior (orden de STRATA, de menor a mayor tamaño):
+    'creciente' si ninguno baja; 'decreciente' si ninguno sube; 'creciente con
+    excepción de <estrato>' si baja exactamente uno; 'sin tendencia' en otro caso.
+    None si falta algún estrato o alguno no tiene universo."""
+    v = [valores[e] for e in STRATA]
+    if any(x is None for x in v):
+        return None
+    bajan = [STRATA[i] for i in range(1, len(v)) if v[i] < v[i - 1]]
+    suben = [STRATA[i] for i in range(1, len(v)) if v[i] > v[i - 1]]
+    if not bajan:
+        return "creciente"
+    if not suben:
+        return "decreciente"
+    if len(bajan) == 1:
+        return f"creciente con excepción de {bajan[0]}"
+    return "sin tendencia"
+
+
+def _concentracion(rows):
+    """Sección 1 del Word. Estratos ordenados por su % de producción bruta (01,
+    TablasCon100), de mayor a menor, tomados hasta que el acumulado de producción Y el de
+    personal ocupado alcancen UMBRAL_CONCENTRACION. 'a; b' en ese orden."""
+    total = rows[0]
+    prod = _por_estrato_dict(rows, lambda r: pct_value(r["prod"], total["prod"]))
+    pers = _por_estrato_dict(rows, lambda r: pct_value(r["personal"], total["personal"]))
+    if any(prod[e] is None or pers[e] is None for e in STRATA):
+        return None
+    acum_p = acum_e = 0.0
+    elegidos = []
+    for e in sorted(STRATA, key=lambda x: -prod[x]):     # empate: orden de STRATA
+        elegidos.append(e)
+        acum_p += prod[e]
+        acum_e += pers[e]
+        if acum_p >= UMBRAL_CONCENTRACION and acum_e >= UMBRAL_CONCENTRACION:
+            break
+    return "; ".join(elegidos)
+
+
+def _mas_utilizada(total):
+    """Sección 3. Fila mayor de la tabla del 06 en 'Total de la actividad' (% de las UE
+    que usaron tecnología); empate: la primera en el orden de TECH_NAMES, igual que la
+    tabla. Nombre corto = el texto antes de ':' (lo que sigue son ejemplos de marcas).
+    Devuelve (nombre, %) o (None, None)."""
+    vals = [_num(pct_value(total["tech"][i], total["digital_si"])) for i in range(len(TECH_NAMES))]
+    if any(v is None for v in vals):
+        return None, None
+    i = max(range(len(vals)), key=lambda k: (vals[k], -k))
+    return norm(TECH_NAMES[i].split(":")[0]), vals[i]
+
+
+def _destacan_ventas(rows):
+    """Sección 4. Estratos cuyo % de UE con ventas por internet (03, Hoja1) supera al
+    del total de la industria y además lo multiplica por FACTOR_VENTAS o más; 'ninguno'
+    si no hay. None si el total no tiene universo."""
+    total = rows[0]
+    tot = _num(pct_value(total["internet_si_ue"], total["ue"]))
+    if tot is None:
+        return None
+    pct = _por_estrato_dict(rows, lambda r: pct_value(r["internet_si_ue"], r["ue"]))
+    elegidos = [e for e in STRATA if pct[e] is not None and pct[e] > tot and pct[e] >= FACTOR_VENTAS * tot]
+    return "; ".join(elegidos) if elegidos else "ninguno"
+
+
+def _fuentes_principales(total):
+    """Sección 7. Las N_FUENTES filas mayores de la tabla del 07 en 'Total de la
+    actividad' (% de las UE con financiamiento), con % > 0; empate: orden de
+    SOURCE_NAMES, igual que la tabla. 'ninguna' si ninguna fuente tiene UE."""
+    vals = [_num(pct_value(total["sources"][i], total["fin_si"])) for i in range(len(SOURCE_NAMES))]
+    if any(v is None for v in vals):
+        return None
+    orden = sorted(range(len(vals)), key=lambda k: (-vals[k], k))
+    elegidas = [norm(SOURCE_NAMES[k]) for k in orden[:N_FUENTES] if vals[k] > 0]
+    return "; ".join(elegidas) if elegidas else "ninguna"
+
+
+def _menor_mujeres(rows):
+    """Sección 10. Estratos del 10 (Final) donde el % de mujeres es menor que el de
+    hombres: 'todos', 'ninguno' o la lista. None si falta un estrato o su universo."""
+    m = _por_estrato_dict(rows, lambda r: pct_value(r["mujeres"], r["personal"]))
+    h = _por_estrato_dict(rows, lambda r: pct_value(r["hombres"], r["personal"]))
+    if any(m[e] is None or h[e] is None for e in STRATA):
+        return None
+    menores = [e for e in STRATA if m[e] < h[e]]
+    if len(menores) == len(STRATA):
+        return "todos"
+    return "; ".join(menores) if menores else "ninguno"
+
+
+def hoja_oraciones(wb, blocks):
+    """E11: hoja 'Oraciones' en el Excel 01 con un campo por oración comparativa del
+    capítulo de Censos (prompt 05, secciones 1, 2, 3, 4, 6, 7, 10 y 11). Solo el
+    agregado de la industria (bloque 1), que es lo que el Word redacta. Cada fila:
+    sección, rótulo, valor, regla y origen. Las cifras comparadas son las MISMAS de
+    las hojas finales (pct_value, un decimal), así que lo que diga la oración se puede
+    comprobar a mano en la tabla o gráfica de esa sección."""
+    rows = blocks[0]["rows"]
+    total = rows[0]
+    tic = _por_estrato_dict(rows, lambda r: pct_value(r["digital_si"], r["ue"]))
+    fin = _por_estrato_dict(rows, lambda r: pct_value(r["fin_si"], r["ue"]))
+    disc = _por_estrato_dict(rows, lambda r: pct_value(r["disc_si_ue"], r["disc_total_ue"]))
+    mas, mas_pct = _mas_utilizada(total)
+    regla_tend = ("cada estrato comparado con el anterior (de menor a mayor tamaño): "
+                  "'creciente' si ninguno baja, 'decreciente' si ninguno sube, 'creciente con "
+                  "excepción de <estrato>' si baja solo uno, 'sin tendencia' en otro caso")
+    filas = [
+        (1, R_CONCENTRACION, _concentracion(rows),
+         f"estratos por % de producción bruta, de mayor a menor, hasta que el acumulado de "
+         f"producción Y el de personal ocupado llegan a {UMBRAL_CONCENTRACION:g} %",
+         "01, TablasCon100 (Producción bruta y Personal ocupado del bloque 1)"),
+        (2, R_TEND_TIC, _tendencia(tic), regla_tend, "02, Hoja1 (columna Sí del bloque 1)"),
+        (3, R_TIC_MAS, mas,
+         "fila mayor en 'Total de la actividad'; empate: la primera de la tabla; nombre = "
+         "texto antes de ':'", "06, Tablas (bloque 1)"),
+        (3, R_TIC_MAS_PCT, mas_pct, "el % de esa fila en 'Total de la actividad'",
+         "06, Tablas (bloque 1)"),
+        (4, R_VENTAS, _destacan_ventas(rows),
+         f"estratos con % mayor que el Total de la industria y al menos {FACTOR_VENTAS:g} "
+         f"veces ese Total; 'ninguno' si no hay", "03, Hoja1 (columna % del bloque 1)"),
+        (6, R_TEND_FIN, _tendencia(fin), regla_tend, "04, Hoja1 (columna Sí del bloque 1)"),
+        (7, R_FUENTES, _fuentes_principales(total),
+         f"las {N_FUENTES} filas mayores en 'Total de la actividad' con % > 0; empate: orden "
+         "de la tabla; 'ninguna' si no hay", "07, Tablas (bloque 1)"),
+        (10, R_SEXO, _menor_mujeres(rows),
+         "estratos donde Mujeres < Hombres; 'todos' si son los seis, 'ninguno' si no hay",
+         "10, Final (bloque 1)"),
+        (11, R_TEND_DISC, _tendencia(disc), regla_tend,
+         "11, Final (columna 'Si contrataron…' del bloque 1)"),
+    ]
+    ws = wb.create_sheet(HOJA_ORACIONES)
+    title(ws, 1, 1, "Oraciones comparativas del capítulo de Censos (las lee el Word; "
+                    "criterios del 19 oct 2026, por revisar con la tutora)", 5)
+    title(ws, 2, 1, blocks[0]["title"], 5)
+    headers(ws, 3, ["Sección del Word", "Rótulo", "Valor", "Regla", "Origen (indicador, hoja)"])
+    for i, (sec, rot, val, regla, origen) in enumerate(filas, 4):
+        style_cell(ws.cell(i, 1, sec), align=ALIGN_CENTER)
+        style_cell(ws.cell(i, 2, rot), bold=True)
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            style_cell(ws.cell(i, 3, val), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+        else:
+            style_cell(ws.cell(i, 3, val))              # texto, o vacía si no se pudo decidir
+        style_cell(ws.cell(i, 4, regla))
+        style_cell(ws.cell(i, 5, origen))
+    style_cell(ws.cell(len(filas) + 5, 1, "Nota: celda de Valor vacía = no se pudo decidir con los "
+               "datos (falta un estrato o un denominador es 0); el Word deja [PENDIENTE]."), border=False)
+    return ws
+
+
+def hoja_importancia_clases(wb, blocks):
+    """E13: hoja 'Importancia_clases' en el Excel 01: participación de cada unidad que
+    compone la industria (bloques 2 en adelante: clases, ramas o subsectores) en el
+    total del bloque 1, en UE, producción bruta y personal ocupado (absolutos de
+    Rama_y_clases_detectadas, un decimal). Es la tabla "Importancia de las clases que
+    componen la industria" del prompt de la tutora (CSV-4 del prompt 06); la exporta
+    exportar_csv.py. Si la industria tiene una sola unidad, la hoja no se escribe."""
+    if len(blocks) < 2:
+        return None
+    total = blocks[0]["rows"][0]
+    partes = []
+    for b in blocks[1:]:
+        m = _RE_UNIDAD.match(norm(b["title"]))
+        partes.append((m.group(1), m.group(2), m.group(3)) if m else ("", "", norm(b["title"])))
+    niveles = {p[0] for p in partes}
+    nivel = niveles.pop() if len(niveles) == 1 else ""
+    ws = wb.create_sheet(HOJA_IMPORTANCIA)
+    title(ws, 1, 1, f"Importancia de {PLURAL_NIVEL.get(nivel, 'las unidades')} que componen la industria", 5)
+    title(ws, 2, 1, blocks[0]["title"], 5)
+    headers(ws, 3, [nivel or "Unidad", "Denominación", "Unidades económicas",
+                    "Producción bruta", "Personal ocupado"])
+    row = 4
+    for (nivel_u, codigo, nombre), b in zip(partes, blocks[1:]):
+        rec = b["rows"][0]
+        style_cell(ws.cell(row, 1, codigo))             # código SCIAN como TEXTO
+        style_cell(ws.cell(row, 2, nombre))
+        for col, key in zip([3, 4, 5], ["ue", "prod", "personal"]):
+            set_val(ws.cell(row, col), pct_value(rec[key], total[key]))
+            style_cell(ws.cell(row, col), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+        row += 1
+    style_cell(ws.cell(row + 1, 1, f"Nota: porcentaje de cada unidad respecto al total de "
+               f"«{blocks[0]['title']}» (renglón 'Total de la actividad'), con los absolutos de "
+               "Rama_y_clases_detectadas. Si las unidades no agotan el total, no suman 100."),
+               border=False)
+    return ws
+
+
 def validate_workbooks(files):
     report = []
     for fn in files:
@@ -1174,7 +1410,9 @@ FICHAS = {
     "01": ("Distribución por estrato de personal ocupado",
            f"Valor del estrato: UE ({_col('ue')}), personal ocupado ({_col('personal')}) y producción bruta ({_col('prod')})",
            "El mismo valor en 'Total de la actividad' del bloque",
-           "Los 6 estratos suman 100 (± 0.3 por redondeo)."),
+           "Los 6 estratos suman 100 (± 0.3 por redondeo). Hojas Oraciones (E11: campos de las "
+           "oraciones comparativas del Word, con su regla y origen en cada fila) e "
+           "Importancia_clases (E13: participación de cada unidad en el total de la industria)."),
     "02": ("Unidades económicas que utilizaron tecnología digital",
            f"UE que sí utilizaron tecnología digital ({_col('digital_si')})",
            f"Total de UE del estrato ({_col('ue')})",
@@ -1248,6 +1486,7 @@ def agregar_hoja_fuente(filename, hoja_base):
 
 def procesar_industria(blocks, industry, short):
     """Genera los 12 Excel + validación + ZIP de UNA industria en la carpeta actual.
+    El Excel 01 lleva además las hojas Oraciones e Importancia_clases (sección 5b).
     Devuelve (output_files, zip_final, verif): verif es el resultado de verificar_ce,
     para que ejecutar.py lo muestre en el RESUMEN y no arme el PAQUETE si hay errores.
     Si verificar_ce encuentra errores, no se arma el ZIP de este motor (zip_final = None)."""

@@ -32,7 +32,11 @@ No hay que programar ni configurar nada. El flujo son dos pasos:
   Paso 1:  python3 ejecutar.py      (calculos + graficas en Excel)
   Paso 2:  python3 reporte_mip.py   (reporte Word por industria)
 Cada uno muestra un menu; con puro Enter se toman las opciones
-recomendadas.
+recomendadas. La consola va avisando que industria se esta procesando,
+marca con un simbolo lo que salio bien (OK), lo que conviene saber (!!)
+y lo que fallo (XX), y cierra con un resumen. Si corres el paso 2 sin
+haber corrido el paso 1, el programa lo detecta, lo explica y te ofrece
+correr el paso 1 ahi mismo.
 
 REQUISITOS (se hace UNA sola vez)
 ---------------------------------
@@ -202,6 +206,8 @@ ANTES DE ENTREGAR RESULTADOS A LA RESPONSABLE DEL PROYECTO
   Excel de datos/, e imprime su firma SHA-256. Antes de escribir nada
   revisa que esten los Excel de entrada; si falta alguno, no genera el
   ZIP y dice cual falta.
+  Una base que este en datos/en_espera/ (suspendida hasta que llegue
+  corregida) no viaja en el ZIP: el empaquetado sigue con un AVISO.
 
 DOCUMENTACION COMPLETA
 ----------------------
