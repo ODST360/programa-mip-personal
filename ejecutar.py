@@ -278,15 +278,22 @@ def zip_paquete(dir_industria, nombre_zip):
     """Empaqueta la carpeta de la industria. Antes de escribir borra cualquier
     PAQUETE_*.zip de una corrida anterior: si el nombre cambió (p. ej. de
     CE_y_MIP a solo_CE porque la MIP quedó pendiente), el paquete viejo se
-    quedaría en la carpeta y además entraría DENTRO del nuevo."""
+    quedaría en la carpeta y además entraría DENTRO del nuevo.
+    9.38 (Alejandro, 20 oct 2026): la carpeta CSV/ no entra al paquete, para que
+    un CSV de una corrida anterior no se entregue con cifras viejas; los CSV se
+    generan aparte con exportar_csv.py."""
     for viejo in dir_industria.glob("PAQUETE_*.zip"):
         viejo.unlink()
         con.nota(f"ZIP: se borró el paquete de una corrida anterior: {viejo.name}")
     ruta = dir_industria / nombre_zip
     with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(dir_industria.rglob("*")):
-            if f.is_file() and f.name != nombre_zip:
-                z.write(f, f.relative_to(dir_industria))
+            if not f.is_file() or f.name == nombre_zip:
+                continue
+            rel = f.relative_to(dir_industria)
+            if "CSV" in rel.parts[:-1]:
+                continue
+            z.write(f, rel)
     return ruta
 
 
