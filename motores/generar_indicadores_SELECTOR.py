@@ -245,6 +245,10 @@ def norm(x):
 def safe_name(text):
     """Convierte el nombre de industria en texto seguro para nombres de archivo."""
     text = norm(text) or "Industria"
+
+    # Pendiente 9.12: quitar prefijos de orden en pestañas CE (1Juguete, 5Hule, etc.)
+    text = re.sub(r"^\d+\s*", "", text)
+    
     text = re.sub(r"[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+", "_", text)
     text = re.sub(r"_+", "_", text).strip("_")
     return text[:45] or "Industria"

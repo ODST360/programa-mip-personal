@@ -274,11 +274,12 @@ def elegir_nivel(cods):
     return None
 
 
-# Lo que NO entra al PAQUETE (petición de la tutora, 20 oct 2026): las carpetas
-# graficas/ (PNG de trabajo que el Word inserta; se quedan en disco junto a cada
-# Excel porque reporte_mip.py los necesita, PLAN_EQUIPO.md 5.3 y prompt 05) y los
-# archivos de sistema de macOS.
-CARPETAS_FUERA_DEL_PAQUETE = ("graficas",)
+# Lo que NO entra al PAQUETE: las carpetas graficas/ (petición de la tutora, 20 oct
+# 2026: PNG de trabajo que el Word inserta; se quedan en disco junto a cada Excel
+# porque reporte_mip.py los necesita, PLAN_EQUIPO.md 5.3 y prompt 05), la carpeta
+# CSV/ (9.38, Alejandro: se entrega aparte con exportar_csv.py) y los archivos de
+# sistema de macOS.
+CARPETAS_FUERA_DEL_PAQUETE = ("graficas", "CSV")
 ARCHIVOS_FUERA_DEL_PAQUETE = (".DS_Store",)
 
 
@@ -287,7 +288,10 @@ def zip_paquete(dir_industria, nombre_zip):
     PAQUETE_*.zip de una corrida anterior: si el nombre cambió (p. ej. de
     CE_y_MIP a solo_CE porque la MIP quedó pendiente), el paquete viejo se
     quedaría en la carpeta y además entraría DENTRO del nuevo. Deja fuera las
-    carpetas graficas/ y los .DS_Store (CARPETAS_/ARCHIVOS_FUERA_DEL_PAQUETE)."""
+    carpetas de CARPETAS_FUERA_DEL_PAQUETE y los archivos de
+    ARCHIVOS_FUERA_DEL_PAQUETE: graficas/ y .DS_Store (tutora, 20 oct 2026) y
+    CSV/ (9.38, Alejandro, 20 oct 2026: un CSV de una corrida anterior no se
+    entrega con cifras viejas; los CSV se generan aparte con exportar_csv.py)."""
     for viejo in dir_industria.glob("PAQUETE_*.zip"):
         viejo.unlink()
         con.nota(f"ZIP: se borró el paquete de una corrida anterior: {viejo.name}")
@@ -304,8 +308,8 @@ def zip_paquete(dir_industria, nombre_zip):
                 continue
             z.write(f, rel)
     if fuera:
-        con.nota(f"ZIP: {fuera} archivo(s) de graficas/ o de sistema se quedan fuera del paquete "
-                 "(los PNG siguen en disco para el Word).")
+        con.nota(f"ZIP: {fuera} archivo(s) de graficas/, CSV/ o de sistema se quedan fuera del "
+                 "paquete (los PNG siguen en disco para el Word; los CSV los da exportar_csv.py).")
     return ruta
 
 
