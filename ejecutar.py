@@ -282,10 +282,20 @@ def zip_paquete(dir_industria, nombre_zip):
         print(f"[ZIP]   se borró el paquete de una corrida anterior: {viejo.name}")
     ruta = dir_industria / nombre_zip
     with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(dir_industria.rglob("*")):
-            if f.is_file() and f.name != nombre_zip:
-                z.write(f, f.relative_to(dir_industria))
-    return ruta
+     for f in sorted(dir_industria.rglob("*")):
+
+        if not f.is_file():
+            continue
+
+        # 9.38: no incluir CSV de corridas anteriores
+        if "CSV" in f.parts:
+            continue
+
+        if f.name != nombre_zip:
+            z.write(f, f.relative_to(dir_industria))
+            return ruta 
+    
+
 
 
 def _limpiar_mip_obsoleta(dir_ind):
