@@ -274,19 +274,38 @@ def elegir_nivel(cods):
     return None
 
 
+# Lo que NO entra al PAQUETE (petición de la tutora, 20 oct 2026): las carpetas
+# graficas/ (PNG de trabajo que el Word inserta; se quedan en disco junto a cada
+# Excel porque reporte_mip.py los necesita, PLAN_EQUIPO.md 5.3 y prompt 05) y los
+# archivos de sistema de macOS.
+CARPETAS_FUERA_DEL_PAQUETE = ("graficas",)
+ARCHIVOS_FUERA_DEL_PAQUETE = (".DS_Store",)
+
+
 def zip_paquete(dir_industria, nombre_zip):
     """Empaqueta la carpeta de la industria. Antes de escribir borra cualquier
     PAQUETE_*.zip de una corrida anterior: si el nombre cambió (p. ej. de
     CE_y_MIP a solo_CE porque la MIP quedó pendiente), el paquete viejo se
-    quedaría en la carpeta y además entraría DENTRO del nuevo."""
+    quedaría en la carpeta y además entraría DENTRO del nuevo. Deja fuera las
+    carpetas graficas/ y los .DS_Store (CARPETAS_/ARCHIVOS_FUERA_DEL_PAQUETE)."""
     for viejo in dir_industria.glob("PAQUETE_*.zip"):
         viejo.unlink()
         con.nota(f"ZIP: se borró el paquete de una corrida anterior: {viejo.name}")
     ruta = dir_industria / nombre_zip
+    fuera = 0
     with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(dir_industria.rglob("*")):
-            if f.is_file() and f.name != nombre_zip:
-                z.write(f, f.relative_to(dir_industria))
+            if not f.is_file() or f.name == nombre_zip:
+                continue
+            rel = f.relative_to(dir_industria)
+            if f.name in ARCHIVOS_FUERA_DEL_PAQUETE \
+                    or any(p in CARPETAS_FUERA_DEL_PAQUETE for p in rel.parts[:-1]):
+                fuera += 1
+                continue
+            z.write(f, rel)
+    if fuera:
+        con.nota(f"ZIP: {fuera} archivo(s) de graficas/ o de sistema se quedan fuera del paquete "
+                 "(los PNG siguen en disco para el Word).")
     return ruta
 
 

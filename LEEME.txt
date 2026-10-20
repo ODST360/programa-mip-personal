@@ -122,12 +122,19 @@ QUE PRODUCE Y DONDE QUEDA
 
     resultados/
       <Industria>/
-        Indicadores_CE/   12 Excel + VALIDACION_FORMULAS.docx + ZIP
+        Indicadores_CE/   12 Excel + VALIDACION_FORMULAS.docx + carpeta
+                          graficas/ (12 PNG para el Word)
         MIP/              MIP_<industria>_Resultados.xlsx (6 hojas de
-                          datos + 3 graficas)
+                          datos + 3 graficas) + carpeta graficas/
+                          (8 PNG para el Word)
+        CSV/              si ya se corrio exportar_csv.py
         PAQUETE_<Industria>_CE_y_MIP.zip   <- esto es lo que se entrega
                           (o PAQUETE_..._solo_CE.zip si la MIP quedo
-                          pendiente para esa industria)
+                          pendiente para esa industria). Desde el 20 oct
+                          2026 NO lleva las carpetas graficas/ ni
+                          archivos de sistema, y ya no existe el ZIP
+                          interno de Indicadores_CE/: un solo ZIP por
+                          industria (peticion de la tutora).
       MIP_por_industria/  solo con la opcion 2: una carpeta por
                           industria con su Excel MIP y su carpeta
                           graficas/, y ZIP_FINAL_MIP_TODAS_LAS_
