@@ -249,6 +249,11 @@ de MIP. Sin cálculos: localiza, lee y presenta.
   `%`. Sección 9: 09, `Tablas`, renglón del agregado, columnas `Mujeres` y `Hombres`. Un
   decimal. Si la celda falta o no es un número (por ejemplo, `#DIV/0!`), la oración no se
   escribe, va un [PENDIENTE] con el motivo y la consola lo dice.
+- **Gráficas temporales (20 oct 2026).** Si `Indicadores_CE/graficas/` no existe al correr el
+  Word (porque una corrida anterior la borró), se redibuja con `graficas_ce.generar_graficas_ce`
+  a partir de los 12 Excel, la misma función del paso 1 (PNG idénticos, huella SHA-256 en
+  consola); al guardar el Word con sus doce gráficas, la carpeta se borra. Detalle en el
+  prompt 03, "PNG temporales".
 - **Gráficas.** `Indicadores_CE/graficas/<nombre>.png`, a 6.0" de ancho las gráficas y a
   7.5" las tablas 06 y 07. Si falta, [PENDIENTE: falta graficas/<nombre>.png junto a los
   Excel CE] y no se escribe la fuente ni la nota de esa gráfica.
