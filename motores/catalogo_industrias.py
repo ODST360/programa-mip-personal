@@ -105,6 +105,9 @@ CATALOGO = {
             {"codigo": "325220"},
             {"codigo": "325310"},
             {"codigo": "325320"},
+            # 9.22 (l): 325411 también pertenece intencionalmente a Farmacéutica,
+            # por decisión de la responsable. Cada industria se calcula por separado;
+            # no se debe quitar ni deduplicar este traslape.
             {"codigo": "325411"},
             {"codigo": "325520"},
             {"codigo": "325920"},
