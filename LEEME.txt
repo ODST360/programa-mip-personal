@@ -109,6 +109,11 @@ COMO SE EJECUTA — PASO 2 (reporte Word por industria)
       demanda_intermedia_final.png, demanda_final_componentes.png,
       clientes.png). Si falta un PNG, la pagina lleva un marcador
       [PENDIENTE] en su lugar: el Word no dibuja sustitutos.
+      Desde el 20 oct 2026 las carpetas graficas/ (la del MIP y la de
+      Indicadores_CE/) son de trabajo: el paso 2 las usa y, con el Word
+      ya guardado, las borra. Si vuelves a correr el paso 2 y no estan,
+      las vuelve a dibujar desde el Excel con las mismas funciones del
+      paso 1 (salen identicas; la consola muestra la huella SHA-256).
   El mapa de encadenamientos de la primera pagina lo dibuja el programa
   (desde sep 2026) con los mismos datos de las tablas de proveedores y
   clientes y las cifras de origen, valor agregado y demandas; no viene

@@ -52,7 +52,19 @@ prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
   Las gráficas se toman de graficas/<nombre>.png junto al Excel (las deja el
   EQUIPO EXCEL, PLAN_EQUIPO.md 5.3). Si falta una, la página lleva un marcador
   [PENDIENTE] en su lugar: desde el 27 sep 2026 este programa ya NO dibuja
-  respaldos provisionales. El mapa de encadenamientos de la sección 1 es
+  respaldos provisionales.
+  PNG TEMPORALES (acuerdo Lázaro–Alejandro, 20 oct 2026, petición de la
+  tutora de no entregar carpetas de gráficas): las carpetas graficas/ del MIP
+  y de Indicadores_CE/ son de trabajo. Si no existen cuando corre este paso,
+  se vuelven a dibujar llamando a las MISMAS funciones de motores/ que usa el
+  paso 1 (graficas_png.exportar_graficas, comparativos.png_origen_comparativo
+  y graficas_ce.generar_graficas_ce), que leen las hojas del Excel y no
+  calculan nada: el PNG resultante es idéntico byte por byte (comprobado con
+  SHA-256 el 20 oct 2026 en las 20 gráficas de Calzado). Cuando el Word quedó
+  guardado con todas sus gráficas, las dos carpetas se borran y la consola
+  deja la huella SHA-256 de cada carpeta para que una corrida posterior se
+  pueda cotejar. Funciones: png_temporales_mip, png_temporales_ce,
+  huella_png y borrar_png_temporales. El mapa de encadenamientos de la sección 1 es
   la excepción: no viene de graficas/, lo dibuja siempre este programa con
   las mismas filas de InsTot y Clientes y los mismos porcentajes de
   Demandas, Origen y VAB que usan las demás páginas (petición de la
@@ -1307,6 +1319,111 @@ IMAGENES_EXCEL = {
 }
 
 
+# ----------------------------------------------------------------------
+# PNG temporales: redibujar si faltan y borrar al terminar (20 oct 2026)
+# ----------------------------------------------------------------------
+def _motores_png():
+    """Los módulos de dibujo de motores/ (EQUIPO EXCEL): graficas_png,
+    comparativos y graficas_ce. Se importan solo cuando hacen falta y desde
+    la carpeta del programa. Devuelve (módulos o None, motivo)."""
+    carpeta = Path(__file__).resolve().parent / "motores"
+    if not carpeta.is_dir():
+        return None, "no está la carpeta motores/ junto a reporte_mip.py"
+    if str(carpeta) not in sys.path:
+        sys.path.insert(0, str(carpeta))
+    try:
+        import graficas_png, comparativos, graficas_ce     # noqa: E401
+    except Exception as e:
+        return None, f"no se pudieron cargar los módulos de gráficas de motores/ ({e})"
+    return (graficas_png, comparativos, graficas_ce), None
+
+
+def huella_png(carpeta):
+    """(n, huella) de una carpeta de PNG: SHA-256 de los nombres y el contenido
+    de todos los PNG, en orden de nombre. Es la firma con la que se puede
+    comprobar que dos corridas dibujaron exactamente lo mismo."""
+    import hashlib
+    h = hashlib.sha256()
+    archivos = sorted(Path(carpeta).glob("*.png")) if Path(carpeta).is_dir() else []
+    for f in archivos:
+        h.update(f.name.encode("utf-8"))
+        h.update(f.read_bytes())
+    return len(archivos), h.hexdigest()[:16]
+
+
+def png_temporales_mip(xls, wb):
+    """Si junto al Excel MIP no hay carpeta graficas/, la vuelve a dibujar con las
+    funciones del paso 1: los siete PNG de graficas_png.exportar_graficas y el
+    comparativo de comparativos.png_origen_comparativo con el bloque A leído de
+    la hoja Comparativos (parse_comparativos). Devuelve una lista de avisos; vacía
+    si no hizo falta o si todo se dibujó."""
+    carpeta = xls.parent / "graficas"
+    if carpeta.is_dir() or graficas_compartidas(xls):
+        return []
+    mods, motivo = _motores_png()
+    if mods is None:
+        return [f"graficas/ del MIP no existe y no se pudo redibujar: {motivo}"]
+    png, comp, _ce = mods
+    avisos = []
+    try:
+        _desc, av = png.exportar_graficas(wb, xls.parent)
+        avisos += [f"redibujo MIP: {a}" for a in av]
+        if "Comparativos" in wb.sheetnames:
+            bloque_a = parse_comparativos(wb["Comparativos"]).get("A") or []
+            _ruta, av_a = comp.png_origen_comparativo([(c, n, i) for c, n, i, _ in bloque_a],
+                                                      xls.parent)
+            if av_a:
+                avisos.append(f"redibujo MIP: {av_a}")
+    except Exception as e:
+        avisos.append(f"graficas/ del MIP no se pudo redibujar: {type(e).__name__}: {e}")
+    n, h = huella_png(carpeta)
+    con.nota(f"graficas/ del MIP no existía: se redibujó desde el Excel con motores/ "
+             f"({n} PNG, huella {h}).")
+    return avisos
+
+
+def png_temporales_ce(carpeta_ce):
+    """Si en Indicadores_CE/ no hay carpeta graficas/, la vuelve a dibujar con
+    graficas_ce.generar_graficas_ce a partir de los 12 Excel de Censos (la misma
+    función del paso 1). Devuelve una lista de avisos."""
+    if carpeta_ce is None or (carpeta_ce / "graficas").is_dir():
+        return []
+    mods, motivo = _motores_png()
+    if mods is None:
+        return [f"graficas/ de Censos no existe y no se pudo redibujar: {motivo}"]
+    _png, _comp, gce = mods
+    archivos = sorted(str(x) for x in carpeta_ce.glob("[01][0-9]_*.xlsx"))
+    if not archivos:
+        return ["graficas/ de Censos no existe y no hay Excel 01_… a 12_… para redibujarla"]
+    try:
+        _ok, av, _datos = gce.generar_graficas_ce(archivos, carpeta_ce / "graficas")
+        avisos = [f"redibujo Censos: {a}" for a in av]
+    except Exception as e:
+        avisos = [f"graficas/ de Censos no se pudo redibujar: {type(e).__name__}: {e}"]
+    n, h = huella_png(carpeta_ce / "graficas")
+    con.nota(f"graficas/ de Censos no existía: se redibujó desde los Excel con motores/ "
+             f"({n} PNG, huella {h}).")
+    return avisos
+
+
+def borrar_png_temporales(xls, carpeta_ce):
+    """Borra las carpetas graficas/ del MIP y de Censos una vez que el Word quedó
+    guardado con todas sus gráficas. Antes anota la huella de cada carpeta, para
+    cotejar con la de una corrida posterior. Nunca borra una carpeta compartida
+    por varios Excel (formato antiguo de la opción 2)."""
+    for nombre, carpeta in (("MIP", xls.parent / "graficas"),
+                            ("Censos", (carpeta_ce / "graficas") if carpeta_ce else None)):
+        if carpeta is None or not carpeta.is_dir():
+            continue
+        if nombre == "MIP" and graficas_compartidas(xls):
+            con.aviso("graficas/ del MIP la comparten varios Excel: no se borra.")
+            continue
+        n, h = huella_png(carpeta)
+        shutil.rmtree(carpeta, ignore_errors=True)
+        con.nota(f"graficas/ de {nombre} borrada tras insertar sus {n} PNG (huella {h}); "
+                 "si hace falta, el paso 2 la redibuja desde el Excel.")
+
+
 def graficas_compartidas(xls):
     """True cuando la carpeta graficas/ de ese Excel la comparten VARIAS
     industrias, es decir, cuando junto a él hay más de un MIP_*_Resultados.xlsx.
@@ -2263,6 +2380,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     wb = load_workbook(xls, data_only=True)
     hojas = set(wb.sheetnames)
     res, imgs, incluidas = {}, {}, []
+    # PNG temporales (20 oct 2026): si el paso 2 ya corrió y borró graficas/,
+    # se vuelven a dibujar con las funciones de motores/ antes de insertar.
+    avisos_redibujo = png_temporales_mip(xls, wb)
 
     # Nombre de la industria: del archivo del programa
     # (MIP_<industria>_Resultados.xlsx) o del nombre simple (Cerveza_MIP2018).
@@ -2755,7 +2875,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
         marcar_pendiente("falta la hoja Clientes en el Excel MIP")
     salto_pagina(doc)
 
-    # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word)
+    # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word).
+    # Antes, si faltan sus PNG temporales, se redibujan con graficas_ce.
+    avisos_redibujo += png_temporales_ce(carpeta_censos(xls, industria))
     ce = capitulo_censos(doc, xls, industria, IND)
 
     salida = outdir / f"{industria}_MIP2018_Reporte_graficas_estilo_Automotriz.docx"
@@ -2765,6 +2887,10 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     assert salida.exists() and salida.stat().st_size > 10000, "Word vacío"
     for k, p in imgs.items():
         assert p.exists() and p.stat().st_size > 1000, f"Gráfica vacía: {k}"
+    # Las carpetas graficas/ eran de trabajo: con el Word guardado y todas sus
+    # gráficas dentro, se borran. Si faltó alguna, se conservan para revisar.
+    if not faltantes and not ce["faltan_png"] and ce["carpeta"] is not None:
+        borrar_png_temporales(xls, ce["carpeta"])
 
     # ---- §12 + validación: mismo contenido que antes (qué se generó, de dónde
     # salió cada cifra, qué quedó pendiente), presentado con consola.py.
@@ -2797,6 +2923,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
                     "Comparativos", "Validacion") if h in hojas)
           + (f"; consumo y exportaciones del bloque {res['bloque_B']} de Demandas"
              if res.get("bloque_B") else ""))
+    if avisos_redibujo:
+        con.aviso("Al redibujar las gráficas temporales: " + " | ".join(avisos_redibujo))
+        problemas.append("redibujo de PNG con avisos")
     if png_compartidos:
         con.aviso("ATENCIÓN: la carpeta graficas/ de este Excel la comparten varios "
                   "MIP_*_Resultados.xlsx, así que sus PNG son de la última industria "
