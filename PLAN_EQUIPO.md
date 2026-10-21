@@ -646,4 +646,4 @@ el mapa; el detalle vive en el prompt de cada etapa y en los comentarios del có
 - Etapa 3 Word, capítulo de Censos: prompt 05, "Estructura según la maqueta" y "Cómo lo hace el programa", y los comentarios de `capitulo_censos` en `reporte_mip.py`.
 - Etapa 3 Word: prompt 03, "Origen de cada cifra del Word" (sección por sección, con las cifras que el Word deriva) y los comentarios de `reporte_mip.py`; la consola imprime el Excel y las hojas leídas.
 - Auditoría: prompt 04, 7.2 punto 10.
-- Lo que falta documentar o decidir: de 9.22 quedan puntos MIP (d parcialmente; e, f, h, l y m) y la razón de (i) con la responsable; Censos (n) a (s) quedaron atendidos el 2 oct 2026. También siguen las decisiones de 9.23, 9.28 y 9.29, y la tarea E11 (9.25 f).
+- Lo que falta documentar o decidir: de 9.22 quedan puntos MIP (d parcialmente; e, h, l y m) y la razón de (i) con la responsable; Censos (n) a (s) quedaron atendidos el 2 oct 2026. También siguen las decisiones de 9.23, 9.28 y 9.29, y la tarea E11 (9.25 f).
