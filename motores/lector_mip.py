@@ -117,6 +117,10 @@ class MIPMatrix:
         self.code_row = self.hdr_row + 1
 
         # 3) Columnas clave, relativas a Concepto.
+        # Fragilidad documentada en 9.22 (m): estas columnas se identifican
+        # por desplazamiento desde "Concepto", no por sus encabezados. Las
+        # estructuras de DomésticaRama y DomésticaClase difieren, por lo que
+        # el lector depende de que se conserve esta disposición.
         self.denom_col = self.concept_col + 1
         self.di_total_col = self.concept_col + 2
         self.first_scian_col = self.concept_col + 3
@@ -137,6 +141,9 @@ class MIPMatrix:
                 self.col_by_code.setdefault(cod, k)
 
         # 5) Bloque de Demanda Final (rotulado "DA - Demanda agregada").
+        # La detección reconoce solo el rótulo exacto "Total"; no reconoce
+        # "a Total" como total de DF. Si falta "Total", df_total_col queda
+        # en None y agregados_fila devuelve 0.0 para "df".
         self.df_total_col = None
         self.df_components = []          # [(sigla, etiqueta, col), ...]
         for k in range(j, len(fila_cod)):
@@ -253,5 +260,4 @@ class MIPMatrix:
             f"cierre {self.closure_sigla} (fila {self.closure_row}) | "
             f"DF comps: {len(self.df_components)}"
         )
-
 
