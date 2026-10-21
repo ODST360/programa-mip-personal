@@ -332,7 +332,19 @@ def codigo_absorbido(cod, nivel):
 
 
 def componentes_df(ag):
-    """Mapea los componentes de demanda final por sigla/etiqueta."""
+    """Mapea los componentes de demanda final por sigla/etiqueta.
+
+    Solo se toman CP, CG, P.51b, P.52 y P.6. Lo demás que el lector trae del
+    bloque de demanda final se descarta a propósito (PLAN_EQUIPO 9.22 f):
+      - YA0 (discrepancia estadística): partida de cuadre del INEGI, no un
+        destino de la producción; vale 0 en las 12 hojas de la MIP 2018
+        (comprobado el 2026-10-20). Si algún día no vale 0, el bloque B de
+        Demandas deja de cerrar en 100 y verificar_excel lo avisa.
+      - P.7 (importaciones): solo existe en las hojas Total; Demandas lee
+        la matriz Doméstica.
+      - "a Total" de DomésticaRama y DomésticaClase: el lector lo trae como
+        componente (9.22 m); ninguna regla de abajo lo toma.
+    """
     out = {"CP": 0.0, "CG": 0.0, "P51b": 0.0, "P52": 0.0, "P6": 0.0}
     for sigla, etiqueta, valor in ag["componentes"]:
         s = f"{sigla} {etiqueta}".upper()
