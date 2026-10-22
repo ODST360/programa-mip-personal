@@ -45,7 +45,8 @@ cuenta: son decisiones de las personas.
 ## Trabajo en equipo (PLAN_EQUIPO.md, secciones 2 a 4)
 
 - EQUIPO EXCEL es dueño de `ejecutar.py`, `motores/`, `datos/`, prompts 01 y 02.
-- EQUIPO WORD es dueño de `reporte_mip.py`, del prompt 03 y de `exportar_csv.py` con el
+- EQUIPO WORD es dueño de `reporte_mip.py` y sus módulos `word_lectores.py`,
+  `word_formato.py` y `word_censos.py` (22 oct 2026), del prompt 03 y de `exportar_csv.py` con el
   prompt 06 (solo lee los Excel; si cambian hojas finales o campos solo-Word, se avisa).
 - `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`, `consola.py`,
   `PLAN_EQUIPO.md` y el prompt 04 son compartidos: se editan avisando y anotando en la

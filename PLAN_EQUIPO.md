@@ -490,9 +490,15 @@ Alejandro (EQUIPO EXCEL):
 - S-E (S). LEEME: cómo regenerar los IQY si el INEGI cambia la dirección.
 
 Lázaro (EQUIPO WORD):
-- W-A (M). `prompts/07_Series_INEGI.md` borrador a partir del documento (Alejandro lo
-  corrige como dueño de la etapa 1); partir `reporte_mip.py` en módulos por capítulo sin
-  cambiar el resultado.
+- W-A (M). HECHO el 22 oct 2026 (rama `word-modulos-prompt-07`): `prompts/07_Series_INEGI.md`
+  v0.1 BORRADOR (series S1 a S10, cálculos derivados con su razón económica, propuesta de
+  contrato 5.7, PNG, lectura del IQY, pendientes S-1 a S-7; Alejandro lo corrige como dueño
+  de la etapa 1) y `reporte_mip.py` partido en `word_lectores.py`, `word_formato.py` y
+  `word_censos.py` solo moviendo bloques: los seis Word y los 226 CSV salieron idénticos
+  (comparación parte por parte del docx y byte a byte de los CSV). `empaquetar.py`, README,
+  CLAUDE.md y prompts 03 y 05 actualizados. Texto original: `prompts/07_Series_INEGI.md`
+  borrador a partir del documento (Alejandro lo corrige como dueño de la etapa 1); partir
+  `reporte_mip.py` en módulos por capítulo sin cambiar el resultado.
 - W-B (L). `motores/series_mensuales.py` (S4, S5, S6, S9, S10) con la deflactación, con
   acuerdo y revisión de Alejandro.
 - W-C (L). Capítulo Producción y tarjetas en el Word; `exportar_csv.py` con las tablas
@@ -683,6 +689,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-20 | EXCEL  | Rama `alejandro/cierre-9-25`: se cierra 9.25; todos sus incisos ya estaban atendidos (E4, PR #33, E11/W8). Comprobado con `ejecutar.py` opción 3 y `reporte_mip.py` con las 6 industrias: 12 PNG de Censos por industria y los 6 Word sin errores ni avisos. Solo documentación; sin cambios de código ni de cifras. |
 | 2026-10-21 | EXCEL  | Rama `alejandro/9-22m-completo`: cierra 9.22 (l) y (m). (l): el traslape de 325411 en Química y Farmacéutica quedó documentado en `catalogo_industrias.py` con el PR #50 (`4b2a3a0`), según la indicación de la responsable que registra el README. (m): `7e1cd28` (también dentro del #50) solo dejó dos comentarios; se completa en `lector_mip.py` (identidades de las hojas Doméstica comprobadas el 20 oct, lectura por posición de UPPB y DI, salvaguarda del bloque B de Demandas) y en el prompt 01, Demandas. El AST de `lector_mip.py` sin docstrings es idéntico al de `main`. Comprobado con `ejecutar.py` opción 3: resumen idéntico al anterior (6 industrias, verificación OK; solo los avisos conocidos de 9.42, 9.28 y 9.29). Incluye el merge de `alejandro/plan-l649` (PR #51). Sin cambios de lógica ni de cifras. |
 | 2026-10-22 | WORD   | Maqueta final de Calzado (97 págs) y enlaces de la tutora revisados; acuerdo Lázaro–Alejandro: tercer programa `series_inegi.py` (paso 1b) con IQY sin token, series repartidas por fuente (SCNM Alejandro, mensuales Lázaro), Word en el orden de la maqueta y por clase. Sección 6.3, pendientes 9.44 a 9.47, reparto en la sección 3 y cadena en 11.1. Detalle en `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`. |
+| 2026-10-22 | WORD   | Rama `word-modulos-prompt-07` (tarea W-A de 6.3): (1) `prompts/07_Series_INEGI.md` v0.1 BORRADOR, contrato propuesto de la etapa 1b para que el EQUIPO EXCEL lo corrija; (2) `reporte_mip.py` (2 988 líneas) partido en `word_lectores.py`, `word_formato.py` y `word_censos.py` moviendo bloques completos, sin editar funciones; `reporte_mip.py` los importa con `*` y sigue siendo el único programa que se corre; `exportar_csv.py` no cambia. Comprobado: los seis Word idénticos parte por parte (document.xml, medios, estilos) y los 226 CSV idénticos byte a byte frente a la corrida anterior. Archivos compartidos tocados avisando: `empaquetar.py` (los tres módulos entran al ZIP), README (tabla de archivos) y CLAUDE.md (dueño de los módulos). |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
