@@ -503,8 +503,14 @@ Lázaro (EQUIPO WORD):
   acuerdo y revisión de Alejandro.
 - W-C (L). Capítulo Producción y tarjetas en el Word; `exportar_csv.py` con las tablas
   nuevas (prompt 06).
-- W-D (L). Word por clase en cadenas de valor y Censos, con los bloques que ya existen en
-  los Excel (puede empezar sin esperar nada).
+- W-D (L). CADENAS DE VALOR HECHO el 22 oct 2026 (rama `word-clases-cadenas`, módulo
+  `word_clases.py`): páginas por clase en proveedores, origen y clientes y oraciones por clase
+  en demandas y demanda final, según los patrones de la maqueta de Calzado (prompt 03,
+  "Páginas y oraciones por clase", P-12 a P-15). Cerveza sale idéntica; en las demás se
+  conservan todos los párrafos anteriores. FALTA la parte de Censos por clase (espera E20 para
+  las oraciones; las tablas y gráficas por clase requieren PNG por clase, pedir en E20).
+  Texto original: Word por clase en cadenas de valor y Censos, con los bloques que ya existen
+  en los Excel (puede empezar sin esperar nada).
 - W-E (M). Secciones de S5 a S10 (páginas 75, 76, 90 a 95 de la maqueta).
 - W-F (M). Delimitación, importancia de las clases (hoja `Importancia_clases`) y
   clasificadores; capítulo de estados y páginas históricas cuando llegue C-B.
@@ -690,6 +696,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-21 | EXCEL  | Rama `alejandro/9-22m-completo`: cierra 9.22 (l) y (m). (l): el traslape de 325411 en Química y Farmacéutica quedó documentado en `catalogo_industrias.py` con el PR #50 (`4b2a3a0`), según la indicación de la responsable que registra el README. (m): `7e1cd28` (también dentro del #50) solo dejó dos comentarios; se completa en `lector_mip.py` (identidades de las hojas Doméstica comprobadas el 20 oct, lectura por posición de UPPB y DI, salvaguarda del bloque B de Demandas) y en el prompt 01, Demandas. El AST de `lector_mip.py` sin docstrings es idéntico al de `main`. Comprobado con `ejecutar.py` opción 3: resumen idéntico al anterior (6 industrias, verificación OK; solo los avisos conocidos de 9.42, 9.28 y 9.29). Incluye el merge de `alejandro/plan-l649` (PR #51). Sin cambios de lógica ni de cifras. |
 | 2026-10-22 | WORD   | Maqueta final de Calzado (97 págs) y enlaces de la tutora revisados; acuerdo Lázaro–Alejandro: tercer programa `series_inegi.py` (paso 1b) con IQY sin token, series repartidas por fuente (SCNM Alejandro, mensuales Lázaro), Word en el orden de la maqueta y por clase. Sección 6.3, pendientes 9.44 a 9.47, reparto en la sección 3 y cadena en 11.1. Detalle en `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`. |
 | 2026-10-22 | WORD   | Rama `word-modulos-prompt-07` (tarea W-A de 6.3): (1) `prompts/07_Series_INEGI.md` v0.1 BORRADOR, contrato propuesto de la etapa 1b para que el EQUIPO EXCEL lo corrija; (2) `reporte_mip.py` (2 988 líneas) partido en `word_lectores.py`, `word_formato.py` y `word_censos.py` moviendo bloques completos, sin editar funciones; `reporte_mip.py` los importa con `*` y sigue siendo el único programa que se corre; `exportar_csv.py` no cambia. Comprobado: los seis Word idénticos parte por parte (document.xml, medios, estilos) y los 226 CSV idénticos byte a byte frente a la corrida anterior. Archivos compartidos tocados avisando: `empaquetar.py` (los tres módulos entran al ZIP), README (tabla de archivos) y CLAUDE.md (dueño de los módulos). |
+| 2026-10-22 | WORD   | Rama `word-clases-cadenas` (tarea W-D, parte de cadenas de valor): módulo `word_clases.py` con los lectores de los bloques por unidad de InsTot, Origen, Demandas y Clientes y las páginas/oraciones por clase (patrones A y B de la maqueta de Calzado). Sin cálculos: la "actividad principal" es la primera fila del bloque. Tablas por clase como tablas del Word con la paleta de la maqueta (P-14). Comprobado con las seis industrias: Cerveza idéntica; en las otras cinco los párrafos anteriores se conservan en orden y las cifras de Calzado coinciden con la maqueta. Pendientes nuevos P-12 a P-15 en el prompt 03; E19 sigue en manos del EQUIPO EXCEL (VAB con clases y oración comparativa). `empaquetar.py`, README y CLAUDE.md registran el módulo. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
