@@ -311,8 +311,9 @@ ventas. Hay que decirlo en la nota al pie o decidir otra agrupación (C-4).
 Supuestos del motor que el texto debe respetar o que hay que decidir:
 - Una celda vacía de la base se toma como 0. Casos hoy: Cerveza, columna AF (7 celdas) y
   Cemento, AY, estrato "De 251 y más".
-- Las hojas finales redondean en Python y las de cálculo con ROUND de Excel: pueden
-  diferir en 0.1 cuando la cifra termina en 5. El Word lee las finales.
+- Las hojas finales y las de cálculo usan la misma regla de ROUND de Excel (mitad hacia
+  arriba; PLAN_EQUIPO.md 9.29, 22 oct 2026): coinciden también cuando la cifra termina
+  en 5, como en la maqueta VF de Calzado. El Word lee las finales.
 - La fila Total de TablasCon100 lleva 100 escrito; los estratos redondeados pueden no
   sumar exactamente 100.
 - El año del levantamiento no está en la base ni en el código (C-5).
