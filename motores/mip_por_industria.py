@@ -1129,10 +1129,12 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
                                 if len(unidades) > 1 else "Unidad única de la industria")
         linea("Bloque graficado", bloque_graficado)
     for e in errores:
-        # Los AVISO documentan cobertura (código incluido en otra columna de la
-        # MIP), no fallas; se etiquetan distinto para que no se lean como errores.
+        # Los AVISO documentan cobertura o una decisión (código incluido en otra
+        # columna de la MIP, Resto de Origen sin desglose, industria sin código
+        # rector: PLAN_EQUIPO 9.42), no fallas; se etiquetan distinto para que no se
+        # lean como errores, y ejecutar.py los cuenta como avisos.
         es_aviso = str(e).startswith("AVISO:")
-        linea("AVISO DE COBERTURA" if es_aviso else "ERROR/ADVERTENCIA",
+        linea("AVISO" if es_aviso else "ERROR/ADVERTENCIA",
               str(e)[6:].strip() if es_aviso else e)
     if aviso_catalogo:
         linea("AVISO DE CATALOGO", aviso_catalogo)
@@ -1370,7 +1372,8 @@ def build_industria(industria, registros, out_dir="."):
             "AVISO: la industria tiene dos o más unidades SCIAN y el catálogo "
             "(motores/catalogo_industrias.py) no documenta un código rector; las filas "
             "'Código rector', 'Nombre rector' y 'Nivel rector' de Validacion quedan "
-            "vacías y los CSV y el Word van sin clave SCIAN.")
+            "vacías y los CSV y el Word van sin clave SCIAN; la industria se identifica "
+            "por su nombre editorial y la lista de sus unidades (PLAN_EQUIPO 9.42).")
     hoja_validacion(hojas["Validacion"], industria, unidades, agg, errores, graficas,
                     comparativos_abs, nombre_editorial=nombre_editorial,
                     aviso_catalogo=aviso_catalogo, unidad_rector=unidad_rector)
