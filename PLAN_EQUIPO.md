@@ -485,6 +485,9 @@ Alejandro (EQUIPO EXCEL):
 - C-A (M). Por clase en la etapa 1: campos de 5.4 en cada bloque, gráfica del VAB con
   rama y clases, rótulo "Resto de las clases", oraciones por clase (VAB clase contra
   industria); `Oraciones` e `Importancia_clases` por clase con las variantes nuevas (9.43).
+  Pedidos del 22 oct 2026 (W-F, prompt 03 P-18): PNG `ce13_importancia_clases.png` en
+  `Indicadores_CE/graficas/` (barras agrupadas de la maqueta, p. 3) y fila "Clase que
+  destaca" en la hoja Oraciones (clase de mayor participación con sus tres porcentajes).
 - C-B (L). Bases nuevas de Censos cuando la tutora las entregue: entidades, históricos
   2004-2024, totales por sector, DENUE.
 - S-E (S). LEEME: cómo regenerar los IQY si el INEGI cambia la dirección.
@@ -512,8 +515,14 @@ Lázaro (EQUIPO WORD):
   Texto original: Word por clase en cadenas de valor y Censos, con los bloques que ya existen
   en los Excel (puede empezar sin esperar nada).
 - W-E (M). Secciones de S5 a S10 (páginas 75, 76, 90 a 95 de la maqueta).
-- W-F (M). Delimitación, importancia de las clases (hoja `Importancia_clases`) y
-  clasificadores; capítulo de estados y páginas históricas cuando llegue C-B.
+- W-F (M). PÁGINAS 2, 3 y 97 HECHAS el 22 oct 2026 (rama `word-inicio-clasificadores`,
+  módulo `word_inicio.py`; prompt 03, "Páginas de apertura y cierre", P-16 a P-18). Pedidos a
+  la etapa 1 en C-A: PNG `ce13_importancia_clases.png` y fila "Clase que destaca" en
+  Oraciones; en el catálogo (E22 del documento del 22 oct): organismo de la delimitación y
+  descripción SCIAN por clase. FALTA el capítulo de estados y las páginas históricas (cuando
+  llegue C-B). Texto original: Delimitación, importancia de las clases (hoja
+  `Importancia_clases`) y clasificadores; capítulo de estados y páginas históricas cuando
+  llegue C-B.
 - W-G (M). Auditoría de los capítulos nuevos (prompt 04); LEEME, README, manual (9.11) y
   `empaquetar.py` con el paso 1b y `datos/series/`.
 
@@ -704,6 +713,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-22 | WORD   | Se borran de `datos/series/calzado/` los dos IQY que no se usan (EMIM de la rama "coyuntura", contenido en el tercero; INPP sin petróleo, descartado). Quedan tres: `S1_S2_pib_trimestral_constantes`, `S4_S5_S6_emim_indices_316_y_personal_total_3162` y `S9_S10_inpc_general_inpp_general_3133`, cada uno con su copia CSV del día. Los hallazgos de los borrados siguen en el prompt 07. |
 | 2026-10-22 | WORD   | Rama `word-clases-cadenas` (tarea W-D, parte de cadenas de valor): módulo `word_clases.py` con los lectores de los bloques por unidad de InsTot, Origen, Demandas y Clientes y las páginas/oraciones por clase (patrones A y B de la maqueta de Calzado). Sin cálculos: la "actividad principal" es la primera fila del bloque. Tablas por clase como tablas del Word con la paleta de la maqueta (P-14). Comprobado con las seis industrias: Cerveza idéntica; en las otras cinco los párrafos anteriores se conservan en orden y las cifras de Calzado coinciden con la maqueta. Pendientes nuevos P-12 a P-15 en el prompt 03; E19 sigue en manos del EQUIPO EXCEL (VAB con clases y oración comparativa). `empaquetar.py`, README y CLAUDE.md registran el módulo. |
 | 2026-10-22 | WORD   | `documentos/Preguntas_tutora_2026-10-22.md` (+ .docx): once preguntas en una sola hoja para la reunión con la tutora (series EMIM por clase, índices desde absolutos, precios, corrientes o constantes, tramo; redacción y cierres de la maqueta; bases de Censos, catálogo, comercio exterior; pendientes viejos). 9.45 apunta a ella. |
+| 2026-10-22 | WORD   | Rama `word-inicio-clasificadores` (tarea W-F): módulo `word_inicio.py` con las páginas Delimitación (p. 2), Importancia de las clases (p. 3, tabla desde la hoja `Importancia_clases` de E13) y Clasificadores (p. 97), en el orden de la maqueta (D-10). Solo lectura de Validacion, InsTot y el Excel 01. Comprobado con las seis industrias: párrafos anteriores conservados en orden. Pendientes P-16 a P-18 en el prompt 03 y pedidos a la etapa 1 (PNG ce13 y fila "Clase que destaca" en C-A; organismo y descripciones SCIAN en el catálogo). `empaquetar.py`, README y CLAUDE.md registran el módulo. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 

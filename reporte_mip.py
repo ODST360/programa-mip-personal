@@ -192,6 +192,7 @@ except ImportError:
 #   word_formato.py   estilo del Word, imágenes y mapa de encadenamientos
 #   word_censos.py    capítulo de Censos Económicos (prompt 05)
 #   word_clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
+#   word_inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
 # Se importan con * para que todo siga disponible como reporte_mip.<nombre>
 # (exportar_csv.py usa estos lectores a través de este archivo).
 try:
@@ -200,6 +201,7 @@ try:
     from word_formato import *    # noqa: F401,F403
     from word_censos import *     # noqa: F401,F403
     from word_clases import *     # noqa: F401,F403  (páginas por clase, W-D)
+    from word_inicio import *     # noqa: F401,F403  (delimitación, importancia, clasificadores, W-F)
 except ImportError as e:
     print(f"ERROR: falta un módulo del Word junto a reporte_mip.py ({e}).")
     print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
@@ -650,6 +652,23 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     SIN_COMP = ("requiere la hoja «Comparativos» del Excel MIP, que produce el "
                 "EQUIPO EXCEL; ver PLAN_EQUIPO.md, 5.2")
 
+    # 0. Apertura según la maqueta final de Calzado (tarea W-F, 22 oct 2026):
+    # "Delimitación" (p. 2) e "Importancia de las clases" (p. 3), antes del
+    # capítulo de cadenas de valor. Leen Validacion e InsTot del Excel MIP y la
+    # hoja Importancia_clases del Excel 01 de Censos; lo que falta se omite y
+    # se avisa (word_inicio.py). "Clasificadores" (p. 97) va al final.
+    carpeta_ce_inicio = carpeta_censos(xls, industria)
+    avisos_inicio = []
+    ok_d, av = pagina_delimitacion(doc, wb, IND, IND_C)
+    avisos_inicio += av
+    if ok_d:
+        incluidas.append("Delimitación")
+    ok_i, av, pend_i = pagina_importancia_clases(doc, carpeta_ce_inicio, IND, IND_C)
+    avisos_inicio += av
+    pendientes += pend_i
+    if ok_i:
+        incluidas.append("Importancia de las clases")
+
     # 1. Encadenamientos productivos + mapa de encadenamientos
     encabezado(doc, "Encadenamientos productivos y generación de valor")
     if res.get("rector"):
@@ -990,6 +1009,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     avisos_redibujo += png_temporales_ce(carpeta_censos(xls, industria))
     ce = capitulo_censos(doc, xls, industria, IND)
 
+    # Cierre: "Clasificadores" (maqueta, p. 97), tabla Nivel / Código / Nombre
+    # con el rector y las unidades de InsTot (word_inicio.py).
+    ok_c, av = pagina_clasificadores(doc, wb, IND, IND_C)
+    avisos_inicio += av
+    if ok_c:
+        incluidas.append("Clasificadores")
+
     salida = outdir / f"{industria}_MIP2018_Reporte_graficas_estilo_Automotriz.docx"
     doc.save(salida)
 
@@ -1083,6 +1109,8 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     if otros_ce:
         con.aviso("PENDIENTES de Censos: " + " | ".join(otros_ce))
         problemas.append(f"{len(otros_ce)} pendiente(s) de Censos")
+    if avisos_inicio:
+        con.nota("Apertura y cierre (W-F): " + " | ".join(avisos_inicio))
     if uc:
         con.nota(f"Por {nivel_clases} (W-D): {pag_clases} páginas (proveedores, origen y "
                  f"clientes) y {ora_clases} oraciones en demandas y demanda final, "
