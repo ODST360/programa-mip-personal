@@ -1,6 +1,6 @@
 | **Etapa**       | 3 de 3: reporte Word                                                   |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (formato del prompt optimizado de la tutora, 1 sep 2026; contenido según la maqueta `prompts/referencias/ModeloMaqueta_2.docx`; sustituye al Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx; 2.1, 15 de septiembre de 2026: mapa de encadenamientos generado por el Word; 2.2, 24 de septiembre de 2026, petición de la responsable: encuadre del documento, columna derecha del mapa en dos bloques, oración de proveedores con el número de actividades, oración de origen centrada en los bienes y sin la nota del agregado; 2.3, 28 de septiembre de 2026, acuerdo con la tutora: sección "Origen de cada cifra del Word" con la trazabilidad y la lectura económica de cada dato; 2.4, 1 de octubre de 2026, tarea W2: el Word ya no calcula nada, lee los campos de la sección 5.4 de PLAN_EQUIPO.md; 2.5, 5 de octubre de 2026, tarea W6 parcial: el nombre de la industria en la prosa es el "Nombre editorial" que la etapa 1 escribe en Validacion desde el catálogo de industrias, E8; 2.6, 12 de octubre de 2026, tarea W10: consola legible con `consola.py` y detección de que el paso 1 no corrió; 2.7, 16 de octubre de 2026: línea "Clave SCIAN 2018 de la industria: …" bajo el encabezado del capítulo de cadenas de valor, leída de las filas "Código rector", "Nombre rector" y "Nivel rector" de Validacion, acuerdo Lázaro–Alejandro a partir de los CSV de Calzado de la tutora; no está en la maqueta, pendiente P-11) |
+| **Versión**     | 2.0 unificada, 8 de septiembre de 2026 (formato del prompt optimizado de la tutora, 1 sep 2026; contenido según la maqueta `prompts/referencias/ModeloMaqueta_2.docx`; sustituye al Prompt_Reporte_Graficas_MIP_Estilo_Automotriz.docx; 2.1, 15 de septiembre de 2026: mapa de encadenamientos generado por el Word; 2.2, 24 de septiembre de 2026, petición de la responsable: encuadre del documento, columna derecha del mapa en dos bloques, oración de proveedores con el número de actividades, oración de origen centrada en los bienes y sin la nota del agregado; 2.3, 28 de septiembre de 2026, acuerdo con la tutora: sección "Origen de cada cifra del Word" con la trazabilidad y la lectura económica de cada dato; 2.4, 1 de octubre de 2026, tarea W2: el Word ya no calcula nada, lee los campos de la sección 5.4 de PLAN_EQUIPO.md; 2.5, 5 de octubre de 2026, tarea W6 parcial: el nombre de la industria en la prosa es el "Nombre editorial" que la etapa 1 escribe en Validacion desde el catálogo de industrias, E8; 2.6, 12 de octubre de 2026, tarea W10: consola legible con `consola.py` y detección de que el paso 1 no corrió; 2.7, 16 de octubre de 2026: línea "Clave SCIAN 2018 de la industria: …" bajo el encabezado del capítulo de cadenas de valor, leída de las filas "Código rector", "Nombre rector" y "Nivel rector" de Validacion, acuerdo Lázaro–Alejandro a partir de los CSV de Calzado de la tutora; no está en la maqueta, pendiente P-11; 2.8, 22 de octubre de 2026, tarea W-D: páginas y oraciones por clase según la maqueta final de Calzado, módulo `word_clases.py`, pendientes P-12 a P-15) |
 | **Programa**    | `reporte_mip.py` con sus módulos `word_lectores.py` (lectores del Excel MIP, nombres y textos fijos), `word_formato.py` (estilo, imágenes y mapa) y `word_censos.py` (capítulo de Censos); separados el 22 oct 2026 (tarea W-A, PLAN 6.3) sin cambiar el resultado: los seis Word y los 226 CSV salieron idénticos a los de antes |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -106,6 +106,41 @@ Acuerdo con la tutora (28 sep 2026): toda cifra debe poder rastrearse hasta la b
 - La sección 6 dice que la demanda final se destina "al consumo final, es decir, directamente al consumidor", cuando también incluye exportaciones, inversión (FBKF) y variación de existencias.
 - La definición de la sección 7 no es copia íntegra de la maqueta: se quitó lo específico de cerveza y se añadió la definición de exportaciones.
 
+# Páginas y oraciones por clase (tarea W-D, 22 oct 2026; decisión 3 del 3 oct)
+
+Fuente: la maqueta final de Calzado (`prompts/referencias/MaquetaCalzado26_VF.pdf`,
+páginas 22 a 43). Cuando la industria tiene dos o más unidades SCIAN, el capítulo repite
+parte de las secciones para cada unidad, con los dos patrones de la maqueta. Lo hace el
+módulo `word_clases.py`; con una sola unidad (Cerveza) no escribe nada y el Word sale
+igual que antes. El Word sigue sin calcular: todo se lee de los bloques por unidad que la
+etapa 1 ya escribe (prompt 01), y la "actividad principal" es la PRIMERA fila del bloque,
+en el orden de mayor a menor que trae el Excel.
+
+| Sección | Patrón | Qué se escribe por unidad | Origen de cada cifra |
+|---|---|---|---|
+| 2 Proveedores | A, una página por unidad después de la de la industria (maqueta p. 23-27) | "La actividad principal que provee insumos a la clase <código> <nombre> fue <concepto> (<código>), con X% del total." ("la propia clase, …" si es la misma unidad); título "Principales proveedores de insumos de la clase …" / "Porcentaje"; tabla del Word (Código SCIAN, Concepto, %) con Total, Top 10 y Resto; fuente | InsTot, bloque de la unidad: col A, col B, col C; primera fila tras "Total" |
+| 3 Origen | A (p. 29-33) | "Del total de insumos utilizados por la clase …, X% fueron de origen nacional y Y% importados."; título "… : nacionales e importados" / "Porcentaje"; tabla (Concepto, Nacional %, Importada %) con Total ajustado, Top 10 y Resto; n.d. donde no hay desglose, con su nota | Origen, bloque de la unidad: fila "Total ajustado (sin comercio)" col D y E; Top 10 y Resto |
+| 6 Demandas | B, oraciones en la página de la industria (p. 36) | "En la clase …, el X% de la producción se destinó a la demanda final y el Y% se vendió como insumo a otras actividades, es decir, fue a la demanda intermedia." | Demandas, fila de la unidad en el bloque B (Con FBKF y VarExist), cols Demanda final y Demanda intermedia |
+| 7 Demanda final | B (p. 37) | "En la clase …, la demanda final se distribuyó en X% al consumo privado y de gobierno y Y% a las exportaciones." Regla de redacción de 5.4: "correspondió en su totalidad a …" cuando el otro vale 0.0 | Demandas, fila de la unidad en el bloque D (Composición simplificada) |
+| 8 Clientes | A (p. 39-43) | "En la clase …, la actividad que sobresale como la más importante como cliente fue <denominación> (<código>), con X% de la demanda intermedia."; título "Principales clientes de la clase …" / "Porcentajes respecto al total de la demanda intermedia"; tabla (Denominación, %) con el total de la demanda intermedia, el Top y el Resto | Clientes, bloque de la unidad: col A y col B; primera fila tras "DI - Demanda intermedia ajustada" |
+
+Las tablas por unidad se dibujan como tablas del Word (la maqueta también las trae como
+tablas): encabezado azul 94DCF8 en proveedores y origen, rosa E49EDD en clientes, borde
+BFBFBF, Arial 10, filas Total y Resto en negrita, todo con "conservar con el siguiente"
+para que la tabla no se separe de su fuente. Las páginas de la industria no cambian: siguen
+con sus PNG de `graficas/` (contrato 5.3). La palabra "clase" sale del nivel del código
+(NIVEL_SCIAN): en Automotriz dice "rama" y en Textil "subsector".
+
+Si una unidad no trae su bloque o le falta una cifra, esa página u oración se omite y la
+consola lo dice ("Por clase, omitido por falta de datos: …"). Caso real: en Cemento la clase
+327320 no tiene demanda final (bloque D vacío), así que no lleva oración en la sección 7.
+
+Comprobación del 22 oct 2026 con las seis industrias: Cerveza idéntica a la corrida
+anterior; en las otras cinco, todos los párrafos anteriores se conservan en el mismo orden
+y solo se añaden las páginas y oraciones nuevas (Calzado y Cemento 15 páginas y 9 u 10
+oraciones; Automotriz y Textil 9 y 6; Chocolate 6 y 4). Las cifras de las clases de Calzado
+coinciden con la maqueta (316211: Curtido 69.7; 61.1 / 38.9; 89.2; 82.4 / 17.6).
+
 # Diseño editorial
 
 - Carta vertical, márgenes de 0.5 pulgadas, fondo blanco, Arial 12 en todo el documento. Sin portada ni encabezado de página.
@@ -137,4 +172,8 @@ Acuerdo con la tutora (28 sep 2026): toda cifra debe poder rastrearse hasta la b
 - **P-8. Nombres de industria.** RESUELTO el 5 oct 2026 (W6 parcial): el Word lee el nombre editorial que la etapa 1 escribe en Validacion desde el catálogo de industrias (E8). Queda para la responsable aprobar los 15 textos propuestos por el EQUIPO EXCEL en `motores/catalogo_industrias.py`; Tequila y Mezcal todavía no tienen nombre (saldrían con el respaldo adaptativo y aviso).
 - **P-9. Página final "Nota metodológica y fuente".** La tutora la propone, tomada de Validacion. La maqueta no la tiene. Preguntar a la responsable. Y decidir si se renombra el archivo de salida (hoy conserva "estilo_Automotriz").
 - **P-11. Clave SCIAN bajo el encabezado (16 oct 2026).** La maqueta no la tiene; se agregó porque los CSV de la tutora identifican cada tabla con "3162 - Fabricación de calzado" y el Word no decía en ningún lado qué unidad de la MIP representa a la industria. Preguntar a la responsable si se queda ahí, se mueve (por ejemplo a la portada o a la nota metodológica, P-9) o se quita del Word y se deja solo en los CSV.
+- **P-12. Oraciones de la industria según la maqueta de Calzado (22 oct 2026).** La maqueta final cambia la redacción de las páginas de la industria frente a la de Cerveza: proveedores ("La actividad principal que provee insumos a la Industria del calzado fue el Curtido … con 51.4% del total" en lugar de "El X% … proviene de las siguientes cuatro actividades"), origen ("situación favorable por el impacto positivo en los empleos…"), demandas ("Así, esta Industria destinó 16.4% … a la demanda intermedia … el restante 83.6% … a la demanda final") y clientes ("la actividad que sobresale como la más importante como cliente fue …"). Las páginas por clase ya usan la redacción nueva; las de la industria conservan la aprobada con Cerveza hasta que la responsable confirme cuál vale.
+- **P-13. Rótulos de las tablas por clase.** La maqueta escribe "Resto de las clases" en los bloques por clase y omite la fila Total en proveedores por clase; el Word escribe lo que trae el Excel ("Resto de las actividades", Total 100.0). Si se quiere el rótulo de la maqueta, lo cambia la etapa 1 en sus bloques (prompt 01) y el Word lo lee.
+- **P-14. Tablas por clase como tablas del Word.** Las páginas de la industria llevan PNG de `graficas/` (contrato 5.3) y las de clase llevan tablas del Word dibujadas con los valores del bloque. Decidir con el EQUIPO EXCEL si se quedan así (la maqueta trae tablas, no imágenes) o si la etapa 1 exporta también un PNG por clase.
+- **P-15. Lo que falta por clase y depende de la etapa 1 (tarea E19).** Gráfica de componentes del valor de la producción con la rama y sus clases y la oración que compara una clase con la industria (maqueta p. 34); casos con demanda final cero o negativa por variación de existencias (Cemento 327320: bloque B dice 100.2 / −0.2), que hoy salen tal cual en la oración de la sección 6.
 - **P-10. Mapa de encadenamientos.** RESUELTO (15 sep 2026): la tutora pidió que el Word lo contenga y se genera como esquema (sección "Mapa de encadenamientos"). Queda por confirmar con la responsable si el diseño le sirve o prefiere sustituirlo por su propia ilustración (PLAN_EQUIPO.md, 9.14).
