@@ -208,16 +208,38 @@ fuentes.
   el INEGI), no pesos como en la maqueta. Y cuando una serie cuelga de dos ramas del árbol
   ("Indicadores económicos de coyuntura" y "Manufacturas") la respuesta la repite con
   encabezados distintos y valores idénticos: el lector conserva una (prueba_iqy.py).
+- 2026-10-22 (Lázaro, tercer IQY: `S4_S5_S6_emim_indices_316_y_personal_total_3162.iqy`,
+  rama "Manufacturas" del árbol, 17 series, 2007/01 a 2025/12). Resultado del nivel que
+  alcanza cada indicador de la EMIM en el Banco: índice de volumen físico de producción,
+  índice de personal ocupado total e índices de remuneraciones (reales, medias y totales)
+  llegan SOLO a subsector 316. El único que baja más es "Personal ocupado total" en número
+  de personas: 316, 3161, 3162, 316211, 316213, 3169, 316991 y 316999. Esas dos clases
+  (316211 y 316213) son exactamente las que grafica la maqueta en las páginas 5 y 76, lo que
+  sugiere que la responsable construyó sus índices por clase a partir de los absolutos (o
+  de los tabulados de la EMIM). Comprobación contra el "texto automático" de la página 76
+  (noviembre de 2025): con las personas del Banco, 31-33 da −2.3 %, 3162 −4.2 %, 316211
+  −5.9 % y 316213 +1.3 %; la maqueta dice −2.5, −1.5, −2.5 y +2.0. No coincide: revisiones
+  del INEGI (/p1, /r1) u otra fuente. El volumen físico por clase (página 5) no está en el
+  Banco en ninguna forma; podría salir de "Volumen y valor de producción por clase de
+  actividad y producto" (absolutos por producto), por confirmar.
 
 # Pendientes por decidir en equipo (22 de octubre de 2026)
 
 - **S-1.** RESUELTO el 22 oct 2026: formato del IQY y de la tabla fijados con el primer
   IQY real (sección "Cómo lee un IQY el programa"); cierra 9.44. La EMIM devuelve la misma
   forma con periodos "AAAA/MM" (segundo IQY). Falta comprobar INPC e INPP.
-- **S-8. Nivel de la EMIM en el Banco (22 oct 2026).** Personal ocupado y remuneraciones
-  llegan solo a subsector 316; la maqueta usa rama y clases. Preguntar a la tutora de dónde
-  salen sus series (tabulados de la EMIM) y si S5 y S6 se publican a subsector mientras
-  tanto, con el aviso correspondiente, o se esperan los tabulados.
+- **S-8. Nivel de la EMIM en el Banco (22 oct 2026).** Los índices de volumen físico,
+  personal ocupado y remuneraciones llegan solo a subsector 316; la maqueta usa rama y
+  clases. Solo "Personal ocupado total" en personas llega a 3162, 316211 y 316213.
+  Preguntar a la tutora de dónde salen sus series por clase (tabulados de la EMIM) y con qué
+  cifras hizo el texto de la página 76, que no coincide con las personas del Banco.
+- **S-9. Índices propios a partir de absolutos (22 oct 2026).** Si la responsable construyó
+  los índices por clase desde el número de personas (promedio de 2018 = 100), la etapa 1
+  podría hacer lo mismo con su regla escrita (índice = personas del mes / promedio mensual
+  de 2018 × 100; con los datos del Banco, 3162 en diciembre de 2025 = 84.4) y las
+  remuneraciones medias en pesos de 2018 desde "Remuneraciones pagadas al personal ocupado"
+  entre personas, deflactadas con el INPC, si esas series llegan a clase. Es una decisión
+  metodológica: no se programa hasta que la tutora lo confirme (9.45).
 - **S-2.** D-5: participación y ranking a precios corrientes o constantes.
 - **S-3.** D-6: deflactor y regla exacta de las remuneraciones a pesos de 2018 (INPC
   promedio anual o del mes; base de referencia).
