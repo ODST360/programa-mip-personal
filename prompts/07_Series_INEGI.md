@@ -198,8 +198,8 @@ fuentes.
   programa" y `pruebas/prueba_iqy.py`). Las claves de serie van en el propio IQY
   (`cveser`), así que el catálogo `claves_series.xlsx` solo las documenta. El Banco marca
   con /p1 y /r1 los periodos preliminares y revisados: conviene que Validacion lo copie.
-- 2026-10-22 (Lázaro, segundo IQY: `S5_S6_emim_personal_remuneraciones_316.iqy`, claves
-  702139, 702145, 702233 y 702239, 2007/01 a 2025/12). En el Banco de Indicadores la EMIM
+- 2026-10-22 (Lázaro, segundo IQY, claves 702139, 702145, 702233 y 702239, 2007/01 a
+  2025/12; se borró el mismo día porque el tercer IQY contiene esas cuatro series). En el Banco de Indicadores la EMIM
   serie 2018 publica el índice de personal ocupado total y los índices de remuneraciones
   medias reales por persona solo hasta SUBSECTOR (316), no a rama 3162 ni a clase. La
   maqueta (páginas 76 y 91) grafica rama y dos clases citando la EMIM: esas series tienen
@@ -227,8 +227,8 @@ fuentes.
   2018, actualización de canasta 2024): febrero de 2026 = 144.307, variación anual 4.0 %,
   IGUAL que la maqueta (144.3 y 4.0 %, página 92 y 93); la serie del Banco empieza en 1969.
   INPP "con petróleo y con servicios" (base julio 2019): febrero de 2026 = 133.8 y 1.3 %,
-  mientras la maqueta dice 133.6 y 1.1 %. Quinto IQY (`S10b_inpp_sin_petroleo_con_servicios.iqy`,
-  clave 910491): "INPP sin petróleo y con servicios" da 134.5 y 1.7 % en febrero de 2026,
+  mientras la maqueta dice 133.6 y 1.1 %. Quinto IQY (clave 910491, borrado el mismo día por no
+  usarse): "INPP sin petróleo y con servicios" da 134.5 y 1.7 % en febrero de 2026,
   más lejos todavía. Así que la cifra de la maqueta es el INPP general "con petróleo y con
   servicios" en una versión anterior (el Banco marca febrero de 2026 como preliminar, /p1)
   u otra variante que hay que preguntar a la tutora. Mientras, el programa toma "con
