@@ -222,6 +222,17 @@ fuentes.
   del INEGI (/p1, /r1) u otra fuente. El volumen físico por clase (página 5) no está en el
   Banco en ninguna forma; podría salir de "Volumen y valor de producción por clase de
   actividad y producto" (absolutos por producto), por confirmar.
+- 2026-10-22 (Lázaro, cuarto IQY: `S9_S10_inpc_general_inpp_general_3133.iqy`, claves
+  910392, 910492 y 910503, 1969/01 a 2026/02). INPC general (base 2a quincena de julio de
+  2018, actualización de canasta 2024): febrero de 2026 = 144.307, variación anual 4.0 %,
+  IGUAL que la maqueta (144.3 y 4.0 %, página 92 y 93); la serie del Banco empieza en 1969.
+  INPP "con petróleo y con servicios" (base julio 2019): febrero de 2026 = 133.8 y 1.3 %,
+  mientras la maqueta dice 133.6 y 1.1 %: la responsable usó probablemente el "INPP sin
+  petróleo y con servicios" (por comprobar bajando esa serie). En el Banco el INPC no baja
+  del agregado subyacente (sin genéricos, sin "Calzado y otros tipos de calzado") y el INPP
+  no baja de sector (31-33, sin rama 3162 ni clases): esas series de la maqueta salen del
+  sistema de índices de precios del INEGI (`inegi.org.mx/app/indicesdeprecios/`), no del
+  Banco. Mismo caso que la EMIM por clase (S-8).
 
 # Pendientes por decidir en equipo (22 de octubre de 2026)
 
@@ -233,6 +244,12 @@ fuentes.
   clases. Solo "Personal ocupado total" en personas llega a 3162, 316211 y 316213.
   Preguntar a la tutora de dónde salen sus series por clase (tabulados de la EMIM) y con qué
   cifras hizo el texto de la página 76, que no coincide con las personas del Banco.
+- **S-10. Precios por rama, clase y genérico (22 oct 2026).** El Banco solo da el INPC
+  general y el INPP por sector; el genérico "Calzado y otros tipos de calzado" y el INPP de
+  3162, 316211 y 316219 están en el sistema de índices de precios, que exporta a Excel pero
+  no a IQY. Decidir con la tutora cómo entran: descarga manual a `datos/series/` o
+  consulta directa a ese sistema. Comprobar también qué INPP general usó (con o sin
+  petróleo).
 - **S-9. Índices propios a partir de absolutos (22 oct 2026).** Si la responsable construyó
   los índices por clase desde el número de personas (promedio de 2018 = 100), la etapa 1
   podría hacer lo mismo con su regla escrita (índice = personas del mes / promedio mensual
