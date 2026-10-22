@@ -48,6 +48,8 @@ no lo hace por su cuenta.
 | `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`  | COMPARTIDOS: se editan al final y avisando |
 | `consola.py` (mensajes de terminal de los dos pasos; solo presentación) | COMPARTIDO: lo creó el EQUIPO WORD el 12 oct 2026 (W10); cada equipo conecta su programa; cambios al módulo avisando |
 | `exportar_csv.py` y `prompts/06_Exportacion_CSV.md` (CSV de las tablas de los Excel, pedido de la tutora del 15 oct 2026) | EQUIPO WORD lo creó y lo mantiene; solo LEE los Excel de los dos equipos. Si el EQUIPO EXCEL cambia nombres de hojas finales o campos solo-Word, se avisa aquí para actualizar sus listas |
+| `series_inegi.py`, `motores/series_inegi.py`, `motores/series_scnm.py`, `motores/graficas_series.py`, `datos/series/` y `prompts/07_Series_INEGI.md` (paso 1b, series del INEGI por IQY; 6.3) | EQUIPO EXCEL. El borrador del prompt 07 lo escribe el EQUIPO WORD |
+| `motores/series_mensuales.py` (familia EMIM, INPC e INPP; 6.3) | Lo escribe el EQUIPO WORD en un archivo del EQUIPO EXCEL, con acuerdo previo y revisión de Alejandro en el PR (como E11, E13 y E14) |
 | `PLAN_EQUIPO.md` (este archivo)                                | COMPARTIDO: cualquiera lo edita, siempre anotando en la Bitácora |
 | `CLAUDE.md` (reglas para la IA de cada equipo)                  | COMPARTIDO: se edita avisando |
 | `prompts/referencias/`                                             | Referencia de la responsable. No se modifica. |
@@ -434,6 +436,80 @@ Consola legible (acuerdo Lázaro–Alejandro, 12 oct 2026; sin dependencias nuev
 Sin tarea por ahora: punto 9 (Censos en un solo Excel); sugerencia de no hacerlo en esta
 ronda, en la sección 8 de la revisión, por confirmar.
 
+### 6.3 Series del INEGI y maqueta final de Calzado (acuerdo Lázaro–Alejandro, 22 oct 2026)
+
+Origen: `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` (y .docx), a partir de la
+maqueta final `MaquetaCalzado26_VF.pdf` (97 páginas, 19 oct 2026, no versionada) y de los
+dos enlaces de la tutora: `sinegi.page.link/4mTj` → programa PIB trimestral base 2018;
+`sinegi.page.link/6GNA` → Banco de Indicadores, tema 600917 = "Cuentas nacionales ›
+Producto interno bruto trimestral, base 2018 › Valores a precios de 2018". Ahí están el
+inventario completo de la maqueta (sección 2), las series S1 a S13 (sección 7), la
+arquitectura (8), el reparto (9 y 9.1) y los principios de reproducibilidad (10).
+
+Decisiones tomadas:
+- Un tercer programa, `series_inegi.py` (paso 1b), con `motores/series_inegi.py` (núcleo),
+  `motores/series_scnm.py`, `motores/series_mensuales.py` y `motores/graficas_series.py`.
+  `ejecutar.py` no cambia. Escribe `resultados/<Industria>/Series/Series_<Industria>_Resultados.xlsx`
+  (una hoja por serie con columnas Periodo, Valor, Unidad; hojas Oraciones y Validacion) y
+  `Series/graficas/*.png`. El Word lo lee como tercer insumo y omite con aviso si falta.
+- Acceso a los datos por IQY, sin token (sugerencia de la tutora): los IQY viven en
+  `datos/series/<industria>/`, uno por consulta; el programa lee la dirección del IQY, pide
+  la tabla con `urllib`, guarda un CSV con fecha y calcula desde esa copia; sin internet
+  usa la última copia y lo avisa. Nada de claves ni direcciones escritas en el código.
+  La API con token queda solo como reserva documentada.
+- La etapa 1 (series) calcula todo lo derivado (variación anual del último periodo,
+  participación industria / manufacturas, ranking de las 86 ramas, deflactación a pesos de
+  2018) y escribe la regla en Oraciones y el origen en Validacion (IQY, fecha de descarga,
+  último periodo, unidad). El Word no calcula.
+- Reparto por fuente para que los dos aprendan las dos: Alejandro, núcleo + familia SCNM
+  (S1 PIB trimestral, S2 participación, S3 ranking, S7 puestos, S8 remuneraciones
+  anuales); Lázaro, familia mensual (S4 volumen EMIM, S5 personal EMIM, S6 remuneraciones
+  EMIM, S9 INPC, S10 INPP) en `motores/series_mensuales.py`, archivo del EQUIPO EXCEL,
+  con acuerdo previo y revisión de Alejandro en el PR (como E11, E13 y E14). La
+  deflactación se escribe una sola vez en la familia mensual y S8 la reutiliza. Auditoría
+  cruzada con el prompt 04: cada uno comprueba las series del otro desde el CSV.
+- El orden de capítulos del Word pasa al de la maqueta (Producción antes de Cadenas de
+  valor); todo se repite por clase (decisión 3 del 3 oct, ya no opcional).
+- La maqueta de Calzado cierra: 9.4 (clientes Top 10, como el programa), 9.5 (origen Top
+  15 sin Resto), 9.36 (comparativo de tres filas), decisión 6 de W9 (bloque A de Demandas).
+  Pendientes de anotar en cada prompt cuando se programen.
+
+Tareas (peso: S uno o dos días, M una semana, L dos o más). Mismo orden para los dos:
+
+Alejandro (EQUIPO EXCEL):
+- S-A (M). IQY de Calzado desde el Banco (uno por consulta) y catálogo
+  `datos/series/claves_series.xlsx` con la lista de la sección 7 del documento.
+- S-B (L). Núcleo `motores/series_inegi.py` + `series_inegi.py` probado con S1; después
+  `motores/series_scnm.py` con S2, S3, S7 y S8.
+- S-C (M). `motores/graficas_series.py` para las diez series, aspecto de la maqueta.
+- C-A (M). Por clase en la etapa 1: campos de 5.4 en cada bloque, gráfica del VAB con
+  rama y clases, rótulo "Resto de las clases", oraciones por clase (VAB clase contra
+  industria); `Oraciones` e `Importancia_clases` por clase con las variantes nuevas (9.43).
+- C-B (L). Bases nuevas de Censos cuando la tutora las entregue: entidades, históricos
+  2004-2024, totales por sector, DENUE.
+- S-E (S). LEEME: cómo regenerar los IQY si el INEGI cambia la dirección.
+
+Lázaro (EQUIPO WORD):
+- W-A (M). `prompts/07_Series_INEGI.md` borrador a partir del documento (Alejandro lo
+  corrige como dueño de la etapa 1); partir `reporte_mip.py` en módulos por capítulo sin
+  cambiar el resultado.
+- W-B (L). `motores/series_mensuales.py` (S4, S5, S6, S9, S10) con la deflactación, con
+  acuerdo y revisión de Alejandro.
+- W-C (L). Capítulo Producción y tarjetas en el Word; `exportar_csv.py` con las tablas
+  nuevas (prompt 06).
+- W-D (L). Word por clase en cadenas de valor y Censos, con los bloques que ya existen en
+  los Excel (puede empezar sin esperar nada).
+- W-E (M). Secciones de S5 a S10 (páginas 75, 76, 90 a 95 de la maqueta).
+- W-F (M). Delimitación, importancia de las clases (hoja `Importancia_clases`) y
+  clasificadores; capítulo de estados y páginas históricas cuando llegue C-B.
+- W-G (M). Auditoría de los capítulos nuevos (prompt 04); LEEME, README, manual (9.11) y
+  `empaquetar.py` con el paso 1b y `datos/series/`.
+
+Válvula: si S-B se atrasa, Lázaro toma `graficas_series.py` con acuerdo previo y
+Alejandro revisa el PR. Contrato de las hojas nuevas: se escribe en una sección 5.7 antes
+de que el Word las lea. Falta un IQY real de la tutora para fijar el formato de la
+dirección y de la tabla; hasta entonces el formato de lectura es provisional.
+
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
 Decisión (2026-09-08): el texto se arma SOLO con los datos del Excel MIP; no hay
@@ -539,6 +615,11 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
   9. Base 6_Industrias: sigue en stand-by por las columnas Sí/No idénticas; ¿ya hay versión corregida? (9.13)
   10. Definición de consumo privado con "hogares" y "directamente al consumidor" en la sección 6 (9.23).
 
+- [ ] 9.44 IQY DE MUESTRA (tutora, 2026-10-22): hace falta un IQY generado en la versión nueva del Banco de Indicadores (tema 600917) para fijar el formato de la dirección y de la tabla que devuelve. Mientras no llegue, el lector de `motores/series_inegi.py` es provisional (6.3).
+- [ ] 9.45 DECISIONES DE LA MAQUETA FINAL PARA LA TUTORA (2026-10-22; lista completa en `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`, secciones 4 y 6): precios corrientes o constantes para participación y ranking (D-5); deflactor y regla de las remuneraciones a pesos de 2018 (D-6); genérico del INPC por industria; qué clases publican EMIM e INPP y cómo avisar las que faltan; bases de Censos por entidad, históricas, totales por sector y DENUE (D-8); fracciones arancelarias del comercio exterior (D-9); significado de las notas "COMBO" de la maqueta; redacción única de las fuentes.
+- [ ] 9.46 CONTRATO 5.7 (EQUIPO EXCEL, 2026-10-22): antes de que el Word lea el Excel de series, escribir en la sección 5 el contrato de `Series_<Industria>_Resultados.xlsx` (nombre de cada hoja, columnas Periodo/Valor/Unidad, rótulos de Oraciones, filas de Validacion) y los nombres fijos de los PNG de `Series/graficas/`.
+- [ ] 9.47 CIERRES QUE TRAE LA MAQUETA DE CALZADO (2026-10-22): 9.4 queda en Top 10 + Resto en Clientes (la maqueta de Calzado lo usa así); 9.5 Origen con Top 15 y sin fila Resto; 9.36 comparativo del VAB con tres filas (manufacturas, industria, economía nacional); decisión 6 de W9 con el bloque A de Demandas (16.4 / 83.6 en Calzado). Cada equipo lo anota en su prompt cuando lo programe y marca aquí el cierre.
+
 ## 10. Bitácora de cambios al acuerdo
 
 | Fecha      | Equipo | Cambio                                   |
@@ -601,6 +682,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-20 | EXCEL  | Rama `alejandro/9-22f-ya0`: cierra 9.22 (f). Comprobado con el lector del motor: YA0 = 0 en las 12 hojas de la MIP 2018; P.7 solo en las hojas Total (Demandas usa la Doméstica). Documentado en el prompt 01 y en el docstring de `componentes_df`. Sin cambios de lógica ni de cifras. |
 | 2026-10-20 | EXCEL  | Rama `alejandro/cierre-9-25`: se cierra 9.25; todos sus incisos ya estaban atendidos (E4, PR #33, E11/W8). Comprobado con `ejecutar.py` opción 3 y `reporte_mip.py` con las 6 industrias: 12 PNG de Censos por industria y los 6 Word sin errores ni avisos. Solo documentación; sin cambios de código ni de cifras. |
 | 2026-10-21 | EXCEL  | Rama `alejandro/9-22m-completo`: cierra 9.22 (l) y (m). (l): el traslape de 325411 en Química y Farmacéutica quedó documentado en `catalogo_industrias.py` con el PR #50 (`4b2a3a0`), según la indicación de la responsable que registra el README. (m): `7e1cd28` (también dentro del #50) solo dejó dos comentarios; se completa en `lector_mip.py` (identidades de las hojas Doméstica comprobadas el 20 oct, lectura por posición de UPPB y DI, salvaguarda del bloque B de Demandas) y en el prompt 01, Demandas. El AST de `lector_mip.py` sin docstrings es idéntico al de `main`. Comprobado con `ejecutar.py` opción 3: resumen idéntico al anterior (6 industrias, verificación OK; solo los avisos conocidos de 9.42, 9.28 y 9.29). Incluye el merge de `alejandro/plan-l649` (PR #51). Sin cambios de lógica ni de cifras. |
+| 2026-10-22 | WORD   | Maqueta final de Calzado (97 págs) y enlaces de la tutora revisados; acuerdo Lázaro–Alejandro: tercer programa `series_inegi.py` (paso 1b) con IQY sin token, series repartidas por fuente (SCNM Alejandro, mensuales Lázaro), Word en el orden de la maqueta y por clase. Sección 6.3, pendientes 9.44 a 9.47, reparto en la sección 3 y cadena en 11.1. Detalle en `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
@@ -618,6 +700,13 @@ el mapa; el detalle vive en el prompt de cada etapa y en los comentarios del có
                → ejecutar.py, motores/generar_indicadores_SELECTOR.py
                → Indicadores_CE/01_ … 12_*.xlsx (+ graficas/ce*.png, EQUIPO EXCEL, 9.25)
                → reporte_mip.py, capítulo de Censos → Word    (prompt 05)
+
+    Series   datos/series/<industria>/*.iqy (dirección de la consulta al Banco de Indicadores)
+               → series_inegi.py, motores/series_inegi.py (núcleo), series_scnm.py, series_mensuales.py
+               → datos/series/<industria>/*.csv (copia con fecha) → Series_<Industria>_Resultados.xlsx
+                 (+ Series/graficas/*.png, motores/graficas_series.py)
+               → reporte_mip.py, capítulos Producción, Personal ocupado, Remuneraciones y
+                 Precios → Word                                 (prompt 07, por escribir; 6.3)
 
 ### 11.2 Bases de entrada
 
