@@ -139,9 +139,28 @@ responsable antes de fijar el aspecto (9.45).
 5. Si la dirección cambia de forma o la tabla no trae los encabezados esperados, no
    adivina: avisa, usa la copia anterior y marca la serie como "no actualizada".
 
-Formato exacto de la dirección y de la tabla: POR FIJAR con el IQY de muestra (9.44).
-Hasta entonces el lector es provisional y se prueba con el CSV exportado a mano del mismo
-tema.
+Formato FIJADO el 22 oct 2026 con el primer IQY real (`datos/series/calzado/
+S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las series
+3162 y 31-33) y comprobado con `pruebas/prueba_iqy.py`, que lo lee sin token:
+
+- Línea 1 del IQY: `https://www.inegi.org.mx/app/indicadores/exportacion.aspx`. Línea 2:
+  los parámetros, entre ellos `cveser=733692,733719` (claves de serie: 733692 = total
+  sector 31-33, 733719 = rama 3162), `aamin=1993&aamax=9999` (9999 = sin tope, siempre
+  trae lo último), `frecuencia=Todo`, `orientacion=v`, `FileFormat=iqy`, `tematica=3`.
+- Se pide por POST con esa línea de parámetros (igual que Excel). La respuesta es HTML con
+  varias tablas: la de datos es la que tiene el encabezado "Periodos" en la primera
+  columna, "Área geográfica" en la segunda ("00 Estados Unidos Mexicanos") y una columna
+  por serie cuyo encabezado es la ruta completa del Banco con la unidad entre paréntesis
+  ("… > 3162 Fabricación de calzado (Millones de pesos a precios de 2018) Trimestral /f1
+  /p1 /r1"). Los periodos vienen como "1993/01" (año/trimestre) y, en series mensuales,
+  "2007/01" (año/mes). Otra tabla trae las notas ("/p1 Preliminar /r1 Revisada") y la
+  fuente ("/f1 Producto Interno Bruto Trimestral (PIBT)").
+- Con `FileFormat=csv` la misma dirección devuelve CSV en UTF-16, pero sus encabezados
+  llevan comas sin comillas y se desalinean: el lector usa el HTML y guarda su propia copia
+  CSV en UTF-8.
+- Primer periodo 1993/01, último 2025/04 el 22 oct 2026 (132 observaciones). Con esos
+  datos, la variación anual de 3162 en 2025/04 da −6.2 % y la participación en 31-33,
+  0.3 %: la maqueta (19 oct) decía −6.0 % y 0.3 %, consistente con una revisión del INEGI.
 
 # Consola y verificación
 
@@ -175,11 +194,16 @@ fuentes.
   (`/app/indicadores/convertidoriqy.aspx`). Generar los IQY siempre desde la versión nueva.
 - 2026-10-22 (Lázaro): el PIB trimestral base 2018 llega a rama (86 ramas manufactureras),
   no a clase; la EMIM y el INPP llegan a algunas clases.
+- 2026-10-22 (Lázaro): primer IQY real leído sin token (sección "Cómo lee un IQY el
+  programa" y `pruebas/prueba_iqy.py`). Las claves de serie van en el propio IQY
+  (`cveser`), así que el catálogo `claves_series.xlsx` solo las documenta. El Banco marca
+  con /p1 y /r1 los periodos preliminares y revisados: conviene que Validacion lo copie.
 
 # Pendientes por decidir en equipo (22 de octubre de 2026)
 
-- **S-1.** Formato del IQY de la versión nueva del Banco y de la tabla que devuelve
-  (9.44). Sin esto el lector es provisional.
+- **S-1.** RESUELTO el 22 oct 2026: formato del IQY y de la tabla fijados con el primer
+  IQY real (sección "Cómo lee un IQY el programa"); cierra 9.44. Queda comprobar que la
+  EMIM, el INPC y el INPP devuelven la misma forma (periodos "AAAA/MM").
 - **S-2.** D-5: participación y ranking a precios corrientes o constantes.
 - **S-3.** D-6: deflactor y regla exacta de las remuneraciones a pesos de 2018 (INPC
   promedio anual o del mes; base de referencia).
