@@ -21,7 +21,7 @@ QUÉ EXPONE
         agregados_fila(code)  DI, DF y sus componentes (CP, CG, P.51b, P.52, P.6)
         clientes(code)        a quién le vende esa unidad
         fila_de(code)         fila del código en el bloque de demanda intermedia
-        resumen()             una línea con lo detectado (para la bitácora)
+        resumen()             una línea con lo detectado (informativo; hoy no lo llama nadie)
     es_comercio(cod)        regla de comercio: sectores SCIAN 43 (mayoreo) y 46
                             (menudeo), identificados por código, nunca por
                             posición. mip_por_industria.py la usa para excluir
@@ -31,12 +31,21 @@ CIERRES CONTABLES QUE DETECTA
     UETONI (matriz Total) | UON (Doméstica) | UOIET (Importada).
     Está prohibido usar filas posteriores al cierre: la detección se corta ahí.
 
-IDENTIDADES VERIFICADAS EN LOS DATOS (834 clases, tolerancia 0.01)
+IDENTIDADES VERIFICADAS EN LOS DATOS
+  Matriz Total (834 clases, tolerancia 0.01)
     UTPB = DI + DF               se cumple en las 834 clases
     DF   = suma de componentes   se cumple en las 834 clases
     Total = Nacional + Importado se cumple proveedor por proveedor
     OJO: P.7 (importaciones) viene con signo NEGATIVO, ya neteado en DF; por eso
     la composición porcentual se calcula sobre "DF ajustada" = DF - P.7.
+  Matrices Doméstica (comprobado el 2026-10-20, tolerancia 0.01, PLAN_EQUIPO 9.22 m;
+  DomésticaSector/Subsector/Rama/Clase: 20/78/263/834 filas, todas las filas)
+    UPPB = DI + DF
+    DF   = suma de componentes (CP, CG, P.51b, P.52, P.6, YA0)
+    DI   = suma del bloque de columnas SCIAN
+    UPPB = DI + CP + CG + P.51b + P.52 + P.6   (la suma que usa Demandas)
+    Confirman que las dos columnas que siguen a Concepto, leídas por posición
+    (ver _detectar, paso 3), son UPPB y el total de DI en las cuatro hojas.
 """
 
 import os
@@ -116,11 +125,20 @@ class MIPMatrix:
         # 2) Fila siguiente = codigos SCIAN de cada columna.
         self.code_row = self.hdr_row + 1
 
-        # 3) Columnas clave, relativas a Concepto.
-        # Fragilidad documentada en 9.22 (m): estas columnas se identifican
-        # por desplazamiento desde "Concepto", no por sus encabezados. Las
-        # estructuras de DomésticaRama y DomésticaClase difieren, por lo que
-        # el lector depende de que se conserve esta disposición.
+        # 3) Columnas clave, relativas a Concepto (PLAN_EQUIPO 9.22 m).
+        # denom_col y di_total_col se leen POR POSICIÓN (Concepto+1 y
+        # Concepto+2), no por su encabezado. Solo DomésticaClase trae los
+        # rótulos "UPPB - ..." y "DI - ..." en la fila de códigos ("Concepto"
+        # aparece en sus dos filas de encabezado); DomésticaRama y las demás
+        # hojas los traen en la fila Concepto. Por eso en DomésticaClase
+        # denom_label queda vacío y denom_sigla cae a "UTPB": son informativos,
+        # ningún cálculo los usa. Que la posición es la correcta lo comprueban
+        # las identidades de las hojas Doméstica (docstring del módulo).
+        # Salvaguarda en cada corrida: el bloque B de Demandas (DI y DF sobre
+        # UPPB) debe cerrar en 100 y verificar_excel avisa si se aleja más de
+        # 0.1; si estas columnas se movieran, dejaría de cerrar. El bloque A no
+        # sirve de control: su base es DI + CP + CG + P.6 y suma 100 por
+        # construcción.
         self.denom_col = self.concept_col + 1
         self.di_total_col = self.concept_col + 2
         self.first_scian_col = self.concept_col + 3
@@ -141,9 +159,13 @@ class MIPMatrix:
                 self.col_by_code.setdefault(cod, k)
 
         # 5) Bloque de Demanda Final (rotulado "DA - Demanda agregada").
-        # La detección reconoce solo el rótulo exacto "Total"; no reconoce
-        # "a Total" como total de DF. Si falta "Total", df_total_col queda
-        # en None y agregados_fila devuelve 0.0 para "df".
+        # La detección reconoce solo el rótulo exacto "Total". En DomésticaRama
+        # y DomésticaClase el total de DF viene rotulado "a Total":
+        # df_total_col queda en None, agregados_fila devuelve 0.0 para "df" y
+        # "a Total" entra en df_components como un componente más. No altera
+        # cifras: ningún cálculo lee ag["df"] (Demandas suma la DF desde sus
+        # componentes) y componentes_df de mip_por_industria.py no toma ese
+        # "Total".
         self.df_total_col = None
         self.df_components = []          # [(sigla, etiqueta, col), ...]
         for k in range(j, len(fila_cod)):
