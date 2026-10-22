@@ -2,7 +2,7 @@
 
 22 de octubre de 2026 · Preparado para la reunión Lázaro (EQUIPO WORD) y Alejandro (EQUIPO EXCEL)
 
-Base: `MaquetaCalzado26_VF.pdf` (97 páginas, Word exportado el 19 oct 2026) y los dos
+Base: `prompts/referencias/MaquetaCalzado26_VF.pdf` (97 páginas, Word exportado el 19 oct 2026) y los dos
 enlaces que entregó la tutora. Este documento es un borrador para decidir en equipo; no
 cambia ningún contrato de PLAN_EQUIPO.md hasta que se acuerde.
 

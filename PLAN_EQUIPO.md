@@ -439,7 +439,7 @@ ronda, en la sección 8 de la revisión, por confirmar.
 ### 6.3 Series del INEGI y maqueta final de Calzado (acuerdo Lázaro–Alejandro, 22 oct 2026)
 
 Origen: `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` (y .docx), a partir de la
-maqueta final `MaquetaCalzado26_VF.pdf` (97 páginas, 19 oct 2026, no versionada) y de los
+maqueta final `prompts/referencias/MaquetaCalzado26_VF.pdf` (97 páginas, 19 oct 2026) y de los
 dos enlaces de la tutora: `sinegi.page.link/4mTj` → programa PIB trimestral base 2018;
 `sinegi.page.link/6GNA` → Banco de Indicadores, tema 600917 = "Cuentas nacionales ›
 Producto interno bruto trimestral, base 2018 › Valores a precios de 2018". Ahí están el

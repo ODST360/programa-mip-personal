@@ -17,7 +17,7 @@ Paso 1b en construcción (acuerdo del 22 oct 2026, PLAN_EQUIPO.md sección 6.3):
 industria, leídas por IQY sin token desde `datos/series/`, con copia CSV fechada y Excel
 `Series_<Industria>_Resultados.xlsx` que el Word lee como tercer insumo. Su contrato será
 `prompts/07_Series_INEGI.md` (por escribir) y la sección 5.7 del plan. Base: la maqueta
-final `MaquetaCalzado26_VF.pdf` y `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`.
+final `prompts/referencias/MaquetaCalzado26_VF.pdf` y `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`.
 
 Tres etapas lógicas: 1) cálculo MIP (`ejecutar.py`, `motores/`), 2) gráficas en el
 Excel (`motores/mip_por_industria.py`), 3) Word (`reporte_mip.py`). La etapa 1 es la
