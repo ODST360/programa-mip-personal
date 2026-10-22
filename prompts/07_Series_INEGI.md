@@ -1,0 +1,193 @@
+| **Etapa**       | 1b: series del INEGI por industria (SCNM, EMIM, INPC, INPP)              |
+|-----------------|------------------------------------------------------------------------|
+| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44) |
+| **Programa**    | `series_inegi.py` + `motores/series_inegi.py` (núcleo) + `motores/series_scnm.py` + `motores/series_mensuales.py` + `motores/graficas_series.py`. Ninguno existe todavía |
+| **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3). La familia mensual la escribe el EQUIPO WORD con acuerdo previo y revisión del EQUIPO EXCEL en el PR |
+
+# Propósito
+
+Traer del INEGI, por industria, las series de tiempo que pide la maqueta final
+(`prompts/referencias/MaquetaCalzado26_VF.pdf`, capítulos Producción, Personal ocupado,
+Remuneraciones y Precios), dejarlas en un Excel por industria con los cálculos que
+necesita el texto automático y dibujar sus gráficas. Es una etapa de cálculo, como la 1:
+la única que deriva cifras de series. El Word (etapa 3) las lee y solo presenta.
+
+Dos principios que mandan sobre todo lo demás:
+
+- Reproducible. Cualquiera, en otra máquina y en otra fecha, obtiene el mismo documento
+  a partir de los mismos archivos de `datos/series/`, y lo actualiza al último periodo
+  publicado con solo volver a correr.
+- Sin inventar. Si una serie no existe para una clase, no responde o cambia de forma, se
+  omite, se avisa en consola y en Validacion, y el Word deja fuera esa sección con aviso.
+
+# Contrato de entrada y salida
+
+| **Entrada** | **Especificación** |
+|----|----|
+| IQY | `datos/series/<industria>/<Sn>_<nombre>.iqy`, uno por consulta al Banco de Indicadores (Descargar › IQY), generados por la tutora o el EQUIPO EXCEL. Son archivos de texto con la dirección de la consulta. Son datos, no código: el programa nunca lleva claves de series ni direcciones escritas a mano |
+| Copias | `datos/series/<industria>/<Sn>_<nombre>_<AAAA-MM-DD>.csv`: la tabla que devolvió el INEGI en cada descarga. Es la evidencia de la cifra y el respaldo sin internet |
+| Catálogo | `datos/series/claves_series.xlsx`, hoja `Series`: industria, indicador (S1 a S10), nombre de la serie, clave del Banco, nivel SCIAN (sector, rama, clase), unidad, base y archivo IQY. Solo documenta; el programa lee los IQY |
+| Industrias | Las mismas de `datos/VariablesCE*.xlsx` y del catálogo `motores/catalogo_industrias.py`; el genérico del INPC de cada industria se agrega al catálogo (pendiente S-5) |
+| Salida | `resultados/<Industria>/Series/Series_<Industria>_Resultados.xlsx` y `resultados/<Industria>/Series/graficas/*.png`. Una carpeta por industria, como en MIP y Censos, porque los PNG llevan nombre fijo |
+
+Sin internet: el programa usa la copia CSV más reciente de cada serie, lo dice en consola
+("datos del <fecha>") y lo escribe en Validacion. Sin copia y sin internet: la serie se
+omite con aviso.
+
+# Series por indicador (de la maqueta de Calzado)
+
+Las páginas son del PDF. Para otras industrias cambian la rama, las clases y el genérico
+del INPC; la lista de series es la misma.
+
+| # | Página | Serie | Fuente y base | Nivel | Periodicidad | Unidad | Familia |
+|---|---|---|---|---|---|---|---|
+| S1 | 4 | PIB de la industria | SCNM, PIB trimestral base 2018, valores a precios de 2018 (tema 600917 del Banco) | Rama | Trimestral desde 1993 | Millones de pesos de 2018 | SCNM |
+| S2 | 6 | PIB de las industrias manufactureras (31-33) | Igual que S1; a precios corrientes si así lo decide D-5 | Sector | Trimestral | Millones de pesos | SCNM |
+| S3 | 7 | PIB anual 2024 de las 86 ramas manufactureras y del total 31-33 | SCNM, precios corrientes (valor agregado a precios básicos) | Rama (86 series) | Anual | Millones de pesos corrientes | SCNM |
+| S4 | 5 | Índice de volumen físico de la producción: 31-33, rama y clases publicadas | EMIM, 2018 = 100 | Sector, rama, clase | Mensual desde 2007 | Índice | Mensual |
+| S5 | 76 | Índice de personal ocupado: 31-33, rama y clases | EMIM, 2018 = 100 | Sector, rama, clase | Mensual | Índice | Mensual |
+| S6 | 91 | Remuneraciones medias mensuales: rama y clases | EMIM, serie 2018, deflactadas con S9 | Rama, clase | Mensual | Pesos de 2018 | Mensual |
+| S7 | 75 | Puestos de trabajo | SCNM base 2018, cuentas anuales por rama | Rama | Anual 2003-2024 | Número de puestos | SCNM |
+| S8 | 90 | Remuneraciones medias anuales | SCNM: remuneraciones totales entre puestos entre doce, deflactadas con S9 | Rama | Anual 2003-2024 | Pesos de 2018 | SCNM |
+| S9 | 92 y 93 | INPC general e índice del genérico de la industria | INPC, base 2a quincena de julio de 2018 | Genérico | Mensual | Índice | Mensual |
+| S10 | 94 y 95 | INPP general, rama y clases | INPP, base julio 2019 | Rama, clase | Mensual | Índice | Mensual |
+
+Fuera de esta etapa: S11 (unidades económicas 2003-2025) y S12 (personal por sexo
+2003-2023) salen de Censos históricos y del DENUE, no del Banco (fase 4 del plan); S13
+(comercio exterior, BCMM) espera la lista de fracciones (D-9).
+
+Cobertura por clase: la EMIM y el INPP no publican todas las clases de cada industria
+(en Calzado, la EMIM trae 316211 y 316213; el INPP, 316211 y 316219). El núcleo detecta
+qué clases vienen en la tabla; las que faltan se listan en Validacion y el Word no las
+nombra. Razón: no se estima lo que el INEGI no publica.
+
+# Cálculos derivados (los hace esta etapa, con su regla escrita)
+
+Toda cifra que el Word escribe en el "texto automático" se calcula aquí y se guarda en la
+hoja `Oraciones` con su regla, igual que en Censos (5.6). El Word no compara, no resta ni
+divide.
+
+| Cálculo | Regla | Razón económica | Series |
+|---|---|---|---|
+| Variación anual del último periodo | (valor del último periodo / valor del mismo periodo del año anterior − 1) × 100, un decimal; el periodo se nombra en la oración ("cuarto trimestre de 2025", "diciembre de 2025") | Es la lectura estándar de coyuntura: compara contra el mismo periodo del año anterior para quitar la estacionalidad, como lo hace el INEGI en sus boletines | S1, S4, S5, S6, S7, S8, S9, S10 |
+| Participación de la industria en las manufacturas | S1 / S2 × 100 por trimestre, un decimal; último trimestre en la oración | Mide el peso relativo de la industria; a precios corrientes refleja el valor efectivo de cada año, a constantes el volumen (decisión D-5) | S1, S2 |
+| Ranking de ramas | Participación de cada rama en el PIB manufacturero del año (S3), ordenadas de mayor a menor; lugar de la industria y número de ramas (86) | Ubica a la industria entre sus pares con el valor agregado a precios básicos, que excluye impuestos y subsidios y por eso es comparable entre ramas (nota de la maqueta, página 7) | S3 |
+| Deflactación a pesos de 2018 | Valor corriente × (INPC base 2018 del periodo de referencia / INPC del periodo), con el INPC promedio anual para las series anuales y el INPC del mes para las mensuales (decisión D-6, por confirmar con la tutora) | Quita la inflación para que las remuneraciones sean comparables en el tiempo; el INPC es el deflactor del poder de compra de las personas ocupadas | S6, S8 |
+| Remuneración media | Remuneraciones totales / puestos de trabajo / 12 | Convierte el agregado anual en un pago mensual por persona, que es lo que lee la maqueta | S8 |
+
+La deflactación se escribe una sola vez, en `motores/series_mensuales.py` (familia que
+trae el INPC), y `series_scnm.py` la reutiliza para S8.
+
+# Especificación del Excel de series (propuesta de contrato, sección 5.7 del plan)
+
+Un libro por industria. Mientras el EQUIPO EXCEL no lo confirme, el Word no lo lee.
+
+- Una hoja por serie, con el nombre del indicador: `S1_PIB_trimestral`, `S2_PIB_manufacturas`,
+  `S3_Ranking_ramas`, `S4_EMIM_volumen`, `S5_EMIM_personal`, `S6_EMIM_remuneraciones`,
+  `S7_Puestos`, `S8_Remuneraciones_anuales`, `S9_INPC`, `S10_INPP`.
+- Columnas fijas en todas: `Periodo` (texto tal como lo publica el INEGI: "2025/04",
+  "2025/12"; no se reformatea), una columna por serie con el encabezado `<código> - <nombre>`
+  (por ejemplo `3162 - Fabricación de calzado`, `31-33 - Industrias manufactureras`) y, al
+  final, `Unidad`. Las series deflactadas llevan además la columna original en pesos
+  corrientes para que el cálculo se pueda comprobar.
+- `S3_Ranking_ramas`: columnas `Lugar`, `Código`, `Rama`, `PIB 2024 (millones de pesos
+  corrientes)`, `Participación %`; la fila de la industria se marca en una columna
+  `Industria` con "Sí".
+- Hoja `Oraciones`: columnas `Sección del Word`, `Rótulo`, `Valor`, `Regla`,
+  `Origen (serie, periodo)`, como la hoja Oraciones de Censos (5.6). Rótulos exactos, uno por
+  cifra del texto automático: "Variación anual PIB, último trimestre", "Periodo PIB",
+  "Participación en manufacturas, último trimestre", "Lugar en el ranking", "Número de
+  ramas", "Variación anual volumen EMIM, industria", "… clase <código>", "… manufacturas",
+  "Periodo EMIM", y así para S5 a S10. Celda `Valor` vacía = no se pudo calcular; el Word
+  deja [PENDIENTE] con el motivo.
+- Hoja `Validacion`: por serie, archivo IQY, dirección consultada, fecha y hora de la
+  descarga, archivo CSV guardado, número de observaciones, primer y último periodo,
+  unidad y base, clases pedidas y clases recibidas; más la lista de series omitidas con
+  su causa y la unidad de cada hoja. Es el origen de cada cifra (sección 11 del plan).
+
+# Gráficas (PNG en `Series/graficas/`, `motores/graficas_series.py`)
+
+Nombres fijos, aspecto de la maqueta (ver las páginas citadas), 300 ppp, fondo blanco,
+sin título dentro de la imagen (el título y la línea de unidades los pone el Word):
+
+| PNG | Tipo | Página |
+|---|---|---|
+| `s01_pib_trimestral.png` | Barras, una por trimestre, etiquetas de año y trimestre | 4 |
+| `s02_participacion.png` | Línea, participación por trimestre | 6 |
+| `s03_ranking.png` | Tabla de las 86 ramas con lugar, concepto y %, la industria resaltada | 7 |
+| `s04_emim_volumen.png` | Líneas, una por serie (31-33, rama, clases) | 5 |
+| `s05_emim_personal.png` | Líneas | 76 |
+| `s06_emim_remuneraciones.png` | Líneas | 91 |
+| `s07_puestos.png` | Barras anuales con etiqueta de valor | 75 |
+| `s08_remuneraciones_anuales.png` | Barras anuales con etiqueta de valor | 90 |
+| `s09_inpc_variacion.png`, `s09_inpc_indice.png` | Líneas (variación anual; índices) | 92, 93 |
+| `s10_inpp_variacion.png`, `s10_inpp_indice.png` | Líneas | 94, 95 |
+
+Las notas "ESTO NO ES COMBO" y "ESTE SI ES COMBO" de la maqueta se preguntan a la
+responsable antes de fijar el aspecto (9.45).
+
+# Cómo lee un IQY el programa (núcleo, `motores/series_inegi.py`)
+
+1. Abre el archivo de texto y toma la dirección (la línea que empieza con `http`). Si el
+   archivo tiene parámetros en líneas aparte, los conserva tal cual.
+2. Pide la dirección con `urllib` (librería estándar; sin dependencias nuevas), con un
+   tiempo de espera y un aviso claro si no responde.
+3. Convierte la respuesta en una tabla leyendo los encabezados (nombre de serie, periodo,
+   valor), nunca por posición. La respuesta puede venir como tabla HTML, CSV o TSV: se
+   detecta por el contenido, no por la extensión.
+4. Guarda la tabla como CSV con fecha y escribe en Validacion lo que recibió.
+5. Si la dirección cambia de forma o la tabla no trae los encabezados esperados, no
+   adivina: avisa, usa la copia anterior y marca la serie como "no actualizada".
+
+Formato exacto de la dirección y de la tabla: POR FIJAR con el IQY de muestra (9.44).
+Hasta entonces el lector es provisional y se prueba con el CSV exportado a mano del mismo
+tema.
+
+# Consola y verificación
+
+- Portada "PASO 1b", barra por industria y resumen con `consola.py`, como los otros pasos.
+- Por industria: series actualizadas, series con copia anterior, series omitidas y por
+  qué, último periodo de cada una.
+- Verificación antes de escribir el Excel: cada serie tiene periodos consecutivos sin
+  huecos; la variación anual recalculada desde la hoja coincide con Oraciones (tolerancia
+  0.1); el ranking suma 100.0 ± 0.1; las clases recibidas son subconjunto de las pedidas.
+- Nunca se escribe una hoja con una serie vacía: se omite y se anota.
+
+# Reproducibilidad (acuerdo del 22 oct 2026)
+
+- Los IQY y sus copias viajan en el paquete de entrega (`empaquetar.py` incluye
+  `datos/series/`).
+- Actualizar la maqueta es volver a correr `series_inegi.py` y después `reporte_mip.py`.
+- Si el INEGI cambia la dirección de las consultas, se regeneran los IQY desde el Banco y
+  se sustituyen los archivos; el código no cambia. El LEEME explica cómo (tarea S-E).
+
+# Hallazgos por fuente
+
+Se anotan aquí con fecha y quién lo vio, para que las dos familias aprendan de las dos
+fuentes.
+
+- 2026-10-22 (Lázaro): el enlace de la tutora `sinegi.page.link/6GNA` abre el tema 600917
+  del Banco de Indicadores = "Cuentas nacionales › Producto interno bruto trimestral, base
+  2018 › Valores a precios de 2018"; el tema padre 600916 agrupa también los valores a
+  precios corrientes y los índices. El Banco exporta XLS, IQY, CSV y TSV desde Descargar.
+- 2026-10-22 (Lázaro): el INEGI avisa que desde el 1 dic 2025 solo existe la versión nueva
+  del Banco; los IQY de la versión anterior requieren su convertidor
+  (`/app/indicadores/convertidoriqy.aspx`). Generar los IQY siempre desde la versión nueva.
+- 2026-10-22 (Lázaro): el PIB trimestral base 2018 llega a rama (86 ramas manufactureras),
+  no a clase; la EMIM y el INPP llegan a algunas clases.
+
+# Pendientes por decidir en equipo (22 de octubre de 2026)
+
+- **S-1.** Formato del IQY de la versión nueva del Banco y de la tabla que devuelve
+  (9.44). Sin esto el lector es provisional.
+- **S-2.** D-5: participación y ranking a precios corrientes o constantes.
+- **S-3.** D-6: deflactor y regla exacta de las remuneraciones a pesos de 2018 (INPC
+  promedio anual o del mes; base de referencia).
+- **S-4.** Nombres de hoja, columnas y rótulos de Oraciones de arriba: los confirma el
+  EQUIPO EXCEL y pasan a la sección 5.7 del plan antes de que el Word los lea.
+- **S-5.** Genérico del INPC por industria (15 industrias) y clases que publican la EMIM y
+  el INPP en cada una: lo valida la tutora.
+- **S-6.** Qué significan las notas "COMBO" de la maqueta (aspecto de las gráficas).
+- **S-7.** Si el Excel de series lleva además un IQY incrustado para que quien lo abra
+  refresque en Excel; openpyxl no crea conexiones de consulta web, así que sería un archivo
+  junto al Excel, no dentro.
