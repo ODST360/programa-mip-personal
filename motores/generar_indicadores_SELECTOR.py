@@ -279,9 +279,15 @@ def label_fin(estrato):
     }.get(e, e)
 
 def pct_value(num, den):
+    """Porcentaje de las hojas FINALES con la misma regla que la fórmula
+    =ROUND(num/den*100,1) de las hojas de cálculo (formula_pct): mitad hacia
+    arriba, como Excel (_round_excel). Es la regla que publica la maqueta VF de
+    Calzado (19 oct 2026): sus 4 cifras en las que round() de Python daba 0.1
+    menos salen con esta regla (PLAN_EQUIPO 9.29). Denominador 0 o vacío:
+    "#DIV/0!", que set_val deja como celda vacía."""
     if den in (None, 0):
         return "#DIV/0!"
-    return round((num or 0) / den * 100, 1)
+    return _round_excel(num or 0, den)
 
 # Columnas de las hojas "Tablas" del 06 y del 07, en el orden de sus encabezados.
 COLUMNAS_TABLAS = ["Total de la actividad"] + STRATA
@@ -618,7 +624,7 @@ def make_por_sexo(blocks, short):
         base_rows.append([etiqueta, rec["personal"], rec["hombres"], rec["mujeres"]])
         nivel = "Agregado" if i == 0 else ""
         records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"]), nivel])
-    records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: round(x[2] / x[1] * 100, 1) if x[1] else -1, reverse=True)
+    records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: _round_excel(x[2], x[1]) if x[1] else -1, reverse=True)
     headers(base, 1, ["Actividad económica", "Personal ocupado", "Hombres", "Mujeres", "Hombres", "Mujeres"])
     for r, rowdata in enumerate(base_rows, 2):
         for c, val in enumerate(rowdata, 1): style_cell(base.cell(r, c, val), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=None if c == 1 else NUM_FMT)
@@ -1076,8 +1082,12 @@ def _valor_celda(ws, ref, prof=0):
 
 
 def _round_excel(num, den):
-    """ROUND(num/den*100,1) como lo calcula Excel: cociente en doble precisión
-    (15 cifras significativas) y redondeo mitad hacia arriba."""
+    """ROUND(num/den*100,1) como lo calcula Excel: cociente en doble precisión,
+    leído como texto con 15 cifras significativas (la precisión con la que trabaja
+    Excel) y redondeado mitad hacia arriba con Decimal. Partir del texto evita los
+    errores de la representación binaria. Ejemplo: 10/32*100 = 31.25 da 31.3, como
+    Excel; round() de Python da 31.2 (mitad al par). La usan pct_value (hojas
+    finales, 9.29) y comparar_final_con_calculo (verificación)."""
     from decimal import Decimal, ROUND_HALF_UP
     q = num / den * 100
     return float(Decimal(format(q, ".15g")).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
@@ -1120,9 +1130,12 @@ def comparar_final_con_calculo(blocks, files, res):
     """CE7-B: cada porcentaje de una hoja FINAL contra la fórmula que lo respalda en su
     hoja de CÁLCULO del mismo Excel, emparejados por rótulos (bloque, renglón, columna),
     nunca por posición. La fórmula se evalúa con la regla de Excel (mitad hacia arriba).
+    Desde el 9.29 es también la regla de las hojas finales (pct_value):
       - igual                                      -> correcto
-      - distinto solo por la regla de redondeo     -> res["redondeo"] (AVISO REDONDEO)
-      - distinto por otra causa, o sin pareja      -> res["errores"]
+      - distinto, o sin pareja                     -> res["errores"]
+    res["redondeo"] queda siempre vacío y se conserva para no cambiar a quien lo lee
+    (ejecutar.py y VALIDACION_FORMULAS.docx); hasta el 9.29 juntaba las celdas en las
+    que round() de Python y ROUND de Excel diferían en 0.1.
     Se omiten las columnas de autodivisión (=ROUND(X/X*100,1), siempre 100) del 06 y el 11,
     que no pasan a la hoja final. Solo lee; no cambia ninguna cifra."""
     titulos = {norm(b["title"]) for b in blocks}
@@ -1154,7 +1167,8 @@ def comparar_final_con_calculo(blocks, files, res):
                         if a is None or b is None:
                             res["errores"].append(f"{nombre} {h}!{c.coordinate}: la fórmula no se pudo evaluar")
                             continue
-                        par = (None, None) if b == 0 else (round(a / b * 100, 1), _round_excel(a, b))
+                        xl = None if b == 0 else _round_excel(a, b)
+                        par = (xl, xl)
                     elif isinstance(c.value, (int, float)) and not isinstance(c.value, bool):
                         par = (c.value, c.value)                    # constante en columna de % (01: Total = 100)
                     else:
@@ -1188,9 +1202,6 @@ def comparar_final_con_calculo(blocks, files, res):
                                               f"universo (denominador 0): la celda debe quedar vacía")
                     elif not math.isclose(v, py, abs_tol=1e-9):
                         res["errores"].append(f"{nombre} {h}!{c.coordinate} = {v}, pero su cálculo {ref} da {xl}")
-                    elif not math.isclose(py, xl, abs_tol=1e-9):
-                        res["redondeo"].append(f"{nombre} {h}!{c.coordinate} = {v} (round de Python); "
-                                               f"la fórmula {ref} da {xl} en Excel (mitad hacia arriba)")
         # Fórmulas con valor que ningún porcentaje final usa: la hoja final perdió una cifra.
         # (Las de denominador 0 corresponden a celdas finales VACÍAS: es lo correcto.)
         for k, (ref, py, xl) in calc.items():
@@ -1368,7 +1379,7 @@ def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx", verif=No
     clases = [("Errores", verif["errores"], "El programa produjo algo incorrecto o violó el contrato con el Word. Impide la entrega."),
               ("Avisos de datos", verif["datos"], "La anomalía ya está en la base del INEGI. Se informa; no se corrige."),
               ("Avisos metodológicos", verif["metodologicos"], "Decisión consciente del cálculo que el lector debe conocer."),
-              ("Avisos de redondeo", verif.get("redondeo", []), "La hoja final (round de Python) difiere en 0.1 de su fórmula (ROUND de Excel, mitad hacia arriba). Regla oficial pendiente de decidir.")]
+              ("Avisos de redondeo", verif.get("redondeo", []), "Debe ser 0: desde el 9.29 la hoja final usa la misma regla que su fórmula (ROUND de Excel, mitad hacia arriba); una diferencia ahora es error.")]
     t = doc.add_table(rows=1, cols=3); t.alignment = WD_TABLE_ALIGNMENT.CENTER; t.style = "Table Grid"
     for i, h in enumerate(["Clase", "Cantidad", "Qué significa"]): t.rows[0].cells[i].text = h; shade_cell(t.rows[0].cells[i], "94DCF8")
     for nombre, lista, que in clases:
