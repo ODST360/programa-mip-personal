@@ -139,9 +139,28 @@ responsable antes de fijar el aspecto (9.45).
 5. Si la dirección cambia de forma o la tabla no trae los encabezados esperados, no
    adivina: avisa, usa la copia anterior y marca la serie como "no actualizada".
 
-Formato exacto de la dirección y de la tabla: POR FIJAR con el IQY de muestra (9.44).
-Hasta entonces el lector es provisional y se prueba con el CSV exportado a mano del mismo
-tema.
+Formato FIJADO el 22 oct 2026 con el primer IQY real (`datos/series/calzado/
+S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las series
+3162 y 31-33) y comprobado con `pruebas/prueba_iqy.py`, que lo lee sin token:
+
+- Línea 1 del IQY: `https://www.inegi.org.mx/app/indicadores/exportacion.aspx`. Línea 2:
+  los parámetros, entre ellos `cveser=733692,733719` (claves de serie: 733692 = total
+  sector 31-33, 733719 = rama 3162), `aamin=1993&aamax=9999` (9999 = sin tope, siempre
+  trae lo último), `frecuencia=Todo`, `orientacion=v`, `FileFormat=iqy`, `tematica=3`.
+- Se pide por POST con esa línea de parámetros (igual que Excel). La respuesta es HTML con
+  varias tablas: la de datos es la que tiene el encabezado "Periodos" en la primera
+  columna, "Área geográfica" en la segunda ("00 Estados Unidos Mexicanos") y una columna
+  por serie cuyo encabezado es la ruta completa del Banco con la unidad entre paréntesis
+  ("… > 3162 Fabricación de calzado (Millones de pesos a precios de 2018) Trimestral /f1
+  /p1 /r1"). Los periodos vienen como "1993/01" (año/trimestre) y, en series mensuales,
+  "2007/01" (año/mes). Otra tabla trae las notas ("/p1 Preliminar /r1 Revisada") y la
+  fuente ("/f1 Producto Interno Bruto Trimestral (PIBT)").
+- Con `FileFormat=csv` la misma dirección devuelve CSV en UTF-16, pero sus encabezados
+  llevan comas sin comillas y se desalinean: el lector usa el HTML y guarda su propia copia
+  CSV en UTF-8.
+- Primer periodo 1993/01, último 2025/04 el 22 oct 2026 (132 observaciones). Con esos
+  datos, la variación anual de 3162 en 2025/04 da −6.2 % y la participación en 31-33,
+  0.3 %: la maqueta (19 oct) decía −6.0 % y 0.3 %, consistente con una revisión del INEGI.
 
 # Consola y verificación
 
@@ -175,11 +194,74 @@ fuentes.
   (`/app/indicadores/convertidoriqy.aspx`). Generar los IQY siempre desde la versión nueva.
 - 2026-10-22 (Lázaro): el PIB trimestral base 2018 llega a rama (86 ramas manufactureras),
   no a clase; la EMIM y el INPP llegan a algunas clases.
+- 2026-10-22 (Lázaro): primer IQY real leído sin token (sección "Cómo lee un IQY el
+  programa" y `pruebas/prueba_iqy.py`). Las claves de serie van en el propio IQY
+  (`cveser`), así que el catálogo `claves_series.xlsx` solo las documenta. El Banco marca
+  con /p1 y /r1 los periodos preliminares y revisados: conviene que Validacion lo copie.
+- 2026-10-22 (Lázaro, segundo IQY, claves 702139, 702145, 702233 y 702239, 2007/01 a
+  2025/12; se borró el mismo día porque el tercer IQY contiene esas cuatro series). En el Banco de Indicadores la EMIM
+  serie 2018 publica el índice de personal ocupado total y los índices de remuneraciones
+  medias reales por persona solo hasta SUBSECTOR (316), no a rama 3162 ni a clase. La
+  maqueta (páginas 76 y 91) grafica rama y dos clases citando la EMIM: esas series tienen
+  que venir de los tabulados de la EMIM, no del Banco. Pregunta para la tutora (9.45).
+  Además, las remuneraciones del Banco son índices 2018 = 100 (ya reales, deflactadas por
+  el INEGI), no pesos como en la maqueta. Y cuando una serie cuelga de dos ramas del árbol
+  ("Indicadores económicos de coyuntura" y "Manufacturas") la respuesta la repite con
+  encabezados distintos y valores idénticos: el lector conserva una (prueba_iqy.py).
+- 2026-10-22 (Lázaro, tercer IQY: `S4_S5_S6_emim_indices_316_y_personal_total_3162.iqy`,
+  rama "Manufacturas" del árbol, 17 series, 2007/01 a 2025/12). Resultado del nivel que
+  alcanza cada indicador de la EMIM en el Banco: índice de volumen físico de producción,
+  índice de personal ocupado total e índices de remuneraciones (reales, medias y totales)
+  llegan SOLO a subsector 316. El único que baja más es "Personal ocupado total" en número
+  de personas: 316, 3161, 3162, 316211, 316213, 3169, 316991 y 316999. Esas dos clases
+  (316211 y 316213) son exactamente las que grafica la maqueta en las páginas 5 y 76, lo que
+  sugiere que la responsable construyó sus índices por clase a partir de los absolutos (o
+  de los tabulados de la EMIM). Comprobación contra el "texto automático" de la página 76
+  (noviembre de 2025): con las personas del Banco, 31-33 da −2.3 %, 3162 −4.2 %, 316211
+  −5.9 % y 316213 +1.3 %; la maqueta dice −2.5, −1.5, −2.5 y +2.0. No coincide: revisiones
+  del INEGI (/p1, /r1) u otra fuente. El volumen físico por clase (página 5) no está en el
+  Banco en ninguna forma; podría salir de "Volumen y valor de producción por clase de
+  actividad y producto" (absolutos por producto), por confirmar.
+- 2026-10-22 (Lázaro, cuarto IQY: `S9_S10_inpc_general_inpp_general_3133.iqy`, claves
+  910392, 910492 y 910503, 1969/01 a 2026/02). INPC general (base 2a quincena de julio de
+  2018, actualización de canasta 2024): febrero de 2026 = 144.307, variación anual 4.0 %,
+  IGUAL que la maqueta (144.3 y 4.0 %, página 92 y 93); la serie del Banco empieza en 1969.
+  INPP "con petróleo y con servicios" (base julio 2019): febrero de 2026 = 133.8 y 1.3 %,
+  mientras la maqueta dice 133.6 y 1.1 %. Quinto IQY (clave 910491, borrado el mismo día por no
+  usarse): "INPP sin petróleo y con servicios" da 134.5 y 1.7 % en febrero de 2026,
+  más lejos todavía. Así que la cifra de la maqueta es el INPP general "con petróleo y con
+  servicios" en una versión anterior (el Banco marca febrero de 2026 como preliminar, /p1)
+  u otra variante que hay que preguntar a la tutora. Mientras, el programa toma "con
+  petróleo y con servicios", que es el INPP de los boletines del INEGI. En el Banco el INPC no baja
+  del agregado subyacente (sin genéricos, sin "Calzado y otros tipos de calzado") y el INPP
+  no baja de sector (31-33, sin rama 3162 ni clases): esas series de la maqueta salen del
+  sistema de índices de precios del INEGI (`inegi.org.mx/app/indicesdeprecios/`), no del
+  Banco. Mismo caso que la EMIM por clase (S-8).
 
 # Pendientes por decidir en equipo (22 de octubre de 2026)
 
-- **S-1.** Formato del IQY de la versión nueva del Banco y de la tabla que devuelve
-  (9.44). Sin esto el lector es provisional.
+- **S-1.** RESUELTO el 22 oct 2026: formato del IQY y de la tabla fijados con el primer
+  IQY real (sección "Cómo lee un IQY el programa"); cierra 9.44. La EMIM devuelve la misma
+  forma con periodos "AAAA/MM" (segundo IQY). Falta comprobar INPC e INPP.
+- **S-8. Nivel de la EMIM en el Banco (22 oct 2026).** Los índices de volumen físico,
+  personal ocupado y remuneraciones llegan solo a subsector 316; la maqueta usa rama y
+  clases. Solo "Personal ocupado total" en personas llega a 3162, 316211 y 316213.
+  Preguntar a la tutora de dónde salen sus series por clase (tabulados de la EMIM) y con qué
+  cifras hizo el texto de la página 76, que no coincide con las personas del Banco.
+- **S-10. Precios por rama, clase y genérico (22 oct 2026).** El Banco solo da el INPC
+  general y el INPP por sector; el genérico "Calzado y otros tipos de calzado" y el INPP de
+  3162, 316211 y 316219 están en el sistema de índices de precios, que exporta a Excel pero
+  no a IQY. Decidir con la tutora cómo entran: descarga manual a `datos/series/` o
+  consulta directa a ese sistema. Comprobar también qué INPP general usó: "con petróleo y
+  con servicios" da 133.8 y 1.3 % en febrero de 2026, "sin petróleo y con servicios" 134.5 y
+  1.7 %, y la maqueta dice 133.6 y 1.1 %.
+- **S-9. Índices propios a partir de absolutos (22 oct 2026).** Si la responsable construyó
+  los índices por clase desde el número de personas (promedio de 2018 = 100), la etapa 1
+  podría hacer lo mismo con su regla escrita (índice = personas del mes / promedio mensual
+  de 2018 × 100; con los datos del Banco, 3162 en diciembre de 2025 = 84.4) y las
+  remuneraciones medias en pesos de 2018 desde "Remuneraciones pagadas al personal ocupado"
+  entre personas, deflactadas con el INPC, si esas series llegan a clase. Es una decisión
+  metodológica: no se programa hasta que la tutora lo confirme (9.45).
 - **S-2.** D-5: participación y ranking a precios corrientes o constantes.
 - **S-3.** D-6: deflactor y regla exacta de las remuneraciones a pesos de 2018 (INPC
   promedio anual o del mes; base de referencia).
