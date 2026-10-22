@@ -106,6 +106,21 @@ def tabla_de_datos(html):
     if len(encab) < 3 or encab[1].strip().lower() != ENCABEZADO_GEO:
         raise SystemExit(f"Encabezados inesperados: {encab[:3]}. No se escribe nada.")
     filas = [f for f in datos[1:] if f and re.match(r"^\d{4}(/\d{2})?$", f[0])]
+    # Hallazgo del 22 oct 2026: cuando una serie cuelga de dos ramas del árbol del Banco
+    # ("Indicadores económicos de coyuntura > …" y "Manufacturas > …"), la respuesta la trae
+    # dos veces, con encabezados distintos pero valores idénticos en todos los periodos. Se
+    # conserva la primera columna de cada juego de valores; se avisa cuántas sobraban.
+    vistos, conservar = set(), []
+    for j, h in enumerate(encab):
+        valores = tuple(f[j] if j < len(f) else "" for f in filas)
+        if j < 2 or (h and valores not in vistos):
+            conservar.append(j)
+            vistos.add(valores)
+    if len(conservar) < len([h for h in encab if h]):
+        print(f"  AVISO: {len(encab) - len(conservar)} columna(s) repetida(s) en la respuesta; "
+              "se conserva una por serie.")
+        encab = [encab[j] for j in conservar]
+        filas = [[f[j] if j < len(f) else "" for j in conservar] for f in filas]
     return encab, filas, notas
 
 
@@ -127,8 +142,8 @@ def main():
     series = [s for s in series if s]
     print(f"  series recibidas: {len(series)}")
     for s in series:
-        unidad = re.search(r"\(([^()]*)\)\s*\S*\s*(/\w+\s*)*$", s)
-        print(f"    - {s[-110:]}")
+        # el encabezado es la ruta completa del Banco; se imprime desde el indicador
+        print(f"    - {s if len(s) <= 160 else '…' + s[-160:]}")
     print(f"  observaciones: {len(filas)}; primer periodo {filas[0][0]}, último {filas[-1][0]}")
     print(f"  últimos valores: {filas[-1][2:2 + len(series)]}")
     print(f"  notas y fuente: {notas}")

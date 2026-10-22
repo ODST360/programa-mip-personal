@@ -198,12 +198,26 @@ fuentes.
   programa" y `pruebas/prueba_iqy.py`). Las claves de serie van en el propio IQY
   (`cveser`), así que el catálogo `claves_series.xlsx` solo las documenta. El Banco marca
   con /p1 y /r1 los periodos preliminares y revisados: conviene que Validacion lo copie.
+- 2026-10-22 (Lázaro, segundo IQY: `S5_S6_emim_personal_remuneraciones_316.iqy`, claves
+  702139, 702145, 702233 y 702239, 2007/01 a 2025/12). En el Banco de Indicadores la EMIM
+  serie 2018 publica el índice de personal ocupado total y los índices de remuneraciones
+  medias reales por persona solo hasta SUBSECTOR (316), no a rama 3162 ni a clase. La
+  maqueta (páginas 76 y 91) grafica rama y dos clases citando la EMIM: esas series tienen
+  que venir de los tabulados de la EMIM, no del Banco. Pregunta para la tutora (9.45).
+  Además, las remuneraciones del Banco son índices 2018 = 100 (ya reales, deflactadas por
+  el INEGI), no pesos como en la maqueta. Y cuando una serie cuelga de dos ramas del árbol
+  ("Indicadores económicos de coyuntura" y "Manufacturas") la respuesta la repite con
+  encabezados distintos y valores idénticos: el lector conserva una (prueba_iqy.py).
 
 # Pendientes por decidir en equipo (22 de octubre de 2026)
 
 - **S-1.** RESUELTO el 22 oct 2026: formato del IQY y de la tabla fijados con el primer
-  IQY real (sección "Cómo lee un IQY el programa"); cierra 9.44. Queda comprobar que la
-  EMIM, el INPC y el INPP devuelven la misma forma (periodos "AAAA/MM").
+  IQY real (sección "Cómo lee un IQY el programa"); cierra 9.44. La EMIM devuelve la misma
+  forma con periodos "AAAA/MM" (segundo IQY). Falta comprobar INPC e INPP.
+- **S-8. Nivel de la EMIM en el Banco (22 oct 2026).** Personal ocupado y remuneraciones
+  llegan solo a subsector 316; la maqueta usa rama y clases. Preguntar a la tutora de dónde
+  salen sus series (tabulados de la EMIM) y si S5 y S6 se publican a subsector mientras
+  tanto, con el aviso correspondiente, o se esperan los tabulados.
 - **S-2.** D-5: participación y ranking a precios corrientes o constantes.
 - **S-3.** D-6: deflactor y regla exacta de las remuneraciones a pesos de 2018 (INPC
   promedio anual o del mes; base de referencia).
