@@ -191,6 +191,7 @@ except ImportError:
 #   word_lectores.py  lectores del Excel MIP, nombres y textos fijos
 #   word_formato.py   estilo del Word, imágenes y mapa de encadenamientos
 #   word_censos.py    capítulo de Censos Económicos (prompt 05)
+#   word_clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
 # Se importan con * para que todo siga disponible como reporte_mip.<nombre>
 # (exportar_csv.py usa estos lectores a través de este archivo).
 try:
@@ -198,6 +199,7 @@ try:
     from word_lectores import _celda_txt  # lo usa exportar_csv.py
     from word_formato import *    # noqa: F401,F403
     from word_censos import *     # noqa: F401,F403
+    from word_clases import *     # noqa: F401,F403  (páginas por clase, W-D)
 except ImportError as e:
     print(f"ERROR: falta un módulo del Word junto a reporte_mip.py ({e}).")
     print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
@@ -525,6 +527,15 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     comp = parse_comparativos(wb["Comparativos"]) if "Comparativos" in hojas else {}
     res["comparativos"] = comp
 
+    # ---- Bloques por clase (tarea W-D, 22 oct 2026; decisión 3 del 3 oct):
+    # solo si la industria tiene dos o más unidades SCIAN. Los lee word_clases
+    # de los mismos bloques por unidad que la etapa 1 ya escribe en InsTot,
+    # Origen, Demandas y Clientes (prompt 01); el Word no calcula nada con ellos.
+    uc = unidades_clases(wb)
+    res["clases"] = {k: len(v) for k, v in uc.items()} if uc else {}
+    nivel_clases = nivel_unidad(uc["instot"][0]["codigo"]) if uc.get("instot") else "clase"
+    pag_clases, ora_clases, avisos_clases = 0, 0, []
+
     # ---- Nombre para la prosa (tarea W6, 5 oct 2026): el nombre editorial que
     # la etapa 1 escribe en Validacion desde el catálogo de industrias (E8,
     # PLAN_EQUIPO.md 5.5). Respaldo, solo si falta: el nombre adaptativo
@@ -707,6 +718,16 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
         marcar_pendiente("falta la hoja InsTot en el Excel MIP")
     salto_pagina(doc)
 
+    # 2b. Una página por clase (maqueta de Calzado, páginas 23 a 27; patrón A
+    # del prompt 03, "Páginas y oraciones por clase"): oración con el primer
+    # proveedor del bloque de la unidad, tabla del Word con Total, Top 10 y
+    # Resto tal como vienen en InsTot, fuente. Nada con una sola unidad.
+    n, av = paginas_proveedores_clases(doc, uc.get("instot", []))
+    if n:
+        incluidas.append(f"Proveedores por {nivel_clases} ({n})")
+    pag_clases += n
+    avisos_clases += av
+
     # 3. Integración nacional e importada
     # Origen: hoja Origen (parse_origen). "X% nacional / Y% importados" = fila
     # "Total ajustado (sin comercio)", col D y col E. La terna de destacados =
@@ -758,6 +779,14 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     else:
         marcar_pendiente("falta la hoja Origen en el Excel MIP")
     salto_pagina(doc)
+
+    # 3b. Una página por clase (maqueta, páginas 29 a 33): oración con el Total
+    # ajustado del bloque de la unidad y tabla Nacional % / Importada %.
+    n, av = paginas_origen_clases(doc, uc.get("origen", []))
+    if n:
+        incluidas.append(f"Origen por {nivel_clases} ({n})")
+    pag_clases += n
+    avisos_clases += av
 
     # 4. Comparativo de origen contra los agregados (hoja Comparativos, A)
     # Origen: Comparativos bloque A, columna "Comparación con la industria"
@@ -873,6 +902,12 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
                 + (f" En este último caso, su producción se utiliza en actividades "
                    f"como {lista_y(cl_nombres[:2])}, como se detallará más adelante."
                    if cl_nombres else ""))
+        # Una oración por clase (maqueta, página 36; patrón B): DI y DF de la
+        # fila de la unidad en el mismo bloque B. La gráfica sigue siendo la
+        # de la industria.
+        n, av = oraciones_demandas_clases(doc, uc.get("demandas", []))
+        ora_clases += n
+        avisos_clases += av
         titulo_grafica(doc, f"Demanda final e intermedia de {IND}",
                        "Porcentaje respecto a la producción total")
         cierre(grafica("dem_a", 5.0), ["dem_a"])
@@ -904,6 +939,11 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
                        f"{f1(cp)}% al consumo privado y de gobierno")
         parrafo(doc, "Como se mostró en la gráfica anterior, la demanda final* fue de "
                 f"{f1(df)}% y {reparto}.")
+        # Una oración por clase (maqueta, página 37; patrón B): consumo y
+        # exportaciones de la fila de la unidad en el mismo bloque D.
+        n, av = oraciones_demanda_final_clases(doc, uc.get("demandas", []))
+        ora_clases += n
+        avisos_clases += av
         parrafo(doc, "El consumo privado y de gobierno comprende el gasto en bienes y "
                 "servicios de consumo final que realizan las familias y el gobierno, "
                 "mientras que las exportaciones son las ventas de la producción "
@@ -936,6 +976,14 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     else:
         marcar_pendiente("falta la hoja Clientes en el Excel MIP")
     salto_pagina(doc)
+
+    # 8b. Una página por clase (maqueta, páginas 39 a 43): oración con el
+    # primer cliente del bloque de la unidad y tabla con el Top y el Resto.
+    n, av = paginas_clientes_clases(doc, uc.get("clientes", []))
+    if n:
+        incluidas.append(f"Clientes por {nivel_clases} ({n})")
+    pag_clases += n
+    avisos_clases += av
 
     # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word).
     # Antes, si faltan sus PNG temporales, se redibujan con graficas_ce.
@@ -1035,6 +1083,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     if otros_ce:
         con.aviso("PENDIENTES de Censos: " + " | ".join(otros_ce))
         problemas.append(f"{len(otros_ce)} pendiente(s) de Censos")
+    if uc:
+        con.nota(f"Por {nivel_clases} (W-D): {pag_clases} páginas (proveedores, origen y "
+                 f"clientes) y {ora_clases} oraciones en demandas y demanda final, "
+                 f"leídas de los bloques por unidad del Excel.")
+    if avisos_clases:
+        con.aviso(f"Por {nivel_clases}, omitido por falta de datos: " + " | ".join(avisos_clases))
+        problemas.append(f"{len(avisos_clases)} página(s) u oración(es) por {nivel_clases} omitida(s)")
     avisos = validar(res)
     if avisos:
         con.aviso("ADVERTENCIAS DE VALIDACIÓN (datos NO modificados, motor-only):")

@@ -503,8 +503,14 @@ Lázaro (EQUIPO WORD):
   acuerdo y revisión de Alejandro.
 - W-C (L). Capítulo Producción y tarjetas en el Word; `exportar_csv.py` con las tablas
   nuevas (prompt 06).
-- W-D (L). Word por clase en cadenas de valor y Censos, con los bloques que ya existen en
-  los Excel (puede empezar sin esperar nada).
+- W-D (L). CADENAS DE VALOR HECHO el 22 oct 2026 (rama `word-clases-cadenas`, módulo
+  `word_clases.py`): páginas por clase en proveedores, origen y clientes y oraciones por clase
+  en demandas y demanda final, según los patrones de la maqueta de Calzado (prompt 03,
+  "Páginas y oraciones por clase", P-12 a P-15). Cerveza sale idéntica; en las demás se
+  conservan todos los párrafos anteriores. FALTA la parte de Censos por clase (espera E20 para
+  las oraciones; las tablas y gráficas por clase requieren PNG por clase, pedir en E20).
+  Texto original: Word por clase en cadenas de valor y Censos, con los bloques que ya existen
+  en los Excel (puede empezar sin esperar nada).
 - W-E (M). Secciones de S5 a S10 (páginas 75, 76, 90 a 95 de la maqueta).
 - W-F (M). Delimitación, importancia de las clases (hoja `Importancia_clases`) y
   clasificadores; capítulo de estados y páginas históricas cuando llegue C-B.
@@ -696,6 +702,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-22 | WORD   | Cuarto IQY (INPC general e INPP general y 31-33, 1969/01 a 2026/02): el INPC general reproduce EXACTO la maqueta (144.3 y 4.0 % en febrero de 2026); el INPP "con petróleo y con servicios" da 133.8 y 1.3 % contra 133.6 y 1.1 % de la maqueta (probablemente usó "sin petróleo"). Genérico del INPC e INPP por rama y clase no están en el Banco: pendiente S-10 del prompt 07 para la tutora. Inventario de lo que sí da el Banco para la familia mensual: cerrado. |
 | 2026-10-22 | WORD   | Quinto IQY (INPP sin petróleo y con servicios, 2003/12 a 2026/02): da 134.5 y 1.7 % en febrero de 2026, más lejos de la maqueta (133.6 y 1.1 %) que el INPP con petróleo (133.8 y 1.3 %). La variante exacta queda para la tutora (S-10); mientras, el programa usa el INPP con petróleo y con servicios, el de los boletines. |
 | 2026-10-22 | WORD   | Se borran de `datos/series/calzado/` los dos IQY que no se usan (EMIM de la rama "coyuntura", contenido en el tercero; INPP sin petróleo, descartado). Quedan tres: `S1_S2_pib_trimestral_constantes`, `S4_S5_S6_emim_indices_316_y_personal_total_3162` y `S9_S10_inpc_general_inpp_general_3133`, cada uno con su copia CSV del día. Los hallazgos de los borrados siguen en el prompt 07. |
+| 2026-10-22 | WORD   | Rama `word-clases-cadenas` (tarea W-D, parte de cadenas de valor): módulo `word_clases.py` con los lectores de los bloques por unidad de InsTot, Origen, Demandas y Clientes y las páginas/oraciones por clase (patrones A y B de la maqueta de Calzado). Sin cálculos: la "actividad principal" es la primera fila del bloque. Tablas por clase como tablas del Word con la paleta de la maqueta (P-14). Comprobado con las seis industrias: Cerveza idéntica; en las otras cinco los párrafos anteriores se conservan en orden y las cifras de Calzado coinciden con la maqueta. Pendientes nuevos P-12 a P-15 en el prompt 03; E19 sigue en manos del EQUIPO EXCEL (VAB con clases y oración comparativa). `empaquetar.py`, README y CLAUDE.md registran el módulo. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 

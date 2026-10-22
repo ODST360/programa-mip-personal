@@ -65,6 +65,7 @@ ARCHIVOS_RAIZ = [
     "word_lectores.py",
     "word_formato.py",
     "word_censos.py",
+    "word_clases.py",
     "consola.py",            # mensajes de consola de los dos pasos (compartido)
     "requirements.txt",
     # este mismo programa viaja en el ZIP: quien reciba la carpeta puede
