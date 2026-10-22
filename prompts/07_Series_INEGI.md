@@ -227,8 +227,12 @@ fuentes.
   2018, actualización de canasta 2024): febrero de 2026 = 144.307, variación anual 4.0 %,
   IGUAL que la maqueta (144.3 y 4.0 %, página 92 y 93); la serie del Banco empieza en 1969.
   INPP "con petróleo y con servicios" (base julio 2019): febrero de 2026 = 133.8 y 1.3 %,
-  mientras la maqueta dice 133.6 y 1.1 %: la responsable usó probablemente el "INPP sin
-  petróleo y con servicios" (por comprobar bajando esa serie). En el Banco el INPC no baja
+  mientras la maqueta dice 133.6 y 1.1 %. Quinto IQY (`S10b_inpp_sin_petroleo_con_servicios.iqy`,
+  clave 910491): "INPP sin petróleo y con servicios" da 134.5 y 1.7 % en febrero de 2026,
+  más lejos todavía. Así que la cifra de la maqueta es el INPP general "con petróleo y con
+  servicios" en una versión anterior (el Banco marca febrero de 2026 como preliminar, /p1)
+  u otra variante que hay que preguntar a la tutora. Mientras, el programa toma "con
+  petróleo y con servicios", que es el INPP de los boletines del INEGI. En el Banco el INPC no baja
   del agregado subyacente (sin genéricos, sin "Calzado y otros tipos de calzado") y el INPP
   no baja de sector (31-33, sin rama 3162 ni clases): esas series de la maqueta salen del
   sistema de índices de precios del INEGI (`inegi.org.mx/app/indicesdeprecios/`), no del
@@ -248,8 +252,9 @@ fuentes.
   general y el INPP por sector; el genérico "Calzado y otros tipos de calzado" y el INPP de
   3162, 316211 y 316219 están en el sistema de índices de precios, que exporta a Excel pero
   no a IQY. Decidir con la tutora cómo entran: descarga manual a `datos/series/` o
-  consulta directa a ese sistema. Comprobar también qué INPP general usó (con o sin
-  petróleo).
+  consulta directa a ese sistema. Comprobar también qué INPP general usó: "con petróleo y
+  con servicios" da 133.8 y 1.3 % en febrero de 2026, "sin petróleo y con servicios" 134.5 y
+  1.7 %, y la maqueta dice 133.6 y 1.1 %.
 - **S-9. Índices propios a partir de absolutos (22 oct 2026).** Si la responsable construyó
   los índices por clase desde el número de personas (promedio de 2018 = 100), la etapa 1
   podría hacer lo mismo con su regla escrita (índice = personas del mes / promedio mensual
