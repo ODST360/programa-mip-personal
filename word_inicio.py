@@ -51,7 +51,14 @@ PNG_IMPORTANCIA = "ce13_importancia_clases.png"      # lo producirá la etapa 1 
 # Número de unidades en letra (la industria más grande del catálogo tiene cinco).
 NUMERO_UNIDADES = {1: "una", 2: "dos", 3: "tres", 4: "cuatro", 5: "cinco", 6: "seis",
                    7: "siete", 8: "ocho", 9: "nueve", 10: "diez"}
-R_CLASE_DESTACA = "Clase que destaca"                 # rótulo pedido para la hoja Oraciones
+# Rótulos de la hoja Oraciones que escribe la etapa 1 para la página 3 (C-A1, 23 oct
+# 2026, motores/generar_indicadores_SELECTOR.py): la unidad con artículo, nivel, código y
+# nombre; el criterio ("los tres porcentajes" o "producción bruta"); y sus tres %.
+R_CLASE_DESTACA = "Clase que destaca"
+R_CLASE_DESTACA_CRITERIO = "Clase que destaca, criterio"
+R_CLASE_DESTACA_UE = "Clase que destaca, unidades económicas"
+R_CLASE_DESTACA_PB = "Clase que destaca, producción bruta"
+R_CLASE_DESTACA_PO = "Clase que destaca, personal ocupado"
 
 
 def _unidades(wb):
@@ -64,6 +71,16 @@ def _unidades(wb):
         if m:
             out.append((m.group(1), m.group(2)))
     return out
+
+
+def _num_o_none(v):
+    """Número de una celda de Oraciones (puede venir como texto), o None."""
+    if es_num(v):
+        return float(v)
+    try:
+        return float(str(v).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def _minuscula(texto):
@@ -170,13 +187,21 @@ def pagina_importancia_clases(doc, carpeta_ce, IND, IND_C):
     parrafo(doc, f"La siguiente tabla presenta las participaciones porcentuales de las "
             f"{NUMERO_UNIDADES.get(len(datos), str(len(datos)))} {nivel_pl} de actividad que "
             f"conforman {IND}.")
-    oraciones = oraciones_ce(carpeta_ce) if carpeta_ce else {}
-    destaca = (oraciones or {}).get(R_CLASE_DESTACA) if isinstance(oraciones, dict) else None
-    if destaca:
-        parrafo(doc, f"La actividad que destaca, por los porcentajes más altos, es {destaca}.")
+    campos, _motivo = oraciones_ce(carpeta_ce) if carpeta_ce else (None, "sin carpeta")
+    campos = campos or {}
+    destaca = campos.get(R_CLASE_DESTACA)
+    pcts = [campos.get(k) for k in (R_CLASE_DESTACA_UE, R_CLASE_DESTACA_PB, R_CLASE_DESTACA_PO)]
+    if destaca and all(_num_o_none(v) is not None for v in pcts):
+        ue, pb, po = (f1(_num_o_none(v)) for v in pcts)
+        criterio = str(campos.get(R_CLASE_DESTACA_CRITERIO) or "").strip().lower()
+        por = ("por los porcentajes más altos" if criterio.startswith("los tres")
+               else "por su producción bruta")
+        parrafo(doc, f"La actividad que destaca, {por}, es {destaca} con {ue}% de las "
+                f"unidades económicas*, {pb}% de la producción bruta y {po}% del personal "
+                f"ocupado de la industria.")
     else:
         motivo = (f"falta en la hoja Oraciones del Excel 01 la fila \"{R_CLASE_DESTACA}\" con "
-                  "la clase de mayor participación y sus tres porcentajes (la decide la etapa 1)")
+                  "sus tres porcentajes (la escribe la etapa 1, C-A1)")
         pend.append(motivo)
         pendiente(doc, motivo)
     titulo_grafica(doc, f"Importancia de las {nivel_pl} que componen {IND}")

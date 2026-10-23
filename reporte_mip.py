@@ -497,6 +497,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
         A, B, bloque, total_D = parse_demandas(wb["Demandas"])
         res["demandas_A"], res["demandas_B"], res["bloque_B"] = A, B, bloque
         res["demandas_D_total"] = total_D
+        # bloque C (composición interna): inversión y existencias que el bloque D
+        # deja fuera; solo para la nota de la sección 7 (23 oct 2026)
+        res["demandas_C"] = composicion_interna_agregado(wb["Demandas"])
 
     # ---- Clientes (§8)
     if "Clientes" in hojas:
@@ -974,6 +977,19 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     else:
         marcar_pendiente("falta la hoja Demandas o su bloque de composición simplificada")
     nota_pie(doc, NOTA_DF)
+    # Nota cuando la inversión no es 0.0 tal como viene del bloque C (propuesta de
+    # Alejandro, 23 oct 2026; Automotriz: FBKF 12.8 % de la demanda final): la
+    # composición del bloque D deja fuera la formación bruta de capital fijo y la
+    # variación de existencias. Regla de redacción contra 0.0, como en 5.4; las
+    # dos cifras se leen del bloque C, no se calculan.
+    C = res.get("demandas_C") or {}
+    if es_num(C.get("FBKF")) and C["FBKF"] != 0.0:
+        varex = C.get("VarExist")
+        nota_pie(doc, "** La composición mostrada no incluye la formación bruta de capital "
+                 f"fijo ni la variación de existencias, que en {IND} representan "
+                 f"{f1(C['FBKF'])}% y {f1(varex) if es_num(varex) else 'n.d.'}% de la "
+                 "demanda final (hoja Demandas, bloque C).")
+        incluidas.append("Nota de inversión en la demanda final")
     salto_pagina(doc)
 
     # 8. Clientes estratégicos
@@ -1025,7 +1041,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
         assert p.exists() and p.stat().st_size > 1000, f"Gráfica vacía: {k}"
     # Las carpetas graficas/ eran de trabajo: con el Word guardado y todas sus
     # gráficas dentro, se borran. Si faltó alguna, se conservan para revisar.
-    if not faltantes and not ce["faltan_png"] and ce["carpeta"] is not None:
+    # Sin carpeta Indicadores_CE (opción 2) también se borra la de MIP (23 oct 2026,
+    # revisión de Alejandro): borrar_png_temporales ya tolera carpeta_ce = None.
+    if not faltantes and (ce["carpeta"] is None or not ce["faltan_png"]):
         borrar_png_temporales(xls, ce["carpeta"])
 
     # ---- §12 + validación: mismo contenido que antes (qué se generó, de dónde
