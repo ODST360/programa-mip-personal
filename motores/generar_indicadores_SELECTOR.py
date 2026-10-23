@@ -830,7 +830,6 @@ R_TEND_DISC = "Tendencia discapacidad por tamaño"
 
 # Umbrales acordados el 19 oct 2026 (por revisar con la tutora, PLAN 9.43).
 UMBRAL_CONCENTRACION = 50.0   # % acumulado de producción Y de personal que "concentra"
-FACTOR_VENTAS = 2.0           # un estrato "destaca" si duplica el % del total de la industria
 N_FUENTES = 2                 # fuentes "principales": las dos mayores del total
 
 _RE_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d+)\s+(.+)$")
@@ -903,15 +902,23 @@ def _mas_utilizada(total):
 
 
 def _destacan_ventas(rows):
-    """Sección 4. Estratos cuyo % de UE con ventas por internet (03, Hoja1) supera al
-    del total de la industria y además lo multiplica por FACTOR_VENTAS o más; 'ninguno'
-    si no hay. None si el total no tiene universo."""
-    total = rows[0]
-    tot = _num(pct_value(total["internet_si_ue"], total["ue"]))
-    if tot is None:
-        return None
+    """Sección 4. Estratos cuyo % de UE con ventas por internet (03, Hoja1) es
+    ESTRICTAMENTE mayor que el promedio simple de los % de los estratos con dato, en
+    el orden de STRATA; 'ninguno' si hay datos y ninguno lo supera; None si ningún
+    estrato tiene dato. El Total de la actividad no entra en el promedio, ni los
+    estratos sin dato o sin universo.
+    Razón económica (C7a, 9.43, 22 oct 2026): el Total es un promedio ponderado por
+    unidades económicas y lo dominan las micro, así que casi cualquier estrato mayor lo
+    supera; el promedio simple compara cada estrato contra el estrato típico. Con la
+    rama 3162 de la maqueta VF de Calzado (p. 59) el promedio es 14.15 y quedan De 51
+    a 250 (24.2) y De 251 y más (43.4), las medianas y grandes que cita la maqueta.
+    Los % son los mismos de la hoja final (pct_value, un decimal)."""
     pct = _por_estrato_dict(rows, lambda r: pct_value(r["internet_si_ue"], r["ue"]))
-    elegidos = [e for e in STRATA if pct[e] is not None and pct[e] > tot and pct[e] >= FACTOR_VENTAS * tot]
+    con_dato = [e for e in STRATA if pct[e] is not None]
+    if not con_dato:
+        return None
+    promedio = sum(pct[e] for e in con_dato) / len(con_dato)
+    elegidos = [e for e in con_dato if pct[e] > promedio]
     return "; ".join(elegidos) if elegidos else "ninguno"
 
 
@@ -968,8 +975,9 @@ def hoja_oraciones(wb, blocks):
         (3, R_TIC_MAS_PCT, mas_pct, "el % de esa fila en 'Total de la actividad'",
          "06, Tablas (bloque 1)"),
         (4, R_VENTAS, _destacan_ventas(rows),
-         f"estratos con % mayor que el Total de la industria y al menos {FACTOR_VENTAS:g} "
-         f"veces ese Total; 'ninguno' si no hay", "03, Hoja1 (columna % del bloque 1)"),
+         "estratos con % estrictamente mayor que el promedio simple de los % de los "
+         "estratos con dato (sin el Total), en el orden de la tabla; 'ninguno' si ninguno "
+         "lo supera", "03, Hoja1 (columna % del bloque 1)"),
         (6, R_TEND_FIN, _tendencia(fin), regla_tend, "04, Hoja1 (columna Sí del bloque 1)"),
         (7, R_FUENTES, _fuentes_principales(total),
          f"las {N_FUENTES} filas mayores en 'Total de la actividad' con % > 0; empate: orden "
