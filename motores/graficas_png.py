@@ -12,7 +12,7 @@ QUÉ HACE
     genera comparativos.py):
 
         proveedores.png                 barras horizontales, Top 10 + Resto (último bloque de InsTot, sin Total)
-        origen.png                      barras divergentes Nacional / Importada, Total ajustado + Top 10 + Resto
+        origen.png                      barras divergentes Nacional / Importada, Total ajustado + Top 15 (C3, sin Resto)
         clientes.png                    barras horizontales, Top + Resto (último bloque de Clientes, sin DI)
         demanda_intermedia_final.png    pastel Demanda intermedia / Demanda final (bloque B de Demandas)
         demanda_final_componentes.png   pastel Consumo privado y de gobierno / Exportaciones (bloque D de Demandas)
@@ -539,7 +539,7 @@ def exportar_graficas(wb, carpeta):
             f"PNG {ARCHIVOS['proveedores']}: InsTot sin bloque legible; no se generó"
         )
 
-    # 2) origen.png: último bloque de Origen, Total ajustado + Top 10 + Resto
+    # 2) origen.png: último bloque de Origen, Total ajustado + Top 15 (C3, sin Resto)
     b = _ultimo_bloque_origen(wb["Origen"]) if "Origen" in hojas else None
     if b and b["filas"] and b["total"]:
         filas = [("Total ajustado", b["total"][0], b["total"][1])]
@@ -555,7 +555,7 @@ def exportar_graficas(wb, carpeta):
 
         descripciones.append(
             f"{ARCHIVOS['origen']} <- Origen!A{b['ini'] + 1}:E{b['fin'] + 1} "
-            f"(Total ajustado + Top 10 + Resto, {bloque_txt(b['titulo'])})"
+            f"(Total ajustado + Top 15, {bloque_txt(b['titulo'])})"
         )
     else:
         avisos.append(

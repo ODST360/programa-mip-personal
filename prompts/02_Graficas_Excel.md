@@ -32,7 +32,7 @@ Añadir a los resultados de la etapa 1 las gráficas editables y compatibles con
 
 ## Gorigen
 
-- Fuente: Total ajustado + Top 10 + Resto del último bloque de Origen.
+- Fuente: Total ajustado + Top 15 del último bloque de Origen (sin fila Resto desde C3, 22 oct 2026).
 - Gráfica divergente horizontal alimentada por la hoja auxiliar oculta DatosGorigen: mismas categorías, Nacional multiplicada por −1 e Importada positiva. No modificar Origen. El valor absoluto de cada dato de DatosGorigen debe coincidir con Origen (tolerancia 0.1).
 - Nacional a la izquierda, #7030A0; Importada a la derecha, #D0ACBB. Sin bordes; superposición 100 %; ancho del intervalo 30 %; etiquetas con la magnitud positiva y un decimal. Categorías independientes a la izquierda y leyenda clara.
 
@@ -91,7 +91,7 @@ Junto a cada `MIP_[Industria]_Resultados.xlsx`, en la MISMA carpeta que ese Exce
 | Archivo | Contenido (bloque de la maqueta) |
 |---|---|
 | proveedores.png | Barras horizontales, Top 10 + Resto del último bloque de InsTot |
-| origen.png | Barras divergentes Nacional / Importada, Total ajustado + Top 10 + Resto del último bloque de Origen |
+| origen.png | Barras divergentes Nacional / Importada, Total ajustado + Top 15 del último bloque de Origen (sin Resto, C3) |
 | origen_comparativo.png | Barras apiladas horizontales, 5 conceptos (Comparativos A) |
 | vbp_insumos.png | Columnas "Insumos totales", 5 conceptos (Comparativos B) |
 | vbp_vab.png | Columnas "Valor agregado bruto", 5 conceptos (Comparativos B) |

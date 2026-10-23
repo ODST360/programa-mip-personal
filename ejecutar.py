@@ -361,10 +361,11 @@ def _cuenta_errores_mip(errores):
     """Texto "N errores" (y ", M avisos" si los hay) de la lista que devuelve
     mpi.build_industria. El motor marca con el prefijo "AVISO:" solo lo que
     documenta cobertura o una decisión, no una falla: un código que la MIP publica
-    dentro de la columna de otro (no falta información), el Resto de Origen sin
-    desglose nacional/importado (celdas vacías con aviso) y la industria con varias
-    unidades sin código rector (PLAN_EQUIPO 9.42). Todo lo demás, incluidos los
-    avisos de Comparativos y de los PNG, se cuenta como error."""
+    dentro de la columna de otro (no falta información) y la industria con varias
+    unidades sin código rector (PLAN_EQUIPO 9.42). Desde C3 (22 oct 2026) Origen ya no
+    tiene fila Resto, así que el aviso "Resto sin desglose nacional/importado" ya no
+    existe. Todo lo demás, incluidos los avisos de Comparativos y de los PNG, se cuenta
+    como error."""
     avisos = sum(1 for e in errores if str(e).startswith("AVISO:"))
     texto = f"{len(errores) - avisos} errores"
     return texto + (f", {avisos} avisos" if avisos else "")
