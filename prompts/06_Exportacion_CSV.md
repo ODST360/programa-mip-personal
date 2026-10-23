@@ -295,4 +295,4 @@ hay Excel de resultados, lo explica y pide correr primero `ejecutar.py`.
   A de Demandas; desde el 23 oct 2026 el programa también usa el bloque A (revisión de
   Alejandro, PLAN 9.47), así que `Demandas_<Ind>.csv` reproduce las cifras de la tutora
   (Calzado 16.4 / 83.6). Antes el programa usaba el bloque B (16.5 / 83.5); con ese cambio
-  los dos.
+  el CSV y el Word dicen lo mismo que ella.
