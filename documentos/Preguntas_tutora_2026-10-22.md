@@ -62,9 +62,11 @@ en febrero de 2026). Falta decidir:
 
 ### 5. Tramo de las series
 
-La EMIM del Banco termina en diciembre de 2025 aunque el INPC llega a septiembre de 2026, y
-la EMIM base 2018 publica desde 2007 en el Banco. ¿Se grafica todo el tramo disponible, como
-la maqueta (1993 en el PIB, 2007 en la EMIM, 2020 en precios), o acota usted?
+En el Banco las series llegan al último periodo publicado (PIB trimestral a 2026/02, EMIM a
+2026/08, INPC e INPP a 2026/09; las cifras recientes vienen marcadas como preliminares o
+revisadas). La EMIM base 2018 empieza en 2007. ¿Se grafica todo el tramo disponible, como la
+maqueta (1993 en el PIB, 2007 en la EMIM, 2020 en precios), o acota usted? ¿Las cifras
+preliminares se publican con una nota?
 
 ## B. La maqueta de Calzado: textos y cierres
 
