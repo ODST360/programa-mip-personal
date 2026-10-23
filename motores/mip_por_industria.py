@@ -1120,6 +1120,17 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
     for g in graficas:
         nombre, _, fuente = g.partition(" <- ")
         linea(f"Gráfica {nombre}", fuente)
+    # PNG temporales (C9; PLAN_EQUIPO 5.3, acuerdo del 20 oct 2026): los .png de
+    # esta lista son de trabajo, no entregables. Dos filas aparte para no cambiar
+    # los rótulos "Gráfica …" ni ninguna fila que el Word lea por texto.
+    if any(g.partition(" <- ")[0].endswith(".png") for g in graficas):
+        linea("PNG para el Word",
+              "Temporales: cada corrida los dibuja en la carpeta graficas/, junto a "
+              "este Excel, y no entran al PAQUETE ZIP.")
+        linea("PNG después del Word",
+              "El paso 2 (reporte_mip.py) los pega en el Word y borra graficas/ al "
+              "guardarlo con todas sus gráficas; si la carpeta ya no existe, la vuelve "
+              "a dibujar desde este Excel con las mismas funciones de motores/.")
     if graficas:
         if unidad_rector:
             bloque_graficado = (f"Agregado de industria (código rector "
