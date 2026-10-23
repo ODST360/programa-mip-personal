@@ -1,6 +1,6 @@
 | **Etapa**       | Etapa 3, segundo capítulo del Word: Censos Económicos                    |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
+| **Versión**     | 0.7, 23 de octubre de 2026 (0.7: oraciones por clase de lectura directa en las secciones 5, 8 y 12 según la maqueta VF de Calzado, tarea W-D Censos; ver "Oraciones por clase"). 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
 | **Programa**    | Función `capitulo_censos`, desde el 22 oct 2026 en el módulo `word_censos.py` que importa `reporte_mip.py` (tarea W-A; antes estaba dentro de `reporte_mip.py`; 29 sep 2026, rama `word-censos-capitulo`): el capítulo va en el mismo Word por industria, después de las ocho secciones de MIP (decisión C-3) |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -115,6 +115,23 @@ más los nueve campos de la hoja `Oraciones` (E11, abajo). Todo lo demás son gr
 
 Paginación: la maqueta pone cada sección con su gráfica en la misma página. Se verifica al
 programar, con las reglas de composición del capítulo de MIP.
+
+# Oraciones por clase de lectura directa (tarea W-D Censos, 23 oct 2026)
+
+La maqueta VF de Calzado repite las secciones por clase. Las que solo LEEN una cifra por
+unidad ya salen (`word_censos.py`); las comparativas por clase esperan los campos por clase
+de la hoja `Oraciones` (E20) y las galerías de gráficas por clase esperan los PNG por clase.
+
+| Sección | Oración por clase | Origen | Lector |
+|---|---|---|---|
+| 5 Ingresos por internet (maqueta p. 62) | Después de la de la industria, una por clase: "En la clase <código> <nombre>, las unidades económicas que realizaron ventas por internet concentraron el X% de los ingresos totales." | 08, hoja Tablas: cada bloque (título "Clase …"), renglón Total, columna % | `ingresos_internet_bloques_ce` |
+| 8 Establecimientos informales (p. 74) | Nueva, antes del texto fijo: "En <industria>, las unidades económicas que operaron bajo un esquema informal fueron el X%, en la clase … Y%, … y en la clase … Z%." | 05, hoja Tabla: renglones Denominación y %, en el orden de la hoja (la industria primero) | `informales_ce` |
+| 12 Personal informal según sexo (p. 89) | Nueva, antes del texto fijo: "En <industria>, las mujeres que laboraron bajo un esquema informal presentaron una proporción de X%. Esta proporción en la clase … fue de Y%, … y en la clase … fue de Z%." | 12, hoja Final: renglón "Total de la actividad" de cada bloque, columna "% Mujeres (del personal informal)" | `informales_sexo_ce` |
+
+Con una sola unidad (Cerveza) solo va la oración de la industria. Las cifras se copian tal
+cual (un decimal). Comprobado el 23 oct 2026 con las seis industrias; Calzado reproduce la
+maqueta: 43.9 (316211, p. 62); 87.1 y 82.6 … 92.1 (p. 74); 31.4 y 22.2 … 42.9 (p. 89). La
+sección 9 (personal por sexo) no lleva oración por clase porque la maqueta tampoco (p. 77).
 
 # Lo que el Word necesita del Excel de Censos (propuesta de contrato, C-6)
 
