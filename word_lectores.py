@@ -287,8 +287,9 @@ ROTULOS_CONSUMO = ("Consumo privado y de gobierno", "Consumo Privado",
 def parse_demandas(ws):
     """(A, B, bloque_usado, total_D) de la hoja Demandas, fila del agregado de
     cada bloque. Etapa 1: fila de la industria en la matriz Doméstica, sin
-    ajuste de comercio. OJO con las letras: "A" de este código = bloque B de la
-    hoja (base UPPB, la producción) con Demanda intermedia y Demanda final; "B"
+    ajuste de comercio. OJO con las letras: "A" de este código = bloque A de la
+    hoja (sin FBKF ni VarExist, universo DI + consumo + exportaciones; desde el
+    23 oct 2026, antes el bloque B) con Demanda intermedia y Demanda final; "B"
     de este código = bloque D de la hoja (base CP + CG + P.6) con Consumo
     Privado y Exportaciones, o el bloque C si el D no existe (entonces no suman
     100 porque faltan FBKF y VarExist). El consumo del Excel es CP + CG: el
@@ -299,8 +300,14 @@ def parse_demandas(ws):
     5.4): la línea Total del bloque Demanda final del mapa. None si el bloque
     usado no es el D o no trae esa columna."""
     filas = hoja_a_filas(ws)
-    # §7A — "Con FBKF y VarExist — sobre la utilización de la producción"
-    iA = _buscar_bloque(filas, r"con\s+FBKF.*utilizaci[oó]n")
+    # §7A — desde el 23 oct 2026 (revisión de Alejandro, PLAN 9.47 y decisión 6 de W9):
+    # bloque A de la hoja, "Sin FBKF ni VarExist — sobre el universo DI + Consumo +
+    # Exportaciones", que es el que usan la maqueta VF (16.4 / 83.6 en Calzado) y los
+    # CSV de la tutora. Si un Excel viejo no lo trae, el bloque B (con FBKF y
+    # VarExist, base UPPB) sigue sirviendo de respaldo.
+    iA = _buscar_bloque(filas, r"sin\s+FBKF")
+    if iA is None:
+        iA = _buscar_bloque(filas, r"con\s+FBKF.*utilizaci[oó]n")
     A = None
     if iA is not None:
         A = _fila_datos_bloque(filas, iA, ["Demanda intermedia", "Demanda final"])
@@ -326,6 +333,21 @@ def parse_demandas(ws):
                 total_D = fila.get("Total") if nombre == "D" else None
                 break
     return A, B, bloque_usado, total_D
+
+
+def composicion_interna_agregado(ws):
+    """{"FBKF": x, "VarExist": y} de la fila del agregado en el bloque "C.
+    Composición interna de la demanda final" (porcentajes de la demanda final),
+    o {} si el bloque no existe. Lo usa la nota de la sección 7 (23 oct 2026,
+    propuesta de Alejandro): la composición mostrada (bloque D) deja fuera la
+    inversión y la variación de existencias, y cuando la inversión no es 0.0
+    tal como viene del Excel, el Word lo dice con las dos cifras de este bloque.
+    No calcula nada: regla de redacción contra 0.0, como en 5.4."""
+    filas = hoja_a_filas(ws)
+    i = _buscar_bloque(filas, r"composici[oó]n\s+interna")
+    if i is None:
+        return {}
+    return _fila_datos_bloque(filas, i, ["FBKF", "VarExist"])
 
 
 def parse_clientes(ws):

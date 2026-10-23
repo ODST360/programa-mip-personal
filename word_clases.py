@@ -111,8 +111,8 @@ def bloques_instot(ws):
             b = _celda_txt(filas[j], 1)
             if b == "Total" and i_total is None:
                 i_total = j
-            elif b.startswith("Resto de las actividades") and i_total is not None:
-                i_resto = j
+            elif b.startswith("Resto de las") and i_total is not None:
+                i_resto = j                 # "Resto de las actividades" o "… clases"
                 break
         if i_total is None or i_resto is None:
             continue
@@ -121,7 +121,8 @@ def bloques_instot(ws):
                  if _celda_txt(r, 1) and es_num(r[2] if len(r) > 2 else None)]
         v = filas[i_resto][2] if len(filas[i_resto]) > 2 else None
         out.append({"codigo": cod, "nombre": nombre, "filas": datos,
-                    "resto": float(v) if es_num(v) else None})
+                    "resto": float(v) if es_num(v) else None,
+                    "resto_rotulo": _celda_txt(filas[i_resto], 1)})
     return out
 
 
@@ -142,7 +143,7 @@ def bloques_origen(ws):
         tot = filas[i_ta]
         nac_t = tot[3] if len(tot) > 3 else None
         imp_t = tot[4] if len(tot) > 4 else None
-        datos, resto = [], None
+        datos, resto, resto_rotulo = [], None, ""
         for r in filas[i_ta + 1:fin]:
             con = _celda_txt(r, 1)
             if not con:
@@ -150,14 +151,15 @@ def bloques_origen(ws):
             nac = r[3] if len(r) > 3 else None
             imp = r[4] if len(r) > 4 else None
             par = (float(nac) if es_num(nac) else None, float(imp) if es_num(imp) else None)
-            if con.startswith("Resto de las actividades"):
-                resto = par
+            if con.startswith("Resto de las"):
+                resto, resto_rotulo = par, con
             else:
                 datos.append((scian_str(r[0]), con) + par)
         out.append({"codigo": cod, "nombre": nombre,
                     "total": (float(nac_t) if es_num(nac_t) else None,
                               float(imp_t) if es_num(imp_t) else None),
-                    "filas": datos, "resto": resto})
+                    "filas": datos, "resto": resto,
+                    "resto_rotulo": resto_rotulo if resto is not None else ""})
     return out
 
 
@@ -175,8 +177,8 @@ def bloques_clientes(ws):
             a = _celda_txt(filas[j], 0)
             if a.startswith("DI - Demanda intermedia") and i_di is None:
                 i_di = j
-            elif a.startswith("Resto de las actividades") and i_di is not None:
-                i_resto = j
+            elif a.startswith("Resto de las") and i_di is not None:
+                i_resto = j                 # "Resto de las actividades" o "… clases"
                 break
         if i_di is None or i_resto is None:
             continue
@@ -185,7 +187,8 @@ def bloques_clientes(ws):
                  if _celda_txt(r, 0) and es_num(r[1] if len(r) > 1 else None)]
         v = filas[i_resto][1] if len(filas[i_resto]) > 1 else None
         out.append({"codigo": cod, "nombre": nombre, "filas": datos,
-                    "resto": float(v) if es_num(v) else None})
+                    "resto": float(v) if es_num(v) else None,
+                    "resto_rotulo": _celda_txt(filas[i_resto], 0)})
     return out
 
 
@@ -219,13 +222,18 @@ def _filas_unidades(filas, i_titulo, columnas):
 
 def demandas_unidades(ws):
     """[{codigo, nombre, di, df, consumo, exportaciones}] por unidad: di y df del
-    bloque "B. Con FBKF y VarExist" (% de la producción, el que usa la sección 6
-    para la industria); consumo y exportaciones del bloque "D. Composición
+    bloque "A. Sin FBKF ni VarExist" (% del universo DI + consumo + exportaciones,
+    el que usa la sección 6 para la industria desde el 23 oct 2026); consumo y exportaciones del bloque "D. Composición
     simplificada" (% de la demanda final, el de la sección 7). None en lo que
     falte; el consumo acepta los rótulos de ROTULOS_CONSUMO."""
     filas = hoja_a_filas(ws)
-    b = _filas_unidades(filas, _buscar_bloque(filas, r"con\s+FBKF.*utilizaci[oó]n"),
-                        ["Demanda intermedia", "Demanda final"])
+    # Bloque A de la hoja (sin FBKF ni VarExist), el mismo que la industria desde el
+    # 23 oct 2026 (maqueta VF p. 36: 89.2 / 82.5 / 60.4 / 74.4 / 80.8); el bloque B
+    # queda de respaldo para Excel viejos.
+    i_b = _buscar_bloque(filas, r"sin\s+FBKF")
+    if i_b is None:
+        i_b = _buscar_bloque(filas, r"con\s+FBKF.*utilizaci[oó]n")
+    b = _filas_unidades(filas, i_b, ["Demanda intermedia", "Demanda final"])
     d = _filas_unidades(filas, _buscar_bloque(filas, r"composici[oó]n\s+simplificada"),
                         list(ROTULOS_CONSUMO) + ["Exportaciones"])
     por_cod = {}
@@ -333,7 +341,7 @@ def paginas_proveedores_clases(doc, bloques):
         cuerpo += [(c, con, f1(p)) for c, con, p in filas]
         negritas = [0]
         if b["resto"] is not None:
-            cuerpo.append(("", "Resto de las actividades", f1(b["resto"])))
+            cuerpo.append(("", b.get("resto_rotulo") or "Resto de las actividades", f1(b["resto"])))
             negritas.append(len(cuerpo) - 1)
         tabla_word(doc, ("Código SCIAN", "Concepto", "%"), cuerpo,
                    (1.2, 5.0, 0.8), "clr", ENCABEZADO_INSUMOS, negritas)
@@ -363,7 +371,7 @@ def paginas_origen_clases(doc, bloques):
         cuerpo += [(f"{c} - {con}" if c else con, _nd(n), _nd(i)) for c, con, n, i in b["filas"]]
         negritas = [0]
         if b["resto"] is not None:
-            cuerpo.append(("Resto de las actividades", _nd(b["resto"][0]), _nd(b["resto"][1])))
+            cuerpo.append((b.get("resto_rotulo") or "Resto de las actividades", _nd(b["resto"][0]), _nd(b["resto"][1])))
             negritas.append(len(cuerpo) - 1)
         tabla_word(doc, ("Concepto", "Nacional %", "Importada %"), cuerpo,
                    (4.8, 1.1, 1.1), "lrr", ENCABEZADO_INSUMOS, negritas)
@@ -400,7 +408,7 @@ def paginas_clientes_clases(doc, bloques):
         cuerpo += [(den, f1(p)) for den, p in filas]
         negritas = [0]
         if b["resto"] is not None:
-            cuerpo.append(("Resto de las actividades", f1(b["resto"])))
+            cuerpo.append((b.get("resto_rotulo") or "Resto de las actividades", f1(b["resto"])))
             negritas.append(len(cuerpo) - 1)
         tabla_word(doc, ("Denominación", "%"), cuerpo, (6.0, 1.0), "lr",
                    ENCABEZADO_CLIENTES, negritas)
