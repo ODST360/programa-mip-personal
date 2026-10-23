@@ -1141,9 +1141,9 @@ def comparar_final_con_calculo(blocks, files, res):
     Desde el 9.29 es también la regla de las hojas finales (pct_value):
       - igual                                      -> correcto
       - distinto, o sin pareja                     -> res["errores"]
-    res["redondeo"] queda siempre vacío y se conserva para no cambiar a quien lo lee
-    (ejecutar.py y VALIDACION_FORMULAS.docx); hasta el 9.29 juntaba las celdas en las
-    que round() de Python y ROUND de Excel diferían en 0.1.
+    Desde el 9.29 no existen los avisos de redondeo: hasta entonces juntaban en
+    res["redondeo"] las celdas en las que round() de Python y ROUND de Excel diferían en
+    0.1; se retiraron en la limpieza de 9.22 (d) porque siempre quedaban vacíos.
     Se omiten las columnas de autodivisión (=ROUND(X/X*100,1), siempre 100) del 06 y el 11,
     que no pasan a la hoja final. Solo lee; no cambia ninguna cifra."""
     titulos = {norm(b["title"]) for b in blocks}
@@ -1152,8 +1152,9 @@ def comparar_final_con_calculo(blocks, files, res):
     renglones = {norm(x) for x in ({"Total", "Total de la actividad", "Hasta 5", "Hasta 5 (suma)"}
                                    | set(STRATA) | set(TECH_NAMES) | set(SOURCE_NAMES))} | titulos
     res["controles"].append("Hoja final = hoja de cálculo: cada porcentaje final contra su fórmula "
-                            "ROUND(a/b*100,1), emparejados por bloque, renglón y columna")
-    res.setdefault("redondeo", []); res.setdefault("parejas", 0)
+                            "ROUND(a/b*100,1), emparejados por bloque, renglón y columna; desde el 9.29 "
+                            "las dos usan la regla de Excel (mitad hacia arriba) y una diferencia es error")
+    res.setdefault("parejas", 0)
     for f in files:
         nombre = Path(f).name; num_ind = nombre[:2]
         wb = load_workbook(f, data_only=False)
@@ -1228,7 +1229,7 @@ def verificar_ce(blocks, files):
       controles     qué se revisó (para el documento de validación).
     Cada control se describe junto a su código."""
     import math
-    res = {"errores": [], "datos": [], "metodologicos": [], "controles": [], "redondeo": [], "parejas": 0}
+    res = {"errores": [], "datos": [], "metodologicos": [], "controles": [], "parejas": 0}
     err, dat = res["errores"].append, res["datos"].append
     igual = lambda a, b: math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-6)
 
@@ -1386,8 +1387,7 @@ def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx", verif=No
     p = doc.add_paragraph(); run = p.add_run("Verificación de cifras"); run.bold = True; run.font.size = Pt(13)
     clases = [("Errores", verif["errores"], "El programa produjo algo incorrecto o violó el contrato con el Word. Impide la entrega."),
               ("Avisos de datos", verif["datos"], "La anomalía ya está en la base del INEGI. Se informa; no se corrige."),
-              ("Avisos metodológicos", verif["metodologicos"], "Decisión consciente del cálculo que el lector debe conocer."),
-              ("Avisos de redondeo", verif.get("redondeo", []), "Debe ser 0: desde el 9.29 la hoja final usa la misma regla que su fórmula (ROUND de Excel, mitad hacia arriba); una diferencia ahora es error.")]
+              ("Avisos metodológicos", verif["metodologicos"], "Decisión consciente del cálculo que el lector debe conocer.")]
     t = doc.add_table(rows=1, cols=3); t.alignment = WD_TABLE_ALIGNMENT.CENTER; t.style = "Table Grid"
     for i, h in enumerate(["Clase", "Cantidad", "Qué significa"]): t.rows[0].cells[i].text = h; shade_cell(t.rows[0].cells[i], "94DCF8")
     for nombre, lista, que in clases:
@@ -1529,7 +1529,7 @@ def procesar_industria(blocks, industry, short):
     report = validate_workbooks(output_files)
     verif = verificar_ce(blocks, output_files)
     print(f"[CE VERIF] {short}: {len(verif['errores'])} errores, {len(verif['datos'])} avisos de datos, "
-          f"{len(verif['metodologicos'])} avisos metodológicos, {len(verif['redondeo'])} avisos de redondeo "
+          f"{len(verif['metodologicos'])} avisos metodológicos "
           f"({verif['parejas']} porcentajes finales comparados con su fórmula)")
     for m in verif["errores"]:
         print(f"    ERROR: {m}")

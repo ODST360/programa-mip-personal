@@ -447,8 +447,7 @@ def estado_ce(output_files, verif):
     n = len(output_files)
     if verif["errores"]:
         return f"{n} Excel, VERIFICACIÓN CON {len(verif['errores'])} ERRORES"
-    avisos = [f"{len(verif[k])} {t}" for k, t in (("datos", "avisos de datos"),
-                                                    ("redondeo", "avisos de redondeo")) if verif.get(k)]
+    avisos = [f"{len(verif['datos'])} avisos de datos"] if verif.get("datos") else []
     return f"{n} Excel, verificación OK" + (f" ({', '.join(avisos)})" if avisos else "")
 
 
