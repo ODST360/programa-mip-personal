@@ -1,6 +1,8 @@
 # Preguntas para la tutora sobre la maqueta final y las series del INEGI
 
-22 de octubre de 2026 · Lázaro (EQUIPO WORD) y Alejandro (EQUIPO EXCEL)
+22 de octubre de 2026, depurado el 23 · Lázaro (EQUIPO WORD) y Alejandro (EQUIPO EXCEL)
+
+No se pregunta lo que la maqueta VF ya resuelve (delegación de la tutora del 21 oct): Top 10 en clientes, Top 15 sin Resto en origen, demandas sin inversión ni existencias y la regla de redondeo ya están aplicados o en curso.
 
 Hoy el programa genera por industria el capítulo de cadenas de valor (MIP), ya con páginas
 por clase, el capítulo de Censos Económicos y las páginas de delimitación, importancia de
@@ -75,40 +77,28 @@ a la demanda intermedia… el restante 83.6 %… a la demanda final") y clientes
 que sobresale como la más importante como cliente fue…"). Las páginas por clase ya usan la
 redacción nueva; las de la industria conservan la anterior. ¿Cuál vale?
 
-### 7. Cierres que trae la maqueta (solo confirmar)
-
-- Clientes con Top 10 + Resto, como el programa (la maqueta de Cerveza traía 14).
-- Origen con Top 15 y sin fila Resto en la industria; el programa trae Top 10 + Resto.
-- Comparativo del valor de la producción con tres filas (manufacturas, industria, economía
-  nacional); el programa trae cinco.
-- Demandas con el bloque sin inversión ni variación de existencias (16.4 / 83.6 en Calzado);
-  el Word usa hoy el bloque con ellas (16.5 / 83.5).
-- Rótulo "Resto de las clases" en las tablas por clase; el Excel dice "Resto de las
-  actividades".
-
-### 8. Detalles de la maqueta
+### 7. Detalles de la maqueta
 
 - ¿Qué significan las notas "ESTE SI ES COMBO" y "ESTO NO ES COMBO" (páginas 5, 44, 47 y 76)?
 - Fuente única para Censos ("Fuente: INEGI. Censos Económicos (CE), 2024.") y para la MIP
   (con "(MIP)" y con o sin "base 2018").
-- Las tablas por clase, ¿como tablas del Word (así vienen en la maqueta) o como imágenes?
 - Criterios con que la etapa 1 decide las ocho oraciones comparativas de Censos (9.43 del plan).
 
 ## C. Datos que no tenemos
 
-### 9. Bases nuevas de Censos
+### 8. Bases nuevas de Censos
 
 Para "La industria en los estados" (páginas 8 a 19), la evolución 2003-2025 de unidades
 económicas (44 a 46), el personal por sexo 2003-2023 (79 a 81), los totales por sector (78) y
 el DENUE (20 y 44): ¿nos entrega las bases o las bajamos del SAIC? ¿En qué formato?
 
-### 10. Catálogo por industria
+### 9. Catálogo por industria
 
 Para las páginas 2 y 97 faltan por industria: el organismo con el que se acordó la
 delimitación (CANAICAL en Calzado) y la descripción SCIAN de cada clase. ¿Nos los da como
 tabla para las 15 industrias o los tomamos del SCIAN 2018 publicado?
 
-### 11. Comercio exterior
+### 10. Comercio exterior
 
 La página 96 está vacía. ¿Qué fracciones arancelarias forman cada industria y qué tablas
 quiere (exportaciones, importaciones, saldo, países)?
@@ -117,6 +107,3 @@ quiere (exportaciones, importaciones, saldo, países)?
 
 - 9.13: la base de seis industrias sigue en espera por las columnas Sí/No idénticas.
 - 9.23: definiciones de consumo privado y demanda final en las secciones 6 y 7.
-- 9.28: Cemento, estrato de 251 y más, "Emisión de títulos de deuda" (0 en la rama, 1 en la
-  clase).
-- 9.29: regla de redondeo publicada (Python frente a Excel, 18 porcentajes distintos en 0.1).
