@@ -16,6 +16,7 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 |---|---|---|---|
 | `prueba_bloque_a.py` | Alejandro Acosta | 2026-09-17 | Comprobar el bloque A de Comparativos contra la maqueta y la regla de celda vacía |
 | `nombres_por_clave.py` | Alejandro Acosta | 2026-10-25 | Pedir al Banco de Indicadores el nombre de cada clave de serie de los IQY, una clave por consulta, para armar `datos/series/claves_series.xlsx` (tarea S-A, PLAN 6.3) |
+| `prueba_series_inegi.py` | Alejandro Acosta | 2026-10-25 | Probar el núcleo `motores/series_inegi.py` (tarea S-B, PLAN 6.3) con uno o varios IQY: imprime lo que irá a la hoja Validacion de cada serie (estado, copia, periodos con su marca, series contra claves distintas, columnas quitadas, avisos) |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
 `PLAN_EQUIPO.md` (qué sectores forman cada agregado de Comparativos). El 24 de
@@ -41,6 +42,13 @@ Desde la raíz del proyecto:
 `nombres_por_clave.py` necesita internet y tarda unos minutos (una consulta por clave).
 Escribe `nombres_por_clave_AAAA-MM-DD.csv` en la carpeta desde donde se corre: es
 material de trabajo para revisar el catálogo y no se sube al repositorio.
+
+    python3 pruebas/prueba_series_inegi.py datos/series/calzado --copias <carpeta temporal>
+
+`prueba_series_inegi.py` necesita internet para traer datos nuevos; sin internet usa la
+última copia de cada IQY y lo avisa. Por omisión guarda la copia del día junto a cada IQY,
+en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí también la
+última copia), para probar sin escribir nada en `datos/`.
 
 ## Qué da hoy (comprobado el 27 de septiembre de 2026)
 
