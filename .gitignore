@@ -18,6 +18,9 @@ Presentacion_del_Desarrollo.pptx
 !prompts/referencias/*.xlsx
 !documentos/*.xlsx
 
+# Catalogo de claves de series del Banco (PLAN_EQUIPO.md 6.3, tarea S-A): si se versiona
+!datos/series/claves_series.xlsx
+
 # Archivos temporales de Word/Excel mientras un documento esta abierto
 ~$*
 **/~$*

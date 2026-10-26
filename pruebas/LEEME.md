@@ -1,12 +1,12 @@
 # pruebas/ — scripts de comprobación, fuera del programa
 
-Aquí vive un script que **no forma parte del programa**. El proyecto sigue
+Aquí viven scripts que **no forman parte del programa**. El proyecto sigue
 siendo dos pasos y nada más:
 
     python3 ejecutar.py      cálculos + Excel
     python3 reporte_mip.py   reporte Word
 
-Nada de esta carpeta se ejecuta solo, nada escribe archivos y nada viaja en la
+Nada de esta carpeta se ejecuta solo, nada escribe dentro del programa y nada viaja en la
 entrega: `empaquetar.py` arma el ZIP con una lista fija de archivos de raíz y de
 carpetas, y `pruebas/` no está en ninguna de las dos.
 
@@ -15,6 +15,7 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 | Archivo | Autor | Fecha | Para qué se escribió |
 |---|---|---|---|
 | `prueba_bloque_a.py` | Alejandro Acosta | 2026-09-17 | Comprobar el bloque A de Comparativos contra la maqueta y la regla de celda vacía |
+| `nombres_por_clave.py` | Alejandro Acosta | 2026-10-25 | Pedir al Banco de Indicadores el nombre de cada clave de serie de los IQY, una clave por consulta, para armar `datos/series/claves_series.xlsx` (tarea S-A, PLAN 6.3) |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
 `PLAN_EQUIPO.md` (qué sectores forman cada agregado de Comparativos). El 24 de
@@ -34,6 +35,12 @@ historial de git si alguien lo necesita.
 Desde la raíz del proyecto:
 
     python3 pruebas/prueba_bloque_a.py
+
+    python3 pruebas/nombres_por_clave.py datos/series/calzado/*.iqy
+
+`nombres_por_clave.py` necesita internet y tarda unos minutos (una consulta por clave).
+Escribe `nombres_por_clave_AAAA-MM-DD.csv` en la carpeta desde donde se corre: es
+material de trabajo para revisar el catálogo y no se sube al repositorio.
 
 ## Qué da hoy (comprobado el 27 de septiembre de 2026)
 
