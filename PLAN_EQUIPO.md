@@ -243,7 +243,7 @@ no cambian ninguna hoja que lean las gráficas, `verificar_ce` ni el Word.
 
 - `Oraciones` (la lee el Word, no se exporta a CSV): fila de encabezados con los textos
   EXACTOS `Sección del Word`, `Rótulo`, `Valor`, `Regla`, `Origen (indicador, hoja)`; solo el
-  agregado (bloque 1). Nueve rótulos exactos: "Estratos que concentran producción y
+  agregado (bloque 1). Nueve rótulos exactos (y cinco más de 'Clase que destaca', abajo): "Estratos que concentran producción y
   personal", "Tendencia uso de tecnología por tamaño", "Tecnología más utilizada",
   "Tecnología más utilizada, porcentaje", "Estratos con más ventas por internet", "Tendencia
   financiamiento por tamaño", "Fuentes principales de financiamiento", "Estratos con menor
@@ -255,6 +255,26 @@ no cambian ninguna hoja que lean las gráficas, `verificar_ce` ni el Word.
   comparativas"; constantes `UMBRAL_CONCENTRACION` y `N_FUENTES` del motor. La oración de
   ventas por internet no tiene constante desde el 22 oct 2026 (C7a): compara cada estrato
   con el promedio simple de los estratos con dato.
+  Con dos o más unidades, cinco rótulos exactos más, para la página 3 del Word,
+  "Importancia de las clases" (C-A1, pedido P-18 del prompt 03; los lee `word_inicio.py`):
+  "Clase que destaca" (la unidad con artículo, nivel, código y nombre: "la clase 316211
+  Fabricación de calzado con corte de piel y cuero", "la rama 3361 …", "el subsector 315
+  …"), "Clase que destaca, criterio" ("los tres porcentajes" o "producción bruta") y
+  "Clase que destaca, unidades económicas", "Clase que destaca, producción bruta" y "Clase
+  que destaca, personal ocupado" (los tres % de esa unidad, como números, un decimal).
+  Regla: la unidad que sola tiene el % más alto en unidades económicas, personal ocupado y
+  producción bruta, con criterio "los tres porcentajes" (la oración de la maqueta VF de
+  Calzado, p. 3); si ninguna gana en las tres, RESPALDO: la de mayor producción bruta, con
+  criterio "producción bruta", porque mide el peso económico de cada unidad y las unidades
+  económicas solo cuentan establecimientos. El respaldo es provisional: la tutora decide
+  si se queda o si en ese caso los cinco valores quedan vacíos (opción A). Empates, con las
+  cifras a un decimal: uno en el primer lugar de cualquier medida impide "los tres
+  porcentajes"; en producción bruta desempata el mayor personal ocupado y luego el orden
+  de la tabla. Si a una unidad le falta una cifra, los cinco valores quedan vacíos.
+  Origen: hoja `Importancia_clases` (cada unidad sobre el total del bloque 1, las mismas
+  cifras de un decimal), función `_clase_que_destaca` del motor. El Word escribe "por los
+  porcentajes más altos" si el criterio empieza con "los tres" y "por su producción
+  bruta" en otro caso; sin el nombre o sin los tres %, deja [PENDIENTE].
 - `Importancia_clases` (la exporta `exportar_csv.py`; el Word no la usa): solo si hay más de
   una unidad. Fila 1 título general ("Importancia de las clases/ramas/subsectores que componen
   la industria"), fila 2 denominación del agregado, fila 3 encabezados `Clase` (o `Rama`,
@@ -761,6 +781,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-22 | EXCEL  | DELEGACIÓN DE LA TUTORA (comunicada verbalmente por la tutora a Alejandro el 21 oct; se presenta para su confirmación en la videollamada del 23 oct): las decisiones pendientes las toma el equipo con este orden: (1) si la maqueta VF de Calzado (19 oct 2026, `prompts/referencias/MaquetaCalzado26_VF.pdf`) lo resuelve, se siguen sus cifras y su metodología; la estructura del Word sigue la sección 6.3, acordada por Lázaro y Alejandro el 22 oct; lo demás del diseño del programa se conserva (lista en 6.3); (2) si no, una publicación del INEGI o las referencias de `prompts/referencias/`; (3) si nada lo resuelve, decisión del equipo con su criterio económico escrito en este plan. Solo se escala a la tutora lo que no se pueda justificar con evidencia. No cambia la propiedad de los archivos (sección 3). Cierres de este día con esta regla: fila siguiente. |
 | 2026-10-22 | EXCEL  | Rama `alejandro/plan-cierres` (paso 1 de la matriz de cierre del EQUIPO EXCEL, con la delegación de la fila anterior). Cerrados: 9.4 (Top 10 + Resto, VF p. 38), 9.15 (la (a) ya estaba en el prompt 04), 9.16 (no en esta ronda), 9.28 (base tal cual, con su aviso de datos), 9.29 (C1, PR #54), 9.40 (la VF no trae Impactos) y 9.22 (h) e (i) con su razón económica; la (i) se comprobó en las seis industrias. En parte: 9.42 (código, C2, PR #55; sigue la decisión documental) y 9.43 (ventas por internet con el promedio simple de los estratos, C7a, PR #64, 37bc326; `FACTOR_VENTAS` se retira de 5.6 y 9.43). También: C9, la hoja Validacion dice que los PNG de `graficas/` son temporales (PR #63, 9b67eb4, prompt 02 v2.5); 9.13 escalado a la tutora; Tequila y Mezcal siguen con la MIP pendiente, como el README (aclaración en 5.5 y E8); lo que se conserva del diseño en 6.3 (del Excel, decisión del EQUIPO EXCEL; del Word, propuesta para el EQUIPO WORD, P-12); propuesta del EQUIPO EXCEL para el bloque A en 9.47, por confirmar con Lázaro; texto de 9.22 (i) llevado al prompt 02. Los PR #63 y #64 esperan revisión. Solo documentación. |
 | 2026-10-23 | WORD   | Rama `word-revision-23oct`, respuesta a la revisión de Alejandro del 22 oct: (2) demanda intermedia y final del bloque A de Demandas en la industria, el mapa, la sección 8 y las clases (antes bloque B; Calzado 16.4 / 83.6 y clases 89.2 / 82.5 / 60.4 / 74.4 / 80.8 como la maqueta VF); (4) nota de inversión en la sección 7 cuando FBKF del bloque C no es 0.0 (solo Automotriz hoy: 12.8 % y 0.7 %), P-20; (6a) el Word acepta cualquier rótulo "Resto de las …" y lo escribe tal como venga, P-13 resuelto; (6b) `word_inicio.py` lee los cinco campos de "Clase que destaca" de la rama `alejandro/ca1-clase-destaca`, probado con una copia simulada; (7) graficas/ del MIP se borra también sin carpeta Indicadores_CE; (3) preguntas para la tutora depuradas (sin cierres de la VF ni 9.28 / 9.29); (5) el comparativo del VBP a tres filas se hace en Comparativos y su PNG, el Word escribe lo que venga (P-19). Pedido al EQUIPO EXCEL: pastel `demanda_ab` al bloque A. Revisión del PR C9 (`alejandro/c9-png-validacion`): aprobado, no toca filas que lea el Word. |
+| 2026-10-26 | EXCEL  | Rama `alejandro/ca-clase-que-destaca` (C-A1): trae el commit c0f91c1 de `alejandro/ca1-clase-destaca` (cinco rótulos "Clase que destaca" en la hoja Oraciones, los que ya lee `word_inicio.py` desde el #68) y la sección 5.6 los describe con su regla y su origen. La regla de respaldo por producción bruta (cuando ninguna unidad gana en las tres medidas) queda provisional hasta la decisión de la tutora; con ella, Calzado y Chocolate salen con "los tres porcentajes" y Automotriz, Cemento y TextilConfecc con "producción bruta". `alejandro/ca1-clase-destaca` se cierra cuando se abra este PR. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
