@@ -1,6 +1,6 @@
 | **Etapa**       | 1b: series del INEGI por industria (SCNM, EMIM, INPC, INPP)              |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44) |
+| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct) |
 | **Programa**    | `series_inegi.py` + `motores/series_inegi.py` (núcleo) + `motores/series_scnm.py` + `motores/series_mensuales.py` + `motores/graficas_series.py`. Ninguno existe todavía |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3). La familia mensual la escribe el EQUIPO WORD con acuerdo previo y revisión del EQUIPO EXCEL en el PR |
 
@@ -155,12 +155,26 @@ S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las
   /p1 /r1"). Los periodos vienen como "1993/01" (año/trimestre) y, en series mensuales,
   "2007/01" (año/mes). Otra tabla trae las notas ("/p1 Preliminar /r1 Revisada") y la
   fuente ("/f1 Producto Interno Bruto Trimestral (PIBT)").
+- Periodos con marca (23 oct 2026): los periodos más recientes traen la marca DENTRO de la
+  celda del periodo, separada por un espacio: "2026/02 r1" (revisado), "2026/08 p1"
+  (preliminar). DECISIÓN DE LA TUTORA (23 oct 2026): el reporte siempre usa el último
+  periodo disponible, aunque traiga marca p1 o r1. El lector separa el periodo ("2026/02")
+  de su marca ("r1"), guarda la marca en su propia columna ("Marca" en la copia CSV) y no
+  descarta ninguna fila sin avisar: lo que no es un periodo (la fila vacía del final de la
+  tabla) se lista en consola. Validacion debe registrar la marca del último periodo de cada
+  serie.
 - Con `FileFormat=csv` la misma dirección devuelve CSV en UTF-16, pero sus encabezados
   llevan comas sin comillas y se desalinean: el lector usa el HTML y guarda su propia copia
   CSV en UTF-8.
-- Primer periodo 1993/01, último 2025/04 el 22 oct 2026 (132 observaciones). Con esos
-  datos, la variación anual de 3162 en 2025/04 da −6.2 % y la participación en 31-33,
-  0.3 %: la maqueta (19 oct) decía −6.0 % y 0.3 %, consistente con una revisión del INEGI.
+- Primer periodo 1993/01, último 2026/02 r1 al 23 oct 2026 (134 observaciones). La copia
+  del 22 oct se quedó en 2025/04 (132) porque el filtro de entonces descartaba los periodos
+  con marca (2026/01 r1 y 2026/02 r1); ver "Hallazgos", 23 oct.
+- HALLAZGO, 4T 2025 de 3162 (variación anual de 2025/04): la maqueta (19 oct) dice −6.0 %;
+  el dato al 23 oct 2026 da −6.2 % (14,601.243 contra 15,573.541 millones de pesos de
+  2018), por revisión del INEGI. La participación en 31-33 da 0.3 %, como la maqueta. El
+  último dato disponible es 2026/02 r1: 14,340.394 millones de pesos de 2018, variación
+  anual −1.8 % (2026/01 r1: −4.4 %). Comprobado por Alejandro en Excel (IQY con conexión
+  que se actualiza al abrir) y en el tabulado del PIBT.
 
 # Consola y verificación
 
@@ -237,12 +251,24 @@ fuentes.
   no baja de sector (31-33, sin rama 3162 ni clases): esas series de la maqueta salen del
   sistema de índices de precios del INEGI (`inegi.org.mx/app/indicesdeprecios/`), no del
   Banco. Mismo caso que la EMIM por clase (S-8).
+- 2026-10-23 (Alejandro): las tres copias del 22 oct estaban cortas. El Banco escribe la
+  marca dentro de la celda del periodo ("2026/02 r1", "2026/08 p1") y el filtro de
+  `pruebas/prueba_iqy.py` solo aceptaba "AAAA/MM": descartaba sin avisar justo los
+  periodos más recientes. Corregido el 23 oct (decisión de la tutora: se usa el último
+  periodo aunque traiga marca). Últimos periodos reales al 23 oct 2026: PIB trimestral
+  2026/02 r1 (no 2025/04; 2 periodos perdidos), EMIM 2026/08 p1 (no 2025/12; 8 perdidos),
+  INPC e INPP 2026/09 p1 (no 2026/02; 7 perdidos). Los valores de los periodos que ya
+  estaban en la copia del 22 oct no cambiaron. Por eso los hallazgos de arriba que dicen
+  "2007/01 a 2025/12" (EMIM) o "1969/01 a 2026/02" (INPC e INPP) describen las copias
+  cortas, no lo que publica el Banco.
 
 # Pendientes por decidir en equipo (22 de octubre de 2026)
 
 - **S-1.** RESUELTO el 22 oct 2026: formato del IQY y de la tabla fijados con el primer
   IQY real (sección "Cómo lee un IQY el programa"); cierra 9.44. La EMIM devuelve la misma
-  forma con periodos "AAAA/MM" (segundo IQY). Falta comprobar INPC e INPP.
+  forma con periodos "AAAA/MM" (segundo IQY). Falta comprobar INPC e INPP. 23 oct 2026:
+  comprobados, misma forma; los periodos recientes traen marca ("AAAA/MM p1" o "r1"), que
+  el lector separa en su propia columna (decisión de la tutora: se usa el último periodo).
 - **S-8. Nivel de la EMIM en el Banco (22 oct 2026).** Los índices de volumen físico,
   personal ocupado y remuneraciones llegan solo a subsector 316; la maqueta usa rama y
   clases. Solo "Personal ocupado total" en personas llega a 3162, 316211 y 316213.

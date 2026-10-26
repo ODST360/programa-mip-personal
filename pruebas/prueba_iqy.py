@@ -22,6 +22,14 @@ Qué hace:
      primer y último periodo, número de observaciones y los últimos valores.
 Si la dirección no responde o la tabla no trae los encabezados esperados, lo dice y
 no escribe nada: no se inventa ni se rellena.
+
+Periodos con marca (23 oct 2026): el Banco escribe la marca de preliminar o revisado
+DENTRO de la celda del periodo ("2026/02 r1", "2026/08 p1"). Decisión de la tutora del
+23 oct: el reporte siempre usa el último periodo disponible, aunque traiga marca. El
+lector separa el periodo ("2026/02") de su marca ("r1") y guarda la marca en la columna
+"Marca" del CSV (vacía si no tiene). Hasta esta fecha el filtro solo aceptaba "AAAA/MM" y
+descartaba sin avisar los periodos con marca, que son justo los más recientes. Ahora
+ninguna fila se descarta sin aviso: lo que no es un periodo se lista en consola.
 """
 import csv
 import re
@@ -34,6 +42,10 @@ from pathlib import Path
 DIRECCION_ESPERADA = "inegi.org.mx/app/indicadores/exportacion.aspx"
 ENCABEZADO_PERIODO = "periodos"
 ENCABEZADO_GEO = "área geográfica"
+ENCABEZADO_MARCA = "Marca"
+# Periodo "AAAA" o "AAAA/MM" (mes o trimestre), con una marca opcional separada por espacio:
+# "r1" revisado, "p1" preliminar (notas del Banco: "/p1 Preliminar /r1 Revisada").
+PATRON_PERIODO = re.compile(r"^(\d{4}(?:/\d{2})?)(?:\s+/?([A-Za-z]\d+))?$")
 
 
 def leer_iqy(ruta):
@@ -87,7 +99,10 @@ def pedir(direccion, parametros):
 
 
 def tabla_de_datos(html):
-    """(encabezados, filas, notas): la tabla cuyo primer encabezado es "Periodos"."""
+    """(encabezados, filas, notas): la tabla cuyo primer encabezado es "Periodos". Los
+    encabezados quedan como Periodos, Marca, Área geográfica y una columna por serie; cada
+    fila, con el periodo sin marca en la primera columna y la marca ("r1", "p1" o vacía) en
+    la segunda."""
     p = _Tablas()
     p.feed(html)
     datos, notas = None, []
@@ -105,7 +120,23 @@ def tabla_de_datos(html):
     encab = datos[0]
     if len(encab) < 3 or encab[1].strip().lower() != ENCABEZADO_GEO:
         raise SystemExit(f"Encabezados inesperados: {encab[:3]}. No se escribe nada.")
-    filas = [f for f in datos[1:] if f and re.match(r"^\d{4}(/\d{2})?$", f[0])]
+    # Cada fila: periodo sin marca, marca (o vacía) y las demás celdas. Lo que no es un
+    # periodo (filas vacías, textos sueltos) no se guarda, pero se avisa: nunca se
+    # descarta una fila en silencio (decisión del 23 oct 2026, ver arriba).
+    filas, descartadas = [], []
+    for f in datos[1:]:
+        primera = f[0].strip() if f else ""
+        m = PATRON_PERIODO.match(primera)
+        if m:
+            filas.append([m.group(1), m.group(2) or ""] + f[1:])
+        else:
+            descartadas.append(primera or "(fila vacía)")
+    if descartadas:
+        print(f"  AVISO: {len(descartadas)} fila(s) de la tabla no son periodos y no se "
+              f"guardan: {descartadas}")
+    if not filas:
+        raise SystemExit("La tabla no trae ningún periodo reconocible. No se escribe nada.")
+    encab = [encab[0], ENCABEZADO_MARCA] + encab[1:]
     # Hallazgo del 22 oct 2026: cuando una serie cuelga de dos ramas del árbol del Banco
     # ("Indicadores económicos de coyuntura > …" y "Manufacturas > …"), la respuesta la trae
     # dos veces, con encabezados distintos pero valores idénticos en todos los periodos. Se
@@ -113,7 +144,7 @@ def tabla_de_datos(html):
     vistos, conservar = set(), []
     for j, h in enumerate(encab):
         valores = tuple(f[j] if j < len(f) else "" for f in filas)
-        if j < 2 or (h and valores not in vistos):
+        if j < 3 or (h and valores not in vistos):
             conservar.append(j)
             vistos.add(valores)
     if len(conservar) < len([h for h in encab if h]):
@@ -138,21 +169,29 @@ def main():
           "(9999 = sin tope, siempre trae lo último)")
     html = pedir(direccion, parametros)
     encab, filas, notas = tabla_de_datos(html)
-    series = encab[2:]
+    series = encab[3:]
     series = [s for s in series if s]
     print(f"  series recibidas: {len(series)}")
     for s in series:
         # el encabezado es la ruta completa del Banco; se imprime desde el indicador
         print(f"    - {s if len(s) <= 160 else '…' + s[-160:]}")
-    print(f"  observaciones: {len(filas)}; primer periodo {filas[0][0]}, último {filas[-1][0]}")
-    print(f"  últimos valores: {filas[-1][2:2 + len(series)]}")
+    def con_marca(f):
+        return f"{f[0]} {f[1]}".strip()
+    marcados = [f for f in filas if f[1]]
+    print(f"  observaciones: {len(filas)}; primer periodo {con_marca(filas[0])}, "
+          f"último {con_marca(filas[-1])}")
+    if marcados:
+        print(f"  periodos con marca: {len(marcados)} (de {con_marca(marcados[0])} a "
+              f"{con_marca(marcados[-1])}); se conservan con su marca en la columna "
+              f"{ENCABEZADO_MARCA}")
+    print(f"  últimos valores: {filas[-1][3:3 + len(series)]}")
     print(f"  notas y fuente: {notas}")
     salida = ruta.with_name(f"{ruta.stem}_{date.today().isoformat()}.csv")
     with open(salida, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(encab[:2 + len(series)])
+        w.writerow(encab[:3 + len(series)])
         for fila in filas:
-            w.writerow(fila[:2 + len(series)])
+            w.writerow(fila[:3 + len(series)])
         for n in notas:
             w.writerow([n])
     print(f"  copia guardada: {salida}")
