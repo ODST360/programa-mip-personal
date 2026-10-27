@@ -804,7 +804,7 @@ def make_informales_sexo(blocks, short):
 # Las dos son hojas de VALORES (sin fórmulas), fuera de HOJAS_FINALES: no cambian
 # ninguna hoja final ni de cálculo, así que verificar_ce, las gráficas y el Word
 # siguen leyendo lo mismo de siempre. Los criterios de "Oraciones" los acordaron
-# Lázaro y Alejandro el 19 oct 2026 y FALTA que los revise la tutora (PLAN 9.43).
+# Lázaro y Alejandro el 19 oct 2026; la regla de ventas se actualizó en C7a (PLAN 9.43).
 # ============================================================
 HOJA_ORACIONES = "Oraciones"
 HOJA_IMPORTANCIA = "Importancia_clases"
@@ -822,9 +822,8 @@ R_FUENTES = "Fuentes principales de financiamiento"
 R_SEXO = "Estratos con menor participación de mujeres que de hombres"
 R_TEND_DISC = "Tendencia discapacidad por tamaño"
 
-# Umbrales acordados el 19 oct 2026 (por revisar con la tutora, PLAN 9.43).
+# Umbrales de concentración y fuentes acordados el 19 oct 2026 (PLAN 9.43).
 UMBRAL_CONCENTRACION = 50.0   # % acumulado de producción Y de personal que "concentra"
-FACTOR_VENTAS = 2.0           # un estrato "destaca" si duplica el % del total de la industria
 N_FUENTES = 2                 # fuentes "principales": las dos mayores del total
 
 _RE_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d+)\s+(.+)$")
@@ -897,15 +896,15 @@ def _mas_utilizada(total):
 
 
 def _destacan_ventas(rows):
-    """Sección 4. Estratos cuyo % de UE con ventas por internet (03, Hoja1) supera al
-    del total de la industria y además lo multiplica por FACTOR_VENTAS o más; 'ninguno'
-    si no hay. None si el total no tiene universo."""
-    total = rows[0]
-    tot = _num(pct_value(total["internet_si_ue"], total["ue"]))
-    if tot is None:
-        return None
+    """Sección 4. Estratos cuyo % de UE con ventas por internet (03, Hoja1) supera
+    el promedio simple de los porcentajes de los estratos con dato; 'ninguno' si
+    ninguno lo supera. None si no hay estratos con dato."""
     pct = _por_estrato_dict(rows, lambda r: pct_value(r["internet_si_ue"], r["ue"]))
-    elegidos = [e for e in STRATA if pct[e] is not None and pct[e] > tot and pct[e] >= FACTOR_VENTAS * tot]
+    disponibles = [pct[e] for e in STRATA if pct[e] is not None]
+    if not disponibles:
+        return None
+    promedio = sum(disponibles) / len(disponibles)
+    elegidos = [e for e in STRATA if pct[e] is not None and pct[e] > promedio]
     return "; ".join(elegidos) if elegidos else "ninguno"
 
 
@@ -962,8 +961,8 @@ def hoja_oraciones(wb, blocks):
         (3, R_TIC_MAS_PCT, mas_pct, "el % de esa fila en 'Total de la actividad'",
          "06, Tablas (bloque 1)"),
         (4, R_VENTAS, _destacan_ventas(rows),
-         f"estratos con % mayor que el Total de la industria y al menos {FACTOR_VENTAS:g} "
-         f"veces ese Total; 'ninguno' si no hay", "03, Hoja1 (columna % del bloque 1)"),
+         "estratos cuyo % supera el promedio simple de los porcentajes de los estratos "
+         "con dato; 'ninguno' si no hay", "03, Hoja1 (columna % del bloque 1)"),
         (6, R_TEND_FIN, _tendencia(fin), regla_tend, "04, Hoja1 (columna Sí del bloque 1)"),
         (7, R_FUENTES, _fuentes_principales(total),
          f"las {N_FUENTES} filas mayores en 'Total de la actividad' con % > 0; empate: orden "
@@ -976,7 +975,7 @@ def hoja_oraciones(wb, blocks):
     ]
     ws = wb.create_sheet(HOJA_ORACIONES)
     title(ws, 1, 1, "Oraciones comparativas del capítulo de Censos (las lee el Word; "
-                    "criterios del 19 oct 2026, por revisar con la tutora)", 5)
+                    "criterios vigentes del PLAN 9.43)", 5)
     title(ws, 2, 1, blocks[0]["title"], 5)
     headers(ws, 3, ["Sección del Word", "Rótulo", "Valor", "Regla", "Origen (indicador, hoja)"])
     for i, (sec, rot, val, regla, origen) in enumerate(filas, 4):
