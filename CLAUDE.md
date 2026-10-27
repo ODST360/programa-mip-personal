@@ -12,6 +12,13 @@ Dos pasos, sin configuración:
     python3 reporte_mip.py   reporte Word por industria a partir de esos Excel
     python3 exportar_csv.py  (opcional) CSV para la maqueta: tablas del Word y hojas del Excel
 
+Paso 1b en construcción (acuerdo del 22 oct 2026, PLAN_EQUIPO.md sección 6.3):
+`python3 series_inegi.py`, series del INEGI (PIB trimestral SCNM, EMIM, INPC, INPP) por
+industria, leídas por IQY sin token desde `datos/series/`, con copia CSV fechada y Excel
+`Series_<Industria>_Resultados.xlsx` que el Word lee como tercer insumo. Su contrato será
+`prompts/07_Series_INEGI.md` (por escribir) y la sección 5.7 del plan. Base: la maqueta
+final `prompts/referencias/MaquetaCalzado26_VF.pdf` y `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`.
+
 Tres etapas lógicas: 1) cálculo MIP (`ejecutar.py`, `motores/`), 2) gráficas en el
 Excel (`motores/mip_por_industria.py`), 3) Word (`reporte_mip.py`). La etapa 1 es la
 ÚNICA que calcula. Las etapas 2 y 3 leen resultados y solo presentan: no recalculan,
@@ -27,7 +34,9 @@ que necesite, la etapa 1 lo escribe en el Excel (PLAN_EQUIPO.md, 5.4).
 4. `prompts/04_Auditoria.md` — cómo se audita todo lo anterior.
 5. `prompts/06_Exportacion_CSV.md` — CSV para la maqueta (formato de la tutora, 15 oct
    2026): `exportar_csv.py` reutiliza los lectores de `reporte_mip.py` y no calcula nada.
-6. `PLAN_EQUIPO.md` — reparto de trabajo, contratos entre equipos, pendientes.
+6. `PLAN_EQUIPO.md` — reparto de trabajo, contratos entre equipos, pendientes. La
+   sección 6.3 (22 oct 2026) es el plan vigente para las series del INEGI y la maqueta
+   final; `prompts/07_Series_INEGI.md` será su contrato cuando exista.
 7. `prompts/referencias/ModeloMaqueta_2.docx` — referencia visual del Word.
 
 Cada prompt termina con "Pendientes por decidir en equipo". No los resuelvas por tu
@@ -36,7 +45,8 @@ cuenta: son decisiones de las personas.
 ## Trabajo en equipo (PLAN_EQUIPO.md, secciones 2 a 4)
 
 - EQUIPO EXCEL es dueño de `ejecutar.py`, `motores/`, `datos/`, prompts 01 y 02.
-- EQUIPO WORD es dueño de `reporte_mip.py`, del prompt 03 y de `exportar_csv.py` con el
+- EQUIPO WORD es dueño de `reporte_mip.py` y sus módulos `word_lectores.py`,
+  `word_formato.py`, `word_censos.py`, `word_clases.py` y `word_inicio.py` (22 oct 2026), del prompt 03 y de `exportar_csv.py` con el
   prompt 06 (solo lee los Excel; si cambian hojas finales o campos solo-Word, se avisa).
 - `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`, `consola.py`,
   `PLAN_EQUIPO.md` y el prompt 04 son compartidos: se editan avisando y anotando en la
@@ -47,6 +57,10 @@ cuenta: son decisiones de las personas.
 - Contrato confirmado el 28 sep 2026: Alejandro (EQUIPO EXCEL) hace los pasos de Excel y
   Lázaro (EQUIPO WORD) el Word. Lo que le toca hacer a cada uno está en PLAN_EQUIPO.md,
   sección 6.1 (tareas E1 a E6 y W1 a W5); empieza por ahí.
+- Acuerdo del 22 oct 2026 (sección 6.3 del plan): las series del INEGI se reparten por
+  fuente, Alejandro el núcleo y la familia SCNM, Lázaro la familia mensual (EMIM, INPC,
+  INPP) en `motores/series_mensuales.py` con acuerdo previo y revisión de Alejandro. Las
+  series se obtienen por IQY, sin token; nunca claves ni direcciones escritas en el código.
 - `main` recibe cambios por Pull Request desde ramas cortas.
 
 ## Reglas de desarrollo

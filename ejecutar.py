@@ -357,6 +357,19 @@ def nombre_paquete(short, estado_mip):
     return f"PAQUETE_{short}_CE_y_MIP.zip"
 
 
+def _cuenta_errores_mip(errores):
+    """Texto "N errores" (y ", M avisos" si los hay) de la lista que devuelve
+    mpi.build_industria. El motor marca con el prefijo "AVISO:" solo lo que
+    documenta cobertura o una decisión, no una falla: un código que la MIP publica
+    dentro de la columna de otro (no falta información), el Resto de Origen sin
+    desglose nacional/importado (celdas vacías con aviso) y la industria con varias
+    unidades sin código rector (PLAN_EQUIPO 9.42). Todo lo demás, incluidos los
+    avisos de Comparativos y de los PNG, se cuenta como error."""
+    avisos = sum(1 for e in errores if str(e).startswith("AVISO:"))
+    texto = f"{len(errores) - avisos} errores"
+    return texto + (f", {avisos} avisos" if avisos else "")
+
+
 def generar_mip_industria(dir_ind, blocks):
     """Parte MIP de una industria: (estado_texto). Escribe en dir_ind/MIP/."""
     cods = codigos_por_nivel(blocks)
@@ -385,7 +398,7 @@ def generar_mip_industria(dir_ind, blocks):
         for f in fallas:
             con.error(f"Verificación MIP: {f}")
         verif = "verificación OK" if not fallas else f"VERIFICACIÓN CON {len(fallas)} FALLAS"
-        estado = f"{os.path.basename(ruta_mip)}: {len(unidades)} unidades, {len(errores)} errores, {verif}"
+        estado = f"{os.path.basename(ruta_mip)}: {len(unidades)} unidades, {_cuenta_errores_mip(errores)}, {verif}"
         (con.ok if not fallas and not errores else con.aviso)(f"MIP: nivel {nivel} -> {estado}")
         return estado
     except Exception as e:
@@ -434,8 +447,7 @@ def estado_ce(output_files, verif):
     n = len(output_files)
     if verif["errores"]:
         return f"{n} Excel, VERIFICACIÓN CON {len(verif['errores'])} ERRORES"
-    avisos = [f"{len(verif[k])} {t}" for k, t in (("datos", "avisos de datos"),
-                                                    ("redondeo", "avisos de redondeo")) if verif.get(k)]
+    avisos = [f"{len(verif['datos'])} avisos de datos"] if verif.get("datos") else []
     return f"{n} Excel, verificación OK" + (f" ({', '.join(avisos)})" if avisos else "")
 
 
@@ -518,10 +530,10 @@ def correr_mip_lote(archivo_mip, archivo_params):
             else:
                 con.error(f"MIP: {e}")
         (con.ok if not errores else con.aviso)(
-            f"MIP: {Path(ruta).name} ({len(unidades)} unidades, {len(errores)} errores)")
+            f"MIP: {Path(ruta).name} ({len(unidades)} unidades, {_cuenta_errores_mip(errores)})")
         generados.append(ruta)
         marcador.append((industria, "ok" if not errores else "aviso",
-                         f"{Path(ruta).name}: {len(unidades)} unidades, {len(errores)} errores"))
+                         f"{Path(ruta).name}: {len(unidades)} unidades, {_cuenta_errores_mip(errores)}"))
         con.fin_nivel(t0)
 
     con.seccion("Verificando los Excel generados")
@@ -749,7 +761,8 @@ def correr_ce(archivos_ce, archivo_mip, con_mip):
         if ("ERROR" in est_ce or "NO generada" in est_ce or estado_mip.startswith("ERROR")
                 or "FALLAS" in estado_mip):
             estado = "error"
-        elif ("avisos" in est_ce or "PENDIENTE" in estado_mip or "no aplica" in estado_mip
+        elif ("avisos" in est_ce or "avisos" in estado_mip or "PENDIENTE" in estado_mip
+              or "no aplica" in estado_mip
               or (", 0 errores" not in estado_mip and estado_mip != "no solicitada")):
             estado = "aviso"
         else:

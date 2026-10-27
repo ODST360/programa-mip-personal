@@ -292,5 +292,7 @@ hay Excel de resultados, lo explica y pide correr primero `ejecutar.py`.
   3 oct 2026, "páginas por unidad", pendiente con la responsable). Sin cálculo: los bloques
   ya existen en el Excel y en `hojas_excel/`.
 - **CSV-10 (responsable, ligado a W9).** Demanda intermedia y final: la tutora usa el bloque
-  A de Demandas y el programa el bloque B. El CSV sigue al Word; cuando se decida, cambian
-  los dos.
+  A de Demandas; desde el 23 oct 2026 el programa también usa el bloque A (revisión de
+  Alejandro, PLAN 9.47), así que `Demandas_<Ind>.csv` reproduce las cifras de la tutora
+  (Calzado 16.4 / 83.6). Antes el programa usaba el bloque B (16.5 / 83.5); con ese cambio
+  el CSV y el Word dicen lo mismo que ella.

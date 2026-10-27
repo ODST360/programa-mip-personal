@@ -279,9 +279,15 @@ def label_fin(estrato):
     }.get(e, e)
 
 def pct_value(num, den):
+    """Porcentaje de las hojas FINALES con la misma regla que la fórmula
+    =ROUND(num/den*100,1) de las hojas de cálculo (formula_pct): mitad hacia
+    arriba, como Excel (_round_excel). Es la regla que publica la maqueta VF de
+    Calzado (19 oct 2026): sus 4 cifras en las que round() de Python daba 0.1
+    menos salen con esta regla (PLAN_EQUIPO 9.29). Denominador 0 o vacío:
+    "#DIV/0!", que set_val deja como celda vacía."""
     if den in (None, 0):
         return "#DIV/0!"
-    return round((num or 0) / den * 100, 1)
+    return _round_excel(num or 0, den)
 
 # Columnas de las hojas "Tablas" del 06 y del 07, en el orden de sus encabezados.
 COLUMNAS_TABLAS = ["Total de la actividad"] + STRATA
@@ -618,7 +624,7 @@ def make_por_sexo(blocks, short):
         base_rows.append([etiqueta, rec["personal"], rec["hombres"], rec["mujeres"]])
         nivel = "Agregado" if i == 0 else ""
         records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"]), nivel])
-    records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: round(x[2] / x[1] * 100, 1) if x[1] else -1, reverse=True)
+    records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: _round_excel(x[2], x[1]) if x[1] else -1, reverse=True)
     headers(base, 1, ["Actividad económica", "Personal ocupado", "Hombres", "Mujeres", "Hombres", "Mujeres"])
     for r, rowdata in enumerate(base_rows, 2):
         for c, val in enumerate(rowdata, 1): style_cell(base.cell(r, c, val), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=None if c == 1 else NUM_FMT)
@@ -804,7 +810,7 @@ def make_informales_sexo(blocks, short):
 # Las dos son hojas de VALORES (sin fórmulas), fuera de HOJAS_FINALES: no cambian
 # ninguna hoja final ni de cálculo, así que verificar_ce, las gráficas y el Word
 # siguen leyendo lo mismo de siempre. Los criterios de "Oraciones" los acordaron
-# Lázaro y Alejandro el 19 oct 2026; la regla de ventas se actualizó en C7a (PLAN 9.43).
+# Lázaro y Alejandro el 19 oct 2026 y FALTA que los revise la tutora (PLAN 9.43).
 # ============================================================
 HOJA_ORACIONES = "Oraciones"
 HOJA_IMPORTANCIA = "Importancia_clases"
@@ -821,8 +827,17 @@ R_TEND_FIN = "Tendencia financiamiento por tamaño"
 R_FUENTES = "Fuentes principales de financiamiento"
 R_SEXO = "Estratos con menor participación de mujeres que de hombres"
 R_TEND_DISC = "Tendencia discapacidad por tamaño"
+# Página 3 del Word, "Importancia de las clases" (C-A1, 23 oct 2026; pedido P-18 del
+# prompt 03). Solo con dos o más unidades; los lee word_inicio.py.
+R_CLASE_DESTACA = "Clase que destaca"
+R_CLASE_DESTACA_CRITERIO = "Clase que destaca, criterio"
+R_CLASE_DESTACA_UE = "Clase que destaca, unidades económicas"
+R_CLASE_DESTACA_PB = "Clase que destaca, producción bruta"
+R_CLASE_DESTACA_PO = "Clase que destaca, personal ocupado"
+ARTICULO_NIVEL = {"Clase": "la clase", "Rama": "la rama", "Subrama": "la subrama",
+                  "Subsector": "el subsector", "Sector": "el sector"}
 
-# Umbrales de concentración y fuentes acordados el 19 oct 2026 (PLAN 9.43).
+# Umbrales acordados el 19 oct 2026 (por revisar con la tutora, PLAN 9.43).
 UMBRAL_CONCENTRACION = 50.0   # % acumulado de producción Y de personal que "concentra"
 N_FUENTES = 2                 # fuentes "principales": las dos mayores del total
 
@@ -896,15 +911,23 @@ def _mas_utilizada(total):
 
 
 def _destacan_ventas(rows):
-    """Sección 4. Estratos cuyo % de UE con ventas por internet (03, Hoja1) supera
-    el promedio simple de los porcentajes de los estratos con dato; 'ninguno' si
-    ninguno lo supera. None si no hay estratos con dato."""
+    """Sección 4. Estratos cuyo % de UE con ventas por internet (03, Hoja1) es
+    ESTRICTAMENTE mayor que el promedio simple de los % de los estratos con dato, en
+    el orden de STRATA; 'ninguno' si hay datos y ninguno lo supera; None si ningún
+    estrato tiene dato. El Total de la actividad no entra en el promedio, ni los
+    estratos sin dato o sin universo.
+    Razón económica (C7a, 9.43, 22 oct 2026): el Total es un promedio ponderado por
+    unidades económicas y lo dominan las micro, así que casi cualquier estrato mayor lo
+    supera; el promedio simple compara cada estrato contra el estrato típico. Con la
+    rama 3162 de la maqueta VF de Calzado (p. 59) el promedio es 14.15 y quedan De 51
+    a 250 (24.2) y De 251 y más (43.4), las medianas y grandes que cita la maqueta.
+    Los % son los mismos de la hoja final (pct_value, un decimal)."""
     pct = _por_estrato_dict(rows, lambda r: pct_value(r["internet_si_ue"], r["ue"]))
-    disponibles = [pct[e] for e in STRATA if pct[e] is not None]
-    if not disponibles:
+    con_dato = [e for e in STRATA if pct[e] is not None]
+    if not con_dato:
         return None
-    promedio = sum(disponibles) / len(disponibles)
-    elegidos = [e for e in STRATA if pct[e] is not None and pct[e] > promedio]
+    promedio = sum(pct[e] for e in con_dato) / len(con_dato)
+    elegidos = [e for e in con_dato if pct[e] > promedio]
     return "; ".join(elegidos) if elegidos else "ninguno"
 
 
@@ -933,13 +956,70 @@ def _menor_mujeres(rows):
     return "; ".join(menores) if menores else "ninguno"
 
 
+def _clase_que_destaca(blocks):
+    """Página 3 del Word (C-A1, pedido P-18): la unidad que destaca entre las que componen
+    la industria (bloques 2 en adelante), con sus tres participaciones en el total del
+    bloque 1: las MISMAS cifras de hoja_importancia_clases (pct_value, un decimal).
+
+    Criterio: si una misma unidad tiene, ella sola, el % más alto en unidades económicas,
+    personal ocupado y producción bruta, se elige esa y el criterio es "los tres
+    porcentajes" (la oración de la maqueta VF de Calzado, p. 3). Si no, se elige la de
+    mayor producción bruta y el criterio es "producción bruta". Razón económica: la
+    producción bruta mide el peso económico de cada unidad (el valor de lo que produce);
+    las unidades económicas solo cuentan establecimientos y las dominan las micro (en
+    Calzado, la clase 316219 tiene 20.6 % de las unidades y 1.7 % de la producción). Es
+    también la medida con la que se ordena la oración de concentración (sección 1).
+
+    Empates, con las cifras a un decimal tal como se publican: un empate en el primer
+    lugar de cualquiera de las tres medidas impide "los tres porcentajes"; en producción
+    bruta desempata el mayor personal ocupado (el empleo) y, si persiste, la primera
+    unidad de la tabla, como en las demás oraciones.
+
+    Devuelve {rótulo: valor} con los cinco campos, o None si hay menos de dos unidades
+    (sin página 3). Si a alguna unidad le falta una cifra (denominador 0), los cinco
+    valores quedan vacíos: no se decide con datos incompletos y el Word deja [PENDIENTE]."""
+    if len(blocks) < 2:
+        return None
+    total = blocks[0]["rows"][0]
+    unidades = []                       # (nombre con artículo, UE %, personal %, producción %)
+    for b in blocks[1:]:
+        m = _RE_UNIDAD.match(norm(b["title"]))
+        nombre = (f"{ARTICULO_NIVEL[m.group(1)]} {m.group(2)} {m.group(3)}" if m
+                  else f"la unidad {norm(b['title'])}")
+        rec = b["rows"][0]
+        ue, po, pb = (_num(pct_value(rec[k], total[k])) for k in ("ue", "personal", "prod"))
+        unidades.append((nombre, ue, po, pb))
+    campos = {R_CLASE_DESTACA: None, R_CLASE_DESTACA_CRITERIO: None, R_CLASE_DESTACA_UE: None,
+              R_CLASE_DESTACA_PB: None, R_CLASE_DESTACA_PO: None}
+    if any(v is None for u in unidades for v in u[1:]):
+        return campos
+
+    def lider_unico(i):
+        maximo = max(u[i] for u in unidades)
+        lideres = [u for u in unidades if u[i] == maximo]
+        return lideres[0] if len(lideres) == 1 else None
+
+    ue_max, po_max, pb_max = (lider_unico(i) for i in (1, 2, 3))
+    if ue_max is not None and ue_max is po_max is pb_max:
+        elegida, criterio = ue_max, "los tres porcentajes"
+    else:
+        k = min(range(len(unidades)), key=lambda j: (-unidades[j][3], -unidades[j][2], j))
+        elegida, criterio = unidades[k], "producción bruta"
+    campos.update({R_CLASE_DESTACA: elegida[0], R_CLASE_DESTACA_CRITERIO: criterio,
+                   R_CLASE_DESTACA_UE: elegida[1], R_CLASE_DESTACA_PB: elegida[3],
+                   R_CLASE_DESTACA_PO: elegida[2]})
+    return campos
+
+
 def hoja_oraciones(wb, blocks):
     """E11: hoja 'Oraciones' en el Excel 01 con un campo por oración comparativa del
     capítulo de Censos (prompt 05, secciones 1, 2, 3, 4, 6, 7, 10 y 11). Solo el
     agregado de la industria (bloque 1), que es lo que el Word redacta. Cada fila:
     sección, rótulo, valor, regla y origen. Las cifras comparadas son las MISMAS de
     las hojas finales (pct_value, un decimal), así que lo que diga la oración se puede
-    comprobar a mano en la tabla o gráfica de esa sección."""
+    comprobar a mano en la tabla o gráfica de esa sección. Con dos o más unidades lleva
+    además los cinco campos de "Clase que destaca" para la página 3 del Word (C-A1,
+    _clase_que_destaca), con las cifras de la hoja Importancia_clases."""
     rows = blocks[0]["rows"]
     total = rows[0]
     tic = _por_estrato_dict(rows, lambda r: pct_value(r["digital_si"], r["ue"]))
@@ -961,8 +1041,9 @@ def hoja_oraciones(wb, blocks):
         (3, R_TIC_MAS_PCT, mas_pct, "el % de esa fila en 'Total de la actividad'",
          "06, Tablas (bloque 1)"),
         (4, R_VENTAS, _destacan_ventas(rows),
-         "estratos cuyo % supera el promedio simple de los porcentajes de los estratos "
-         "con dato; 'ninguno' si no hay", "03, Hoja1 (columna % del bloque 1)"),
+         "estratos con % estrictamente mayor que el promedio simple de los % de los "
+         "estratos con dato (sin el Total), en el orden de la tabla; 'ninguno' si ninguno "
+         "lo supera", "03, Hoja1 (columna % del bloque 1)"),
         (6, R_TEND_FIN, _tendencia(fin), regla_tend, "04, Hoja1 (columna Sí del bloque 1)"),
         (7, R_FUENTES, _fuentes_principales(total),
          f"las {N_FUENTES} filas mayores en 'Total de la actividad' con % > 0; empate: orden "
@@ -973,9 +1054,28 @@ def hoja_oraciones(wb, blocks):
         (11, R_TEND_DISC, _tendencia(disc), regla_tend,
          "11, Final (columna 'Si contrataron…' del bloque 1)"),
     ]
+    destaca = _clase_que_destaca(blocks)
+    if destaca is not None:                        # solo con dos o más unidades (C-A1)
+        sec = "Importancia de las clases"
+        origen_imp = "01, Importancia_clases (cada unidad sobre el total del bloque 1)"
+        filas += [
+            (sec, R_CLASE_DESTACA, destaca[R_CLASE_DESTACA],
+             "la unidad sola con el % más alto en unidades económicas, personal ocupado y "
+             "producción bruta; si no la hay, la de mayor producción bruta (empate: mayor "
+             "personal ocupado, luego la primera de la tabla); con artículo, nivel y código",
+             origen_imp),
+            (sec, R_CLASE_DESTACA_CRITERIO, destaca[R_CLASE_DESTACA_CRITERIO],
+             "'los tres porcentajes' o 'producción bruta'", origen_imp),
+            (sec, R_CLASE_DESTACA_UE, destaca[R_CLASE_DESTACA_UE],
+             "% de las unidades económicas de la industria", origen_imp),
+            (sec, R_CLASE_DESTACA_PB, destaca[R_CLASE_DESTACA_PB],
+             "% de la producción bruta de la industria", origen_imp),
+            (sec, R_CLASE_DESTACA_PO, destaca[R_CLASE_DESTACA_PO],
+             "% del personal ocupado de la industria", origen_imp),
+        ]
     ws = wb.create_sheet(HOJA_ORACIONES)
     title(ws, 1, 1, "Oraciones comparativas del capítulo de Censos (las lee el Word; "
-                    "criterios vigentes del PLAN 9.43)", 5)
+                    "criterios del 19 oct 2026, por revisar con la tutora)", 5)
     title(ws, 2, 1, blocks[0]["title"], 5)
     headers(ws, 3, ["Sección del Word", "Rótulo", "Valor", "Regla", "Origen (indicador, hoja)"])
     for i, (sec, rot, val, regla, origen) in enumerate(filas, 4):
@@ -1075,8 +1175,12 @@ def _valor_celda(ws, ref, prof=0):
 
 
 def _round_excel(num, den):
-    """ROUND(num/den*100,1) como lo calcula Excel: cociente en doble precisión
-    (15 cifras significativas) y redondeo mitad hacia arriba."""
+    """ROUND(num/den*100,1) como lo calcula Excel: cociente en doble precisión,
+    leído como texto con 15 cifras significativas (la precisión con la que trabaja
+    Excel) y redondeado mitad hacia arriba con Decimal. Partir del texto evita los
+    errores de la representación binaria. Ejemplo: 10/32*100 = 31.25 da 31.3, como
+    Excel; round() de Python da 31.2 (mitad al par). La usan pct_value (hojas
+    finales, 9.29) y comparar_final_con_calculo (verificación)."""
     from decimal import Decimal, ROUND_HALF_UP
     q = num / den * 100
     return float(Decimal(format(q, ".15g")).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
@@ -1119,9 +1223,12 @@ def comparar_final_con_calculo(blocks, files, res):
     """CE7-B: cada porcentaje de una hoja FINAL contra la fórmula que lo respalda en su
     hoja de CÁLCULO del mismo Excel, emparejados por rótulos (bloque, renglón, columna),
     nunca por posición. La fórmula se evalúa con la regla de Excel (mitad hacia arriba).
+    Desde el 9.29 es también la regla de las hojas finales (pct_value):
       - igual                                      -> correcto
-      - distinto solo por la regla de redondeo     -> res["redondeo"] (AVISO REDONDEO)
-      - distinto por otra causa, o sin pareja      -> res["errores"]
+      - distinto, o sin pareja                     -> res["errores"]
+    Desde el 9.29 no existen los avisos de redondeo: hasta entonces juntaban en
+    res["redondeo"] las celdas en las que round() de Python y ROUND de Excel diferían en
+    0.1; se retiraron en la limpieza de 9.22 (d) porque siempre quedaban vacíos.
     Se omiten las columnas de autodivisión (=ROUND(X/X*100,1), siempre 100) del 06 y el 11,
     que no pasan a la hoja final. Solo lee; no cambia ninguna cifra."""
     titulos = {norm(b["title"]) for b in blocks}
@@ -1130,8 +1237,9 @@ def comparar_final_con_calculo(blocks, files, res):
     renglones = {norm(x) for x in ({"Total", "Total de la actividad", "Hasta 5", "Hasta 5 (suma)"}
                                    | set(STRATA) | set(TECH_NAMES) | set(SOURCE_NAMES))} | titulos
     res["controles"].append("Hoja final = hoja de cálculo: cada porcentaje final contra su fórmula "
-                            "ROUND(a/b*100,1), emparejados por bloque, renglón y columna")
-    res.setdefault("redondeo", []); res.setdefault("parejas", 0)
+                            "ROUND(a/b*100,1), emparejados por bloque, renglón y columna; desde el 9.29 "
+                            "las dos usan la regla de Excel (mitad hacia arriba) y una diferencia es error")
+    res.setdefault("parejas", 0)
     for f in files:
         nombre = Path(f).name; num_ind = nombre[:2]
         wb = load_workbook(f, data_only=False)
@@ -1153,7 +1261,8 @@ def comparar_final_con_calculo(blocks, files, res):
                         if a is None or b is None:
                             res["errores"].append(f"{nombre} {h}!{c.coordinate}: la fórmula no se pudo evaluar")
                             continue
-                        par = (None, None) if b == 0 else (round(a / b * 100, 1), _round_excel(a, b))
+                        xl = None if b == 0 else _round_excel(a, b)
+                        par = (xl, xl)
                     elif isinstance(c.value, (int, float)) and not isinstance(c.value, bool):
                         par = (c.value, c.value)                    # constante en columna de % (01: Total = 100)
                     else:
@@ -1187,9 +1296,6 @@ def comparar_final_con_calculo(blocks, files, res):
                                               f"universo (denominador 0): la celda debe quedar vacía")
                     elif not math.isclose(v, py, abs_tol=1e-9):
                         res["errores"].append(f"{nombre} {h}!{c.coordinate} = {v}, pero su cálculo {ref} da {xl}")
-                    elif not math.isclose(py, xl, abs_tol=1e-9):
-                        res["redondeo"].append(f"{nombre} {h}!{c.coordinate} = {v} (round de Python); "
-                                               f"la fórmula {ref} da {xl} en Excel (mitad hacia arriba)")
         # Fórmulas con valor que ningún porcentaje final usa: la hoja final perdió una cifra.
         # (Las de denominador 0 corresponden a celdas finales VACÍAS: es lo correcto.)
         for k, (ref, py, xl) in calc.items():
@@ -1208,7 +1314,7 @@ def verificar_ce(blocks, files):
       controles     qué se revisó (para el documento de validación).
     Cada control se describe junto a su código."""
     import math
-    res = {"errores": [], "datos": [], "metodologicos": [], "controles": [], "redondeo": [], "parejas": 0}
+    res = {"errores": [], "datos": [], "metodologicos": [], "controles": [], "parejas": 0}
     err, dat = res["errores"].append, res["datos"].append
     igual = lambda a, b: math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-6)
 
@@ -1366,8 +1472,7 @@ def create_validation_docx(report, filename="VALIDACION_FORMULAS.docx", verif=No
     p = doc.add_paragraph(); run = p.add_run("Verificación de cifras"); run.bold = True; run.font.size = Pt(13)
     clases = [("Errores", verif["errores"], "El programa produjo algo incorrecto o violó el contrato con el Word. Impide la entrega."),
               ("Avisos de datos", verif["datos"], "La anomalía ya está en la base del INEGI. Se informa; no se corrige."),
-              ("Avisos metodológicos", verif["metodologicos"], "Decisión consciente del cálculo que el lector debe conocer."),
-              ("Avisos de redondeo", verif.get("redondeo", []), "La hoja final (round de Python) difiere en 0.1 de su fórmula (ROUND de Excel, mitad hacia arriba). Regla oficial pendiente de decidir.")]
+              ("Avisos metodológicos", verif["metodologicos"], "Decisión consciente del cálculo que el lector debe conocer.")]
     t = doc.add_table(rows=1, cols=3); t.alignment = WD_TABLE_ALIGNMENT.CENTER; t.style = "Table Grid"
     for i, h in enumerate(["Clase", "Cantidad", "Qué significa"]): t.rows[0].cells[i].text = h; shade_cell(t.rows[0].cells[i], "94DCF8")
     for nombre, lista, que in clases:
@@ -1509,7 +1614,7 @@ def procesar_industria(blocks, industry, short):
     report = validate_workbooks(output_files)
     verif = verificar_ce(blocks, output_files)
     print(f"[CE VERIF] {short}: {len(verif['errores'])} errores, {len(verif['datos'])} avisos de datos, "
-          f"{len(verif['metodologicos'])} avisos metodológicos, {len(verif['redondeo'])} avisos de redondeo "
+          f"{len(verif['metodologicos'])} avisos metodológicos "
           f"({verif['parejas']} porcentajes finales comparados con su fórmula)")
     for m in verif["errores"]:
         print(f"    ERROR: {m}")
@@ -1525,7 +1630,10 @@ def procesar_industria(blocks, industry, short):
     else:
         import graficas_ce
         png_ok, png_avisos, _ = graficas_ce.generar_graficas_ce(output_files)
-        print(f"[CE PNG] {short}: {len(png_ok)} de {len(graficas_ce.NOMBRES)} gráficas en graficas/")
+        # ce13 (importancia de las clases, C-A2) solo existe con dos o más bloques, la misma
+        # condición con la que hoja_importancia_clases escribe su hoja en el Excel 01.
+        esperadas = len(graficas_ce.NOMBRES) - (0 if len(blocks) > 1 else 1)
+        print(f"[CE PNG] {short}: {len(png_ok)} de {esperadas} gráficas en graficas/")
         for m in png_avisos:
             print(f"    AVISO PNG: {m}")
     create_validation_docx(report, verif=verif)

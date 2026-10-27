@@ -1,7 +1,7 @@
 | **Etapa**       | Etapa 3, segundo capítulo del Word: Censos Económicos                    |
 |-----------------|------------------------------------------------------------------------|
 | **Versión**     | 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
-| **Programa**    | Función `capitulo_censos` de `reporte_mip.py` (29 sep 2026, rama `word-censos-capitulo`): el capítulo va en el mismo Word por industria, después de las ocho secciones de MIP (decisión C-3) |
+| **Programa**    | Función `capitulo_censos`, desde el 22 oct 2026 en el módulo `word_censos.py` que importa `reporte_mip.py` (tarea W-A; antes estaba dentro de `reporte_mip.py`; 29 sep 2026, rama `word-censos-capitulo`): el capítulo va en el mismo Word por industria, después de las ocho secciones de MIP (decisión C-3) |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
 # Para qué es este documento
@@ -311,8 +311,9 @@ ventas. Hay que decirlo en la nota al pie o decidir otra agrupación (C-4).
 Supuestos del motor que el texto debe respetar o que hay que decidir:
 - Una celda vacía de la base se toma como 0. Casos hoy: Cerveza, columna AF (7 celdas) y
   Cemento, AY, estrato "De 251 y más".
-- Las hojas finales redondean en Python y las de cálculo con ROUND de Excel: pueden
-  diferir en 0.1 cuando la cifra termina en 5. El Word lee las finales.
+- Las hojas finales y las de cálculo usan la misma regla de ROUND de Excel (mitad hacia
+  arriba; PLAN_EQUIPO.md 9.29, 22 oct 2026): coinciden también cuando la cifra termina
+  en 5, como en la maqueta VF de Calzado. El Word lee las finales.
 - La fila Total de TablasCon100 lleva 100 escrito; los estratos redondeados pueden no
   sumar exactamente 100.
 - El año del levantamiento no está en la base ni en el código (C-5).

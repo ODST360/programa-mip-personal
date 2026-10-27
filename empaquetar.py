@@ -60,6 +60,13 @@ ARCHIVOS_RAIZ = [
     "README.md",
     "ejecutar.py",
     "reporte_mip.py",
+    # módulos del Word (EQUIPO WORD, 22 oct 2026, tarea W-A): reporte_mip.py los
+    # importa; sin ellos el paso 2 se detiene con un aviso
+    "word_lectores.py",
+    "word_formato.py",
+    "word_censos.py",
+    "word_clases.py",
+    "word_inicio.py",
     "consola.py",            # mensajes de consola de los dos pasos (compartido)
     "requirements.txt",
     # este mismo programa viaja en el ZIP: quien reciba la carpeta puede

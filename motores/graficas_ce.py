@@ -10,7 +10,7 @@ encontró errores. Con errores no se dibuja nada: una gráfica de cifras con err
 no debe llegar al Word.
 
 QUÉ HACE
-    Deja en Indicadores_CE/graficas/ los doce PNG que el Word inserta tal cual:
+    Deja en Indicadores_CE/graficas/ los PNG que el Word inserta tal cual, doce siempre:
         ce01_tamano.png                 01 TablasCon100  columnas, 3 series, 6 estratos (sin Total)
         ce02_tecnologia.png             02 Hoja1         columnas, Total + 6 estratos
         ce03_ventas_internet.png        03 Hoja1         columnas, 6 estratos (sin Total, como la maqueta)
@@ -23,7 +23,12 @@ QUÉ HACE
         ce10_sexo_estrato.png           10 Final         columnas, mujeres y hombres, Total + 6 estratos
         ce11_discapacidad.png           11 Final         columnas, Total + 6 estratos
         ce12_informales_sexo.png        12 Final         barras horizontales, mujeres y hombres por bloque
-    Salvo 05, 09 y 12, se grafica el PRIMER bloque de cada hoja, que es el agregado de
+    y, solo si la industria tiene dos o más unidades (C-A2, 22 oct 2026, pedido P-18 del
+    Word para la página 3), un decimotercero:
+        ce13_importancia_clases.png     01 Importancia_clases  barras horizontales agrupadas,
+                                        unidades económicas, personal ocupado y producción
+                                        bruta de cada clase (maqueta VF de Calzado, p. 3)
+    Salvo 05, 09, 12 y 13, se grafica el PRIMER bloque de cada hoja, que es el agregado de
     la industria (prompt 05, "Nivel de detalle").
 
     SOLO LEE las hojas finales ya escritas y verificadas: no calcula ni redondea nada.
@@ -57,7 +62,9 @@ NOMBRES = {"01": "ce01_tamano.png", "02": "ce02_tecnologia.png", "03": "ce03_ven
            "04": "ce04_financiamiento.png", "05": "ce05_informales.png",
            "06": "ce06_tipos_tecnologia.png", "07": "ce07_fuentes_financiamiento.png",
            "08": "ce08_ingresos_internet.png", "09": "ce09_sexo.png", "10": "ce10_sexo_estrato.png",
-           "11": "ce11_discapacidad.png", "12": "ce12_informales_sexo.png"}
+           "11": "ce11_discapacidad.png", "12": "ce12_informales_sexo.png",
+           "13": "ce13_importancia_clases.png"}    # 13: solo con 2 o más unidades (C-A2)
+HOJA_IMPORTANCIA = "Importancia_clases"            # hoja del Excel 01 que escribe E13
 
 
 def _norm(v):
@@ -130,6 +137,39 @@ def _tabla_primer_bloque(ws):
     return nombres, orden, valores
 
 
+def _importancia_clases(ws):
+    """13: (nombres, unidades, personal, produccion, vacias) de la hoja Importancia_clases
+    del Excel 01, en el orden de la hoja. La fila de encabezados es la que trae
+    'Denominación'; cada columna se busca por su texto. Renglones hasta la primera celda
+    A vacía o la nota. Nombre = '<nivel> <código> <denominación>' (nivel = encabezado de
+    la columna A: Clase, Rama, Subsector o Unidad), como la tabla del Word y la maqueta.
+    Una cifra vacía o no numérica queda en None (barra vacía, 'n.d.') y se lista en
+    `vacias` para avisarla; nunca se dibuja como 0."""
+    fila = next(r for r in range(1, 10)
+                if any(_norm(ws.cell(r, c).value).lower().startswith("denominaci")
+                       for c in range(1, ws.max_column + 1)))
+    nivel = _norm(ws.cell(fila, 1).value)
+    c_den = _col_por_encabezado(ws, fila, "Denominaci")
+    cols = {"Unidades económicas": _col_por_encabezado(ws, fila, "Unidades económicas"),
+            "Personal ocupado": _col_por_encabezado(ws, fila, "Personal ocupado"),
+            "Producción bruta": _col_por_encabezado(ws, fila, "Producción bruta")}
+    nombres, vals, vacias = [], {k: [] for k in cols}, []
+    r = fila + 1
+    while _norm(ws.cell(r, 1).value) and not _norm(ws.cell(r, 1).value).lower().startswith("nota"):
+        nombre = f"{nivel} {_norm(ws.cell(r, 1).value)} {_norm(ws.cell(r, c_den).value)}"
+        nombres.append(nombre)
+        for k, c in cols.items():
+            v = _num(ws.cell(r, c).value)
+            vals[k].append(v)
+            if v is None:
+                vacias.append(f"{nombre}, {k} ({ws.cell(r, c).coordinate})")
+        r += 1
+    if not nombres:
+        raise KeyError(f"{ws.title}: no hay renglones de unidades bajo los encabezados")
+    return (nombres, vals["Unidades económicas"], vals["Personal ocupado"],
+            vals["Producción bruta"], vacias)
+
+
 # ------------------------------------------------------------------ dibujos
 def _columnas(ruta, etiquetas, series, grupos=None, alto=3.0):
     """Columnas (agrupadas si hay varias series) con la cifra sobre cada barra.
@@ -190,6 +230,39 @@ def _barras_pares(ruta, nombres, mujeres, hombres):
     plt.close(fig)
 
 
+def _barras_agrupadas_h(ruta, nombres, series):
+    """13: barras horizontales agrupadas, una barra por serie en cada renglón, con la
+    cifra al final de la barra. Orden de la maqueta VF de Calzado (p. 3): el primer
+    renglón queda ABAJO y, dentro de cada grupo, la primera serie abajo; la leyenda va
+    abajo, en orden inverso. series: [(nombre, color, valores)]. Un valor None no se
+    dibuja (barra vacía) y su etiqueta dice 'n.d.'; nunca se dibuja como 0."""
+    plt = _plt()
+    n, k = len(nombres), len(series)
+    alto = 0.8 / k
+    fig, ax = plt.subplots(figsize=(ANCHO, 0.75 * n + 1.0), dpi=DPI_PNG)
+    tope = max([v for _, _, vals in series for v in vals if v is not None] + [1])
+    for i, (nombre, color, vals) in enumerate(series):
+        ys = [y - 0.4 + alto * (i + 0.5) for y in range(n)]
+        con_dato = [(y, v) for y, v in zip(ys, vals) if v is not None]
+        ax.barh([y for y, _ in con_dato], [v for _, v in con_dato], height=alto * 0.92,
+                color=color, label=nombre)
+        for y, v in zip(ys, vals):
+            ax.text((v or 0) + tope * 0.01, y, _etiqueta(v), va="center", fontsize=TAM)
+    ax.set_yticks(range(n))
+    ax.set_yticklabels(["\n".join(textwrap.wrap(x, 34)) for x in nombres], fontsize=TAM)
+    ax.set_ylim(-0.6, n - 0.4)
+    ax.set_xlim(0, tope * 1.12)
+    ax.get_xaxis().set_visible(False)
+    for lado in ("top", "right", "bottom"):
+        ax.spines[lado].set_visible(False)
+    manejadores, rotulos = ax.get_legend_handles_labels()
+    ax.legend(manejadores[::-1], rotulos[::-1], frameon=False, fontsize=TAM,
+              loc="upper center", bbox_to_anchor=(0.5, 0), ncol=k)
+    fig.tight_layout()
+    fig.savefig(ruta, facecolor="white")
+    plt.close(fig)
+
+
 def _tabla(ruta, nombres, columnas, valores, titulo_col):
     """Tabla con encabezado de dos niveles (tamaño / estrato) y cifras con un decimal.
     Los nombres largos se parten en líneas y su renglón crece: nada se sale de su celda.
@@ -234,7 +307,8 @@ def _tabla(ruta, nombres, columnas, valores, titulo_col):
 # ------------------------------------------------------------------ entrada
 def generar_graficas_ce(files, carpeta=CARPETA_PNG):
     """Dibuja los 12 PNG a partir de las hojas finales de `files` (los 12 Excel CE de
-    UNA industria, en la carpeta actual). Devuelve (generados, avisos): un PNG que no
+    UNA industria, en la carpeta actual), más ce13 si el Excel 01 trae la hoja
+    Importancia_clases (dos o más unidades). Devuelve (generados, avisos): un PNG que no
     se puede dibujar (falta su Excel, su hoja o un rótulo) no se genera y se avisa;
     nunca se rellena con una cifra inventada. Devuelve también, en `datos`, lo que se
     dibujó en cada PNG, para que las pruebas lo comparen contra su origen."""
@@ -314,6 +388,28 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
         _barras_pares(ruta, [f[0] for f in filas], [f[1] for f in filas], [f[2] for f in filas])
         return {f[0]: (f[1], f[2]) for f in filas}
 
+    def g13(ruta):
+        nombres, ue, po, pb, vacias = _importancia_clases(hoja("01", HOJA_IMPORTANCIA))
+        for v in vacias:                                 # barra vacía, nunca 0
+            avisos.append(f"{NOMBRES['13']}: cifra vacía o no numérica en "
+                          f"{HOJA_IMPORTANCIA}: {v}; se deja la barra vacía (n.d.)")
+        _barras_agrupadas_h(ruta, nombres, [("Unidades económicas", AZUL, ue),
+                                            ("Personal ocupado", NARANJA, po),
+                                            ("Producción bruta", VERDE, pb)])
+        return {n: (a, b, c) for n, a, b, c in zip(nombres, ue, po, pb)}
+
+    def tiene_importancia():
+        """13 solo si el Excel 01 trae Importancia_clases, que E13 escribe con dos o más
+        unidades. El libro se abre solo para mirar sus hojas y se cierra enseguida: en
+        Windows un libro read_only abierto puede dejar el archivo bloqueado."""
+        if "01" not in por_num:
+            return False
+        wb = load_workbook(por_num["01"], read_only=True)
+        try:
+            return HOJA_IMPORTANCIA in wb.sheetnames
+        finally:
+            wb.close()
+
     tarea("01", g01)
     tarea("02", una_serie("02", "Hoja1", 2, 3))
     tarea("03", una_serie("03", "Hoja1", 2, 3, con_total=False))
@@ -326,4 +422,8 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
     tarea("10", g10)
     tarea("11", una_serie("11", "Final", 3, 4))
     tarea("12", g12)
+    # Con una sola unidad (Cerveza) no hay hoja Importancia_clases: no se dibuja y no
+    # se avisa, porque no falta nada.
+    if tiene_importancia():
+        tarea("13", g13)
     return generados, avisos, datos

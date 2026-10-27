@@ -30,6 +30,7 @@ en los Excel del paso 1 y le da formato de reporte.
 | `LEEME.txt` | Guía rápida en texto plano para quien abre la carpeta por primera vez (léelo primero) |
 | `ejecutar.py` | Paso 1, el punto de entrada de los cálculos. Menú: 1) Indicadores CE, 2) MIP por industria, 3) Paquete CE + MIP |
 | `reporte_mip.py` | Paso 2: arma el reporte Word por industria a partir de los Excel MIP del paso 1. Solo recolecta y da formato |
+| `word_lectores.py`, `word_formato.py`, `word_censos.py`, `word_clases.py`, `word_inicio.py` | Módulos del paso 2 (22 oct 2026): lectores del Excel MIP y textos, estilo e imágenes del Word, capítulo de Censos, páginas por clase de cadenas de valor, páginas de delimitación, importancia de las clases y clasificadores. `reporte_mip.py` los importa; no se corren solos |
 | `requirements.txt` | Las tres librerías necesarias (`openpyxl`, `python-docx`, `matplotlib`) |
 | `datos/` | Excel de entrada: `VariablesCE*.xlsx`, `MIP18Completa.xlsx`, `Parametros*.xlsx`. Solo se leen |
 | `resultados/` | Todo lo que genera el programa (una carpeta por industria + ZIP) |
