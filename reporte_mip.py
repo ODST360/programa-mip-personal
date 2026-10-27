@@ -1117,6 +1117,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
         if ce["oraciones"]:
             con.nota(f"Oraciones comparativas leídas de la hoja Oraciones del Excel 01 "
                      f"(E11): {ce['oraciones']} de 8.")
+        if ce.get("clases"):
+            con.nota(f"Oraciones por clase de lectura directa (W-D Censos): {ce['clases']} "
+                     "en ingresos por internet, informales e informales por sexo.")
         if ce["comparativas"]:
             con.aviso(f"Oraciones comparativas con [PENDIENTE]: {ce['comparativas']} "
                       "(falta la hoja Oraciones del Excel 01 o un valor; tarea E11).")
