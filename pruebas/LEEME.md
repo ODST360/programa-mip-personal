@@ -14,7 +14,8 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 
 | Archivo | Autor | Fecha | Para qué se escribió |
 |---|---|---|---|
-| `prueba_iqy_precios.py` | Lázaro Jiménez | 2026-10-28 | Leer sin token un IQY de la herramienta de índices de precios (INPC por genérico, INPP por rama y clase) y guardar la copia CSV; fija el formato distinto al del Banco (exploración de fuentes, PLAN 6.3) |
+| `lector_precios_iqy.py` | Lázaro Jiménez | 2026-10-28 | Borrador del lector de IQY de la herramienta de índices de precios (INPC por genérico, INPP por rama y clase): misma salida que `obtener_serie` del núcleo; exploración de fuentes, no conectado al programa (PLAN 6.3, acuerdo del 27 oct) |
+| `prueba_iqy_precios.py` | Lázaro Jiménez | 2026-10-28 | Correr ese lector con uno o varios IQY e imprimir lo que irá a Validacion, como `prueba_series_inegi.py`; `--copias` para no escribir en datos/ |
 | `prueba_bloque_a.py` | Alejandro Acosta | 2026-09-17 | Comprobar el bloque A de Comparativos contra la maqueta y la regla de celda vacía |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
