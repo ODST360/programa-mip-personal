@@ -184,3 +184,44 @@ Hallazgos:
   (construcción 23, autotransporte 4841, mensajería 492, lavanderías 8122, restaurantes 722),
   que no están en 31-33 y para los que la EMIM no aplica. El genérico del INPC por industria
   todavía no está en el catálogo (S-5 del prompt 07).
+
+## 8. Propuesta de genérico del INPC por industria (insumo de S-5 del prompt 07, 29 oct)
+
+Recorrido del árbol del INPC (base 2ª quincena de julio 2018, canasta 2024, mensual,
+Nacional, por objeto del gasto): 292 genéricos y 76 agrupaciones. La maqueta de Calzado usa
+la agrupación "38 Calzado" (comprobado, sección 7), así que la regla propuesta es: **una
+agrupación cuando cubre a la industria; un genérico cuando la agrupación mezcla cosas
+ajenas; nada, con aviso, cuando el INPC no mide ese producto** (industrias de insumos y
+servicios a empresas). La tutora confirma o corrige; el catálogo guarda el número y el nombre.
+
+| Industria del catálogo | Propuesta | Alternativas en el árbol |
+|---|---|---|
+| calzado | 38 Calzado (agrupación) | genéricos 133 a 137 |
+| automotriz | 206 Automóviles | 63 Vehículos automotores (incluye 207 Motocicletas); autopartes: 65 Refacciones y accesorios automotrices (209, 210, 211) |
+| cemento | ninguno: el INPC no tiene materiales de construcción | 140 Productos para reparación menor de la vivienda (no es cemento) |
+| cerveza | 108 Cerveza | agrupación 26 Cerveza (un solo genérico) |
+| chocolate_y_confiteria | 24 Chocolates y golosinas (agrupación) | 083 Chocolate líquido y para preparar bebida; 084 Chocolate y productos de confitería |
+| textil_y_confeccion | agrupaciones 29 a 37 de ropa (genéricos 110 a 129); decidir una o el conjunto | telas: no hay; lo más cercano 53 Accesorios textiles de uso en el hogar (153 a 155) |
+| farmaceutica | 55 Medicamentos (agrupación) | genéricos 184 a 196 por tipo de medicamento; 197 Material de curación |
+| hule | 210 Neumáticos | dentro de 65 Refacciones y accesorios automotrices |
+| juguetes | 240 Juguetes y juegos de mesa | agrupación 73 Otros artículos de esparcimiento (mezcla) |
+| quimica | 54 Detergentes y productos similares (agrupación) para limpieza; 59 Artículos para el cuidado personal para cosméticos; decidir cuál o las dos | genéricos 173 a 181; 273 a 284 |
+| construccion | ninguno | 140 Productos para reparación menor de la vivienda |
+| autotransporte_de_carga | ninguno: solo hay transporte de pasajeros (61, 62) | |
+| mensajeria | ninguno | |
+| lavanderias | 39 Limpieza de vestido y mantenimiento (agrupación) | 131 Servicio de lavandería; 132 Servicio de tintorería |
+| restaurantes | 74 Restaurantes, bares y similares (agrupación) | 265 Loncherías, fondas, torterías y taquerías; 268 Restaurantes y similares; 25 Alimentos cocinados fuera de casa (263 a 269) |
+| tequila | 105 Tequila | agrupación 27 Vinos y licores |
+| mezcal | ninguno propio: probablemente dentro de 106 Otros licores (no verificado) | |
+
+Los nombres con "…" venían cortados en pantalla; el nombre completo lo da la fila Título del
+IQY cuando se baje. Para las industrias sin genérico, las páginas 92 y 93 del Word llevan
+solo el INPC general con una nota, o se omiten (decisión de la tutora, P-21 / P-23).
+
+También se preparó el IQY común del INPP (base julio 2025): INPP con petróleo y con servicios,
+total 31-33, 21 subsectores, 81 ramas, 155 subramas y 196 clases (455 series; el límite de 255
+que trae la página aplica al XLS, no al IQY). Y el IQY común del PIB trimestral ampliado a 117
+series: total nacional, sector 23 con sus subsectores, 31-33 con 21 subsectores y 86 ramas, y
+los subsectores de servicios del catálogo (484, 492, 722, 812; el Banco no publica sus ramas
+en el PIB trimestral, así que mensajería, restaurantes y lavanderías quedan a nivel subsector
+y el Word deberá decirlo).
