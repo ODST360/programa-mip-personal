@@ -260,3 +260,24 @@ y el Word deberá decirlo).
 - `pruebas/recorte_por_catalogo.py` ya recorta también el INPP y acepta totales de subsector
   y el nivel superior disponible: las 18 industrias del catálogo quedan descritas fuente por
   fuente con lo que sí se publica y lo que no.
+
+## 10. Remuneraciones medias de la página 91: ninguna construcción reproduce la maqueta (29 oct)
+
+Con los absolutos de la EMIM (`EMIM_absolutos_2018_2026-10-29.xlsx`: remuneraciones pagadas al
+personal ocupado en miles de pesos corrientes y personal ocupado total en personas) y el INPC
+general (copia del 29 oct) se probaron tres construcciones de la remuneración media mensual
+real por persona para enero de 2026 contra enero de 2025:
+
+| Código | Media real ene 2026 (pesos de 2018) | Variación con INPC del mes | Nominal (sin deflactar) | Con INPC promedio anual | Índice publicado por la EMIM | Maqueta p. 91 |
+|---|---|---|---|---|---|---|
+| 3162 | 7,303 | 5.1 % | 9.1 % | 5.1 % | 5.3 % | 3.8 % |
+| 316211 | 7,926 | 6.2 % | 10.2 % | 6.2 % | 5.8 % | 3.5 % |
+| 316213 | 5,416 | 2.1 % | 6.0 % | 2.1 % | 3.9 % | 5.1 % |
+
+Ninguna coincide. Dos explicaciones posibles, que solo la tutora puede despejar: (a) una
+fórmula distinta (por ejemplo, remuneraciones entre personal remunerado, no entre personal
+ocupado total, o un deflactor distinto del INPC general); (b) la revisión del INEGI: las
+cifras de la EMIM de la maqueta (19 oct) ya no coinciden hoy en ninguna página (la p. 5 pasó
+de −5.8 % a 0.1 % en 3162), así que una comparación con la fecha de corte de la maqueta no
+es posible. Pregunta 2 de `documentos/Preguntas_tutora_2026-10-22.md`, ampliada con esta
+tabla. Mientras tanto la página 91 queda sin programar (S-9 del prompt 07).

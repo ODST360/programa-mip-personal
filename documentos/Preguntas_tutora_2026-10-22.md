@@ -29,6 +29,15 @@ rama y esas dos clases en las páginas 5, 76 y 91 citando a la EMIM.
 
 ### 2. Índices construidos desde absolutos y remuneraciones en pesos
 
+Actualización del 29 oct 2026: ya tenemos los absolutos de la EMIM por clase (tabulado
+interactivo: remuneraciones pagadas en miles de pesos corrientes y personal ocupado en
+personas, desde 2018) y probamos tres construcciones de la remuneración media mensual real
+para enero de 2026: deflactada con el INPC del mes (3162 5.1 %, 316211 6.2 %, 316213 2.1 %),
+nominal (9.1, 10.2, 6.0) y con el INPC promedio anual (5.1, 6.2, 2.1); el índice de
+remuneraciones medias reales que publica la EMIM da 5.3, 5.8 y 3.9. La página 91 dice 3.8,
+3.5 y 5.1. ¿Qué fórmula y qué fecha de corte usó? (El INEGI revisó la EMIM: la página 5 pasó
+de −5.8 % a 0.1 % en 3162.)
+
 Las remuneraciones del Banco son índices (2018 = 100), ya reales; la maqueta muestra pesos
 de 2018 (páginas 90 y 91).
 
