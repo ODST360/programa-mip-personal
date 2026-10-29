@@ -86,3 +86,39 @@ que el programa solo lee; el programa nunca lleva claves ni direcciones:
 Siguiente paso concreto si se acepta: bajar un IQY de prueba de "38 Calzado" (INPC) y
 otro de 3162 (INPP) desde la herramienta de índices de precios a `datos/series/calzado/`
 y pasarlos por `pruebas/prueba_series_inegi.py` para fijar su formato en el prompt 07.
+
+## 5. Cómo escalar a las 15 industrias sin trabajo manual por industria
+
+Regla: **descargar por fuente, no por industria.** Cada fuente se baja una sola vez con
+todas las ramas y clases manufactureras y el programa recorta por industria con los
+códigos del catálogo (`motores/catalogo_industrias.py`). Agregar una industria es una fila
+en el catálogo, no una descarga nueva.
+
+| Fuente | Archivo común en `datos/series/comunes/` | Refresco | Series |
+|---|---|---|---|
+| Banco de Indicadores, PIB trimestral base 2018 | IQY con las 86 ramas y el total 31-33 (el Banco admite hasta 500 series por selección) | Automático: POST sin token, ya probado por el núcleo | S1, S2 |
+| Banco, VAB anual y puestos / remuneraciones SCNM | IQY con las 86 ramas (como ya está S3) | Automático | S3, S7, S8 |
+| Índices de precios, INPC | IQY con el INPC general y los genéricos de las 15 industrias | Automático; falta fijar el formato de respuesta de `Estructura.aspx` | S9 |
+| Índices de precios, INPP | IQY con el INPP general y todas las ramas y clases de 31-33 | Automático; mismo pendiente | S10 |
+| Tabulados interactivos de la EMIM | El XLSX general (el de la tutora ya trae los 314 códigos); índices desde 2007 y absolutos desde 2018 | Manual, un archivo al mes para todas las industrias; lo lee `motores/lector_emim_xlsx.py` | S4, S5, S6 |
+| SAIC | XLS o CSV por censo con todo 31-33 por entidad | Manual, una vez por censo | Estados, históricos |
+
+Flujo de `series_inegi.py`, sin preguntas: (1) por cada IQY común, intenta refrescar y
+guarda la copia fechada; sin internet usa la última copia y lo avisa; (2) lee el XLSX de la
+EMIM y avisa su fecha de consulta; (3) por cada industria del catálogo recorta sus códigos,
+calcula lo del prompt 07 y escribe `Series_<Industria>_Resultados.xlsx` con la fecha de
+cada dato en Validacion. El Word lo lee como hoy lee el MIP y los Censos.
+
+Por qué el XLSX de la EMIM se queda manual: la herramienta no da IQY. Imitar la petición
+del navegador para bajar el XLSX es posible, pero es una dirección no documentada que el
+INEGI puede cambiar sin aviso; un archivo al mes, que ya se lee, no justifica ese riesgo.
+Si el equipo lo quiere más adelante, se prueba aparte en `pruebas/`, nunca en el flujo.
+
+Vincular los IQY dentro del Excel de resultados no hace falta: el programa hace la misma
+petición que Excel al refrescar una consulta web, openpyxl no puede crear la conexión y
+obligaría a abrir cada Excel a mano.
+
+Cambios respecto a hoy: los IQY de `datos/series/calzado/` se rehacen como comunes con
+todas las ramas; el catálogo `claves_series.xlsx` se indexa por código SCIAN y la industria
+se resuelve con `catalogo_industrias.py`. El núcleo ya recorta por encabezado, así que el
+cambio es en los datos y en el recorte, no en el lector.
