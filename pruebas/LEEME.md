@@ -14,6 +14,7 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 
 | Archivo | Autor | Fecha | Para qué se escribió |
 |---|---|---|---|
+| `prueba_iqy_precios.py` | Lázaro Jiménez | 2026-10-28 | Leer sin token un IQY de la herramienta de índices de precios (INPC por genérico, INPP por rama y clase) y guardar la copia CSV; fija el formato distinto al del Banco (exploración de fuentes, PLAN 6.3) |
 | `prueba_bloque_a.py` | Alejandro Acosta | 2026-09-17 | Comprobar el bloque A de Comparativos contra la maqueta y la regla de celda vacía |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de

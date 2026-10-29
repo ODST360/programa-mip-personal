@@ -122,3 +122,30 @@ Cambios respecto a hoy: los IQY de `datos/series/calzado/` se rehacen como comun
 todas las ramas; el catálogo `claves_series.xlsx` se indexa por código SCIAN y la industria
 se resuelve con `catalogo_industrias.py`. El núcleo ya recorta por encabezado, así que el
 cambio es en los datos y en el recorte, no en el lector.
+
+## 6. Comprobado el 28 oct: el IQY de índices de precios también se lee sin token
+
+Lázaro bajó dos IQY de la herramienta de índices de precios (INPC "38 Calzado" e INPP
+3162). Su formato es distinto al del Banco y quedó fijado en `pruebas/prueba_iqy_precios.py`:
+
+- Dirección `inegi.org.mx/app/indicesdepreciosv2/Exportacion.aspx`; parámetros
+  `_series=e|<claves>,&_formato=IQY&_orient=vertical&_anioI=[…]&_anioF=[…]&_meta=1&_tipo=…&_info=…&st=&idEstructura=1120`.
+  El archivo viene en Windows-1252. Los corchetes son preguntas que Excel hace al usuario al
+  refrescar; mandados tal cual dan error 500. Desde Python: años en `_anioI` / `_anioF`
+  (1900 y 9999 traen todo), se quitan `_tipo` e `_info`, y `_formato` acepta HTML, CSV, XLS,
+  IQY o XML.
+- Respuesta HTML: una tabla con ocho filas de metadatos por rótulo (Título con la ruta
+  completa, Periodo disponible, Periodicidad, Tipo cifra, Unidad, Fuente, Aviso y Fecha, que
+  trae la clave) y una fila por mes ("Ene 1969") con doce decimales. Sin Área geográfica ni
+  marca p1/r1 por periodo. El núcleo necesita un lector propio para este formato (pequeño:
+  mismas tablas HTML, otros rótulos).
+- INPP (`datos/series/calzado/S10_inpp_3162_base2025.iqy`, con copia CSV): 31-33, 316, 3161,
+  31611, 3162 y 31621, base julio 2025 = 100, 3162 desde 2010/06 hasta 2026/09. Leído
+  completo: 549 observaciones.
+- INPC: el IQY de prueba salió de la base anterior (2ª quincena de diciembre 2010 = 100,
+  termina en 2018/07) con las series Índice general, 2.2 Calzado, 2.2.1 Calzado y 38
+  Calzado. Hay que repetirlo desde la rama "INPC Base 2ª quincena de julio 2018,
+  Actualización de Canasta y Ponderadores 2024 (mensual)". No se guarda.
+
+Con esto la familia de precios completa (S9 y S10, general, genérico, rama y clase) queda en
+la vía IQY automática para las 15 industrias.
