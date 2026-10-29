@@ -1,0 +1,88 @@
+# Exploración de fuentes para las series del INEGI: propuesta del EQUIPO WORD
+
+28 de octubre de 2026 · Lázaro (EQUIPO WORD). Acuerdo del 27 oct: cada equipo explora una
+vía de importación y entrega una propuesta; nada se integra al programa hasta decidir el
+camino juntos. Alejandro explora los enlaces de la tutora (Banco de Indicadores, IQY) y el
+tabulado de la EMIM que ella envió; este documento es la exploración de nuestro lado.
+
+Cómo se hizo: lectura de páginas públicas del INEGI, sin descargar archivos, sin registro,
+sin correo, sin token y sin API (regla del equipo). La revisión de las herramientas se hizo
+con el navegador el 28 oct; el Excel de la tutora (`Todos los indices EMIM.xlsx`, consulta
+del 28 oct 09:37) se leyó con openpyxl en solo lectura.
+
+## 1. Hallazgo principal: el BIE ya no existe como sitio aparte
+
+La dirección histórica del Banco de Información Económica (`inegi.org.mx/sistemas/bie/`)
+responde "Página no encontrada" y redirige. Su manual de ayuda (diciembre de 2024) vive en
+`inegi.org.mx/app/indicadores/doc/AyudaBIEv2.pdf`: el BIE de hoy ES el Banco de Indicadores
+de los enlaces de la tutora. Las dos exploraciones llegan al mismo sitio para las series de
+Cuentas nacionales. Lo que el Banco no tiene está en otras tres herramientas del INEGI.
+
+## 2. Qué hay en cada herramienta para Calzado (3162, 316211, 316213, 316219)
+
+| Herramienta | Dirección | Series útiles | Niveles | Periodo | Descarga |
+|---|---|---|---|---|---|
+| Banco de Indicadores | `inegi.org.mx/app/indicadores/` | PIB trimestral 2018 (S1, S2), VAB anual por rama (S3), puestos y remuneración media SCNM (S7, S8), INPC e INPP generales (S9, S10 generales), EMIM solo a subsector 316 | Hasta rama en Cuentas nacionales; EMIM hasta 316 | PIB desde 1993; SCNM anual 2003 a 2025 p1 | XLS, IQY, CSV, TSV. **IQY ya probado y leído por el núcleo** |
+| Tabulados interactivos de la EMIM | `inegi.org.mx/app/tabulados/interactivos/?px=EMIM_NACIONAL_50&bd=EMIM` (índices) y `…px=EMIM_NACIONAL_0&bd=EMIM` (absolutos) | 22 índices base 2018 (personal ocupado, volumen físico de producción y ventas, remuneraciones medias reales…); absolutos: personas, remuneraciones en miles de pesos corrientes, horas, valor de producción | Sector, subsector, rama y clase. Hay 3162, 316211 y 316213; **no hay 316219** | Índices desde 2007/01; absolutos desde 2018/01; último 2026/08 (definitivo a 2025/12, revisado 2026/01 a 07, preliminar desde 2026/08) | **Solo XLSX** (es lo que envió la tutora) |
+| Índices de precios | `inegi.org.mx/app/indicesdeprecios/Estructura.aspx?idEstructura=1120` | INPC por objeto del gasto: agrupación "38 Calzado" y sus cinco genéricos (133 Sandalias y huaraches, 134 Zapatos para hombre, 135 Zapatos para mujer, 136 Zapatos para niños y niñas, 137 Zapatos tenis). INPP por actividad SCIAN 2018, **nueva base julio 2025 = 100**: 3162, 31621, 316211 y 316219 (con productos 213 a 216); **no hay 316213 ni 3169**; sigue disponible la base julio 2019 (SCIAN 2013) | Genérico (INPC); clase (INPP) | INPC desde 1980/01 a 2026/09; INPP 3162 desde 2010/06 a 2026/09 | HTML, XLS, **IQY**, CSV, XML (SDMX) |
+| SAIC, Censos Económicos | `inegi.org.mx/app/saic/` | Unidades económicas, personal ocupado, producción bruta y las demás variables censales, por entidad federativa | Hasta clase (316211 a 316219) | Censos 2004, 2009, 2014, 2019 y 2024 (años censales 2003 a 2023) con las mismas variables | XLS, CSV y "Descarga masiva" |
+| DENUE | `inegi.org.mx/app/mapa/denue/` | Establecimientos vigentes por clase (316211: 3,961 en el país, edición CE 2024) | Clase | Edición vigente | Tiene descarga (no se abrió) |
+
+Comprobaciones con el Excel de la tutora (tabulado EMIM, 2022/01 a 2026/08, 4 índices,
+314 códigos): las variaciones anuales publicadas coinciden con las calculadas desde los
+índices; el índice de personal ocupado total y el de volumen físico coinciden mes a mes
+con los IQY del Banco en 31-33 y 316 (comparador de Alejandro, 56 de 56 meses). La
+página 5 de la maqueta (volumen físico, diciembre 2025: −5.8 / −10.3 / 12.6) y la 76
+(personal ocupado, noviembre 2025: −1.5 / −2.5 / 2.0) hoy dan otras cifras en el tabulado
+(0.1 / −3.0 / 12.6 y −4.4 / −5.9 / 1.2) porque el INEGI revisó 2025: misma fuente, otra
+fecha de consulta. La página 91 (remuneraciones medias, enero 2026: 3.8 / 3.5 / 5.1) NO
+coincide con el índice de remuneraciones medias reales del tabulado (5.3 / 5.8 / 3.9): la
+maqueta construye pesos de 2018 desde los absolutos, no desde ese índice.
+
+## 3. Qué resuelve y qué sigue abierto
+
+Resuelto (ya no se pregunta a la tutora, delegación regla 2: publicación del INEGI):
+- S-8 (EMIM por clase): sale de los tabulados interactivos de la EMIM, índices desde 2007.
+- Tramo de la EMIM: desde 2007 como la maqueta, con el selector de años del tabulado.
+- S-9 (genérico del INPC): la agrupación "38 Calzado" y sus cinco genéricos están en la
+  herramienta de índices de precios, con IQY.
+- S-10 (INPP por rama y clase): 3162, 316211 y 316219 existen con IQY. El INPP general
+  tiene las variantes "con petróleo y con servicios" y "sin petróleo y con servicios".
+- Bases de Censos por entidad e históricas (pregunta 8): el SAIC las tiene con XLS y CSV;
+  el DENUE filtra por clase.
+
+Sigue abierto para la tutora:
+- Remuneraciones medias en pesos de 2018 por clase (página 91): fórmula exacta desde los
+  absolutos del tabulado (remuneraciones totales / personal ocupado / INPC), que solo
+  existen desde 2018.
+- INPP: la maqueta cita base julio 2019 y la herramienta publica ya la base julio 2025 =
+  100 (SCIAN 2018). ¿Se adopta la base nueva?
+- Clases que no publica cada fuente: 316219 en la EMIM, 316213 en el INPP, 316212 y
+  316214 en las dos. Propuesta: el programa lo avisa y omite, sin estimar.
+- INPC: ¿la agrupación "38 Calzado" o un genérico (por ejemplo "134 Zapatos para hombre")?
+  La maqueta dice "Calzado y otros tipos de calzado", que es el nombre de la base anterior.
+- Confidencialidad en el SAIC: en 2023, 11 de 31 entidades traen personal y producción
+  en blanco. Cómo se presenta en las páginas 8 a 19.
+
+## 4. Propuesta de camino (para decidir con Alejandro)
+
+Una regla por fuente, siempre archivos de datos en `datos/series/<industria>/`, fechados,
+que el programa solo lee; el programa nunca lleva claves ni direcciones:
+
+1. **IQY** para todo lo que lo ofrece: Banco de Indicadores (S1, S2, S3, S7, S8, INPC e
+   INPP generales) e índices de precios (INPC genérico, INPP por rama y clase). El núcleo
+   de Alejandro ya los lee; falta probar que el IQY de índices de precios tenga el mismo
+   formato de respuesta que el del Banco (dirección distinta: `Estructura.aspx`).
+2. **XLSX del tabulado de la EMIM** para S4, S5 y S6: descarga manual con el periodo
+   desde 2007 (índices) y desde 2018 (absolutos), guardado con fecha; lo lee
+   `motores/lector_emim_xlsx.py` de Alejandro, que ya entrega la misma estructura que el
+   núcleo. Sin IQY no hay refresco automático: el LEEME dice cómo bajarlo de nuevo.
+3. **XLS o CSV del SAIC** para Censos por entidad e históricos (C-B), cuando se programe
+   ese capítulo.
+4. Descartado: API con token y cualquier registro (regla del equipo). Descartado también
+   buscar las series de la EMIM, del INPP o de los Censos en el Banco de Indicadores: el
+   buscador devuelve 175 resultados para "calzado" y ninguno es de esos programas.
+
+Siguiente paso concreto si se acepta: bajar un IQY de prueba de "38 Calzado" (INPC) y
+otro de 3162 (INPP) desde la herramienta de índices de precios a `datos/series/calzado/`
+y pasarlos por `pruebas/prueba_series_inegi.py` para fijar su formato en el prompt 07.
