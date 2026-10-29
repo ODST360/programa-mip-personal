@@ -217,6 +217,14 @@ def _armar_tabla(meta, filas, descartadas):
                 "no_disponibles": 0}
         if not info["unidad"]:
             avisos.append(f"Serie sin unidad en los metadatos: {titulo[-120:]}")
+        if info["vacias"] == len(filas):
+            # Hallazgo del 29 oct 2026: si el IQY mezcla series de dos estructuras del árbol
+            # (por ejemplo "Producción total según actividad económica" e "Insumos de obras
+            # públicas"), el servidor devuelve VACÍAS todas las series que siguen a la primera
+            # de la otra estructura, aunque solas sí traigan datos. Nunca se rellena: se avisa.
+            avisos.append(f"Serie completamente vacía en la respuesta: «{info['nombre']}» (clave "
+                          f"{info['clave']}). Si sola sí trae datos, el IQY mezcla estructuras del "
+                          "árbol y hay que separarlo.")
         series.append(info)
     ancho = len(encabezados)
     filas = [(f + [""] * ancho)[:ancho] for f in filas]

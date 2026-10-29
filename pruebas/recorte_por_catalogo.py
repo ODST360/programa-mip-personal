@@ -46,9 +46,12 @@ def ultimo(patron):
 
 def codigo_de(encabezado):
     """Código SCIAN al inicio del último tramo del encabezado del Banco o de precios."""
-    tramo = encabezado.split(" > ")[-1]
-    m = re.match(r"^(?:Total sector\s+)?(\d{2}-\d{2}|\d{3,6})\b", tramo)
-    return m.group(1) if m else None
+    tramo = encabezado.split(" > ")[-1].split(" (")[0]
+    # "3162 Fabricación de calzado", "Total sector 23", "Total subsector 313" y, en el INPP,
+    # títulos como "33 | 3353 Fabricación de …": se toma el último código que aparece al
+    # inicio de un tramo o después de " | ".
+    codigos = re.findall(r"(?:^|\|\s*|Total (?:sub)?sector\s+)(\d{2}-\d{2}|\d{2,6})\b", tramo)
+    return codigos[-1] if codigos else None
 
 
 def leer_csv_banco(ruta):
@@ -85,23 +88,29 @@ def main():
     pedidas = sys.argv[1:] or sorted(catalogo.CATALOGO)
     pib = leer_csv_banco(ultimo("S1_S2_pib_trimestral*.csv")) if ultimo("S1_S2_pib_trimestral*.csv") else {}
     inpc = leer_csv_banco(ultimo("S9_inpc_*.csv")) if ultimo("S9_inpc_*.csv") else {}
+    inpp = leer_csv_banco(ultimo("S10_inpp_*.csv")) if ultimo("S10_inpp_*.csv") else {}
     emim_i = leer_xlsx_emim(ultimo("EMIM_indices_*.xlsx")) if ultimo("EMIM_indices_*.xlsx") else {}
     emim_a = leer_xlsx_emim(ultimo("EMIM_absolutos_*.xlsx")) if ultimo("EMIM_absolutos_*.xlsx") else {}
     print(f"Archivos comunes: PIB {len(pib)} series; EMIM índices {len(emim_i)} series; "
-          f"EMIM absolutos {len(emim_a)} series; INPC {len(inpc)} series\n")
+          f"EMIM absolutos {len(emim_a)} series; INPC {len(inpc)} series; INPP {len(inpp)} series\n")
     for clave in pedidas:
         ind = catalogo.obtener(clave)
         if not ind:
             print(f"== {clave}: no está en el catálogo"); continue
         codigos = [c["codigo"] for c in ind["codigos"]]
         print(f"== {clave} ({ind['nombre_editorial']}): códigos {codigos}")
-        ramas = [c for c in codigos if len(c) == 4] or sorted({c[:4] for c in codigos})
-        for r in ramas:
-            if r in pib:
-                p, v = pib[r][1][-1]
-                print(f"   PIB trimestral rama {r}: {len(pib[r][1])} trimestres, último {p} = {float(v):,.1f} mdp 2018")
-            else:
-                print(f"   PIB trimestral rama {r}: no publicado en el Banco (nivel rama)")
+        vistos = set()
+        for c in codigos:
+            nivel = next((c[:k] for k in (len(c), 4, 3, 2) if k <= len(c) and c[:k] in pib), None)
+            if nivel in vistos:
+                continue
+            if nivel is None:
+                print(f"   PIB trimestral {c}: ni el código ni su rama, subsector o sector están en el IQY común")
+                continue
+            vistos.add(nivel)
+            p, v = pib[nivel][1][-1]
+            como = "" if nivel == c else f" (el Banco no baja a {c}; se usa el nivel {nivel})"
+            print(f"   PIB trimestral {nivel}: {len(pib[nivel][1])} trimestres, último {p} = {float(v):,.1f} mdp 2018{como}")
         for var in ("Índice de volumen físico de la producción", "Índice de personal ocupado total"):
             hay = [c for c in codigos if (var, c) in emim_i]
             no = [c for c in codigos if (var, c) not in emim_i]
@@ -114,6 +123,17 @@ def main():
         if hay:
             c0 = hay[0]; p, v = emim_a[("Personal ocupado total", c0)][1][-1]
             print(f"   EMIM personas: publicados {hay}; último {c0} {p} = {v:,.0f} personas")
+        # Una serie puede venir en el IQY pero sin ningún dato (el INEGI la lista vacía).
+        hay = [c for c in codigos if c in inpp and inpp[c][1]]
+        vacias = [c for c in codigos if c in inpp and not inpp[c][1]]
+        if inpp:
+            if hay:
+                c0 = hay[0]; p, v = inpp[c0][1][-1]
+                no = [c for c in codigos if c not in inpp]
+                print(f"   INPP: publicados {hay}; último {c0} {p} = {float(v):.1f} (base jul 2025)"
+                      + (f"; no publicados {no}" if no else "") + (f"; en el IQY pero sin datos {vacias}" if vacias else ""))
+            else:
+                print(f"   INPP: ningún código publicado {codigos}")
         gen = inpc.get("Índice general")
         if gen:
             p, v = gen[1][-1]; print(f"   INPC general: último {p} = {float(v):.1f} (genérico de la industria: pendiente en el catálogo)")

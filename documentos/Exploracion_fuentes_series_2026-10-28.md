@@ -225,3 +225,38 @@ series: total nacional, sector 23 con sus subsectores, 31-33 con 21 subsectores 
 los subsectores de servicios del catálogo (484, 492, 722, 812; el Banco no publica sus ramas
 en el PIB trimestral, así que mensajería, restaurantes y lavanderías quedan a nivel subsector
 y el Word deberá decirlo).
+
+## 9. Comprobado el 29 oct (tarde): IQY comunes del PIB ampliado y del INPP completo
+
+- **PIB trimestral ampliado** (`datos/series/comunes/S1_S2_pib_trimestral_nacional_23_31-33_y_servicios.iqy`,
+  117 series, 1980/01 a 2026/02 r1): PIB total nacional; sector 23 con 236, 237 y 238; 31-33
+  con sus 21 totales de subsector y 86 ramas; subsectores 484, 492, 722 y 812 (el PIB
+  trimestral no publica ramas de servicios). Con la regla de repetidas del núcleo de Alejandro
+  quedan las 117 (la semilla `prueba_iqy.py` quitaba 2 por valores iguales: subsectores de
+  una sola rama). Con esto Textil (313, 314, 315), Construcción y los servicios del catálogo
+  encuentran su PIB; el recorte avisa cuando usa el nivel superior ("el Banco no baja a 4841;
+  se usa 484").
+- **INPP completo** (`S10_inpp_general_y_31-33_completo.iqy`, 453 series, 1981/01 a 2026/09):
+  INPP con petróleo y con servicios, total 31-33, 21 subsectores, 81 ramas, subramas y
+  clases, base julio 2025 = 100. **Reproduce la maqueta exacto**: febrero 2026, 3162 índice
+  126.0 y variación 3.0 % (p. 94 y 95: 126.0 y 3.0), 316211 126.3 y 3.3 % (p. 95: 126.3; la
+  p. 94 escribe "- 3.3%", el guion es un error de captura), 316219 123.1 y 0.3 % (123.1 y
+  0.3). Es decir, **la maqueta ya usa la base julio 2025** aunque su fuente diga "julio 2019":
+  P-22 queda con evidencia; solo se corrige el texto de la fuente. El INPP general da 133.8 y
+  1.3 % contra 133.6 y 1.1 % de la maqueta: sigue abierto qué variante del general usó.
+  Ramas de 31-33 que el INPP no publica: 3159, 3169, 3333, 3335 y 3366; clases ausentes del
+  catálogo: 316212, 316213, 316214, 327391, 326212, 312144 (tequila) y 312145 (mezcal).
+- **Hallazgo del servidor de índices de precios, regla para el núcleo**: el IQY bajado traía
+  455 claves, dos de ellas de otra estructura del árbol ("Insumos de obras públicas":
+  1700861 y 1700933, con títulos "33 | 3334 …" y "33 | 3353 …", marcadas por error al
+  desplegar todo). Con ellas en la consulta, el servidor devolvió VACÍAS las 120 series que
+  seguían a la primera de esa estructura, aunque pedidas solas sí traen datos; sin esas dos
+  claves vienen las 453 completas. Es determinista (se repitió). Regla: **un IQY de índices de
+  precios solo debe mezclar series de una misma estructura**; el lector avisa por cada serie
+  completamente vacía ("si sola sí trae datos, el IQY mezcla estructuras"). El IQY común se
+  corrigió a mano quitando esas dos claves (el archivo es un dato, no código; queda anotado).
+  No hay tope de número de series: 453 series y 549 meses llegaron en una sola respuesta de
+  14 MB.
+- `pruebas/recorte_por_catalogo.py` ya recorta también el INPP y acepta totales de subsector
+  y el nivel superior disponible: las 18 industrias del catálogo quedan descritas fuente por
+  fuente con lo que sí se publica y lo que no.
