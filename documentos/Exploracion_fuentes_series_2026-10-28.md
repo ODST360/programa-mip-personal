@@ -149,3 +149,38 @@ Lázaro bajó dos IQY de la herramienta de índices de precios (INPC "38 Calzado
 
 Con esto la familia de precios completa (S9 y S10, general, genérico, rama y clase) queda en
 la vía IQY automática para las 15 industrias.
+
+## 7. Comprobado el 29 oct: los archivos comunes existen y el recorte por catálogo funciona
+
+Lázaro bajó, con la selección preparada en el navegador, los cuatro archivos comunes de la
+decisión del 29 oct; viven en `datos/series/comunes/` con copia CSV fechada:
+
+| Archivo | Contenido | Periodo | Lectura |
+|---|---|---|---|
+| `S1_S2_pib_trimestral_31-33_y_86_ramas.iqy` | Banco, PIB trimestral a precios de 2018: total 31-33 y las 86 ramas (87 series; el Banco no mostró límite) | 1993/01 a 2026/02 r1 | `pruebas/prueba_iqy.py`, 87 series, 134 trimestres |
+| `S9_inpc_general_y_calzado.iqy` | Índices de precios, INPC base 2ª quincena de julio 2018, canasta 2024, mensual: índice general, agrupación "38 Calzado" y sus cinco genéricos (133 a 137) | 1970/01 a 2026/09 | `pruebas/prueba_iqy_precios.py`, 7 series, 681 meses |
+| `EMIM_indices_2007_2026-10-29.xlsx` | Tabulado interactivo de la EMIM: los cuatro índices base 2018 para los 314 códigos de 31-33 | 2007/01 a 2026/08 | El lector de Alejandro (`emim-xlsx-fuente`) lo lee tal cual aunque el encabezado está dos filas más abajo que en el archivo de la tutora; comparador: idéntico a los IQY en 236 de 236 meses |
+| `EMIM_absolutos_2018_2026-10-29.xlsx` | Tabulado de la EMIM: personal ocupado total (personas) y remuneraciones pagadas (miles de pesos corrientes), 314 códigos | 2018/01 a 2026/08 | Mismo acomodo; lo lee el mismo lector |
+
+Hallazgos:
+- **El INPC "38 Calzado" reproduce la maqueta**: febrero 2026, variación anual 1.7 % (p. 92,
+  1.7 %) e índice 125.7 (p. 93, 125.5: revisión menor del INEGI). El INPC general da 144.3 y
+  4.0 %, exactos. Con esto P-21 del prompt 03 tiene evidencia: la agrupación "38 Calzado" es
+  la serie de la maqueta; falta solo el nombre con que se escribe y el genérico de cada una de
+  las otras industrias (regla 2 de la delegación).
+- **El encabezado del catálogo de índices de precios dice "base 2010"**, pero es el de la
+  primera rama del árbol; las series bajadas son base 2018 y mensuales (se comprueba en la
+  fila Unidad de la respuesta). El lector lo verifica.
+- **La descarga del XLSX de la EMIM pide un correo electrónico** al que el INEGI envía el
+  archivo (no es registro ni token; es su mecanismo de entrega para exportaciones grandes).
+  Hay que tenerlo en cuenta en el LEEME del paso manual mensual.
+- **`pruebas/recorte_por_catalogo.py`** recorre las 18 industrias del catálogo sobre esos
+  cuatro archivos: las manufactureras (automotriz, calzado, cemento, cerveza, chocolate,
+  farmacéutica, hule, juguetes, química) encuentran PIB de su rama, índices EMIM y personas;
+  las clases que la EMIM no publica salen como "no publicado" (316212, 316214, 316219 en
+  calzado; 327391 y 327399 en cemento; 326212 en hule; 312144 y 312145 de tequila y mezcal).
+  Dos ajustes al IQY común del PIB: debe incluir también los **totales de subsector** (Textil
+  se define por 313, 314 y 315) y los **sectores y subsectores de servicios** del catálogo
+  (construcción 23, autotransporte 4841, mensajería 492, lavanderías 8122, restaurantes 722),
+  que no están en 31-33 y para los que la EMIM no aplica. El genérico del INPC por industria
+  todavía no está en el catálogo (S-5 del prompt 07).
