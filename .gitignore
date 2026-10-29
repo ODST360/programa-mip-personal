@@ -17,6 +17,8 @@ Presentacion_del_Desarrollo.pptx
 # Referencias de la responsable del proyecto (PLAN_EQUIPO.md, 9.1): sí se versionan
 !prompts/referencias/*.xlsx
 !documentos/*.xlsx
+# Tabulados comunes de series (decisión del 29 oct 2026, PLAN 6.3): se versionan como evidencia
+!datos/series/comunes/*.xlsx
 
 # Archivos temporales de Word/Excel mientras un documento esta abierto
 ~$*
