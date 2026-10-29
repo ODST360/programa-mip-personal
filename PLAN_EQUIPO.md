@@ -513,6 +513,24 @@ Decisiones tomadas:
   (W-D) ya cumplen la estructura de la maqueta; P-14 (PNG o tablas por clase) sigue sin
   decidir. El comparativo del VBP (9.36, tres filas en la VF y cinco en el programa) sigue
   en revisión entre los equipos.
+- DECISIÓN DEL 29 OCT 2026 (Lázaro y Alejandro, reunión): VÍA HÍBRIDA de importación de
+  series, por fuente. (a) IQY automático, sin token, en todo lo que lo ofrece: Banco de
+  Indicadores (S1, S2, S3, S7, S8, INPC e INPP generales) y herramienta de índices de
+  precios (INPC por genérico, INPP por rama y clase; formato distinto, fijado en
+  `pruebas/lector_precios_iqy.py`). (b) XLSX manual del tabulado interactivo de la EMIM
+  (S4, S5, S6): una descarga al mes, con el periodo completo (índices desde 2007, absolutos
+  desde 2018), un solo archivo para todas las industrias; no se acumula porque el INEGI
+  revisa meses anteriores; lo lee `motores/lector_emim_xlsx.py`. (c) XLS o CSV del SAIC para
+  Censos por entidad e históricos, una vez por censo. (d) Descartado: API, token y cualquier
+  registro. Regla de escala: descargar por fuente con todas las ramas y clases manufactureras
+  en archivos comunes (`datos/series/comunes/`) y recortar por industria con el catálogo
+  (`motores/catalogo_industrias.py`); agregar una industria es una fila en el catálogo.
+  Sin cerrarse a futuro: la descarga automática del XLSX de la EMIM (imitar la petición del
+  navegador) se puede probar aparte en `pruebas/` y, si resulta estable varios meses, se
+  incorpora; nunca en el flujo hasta entonces. Esta decisión sustituye el "uno por consulta"
+  y el `datos/series/<industria>/` de la decisión de IQY de arriba para las series comunes;
+  los IQY de Calzado se rehacen como comunes. Detalle y comparación de las cuatro opciones:
+  `documentos/Exploracion_fuentes_series_2026-10-28.md`, secciones 4 a 6.
 
 Tareas (peso: S uno o dos días, M una semana, L dos o más). Mismo orden para los dos:
 
@@ -792,6 +810,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-28 | WORD   | Exploración de fuentes (acuerdo del 27 oct: cada equipo explora una vía y propone; nada se integra hasta decidir). `documentos/Exploracion_fuentes_series_2026-10-28.md`: el BIE ya no existe como sitio, es el Banco de Indicadores; la EMIM por clase (3162, 316211, 316213; no 316219) está en los tabulados interactivos de la EMIM, índices desde 2007 y absolutos desde 2018, solo XLSX; el INPC tiene la agrupación "38 Calzado" y cinco genéricos y el INPP la rama 3162 y las clases 316211 y 316219 (no 316213) en la herramienta de índices de precios, con IQY, INPP ya en base julio 2025; el SAIC trae los cinco censos por entidad hasta clase (XLS/CSV) y el DENUE filtra por clase. Resuelve S-8, S-9, S-10 y la pregunta 8 a la tutora; quedan la fórmula de remuneraciones en pesos (p. 91), la base del INPP y qué genérico del INPC. Propuesta: IQY donde exista (Banco e índices de precios), XLSX del tabulado EMIM con el lector de Alejandro, SAIC para Censos por entidad. Revisada la rama `alejandro/emim-xlsx-fuente` (28 oct): 11 pruebas OK, tabulado = IQY mes a mes en personal ocupado y volumen físico; choca solo en esta bitácora. Sin cambios de código. |
 | 2026-10-28 | WORD   | IQY de índices de precios leído sin token (`pruebas/prueba_iqy_precios.py`): dirección `indicesdepreciosv2/Exportacion.aspx`, los corchetes del IQY son preguntas de Excel y se sustituyen por años; tabla con ocho filas de metadatos y meses "Ene 1969". INPP 3162 base julio 2025 en `datos/series/calzado/S10_inpp_3162_base2025.iqy` con copia CSV (549 meses, 1981/01 a 2026/09). El IQY del INPC salió de la base 2010 y se repite. Sección 6 del documento de exploración. |
 | 2026-10-28 | WORD   | Avances que no dependen de la decisión de la vía: (1) `pruebas/lector_precios_iqy.py`, borrador del lector de IQY de índices de precios con la MISMA salida que `obtener_serie` del núcleo de Alejandro (probado con el INPP 3162: 6 series, 549 meses, en línea y con copia anterior; `describir_encabezado` del núcleo lee sus encabezados), para que al decidir solo se mueva a `motores/`; (2) prompt 03 v2.11: propuesta de las páginas 4 a 7, 75, 76 y 90 a 95 con las plantillas de la maqueta VF, los rótulos de `Oraciones` que el Word leerá y los PNG del prompt 07, insumo para el contrato 5.7 (9.46); pendientes P-21 a P-24 (genérico del INPC, base del INPP, clases no publicadas, "por cada persona ocupada"). Sin cambios en el programa. |
+| 2026-10-29 | AMBOS  | DECISIÓN: vía híbrida de importación de series (IQY automático en Banco de Indicadores e índices de precios; XLSX manual mensual de la EMIM; SAIC por censo; sin API ni token), con archivos comunes por fuente y recorte por catálogo; abierta a probar aparte la descarga automática del XLSX de la EMIM. Texto completo en 6.3, "Decisiones tomadas". Se procede con el plan: Alejandro fusiona núcleo y EMIM y escribe 5.7; Lázaro familia mensual y precios sobre el núcleo y las páginas del Word (prompt 03 v2.11). |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
