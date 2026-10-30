@@ -1,6 +1,6 @@
 | **Etapa**       | 1b: series del INEGI por industria (SCNM, EMIM, INPC, INPP)              |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales |
+| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales. 0.4, 30 oct 2026 (EQUIPO EXCEL): hallazgo de la fila vacía |
 | **Programa**    | `series_inegi.py` + `motores/series_inegi.py` (núcleo) + `motores/series_scnm.py` + `motores/series_mensuales.py` + `motores/graficas_series.py`. Ninguno existe todavía |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3). La familia mensual la escribe el EQUIPO WORD con acuerdo previo y revisión del EQUIPO EXCEL en el PR |
 
@@ -161,9 +161,11 @@ S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las
   (preliminar). DECISIÓN DE LA TUTORA (23 oct 2026): el reporte siempre usa el último
   periodo disponible, aunque traiga marca p1 o r1. El lector separa el periodo ("2026/02")
   de su marca ("r1"), guarda la marca en su propia columna ("Marca" en la copia CSV) y no
-  descarta ninguna fila sin avisar: lo que no es un periodo (la fila vacía del final de la
-  tabla) se lista en consola. Validacion debe registrar la marca del último periodo de cada
-  serie.
+  descarta ninguna fila sin avisar: lo que no es un periodo dentro de la tabla de datos se
+  lista en consola con su posición y los periodos entre los que quedó. La tabla de datos del
+  Banco no trae filas vacías: la "(fila vacía)" que se avisaba hasta el 30 oct 2026 era el
+  espaciador de la tabla de maquetación (ver "Hallazgos", 30 oct). Validacion debe
+  registrar la marca del último periodo de cada serie.
 - Con `FileFormat=csv` la misma dirección devuelve CSV en UTF-16, pero sus encabezados
   llevan comas sin comillas y se desalinean: el lector usa el HTML y guarda su propia copia
   CSV en UTF-8.
@@ -320,6 +322,28 @@ fuentes.
   un IQY"). La de S7-S8 sale completa: 23 observaciones, 2003 a 2025 p1, marca en su
   columna. Las copias en UTF-8 sin BOM se ven con acentos rotos al abrirlas en Excel; con
   `utf-8-sig` se leen bien en los dos.
+- 2026-10-30 (Alejandro, núcleo): la "(fila vacía)" que avisaban todas las descargas no
+  venía del INEGI. La respuesta trae la tabla de datos (`tableContainerSinScroll`) dentro de
+  una tabla de maquetación (`tablePrincipalSinScroll`), que después de ella tiene una fila
+  espaciadora `<tr><td></td></tr>` y luego la tabla de notas. `_Tablas` no seguía los
+  `</table>` y sumaba esa fila a la última tabla abierta, la de datos. Comprobado en los 5 IQY
+  de Calzado: dentro de la tabla de datos cada `<tr>` y cada `<td>` cierran, y vienen
+  exactamente el encabezado y los periodos (134, 1, 236, 23 y 693); ninguna fila vacía ni
+  periodo sin valor, ni al final ni en medio. Se corrigió `_Tablas` (cada fila va a la tabla
+  que la contiene) sin silenciar nada: lo que no es periodo dentro de los datos se sigue
+  avisando, con su posición y sus periodos vecinos, y "vacía" (todas sus celdas vacías o con
+  solo espacios) se distingue de "sin periodo" (otra celda trae algo). Con el núcleo
+  anterior y el corregido salen idénticas las filas, las series, las notas y la copia CSV de
+  las 5 respuestas; solo desaparece el aviso. Prueba: `pruebas/test_series_inegi.py`. Las
+  copias CSV nunca tuvieron esa fila (el núcleo solo escribe periodos), así que por esto no se
+  regenera ninguna. La de S3 completa (108 series, 26 oct) está en `borrador/s-b-scnm` y es
+  igual a la respuesta del 30 oct. La de S4_S5_S6 del 23 oct, hecha con el lector anterior,
+  trae 17 de 18 series (sin 316110) y se conserva con su aviso conocido ("Quedan 17 series…"):
+  la decisión del 29 oct lleva la EMIM al tabulado común (`datos/series/comunes/`, índices
+  desde 2007 y absolutos desde 2018), que trae 316110 y es igual mes a mes al IQY en los
+  índices de personal y de volumen (236 meses) y en el personal en número de personas (104
+  meses). Las dos remuneraciones del Banco (media con utilidades y total real) no están en el
+  tabulado (S-9). El IQY se retira cuando `series_mensuales.py` lea lo común.
 
 # Pendientes por decidir en equipo (22 de octubre de 2026)
 
