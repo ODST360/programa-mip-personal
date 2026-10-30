@@ -1,12 +1,12 @@
 # pruebas/ — scripts de comprobación, fuera del programa
 
-Aquí vive un script que **no forma parte del programa**. El proyecto sigue
+Aquí viven scripts que **no forman parte del programa**. El proyecto sigue
 siendo dos pasos y nada más:
 
     python3 ejecutar.py      cálculos + Excel
     python3 reporte_mip.py   reporte Word
 
-Nada de esta carpeta se ejecuta solo, nada escribe archivos y nada viaja en la
+Nada de esta carpeta se ejecuta solo, nada escribe dentro del programa y nada viaja en la
 entrega: `empaquetar.py` arma el ZIP con una lista fija de archivos de raíz y de
 carpetas, y `pruebas/` no está en ninguna de las dos.
 
@@ -18,6 +18,9 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 | `recorte_por_catalogo.py` | Lázaro Jiménez | 2026-10-29 | Probar la regla de escala (archivos comunes en `datos/series/comunes/`, recorte por industria con `catalogo_industrias.py`): para cada industria dice qué series del PIB, la EMIM y el INPC encuentra y cuáles no se publican |
 | `prueba_iqy_precios.py` | Lázaro Jiménez | 2026-10-28 | Correr ese lector con uno o varios IQY e imprimir lo que irá a Validacion, como `prueba_series_inegi.py`; `--copias` para no escribir en datos/ |
 | `prueba_bloque_a.py` | Alejandro Acosta | 2026-09-17 | Comprobar el bloque A de Comparativos contra la maqueta y la regla de celda vacía |
+| `nombres_por_clave.py` | Alejandro Acosta | 2026-10-25 | Pedir al Banco de Indicadores el nombre de cada clave de serie de los IQY, una clave por consulta, para armar `datos/series/claves_series.xlsx` (tarea S-A, PLAN 6.3) |
+| `prueba_series_inegi.py` | Alejandro Acosta | 2026-10-25 | Probar el núcleo `motores/series_inegi.py` (tarea S-B, PLAN 6.3) con uno o varios IQY: imprime lo que irá a la hoja Validacion de cada serie (estado, copia, periodos con su marca, series contra claves distintas, columnas quitadas, avisos) |
+| `test_series_inegi.py` | Alejandro Acosta | 2026-10-30 | Pruebas técnicas (unittest) del núcleo `motores/series_inegi.py`: qué filas de la respuesta llegan a la tabla de datos (tablas anidadas; la fila espaciadora de la maquetación del INEGI no entra), cómo se avisan las que no son periodos (posición y periodos vecinos; "vacía" o "sin periodo"), que un periodo sin valor se conserva y que una tabla sin periodos se rechaza; además lee, sin escribir, las copias CSV del Banco de `datos/series/calzado/` |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
 `PLAN_EQUIPO.md` (qué sectores forman cada agregado de Comparativos). El 24 de
@@ -37,6 +40,27 @@ historial de git si alguien lo necesita.
 Desde la raíz del proyecto:
 
     python3 pruebas/prueba_bloque_a.py
+
+    python3 pruebas/nombres_por_clave.py datos/series/calzado/*.iqy
+
+`nombres_por_clave.py` necesita internet y tarda unos minutos (una consulta por clave).
+Escribe `nombres_por_clave_AAAA-MM-DD.csv` en la carpeta desde donde se corre: es
+material de trabajo para revisar el catálogo y no se sube al repositorio.
+
+    python3 pruebas/prueba_series_inegi.py datos/series/calzado --copias <carpeta temporal>
+
+`prueba_series_inegi.py` necesita internet para traer datos nuevos; sin internet usa la
+última copia de cada IQY y lo avisa. Por omisión guarda la copia del día junto a cada IQY,
+en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí también la
+última copia), para probar sin escribir nada en `datos/`.
+
+    python3 -m unittest pruebas.test_series_inegi
+
+En Windows: python -m unittest pruebas.test_series_inegi
+
+`test_series_inegi.py` no necesita internet ni escribe archivos: las respuestas del INEGI se
+imitan con HTML sintético (cifras inventadas) y la última prueba solo lee la última copia
+CSV de cada IQY del Banco en `datos/series/calzado/`.
 
 ## Qué da hoy (comprobado el 27 de septiembre de 2026)
 

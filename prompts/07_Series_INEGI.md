@@ -1,6 +1,6 @@
 | **Etapa**       | 1b: series del INEGI por industria (SCNM, EMIM, INPC, INPP)              |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct) |
+| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales. 0.4, 30 oct 2026 (EQUIPO EXCEL): hallazgo de la fila vacía |
 | **Programa**    | `series_inegi.py` + `motores/series_inegi.py` (núcleo) + `motores/series_scnm.py` + `motores/series_mensuales.py` + `motores/graficas_series.py`. Ninguno existe todavía |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3). La familia mensual la escribe el EQUIPO WORD con acuerdo previo y revisión del EQUIPO EXCEL en el PR |
 
@@ -26,7 +26,7 @@ Dos principios que mandan sobre todo lo demás:
 |----|----|
 | IQY | `datos/series/<industria>/<Sn>_<nombre>.iqy`, uno por consulta al Banco de Indicadores (Descargar › IQY), generados por la tutora o el EQUIPO EXCEL. Son archivos de texto con la dirección de la consulta. Son datos, no código: el programa nunca lleva claves de series ni direcciones escritas a mano |
 | Copias | `datos/series/<industria>/<Sn>_<nombre>_<AAAA-MM-DD>.csv`: la tabla que devolvió el INEGI en cada descarga. Es la evidencia de la cifra y el respaldo sin internet |
-| Catálogo | `datos/series/claves_series.xlsx`, hoja `Series`: industria, indicador (S1 a S10), nombre de la serie, clave del Banco, nivel SCIAN (sector, rama, clase), unidad, base y archivo IQY. Solo documenta; el programa lee los IQY |
+| Catálogo | `datos/series/claves_series.xlsx`, hoja `Series`, una fila por clave distinta de cada IQY: industria, indicador (S1 a S10), nombre de la serie, clave del Banco, nivel SCIAN (sector, subsector, rama, clase), unidad, base y archivo IQY; además (25 oct 2026) página de la maqueta, código SCIAN, concepto, periodicidad, periodo que usa el reporte, veces en `cveser`, ruta en el Banco y nota. Los nombres, unidades y rutas los devuelve el propio Banco pidiendo cada clave sola (`pruebas/nombres_por_clave.py`); la hoja `Acerca` explica cómo se armó. Solo documenta; el programa lee los IQY |
 | Industrias | Las mismas de `datos/VariablesCE*.xlsx` y del catálogo `motores/catalogo_industrias.py`; el genérico del INPC de cada industria se agrega al catálogo (pendiente S-5) |
 | Salida | `resultados/<Industria>/Series/Series_<Industria>_Resultados.xlsx` y `resultados/<Industria>/Series/graficas/*.png`. Una carpeta por industria, como en MIP y Censos, porque los PNG llevan nombre fijo |
 
@@ -43,12 +43,12 @@ del INPC; la lista de series es la misma.
 |---|---|---|---|---|---|---|---|
 | S1 | 4 | PIB de la industria | SCNM, PIB trimestral base 2018, valores a precios de 2018 (tema 600917 del Banco) | Rama | Trimestral desde 1993 | Millones de pesos de 2018 | SCNM |
 | S2 | 6 | PIB de las industrias manufactureras (31-33) | Igual que S1; a precios corrientes si así lo decide D-5 | Sector | Trimestral | Millones de pesos | SCNM |
-| S3 | 7 | PIB anual 2024 de las 86 ramas manufactureras y del total 31-33 | SCNM, precios corrientes (valor agregado a precios básicos) | Rama (86 series) | Anual | Millones de pesos corrientes | SCNM |
+| S3 | 7 | PIB anual 2024 de las 86 ramas manufactureras y del total 31-33 | SCNM, Cuentas de bienes y servicios base 2018: valor agregado bruto en valores básicos por rama, a precios corrientes (claves 780967 a 781074: total 31-33, 21 subsectores y 86 ramas) | Rama (86 series) | Anual; página FIJA en 2024 (`aamax=2024`) | Millones de pesos corrientes | SCNM |
 | S4 | 5 | Índice de volumen físico de la producción: 31-33, rama y clases publicadas | EMIM, 2018 = 100 | Sector, rama, clase | Mensual desde 2007 | Índice | Mensual |
 | S5 | 76 | Índice de personal ocupado: 31-33, rama y clases | EMIM, 2018 = 100 | Sector, rama, clase | Mensual | Índice | Mensual |
 | S6 | 91 | Remuneraciones medias mensuales: rama y clases | EMIM, serie 2018, deflactadas con S9 | Rama, clase | Mensual | Pesos de 2018 | Mensual |
-| S7 | 75 | Puestos de trabajo | SCNM base 2018, cuentas anuales por rama | Rama | Anual 2003-2024 | Número de puestos | SCNM |
-| S8 | 90 | Remuneraciones medias anuales | SCNM: remuneraciones totales entre puestos entre doce, deflactadas con S9 | Rama | Anual 2003-2024 | Pesos de 2018 | SCNM |
+| S7 | 75 | Puestos de trabajo | SCNM base 2018, Cuentas de bienes y servicios › Insumos de mano de obra: puestos remunerados dependientes de la razón social + puestos no dependientes (claves 785434 + 785803) | Rama | Anual desde 2003 (último dato 2025 p1 al 25 oct 2026) | Número de puestos | SCNM |
+| S8 | 90 | Remuneraciones medias anuales | SCNM: remuneración media por puesto remunerado que publica el INEGI (clave 786172, pesos al año) entre doce, deflactada con el INPC promedio anual (S9) | Rama | Anual desde 2003 (último dato 2025 p1 al 25 oct 2026) | Pesos de 2018 | SCNM |
 | S9 | 92 y 93 | INPC general e índice del genérico de la industria | INPC, base 2a quincena de julio de 2018 | Genérico | Mensual | Índice | Mensual |
 | S10 | 94 y 95 | INPP general, rama y clases | INPP, base julio 2019 | Rama, clase | Mensual | Índice | Mensual |
 
@@ -71,9 +71,10 @@ divide.
 |---|---|---|---|
 | Variación anual del último periodo | (valor del último periodo / valor del mismo periodo del año anterior − 1) × 100, un decimal; el periodo se nombra en la oración ("cuarto trimestre de 2025", "diciembre de 2025") | Es la lectura estándar de coyuntura: compara contra el mismo periodo del año anterior para quitar la estacionalidad, como lo hace el INEGI en sus boletines | S1, S4, S5, S6, S7, S8, S9, S10 |
 | Participación de la industria en las manufacturas | S1 / S2 × 100 por trimestre, un decimal; último trimestre en la oración | Mide el peso relativo de la industria; a precios corrientes refleja el valor efectivo de cada año, a constantes el volumen (decisión D-5) | S1, S2 |
-| Ranking de ramas | Participación de cada rama en el PIB manufacturero del año (S3), ordenadas de mayor a menor; lugar de la industria y número de ramas (86) | Ubica a la industria entre sus pares con el valor agregado a precios básicos, que excluye impuestos y subsidios y por eso es comparable entre ramas (nota de la maqueta, página 7) | S3 |
-| Deflactación a pesos de 2018 | Valor corriente × (INPC base 2018 del periodo de referencia / INPC del periodo), con el INPC promedio anual para las series anuales y el INPC del mes para las mensuales (decisión D-6, por confirmar con la tutora) | Quita la inflación para que las remuneraciones sean comparables en el tiempo; el INPC es el deflactor del poder de compra de las personas ocupadas | S6, S8 |
-| Remuneración media | Remuneraciones totales / puestos de trabajo / 12 | Convierte el agregado anual en un pago mensual por persona, que es lo que lee la maqueta | S8 |
+| Ranking de ramas | Participación de cada rama en el PIB manufacturero del año (S3), ordenadas de mayor a menor, sin los totales de subsector; lugar de la industria y número de ramas (86). "Resto de las ramas" = suma de los montos de las ramas que siguen a la industria entre el total × 100, no 100 menos los porcentajes ya redondeados: así da 4.3 %, como la maqueta | Ubica a la industria entre sus pares con el valor agregado a precios básicos, que excluye impuestos y subsidios y por eso es comparable entre ramas (nota de la maqueta, página 7) | S3 |
+| Deflactación a pesos de 2018 | Valor corriente / INPC del periodo × 100, con el INPC en su base original (2a quincena de julio de 2018 = 100), sin reajustarlo a 2018 = 100. Series anuales: INPC promedio de los 12 meses del año (D-6 resuelta para S8 el 25 oct 2026: reproduce la página 90; reajustar la base falla por unos 18 pesos en todos los años). Series mensuales: INPC del mes (S6, por confirmar) | Quita la inflación para que las remuneraciones sean comparables en el tiempo; el INPC es el deflactor del poder de compra de las personas ocupadas | S6, S8 |
+| Remuneración media | Remuneración media anual por puesto que publica el INEGI (786172) / 12. Esa serie es la remuneración de asalariados entre los puestos remunerados dependientes de la razón social (comprobado en los 23 años) | Convierte el pago anual en un pago mensual por puesto, que es lo que lee la maqueta. Se divide entre puestos remunerados y no entre puestos totales porque a los no dependientes les paga otra razón social (con los totales, el deflactor que reproduciría la maqueta valdría 93.7 en 2018, imposible) | S8 |
+| Puestos de trabajo | Puestos remunerados dependientes de la razón social (785434) + puestos no dependientes de la razón social (785803) | La maqueta cuenta a todos los que trabajan en la rama, también a los que contrata otra razón social; la suma reproduce la página 75 de 2003 a 2023 | S7 |
 
 La deflactación se escribe una sola vez, en `motores/series_mensuales.py` (familia que
 trae el INPC), y `series_scnm.py` la reutiliza para S8.
@@ -160,9 +161,11 @@ S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las
   (preliminar). DECISIÓN DE LA TUTORA (23 oct 2026): el reporte siempre usa el último
   periodo disponible, aunque traiga marca p1 o r1. El lector separa el periodo ("2026/02")
   de su marca ("r1"), guarda la marca en su propia columna ("Marca" en la copia CSV) y no
-  descarta ninguna fila sin avisar: lo que no es un periodo (la fila vacía del final de la
-  tabla) se lista en consola. Validacion debe registrar la marca del último periodo de cada
-  serie.
+  descarta ninguna fila sin avisar: lo que no es un periodo dentro de la tabla de datos se
+  lista en consola con su posición y los periodos entre los que quedó. La tabla de datos del
+  Banco no trae filas vacías: la "(fila vacía)" que se avisaba hasta el 30 oct 2026 era el
+  espaciador de la tabla de maquetación (ver "Hallazgos", 30 oct). Validacion debe
+  registrar la marca del último periodo de cada serie.
 - Con `FileFormat=csv` la misma dirección devuelve CSV en UTF-16, pero sus encabezados
   llevan comas sin comillas y se desalinean: el lector usa el HTML y guarda su propia copia
   CSV en UTF-8.
@@ -175,6 +178,17 @@ S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las
   último dato disponible es 2026/02 r1: 14,340.394 millones de pesos de 2018, variación
   anual −1.8 % (2026/01 r1: −4.4 %). Comprobado por Alejandro en Excel (IQY con conexión
   que se actualiza al abrir) y en el tabulado del PIBT.
+- Columnas repetidas (25 oct 2026): una serie que cuelga de dos carpetas del árbol llega
+  dos veces, con rutas distintas y valores idénticos, y hay que dejar una. Pero dos series
+  DISTINTAS también pueden valer lo mismo: el total de un subsector de una sola rama y esa
+  rama (323 y 3231, 324 y 3241 en S3), o una rama de una sola clase y esa clase (3161 y
+  316110). `pruebas/prueba_iqy.py` quita por valores iguales y descarta esas ramas y
+  clases sin nombrarlas. Regla para el núcleo (S-B): es la misma serie solo si coinciden
+  los valores Y el último tramo del encabezado (nombre SCIAN con su unidad, por ejemplo
+  "Total Industrias manufactureras (Índice base 2018=100)"); el aviso nombra cada columna
+  que quita. Comprobado con las rutas que devuelve el Banco para cada clave (catálogo):
+  las cuatro claves con dos rutas comparten el último tramo, y las claves distintas que lo
+  comparten tienen valores distintos.
 
 # Consola y verificación
 
@@ -223,7 +237,7 @@ fuentes.
   ("Indicadores económicos de coyuntura" y "Manufacturas") la respuesta la repite con
   encabezados distintos y valores idénticos: el lector conserva una (prueba_iqy.py).
 - 2026-10-22 (Lázaro, tercer IQY: `S4_S5_S6_emim_indices_316_y_personal_total_3162.iqy`,
-  rama "Manufacturas" del árbol, 17 series, 2007/01 a 2025/12). Resultado del nivel que
+  rama "Manufacturas" del árbol, 18 series (la copia trae 17 columnas: ver 25 oct), 2007/01 a 2025/12). Resultado del nivel que
   alcanza cada indicador de la EMIM en el Banco: índice de volumen físico de producción,
   índice de personal ocupado total e índices de remuneraciones (reales, medias y totales)
   llegan SOLO a subsector 316. El único que baja más es "Personal ocupado total" en número
@@ -261,6 +275,75 @@ fuentes.
   estaban en la copia del 22 oct no cambiaron. Por eso los hallazgos de arriba que dicen
   "2007/01 a 2025/12" (EMIM) o "1969/01 a 2026/02" (INPC e INPP) describen las copias
   cortas, no lo que publica el Banco.
+- 2026-10-25 (Alejandro, IQY `S3_vab_anual_ramas_corrientes.iqy`, 108 claves, 780967 a
+  781074): Cuentas nacionales › Cuentas de bienes y servicios, base 2018 › A precios
+  corrientes › Valor agregado bruto en valores básicos, por rama de actividad › 31-33
+  completo (total, 21 subsectores y 86 ramas; el Banco admite hasta 500 series por
+  selección). Calzado en 2024: 0.3 % y lugar 59 de 86, IGUAL que la maqueta (p. 7); el
+  orden coincide en los lugares revisados (1 a 6 y 56 a 59). Revisiones del INEGI contra
+  la maqueta: 3361 da 11.9 % (12.0) y 3116 6.3 % (6.1). "Resto de las ramas" = 4.3 %
+  sumando montos (4.4 con 100 menos los redondeados). La página dice "FIJO": el IQY va de
+  2024 a 2024. El Banco escribe SIEMPRE `aamax=9999`, aunque se elija otro año final; se
+  cambió a mano a `aamax=2024` y el INEGI lo respeta (devuelve solo 2024). Ya existe 2025
+  p1 (Calzado 0.28 %, lugar 61), que no se usa por ser página fija. La tabla de la maqueta
+  no lista las 86 ramas: va del lugar 1 al de la industria y cierra con "Resto de las
+  ramas", mientras la sección "Gráficas" dice "tabla de las 86 ramas" (a revisar con el
+  EQUIPO WORD en S-C).
+- 2026-10-25 (Alejandro, IQY `S7_S8_puestos_y_remuneracion_media_3162.iqy`, claves 785434,
+  785803 y 786172, 2003 a 2025 p1; carpeta Cuentas de bienes y servicios, base 2018 ›
+  Insumos de mano de obra). S7: los puestos de la maqueta (p. 75) son los remunerados
+  dependientes de la razón social MÁS los no dependientes; la suma reproduce exacto 2003 a
+  2023 (2021: 120,918 contra 120,919). 2024 revisado: 102,397 contra 101,521 de la maqueta
+  (variación −13.9 % contra −14.7 %). Último dato: 2025 p1, 96,995 puestos, −5.3 %. Los no
+  dependientes bajan de 14,434 (2003) a 1,885 (2024); la caída empieza en 2014 y sigue
+  después de la reforma de subcontratación de 2021. S8: (remuneración media 786172 / 12) /
+  INPC promedio anual × 100, con el INPC en base 2a quincena de julio de 2018, reproduce
+  la página 90 en 20 de 22 años; 2011 da 7,240 contra 7,246 (por revisar la etiqueta) y
+  2024, revisado, 7,666 contra 7,650 (+0.6 % contra +0.4 %). Último dato: 2025 p1, 7,811
+  pesos, +1.9 %. La remuneración media del Banco es exactamente la remuneración de
+  asalariados entre los puestos remunerados (23 años), así que S8 no necesita la
+  remuneración total. La maqueta dice "por cada persona ocupada"; el cálculo es por puesto
+  de trabajo remunerado (redacción, EQUIPO WORD). Las páginas 75 y 90 no dicen FIJO: el
+  IQY va sin tope (`aamax=9999`) y se confirma con la tutora (S-11). En el Banco, la rama
+  3169 no publica no dependientes en 2025 (ND).
+- 2026-10-25 (Alejandro, catálogo): `pruebas/nombres_por_clave.py` pidió cada clave sola
+  al Banco: 134 claves distintas (136 en `cveser`), 0 errores. Las 108 de S3 confirman los
+  códigos que se habían asignado por posición. S4_S5_S6 lleva 18 series distintas, no 17:
+  la copia trae 17 columnas porque la clase 316110 (702927), única clase de la rama 3161,
+  vale lo mismo que 3161 y el lector la quita. 702139, 702145, 702233 y 702239 cuelgan de
+  dos carpetas; 702233 y 702239 con dos nombres distintos ("…considerando utilidades
+  repartidas" y "…por persona remunerada…"). Cuando las claves vienen de carpetas
+  distintas, el Banco agrega al IQY el parámetro `ramas=` (las carpetas del árbol).
+- 2026-10-25 (Alejandro, lector): con `prueba_iqy.py` corregido (PR #69), S3 llega con 106
+  series en vez de 108: quita las ramas 3231 y 3241 por valer lo mismo que los totales de
+  los subsectores 323 y 324, de una sola rama, y el aviso no dice cuáles. Con esa copia el
+  ranking tendría 84 ramas, sin 3241 (lugar 6, 2.7 %), y Calzado saldría en el lugar 57.
+  Por eso la copia CSV de S3 no se guarda hasta que S-B cambie la regla (sección "Cómo lee
+  un IQY"). La de S7-S8 sale completa: 23 observaciones, 2003 a 2025 p1, marca en su
+  columna. Las copias en UTF-8 sin BOM se ven con acentos rotos al abrirlas en Excel; con
+  `utf-8-sig` se leen bien en los dos.
+- 2026-10-30 (Alejandro, núcleo): la "(fila vacía)" que avisaban todas las descargas no
+  venía del INEGI. La respuesta trae la tabla de datos (`tableContainerSinScroll`) dentro de
+  una tabla de maquetación (`tablePrincipalSinScroll`), que después de ella tiene una fila
+  espaciadora `<tr><td></td></tr>` y luego la tabla de notas. `_Tablas` no seguía los
+  `</table>` y sumaba esa fila a la última tabla abierta, la de datos. Comprobado en los 5 IQY
+  de Calzado: dentro de la tabla de datos cada `<tr>` y cada `<td>` cierran, y vienen
+  exactamente el encabezado y los periodos (134, 1, 236, 23 y 693); ninguna fila vacía ni
+  periodo sin valor, ni al final ni en medio. Se corrigió `_Tablas` (cada fila va a la tabla
+  que la contiene) sin silenciar nada: lo que no es periodo dentro de los datos se sigue
+  avisando, con su posición y sus periodos vecinos, y "vacía" (todas sus celdas vacías o con
+  solo espacios) se distingue de "sin periodo" (otra celda trae algo). Con el núcleo
+  anterior y el corregido salen idénticas las filas, las series, las notas y la copia CSV de
+  las 5 respuestas; solo desaparece el aviso. Prueba: `pruebas/test_series_inegi.py`. Las
+  copias CSV nunca tuvieron esa fila (el núcleo solo escribe periodos), así que por esto no se
+  regenera ninguna. La de S3 completa (108 series, 26 oct) está en `borrador/s-b-scnm` y es
+  igual a la respuesta del 30 oct. La de S4_S5_S6 del 23 oct, hecha con el lector anterior,
+  trae 17 de 18 series (sin 316110) y se conserva con su aviso conocido ("Quedan 17 series…"):
+  la decisión del 29 oct lleva la EMIM al tabulado común (`datos/series/comunes/`, índices
+  desde 2007 y absolutos desde 2018), que trae 316110 y es igual mes a mes al IQY en los
+  índices de personal y de volumen (236 meses) y en el personal en número de personas (104
+  meses). Las dos remuneraciones del Banco (media con utilidades y total real) no están en el
+  tabulado (S-9). El IQY se retira cuando `series_mensuales.py` lea lo común.
 
 # Pendientes por decidir en equipo (22 de octubre de 2026)
 
@@ -289,8 +372,10 @@ fuentes.
   entre personas, deflactadas con el INPC, si esas series llegan a clase. Es una decisión
   metodológica: no se programa hasta que la tutora lo confirme (9.45).
 - **S-2.** D-5: participación y ranking a precios corrientes o constantes.
-- **S-3.** D-6: deflactor y regla exacta de las remuneraciones a pesos de 2018 (INPC
-  promedio anual o del mes; base de referencia).
+- **S-3.** D-6: deflactor y regla exacta de las remuneraciones a pesos de 2018. RESUELTO
+  para las series anuales (S8) el 25 oct 2026 con la maqueta (delegación de la tutora):
+  INPC promedio de los 12 meses, en su base original (2a quincena de julio de 2018 = 100).
+  Falta la regla de las mensuales (S6).
 - **S-4.** Nombres de hoja, columnas y rótulos de Oraciones de arriba: los confirma el
   EQUIPO EXCEL y pasan a la sección 5.7 del plan antes de que el Word los lea.
 - **S-5.** Genérico del INPC por industria (15 industrias) y clases que publican la EMIM y
@@ -299,3 +384,7 @@ fuentes.
 - **S-7.** Si el Excel de series lleva además un IQY incrustado para que quien lo abra
   refresque en Excel; openpyxl no crea conexiones de consulta web, así que sería un archivo
   junto al Excel, no dentro.
+- **S-11. Páginas anuales sin "FIJO" (25 oct 2026).** La maqueta marca FIJO la página 7
+  (S3, 2024), pero no la 75 ni la 90 (S7 y S8, también anuales del SCNM). Hoy sus IQY van
+  sin tope y traen 2025 p1. Confirmar con la tutora si se actualizan al último año, como
+  las series mensuales y trimestrales, o se quedan en 2024 (9.45).
