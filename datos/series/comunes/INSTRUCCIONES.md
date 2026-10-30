@@ -105,7 +105,10 @@ Herramienta: Tabulados interactivos del INEGI (inegi.org.mx, menú Datos,
   cuadro "EMIM_NACIONAL_50" (índices).
 Cómo se descarga:
   1) Abre el tabulado de índices y en los filtros deja todas las variables,
-     todos los códigos SCIAN y todos los meses disponibles.
+     todos los códigos SCIAN, todos los meses disponibles y los dos tipos de
+     dato ("Dato" y "Variación anual"): la variación publicada sirve para
+     comprobar la que calcula el programa (el archivo del 29 oct 2026 trae
+     solo "Dato").
   2) Descargar en formato XLSX. El INEGI pide un correo electrónico y envía el
      archivo a ese correo; no es un registro ni una clave, solo su forma de
      entregar archivos grandes.

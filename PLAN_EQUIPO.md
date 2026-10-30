@@ -282,6 +282,48 @@ no cambian ninguna hoja que lean las gráficas, `verificar_ce` ni el Word.
   ocupado`; una fila por unidad, código SCIAN como texto; nota al pie con la base. Cifra =
   absoluto de la unidad / absoluto del "Total de la actividad" del bloque 1 × 100, un decimal.
 
+### 5.7 Excel de series `Series_<Industria>_Resultados.xlsx` (PROPUESTA del EQUIPO WORD para la familia mensual, 30 oct 2026; la confirma el EQUIPO EXCEL, 9.46)
+
+Lo que `motores/series_mensuales.py` entrega al escritor del Excel (EQUIPO EXCEL) y lo que el
+Word leerá después. Sigue la "Especificación del Excel de series" del prompt 07; aquí se fijan
+los rótulos de la parte mensual. Las hojas de la familia SCNM (S1, S2, S3, S7, S8) las
+propone el EQUIPO EXCEL en el mismo formato.
+
+- Hojas: `S4_EMIM_volumen`, `S5_EMIM_personal`, `S6_EMIM_remuneraciones`, `S9_INPC`,
+  `S10_INPP`. Columnas: `Periodo` ("2026/08", como lo publica el INEGI), `Marca` ("p1",
+  "r1" o vacía), una columna por serie con encabezado `<código> - <nombre>` o el nombre tal
+  como lo publica el INEGI cuando no hay código ("Índice general", "INPP con Petróleo y con
+  Servicios", "38 Calzado") y, al final, `Unidad`. Orden de las series: manufacturas (31-33) o
+  índice general, industria, clases en el orden del catálogo. Una hoja sin datos lleva solo
+  su motivo en la primera celda (S6 mientras la tutora no dé la fórmula de la página 91).
+- Hoja `Oraciones` (columnas `Sección del Word`, `Rótulo`, `Valor`, `Regla`, `Origen`):
+  rótulos exactos de la familia mensual, una fila por cifra del texto automático:
+  "Periodo EMIM"; "Variación anual volumen EMIM, manufacturas / industria / clase <código>";
+  "Variación anual personal EMIM, manufacturas / industria / clase <código>"; "Variación
+  anual remuneraciones EMIM, industria / clase <código>" (vacíos por ahora); "Periodo INPC",
+  "Variación anual INPC general", "Índice INPC general, último mes", "Variación anual INPC
+  genérico", "Índice INPC genérico, último mes", "Nombre del genérico" (con varias
+  agrupaciones, textil, las siguientes llevan el nombre al final del rótulo); "Periodo INPP",
+  "Base INPP" (la unidad de la serie, "Base Julio 2025=100"), "Variación anual INPP, general
+  / industria / clase <código>", "Índice INPP general, último mes", "Índice INPP industria",
+  "Índice INPP clase <código>"; y "Periodo precios" (igual a los dos anteriores cuando INPC e
+  INPP cierran el mismo mes; vacío con motivo si no). Los periodos van en texto ("agosto de
+  2026"). `Valor` vacío = no se pudo calcular; `Origen` dice por qué (código no publicado,
+  sin dato en el periodo, industria sin rector 9.42, campo `inpc` ausente 9.48 j, fórmula de
+  la página 91 pendiente). Reglas: variación anual = (último periodo / mismo periodo del año
+  anterior − 1) × 100, un decimal, mitad hacia arriba; índice = valor publicado, un decimal;
+  siempre el último periodo aunque traiga marca (tutora, 23 oct); si falta el dato en ese
+  periodo no se corre el periodo hacia atrás.
+- Hoja `Validacion`, una fila por hoja: archivo (IQY o libro XLSX), dirección consultada o
+  libro y hoja, estado ("actualizada", "con copia anterior", "leída del tabulado", "sin
+  datos"), fecha y hora de la descarga, copia CSV usada, fecha de los datos, observaciones,
+  primer y último periodo con su marca, unidad y base, códigos pedidos, recibidos y no
+  publicados, notas y fuente del INEGI; más la lista de avisos. Es el origen de cada cifra
+  (sección 11).
+- Lo que el módulo devuelve en Python (para el escritor): `hojas` {nombre: {"tabla" con la
+  forma del núcleo (encabezados, series, filas), "fuente", "motivo"}}, `oraciones`,
+  `validacion`, `avisos` y `archivos_faltantes` (patrones para `consola.tarjeta_insumo`).
+
 ## 6. Tareas de cada equipo
 
 EQUIPO EXCEL
@@ -583,8 +625,21 @@ Lázaro (EQUIPO WORD):
   CLAUDE.md y prompts 03 y 05 actualizados. Texto original: `prompts/07_Series_INEGI.md`
   borrador a partir del documento (Alejandro lo corrige como dueño de la etapa 1); partir
   `reporte_mip.py` en módulos por capítulo sin cambiar el resultado.
-- W-B (L). `motores/series_mensuales.py` (S4, S5, S6, S9, S10) con la deflactación, con
-  acuerdo y revisión de Alejandro.
+- W-B (L). HECHA la primera parte el 30 oct 2026 (rama `word-series-mensuales`, PR por
+  revisar por Alejandro): `motores/series_mensuales.py` recorta los archivos comunes a una
+  industria del catálogo y devuelve, con la forma del núcleo, las hojas S4 (volumen EMIM), S5
+  (personal EMIM), S9 (INPC general y genérico del campo `inpc`) y S10 (INPP general, industria
+  y clases, base leída de la unidad), las filas de `Oraciones` con los rótulos del prompt 03
+  v2.11 y las de `Validacion`; `deflactar` (mensual y anual, regla D-6) escrita una vez para
+  que `series_scnm.py` la reutilice. S6 (página 91) queda sin datos con el motivo hasta que la
+  tutora dé la fórmula. Reproduce la maqueta en feb 2026: INPC general 4.0 % y 144.3, "38
+  Calzado" 1.7 %, INPP 3162 3.0 % y 126.0, 316211 3.3 % y 126.3, 316219 0.3 % y 123.1; la
+  variación EMIM calculada coincide con la que publica el tabulado (3162: 1.9 % ago 2026, 0.1 %
+  dic 2025, −14.9 % jun 2024). Probado en las 17 industrias sin internet (`--solo-copias`).
+  `motores/lector_precios_iqy.py` (antes en `pruebas/`) es su lector del INPC y el INPP.
+  Contrato propuesto en 5.7. Pruebas: `pruebas/test_series_mensuales.py` (22 casos) y
+  `pruebas/prueba_series_mensuales.py`. Texto original: `motores/series_mensuales.py` (S4, S5,
+  S6, S9, S10) con la deflactación, con acuerdo y revisión de Alejandro.
 - W-C (L). Capítulo Producción y tarjetas en el Word; `exportar_csv.py` con las tablas
   nuevas (prompt 06).
 - W-D (L). CADENAS DE VALOR HECHO el 22 oct 2026 (rama `word-clases-cadenas`, módulo
@@ -760,7 +815,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [ ] 9.45 DECISIONES DE LA MAQUETA FINAL PARA LA TUTORA (2026-10-22; lista única para la reunión en `documentos/Preguntas_tutora_2026-10-22.md` y .docx, que reúne las secciones 4 y 6 del documento del plan, los pendientes S del prompt 07 y los P-12 a P-18 del prompt 03): precios corrientes o constantes para participación y ranking (D-5); deflactor y regla de las remuneraciones a pesos de 2018 (D-6); genérico del INPC por industria; qué clases publican EMIM e INPP y cómo avisar las que faltan; bases de Censos por entidad, históricas, totales por sector y DENUE (D-8); fracciones arancelarias del comercio exterior (D-9); significado de las notas "COMBO" de la maqueta; redacción única de las fuentes; de dónde salen sus series de la EMIM por clase y si acepta índices construidos desde los absolutos del Banco (S-8 y S-9 del prompt 07). 2026-10-25: D-6 resuelta para las series anuales con la maqueta (S-3 del prompt 07); se agrega si las páginas anuales 75 y 90, que no dicen FIJO, se actualizan a 2025 p1 (S-11 del prompt 07).
 - [ ] 9.46 CONTRATO 5.7 (EQUIPO EXCEL, 2026-10-22): antes de que el Word lea el Excel de series, escribir en la sección 5 el contrato de `Series_<Industria>_Resultados.xlsx` (nombre de cada hoja, columnas Periodo/Valor/Unidad, rótulos de Oraciones, filas de Validacion) y los nombres fijos de los PNG de `Series/graficas/`.
 - [ ] 9.47 CIERRES QUE TRAE LA MAQUETA DE CALZADO (2026-10-22): 9.4 queda en Top 10 + Resto en Clientes (la maqueta de Calzado lo usa así); 9.5 Origen con Top 15 y sin fila Resto; 9.36 comparativo del VAB con tres filas (manufacturas, industria, economía nacional); decisión 6 de W9 con el bloque A de Demandas (16.4 / 83.6 en Calzado). Cada equipo lo anota en su prompt cuando lo programe y marca aquí el cierre. 2026-10-22, EQUIPO EXCEL: 9.4 cerrado (arriba). Bloque A (decisión 6 de W9): propuesta del EQUIPO EXCEL, bloque A para todas, con una nota en Automotriz de que la composición de la demanda final no incluye la inversión (FBKF + VarExist = 13.5 % de la demanda final del agregado, corrida del 21 oct); así no hace falta un campo nuevo en 5.4. Pendiente de confirmar con Lázaro, junto con quién escribe la nota. 9.5 (Top 15 sin Resto) lo programa el EQUIPO EXCEL en C3. 9.36 sigue en revisión entre los equipos. 2026-10-23: el Word y los CSV ya usan el bloque A en la industria y en las clases (prompt 03 v2.10, prompt 06); FALTA del EQUIPO EXCEL el pastel `demanda_ab` de `graficas_png.py`, que todavía lee el bloque B (línea `_ultima_fila_demandas(..., r"^B\..*FBKF")`): con Calzado el texto dice 16.4 / 83.6 y el pastel 16.5 / 83.5 hasta que cambie. 2026-10-30, EQUIPO EXCEL: HECHA la parte del EQUIPO EXCEL (rama `alejandro/pastel-demanda-bloque-a`): el pastel `demanda_ab` lee el bloque A de Demandas, las mismas celdas que el texto (si un Excel viejo no lo trae, el B con aviso); en las seis industrias el pastel da las cifras del texto (Calzado 16.4 / 83.6). FALTA del EQUIPO WORD, en `reporte_mip.py`: el subtítulo "Porcentaje respecto a la producción total" (línea 934), que describe la base del bloque B; los comentarios de las líneas 909–911 y 927–928, que dicen "bloque B", y el aviso de la línea 938 ("su bloque B").
-- [ ] 9.48 QUÉ SIGUE EN SERIES (reunión Lázaro–Alejandro, 2026-10-30; con el núcleo ya en `main`, PR #77, y la tarjeta de insumos, PR #79). EQUIPO EXCEL: (a) reescribir `alejandro/series-emim-calzado` sobre el núcleo (hoy agrega otro `motores/series_inegi.py` y choca con `main`): un solo núcleo, el escritor del Excel de series aparte, sin "Calzado" ni códigos escritos en el código, rótulos de `Oraciones` del prompt 03 (detalle en `documentos/Nota_Alejandro_series_2026-10-29.md`); (b) fusionar `alejandro/emim-xlsx-fuente` (limpia contra `main`); (c) escribir el contrato 5.7 (9.46) antes de que el Word lea; (d) fusionar o cerrar `alejandro/c3-origen` (limpia desde el 23 oct); (e) que `series_inegi.py` llame `consola.tarjeta_insumo` cuando falte un IQY o un XLSX; (f) borrar en GitHub las ramas ya fusionadas. EQUIPO WORD: (g) `motores/series_mensuales.py` sobre el núcleo (W-B: EMIM desde los XLSX comunes, INPC e INPP con el lector de precios de `pruebas/`, variación anual, deflactación, recorte por catálogo), PR revisado por Alejandro; (h) las once páginas del Word del prompt 03 v2.11 cuando exista el 5.7; (i) paginación del Word de Calzado. ORDEN DE FUSIÓN: emim-xlsx-fuente → series-emim-calzado reescrita → series_mensuales → páginas del Word. DECIDIDO el mismo día: el genérico del INPC por industria vive en el catálogo `motores/catalogo_industrias.py` (campo `inpc`, contrato en 6.3, DECISIÓN DEL 30 OCT); lo agrega Alejandro (tarea j) y Lázaro rebaja el IQY común del INPC con esas series. TUTORA (9.45): fórmula de la página 91, variante del INPP general, nombre del genérico por industria, clases no publicadas por la EMIM y el INPP.
+- [ ] 9.48 QUÉ SIGUE EN SERIES (reunión Lázaro–Alejandro, 2026-10-30; con el núcleo ya en `main`, PR #77, y la tarjeta de insumos, PR #79). EQUIPO EXCEL: (a) reescribir `alejandro/series-emim-calzado` sobre el núcleo (hoy agrega otro `motores/series_inegi.py` y choca con `main`): un solo núcleo, el escritor del Excel de series aparte, sin "Calzado" ni códigos escritos en el código, rótulos de `Oraciones` del prompt 03 (detalle en `documentos/Nota_Alejandro_series_2026-10-29.md`); (b) fusionar `alejandro/emim-xlsx-fuente` (limpia contra `main`); (c) escribir el contrato 5.7 (9.46) antes de que el Word lea; (d) fusionar o cerrar `alejandro/c3-origen` (limpia desde el 23 oct); (e) que `series_inegi.py` llame `consola.tarjeta_insumo` cuando falte un IQY o un XLSX; (f) borrar en GitHub las ramas ya fusionadas. EQUIPO WORD: (g) HECHA la primera parte el 30 oct 2026 (rama `word-series-mensuales`, detalle en W-B y contrato propuesto en 5.7); falta la revisión de Alejandro y, cuando la tutora dé la fórmula, S6; (h) las once páginas del Word del prompt 03 v2.11 cuando exista el 5.7; (i) paginación del Word de Calzado. ORDEN DE FUSIÓN: emim-xlsx-fuente → series-emim-calzado reescrita → series_mensuales → páginas del Word. DECIDIDO el mismo día: el genérico del INPC por industria vive en el catálogo `motores/catalogo_industrias.py` (campo `inpc`, contrato en 6.3, DECISIÓN DEL 30 OCT); lo agrega Alejandro (tarea j) y Lázaro rebaja el IQY común del INPC con esas series. TUTORA (9.45): fórmula de la página 91, variante del INPP general, nombre del genérico por industria, clases no publicadas por la EMIM y el INPP.
 
 ## 10. Bitácora de cambios al acuerdo
 
@@ -856,6 +911,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-30 | EXCEL  | Rama `alejandro/pastel-demanda-bloque-a` (9.47, parte del EQUIPO EXCEL): el pastel `demanda_ab` de `motores/graficas_png.py` lee el bloque A de Demandas (sin FBKF ni VarExist), las mismas celdas que el texto del Word; si un Excel viejo no lo trae, usa el B con aviso. En las seis industrias el pastel coincide con el texto y suma 100.0 (cambian Automotriz a 12.5 / 87.5, Calzado a 16.4 / 83.6 y TextilConfecc a 33.3 / 66.7; las otras tres no cambian). En los 93 Excel solo cambió la línea de Validacion que describe `demanda_intermedia_final.png` (además de la fecha de generación). Pendiente del EQUIPO WORD antes de fusionar: el subtítulo "Porcentaje respecto a la producción total" (`reporte_mip.py:934`), los comentarios de las líneas 909–911 y 927–928 y el aviso de la línea 938, que siguen diciendo "bloque B". |
 | 2026-10-30 | WORD   | W-H, tarjeta de insumos (rama `word-tarjeta-insumos`): `datos/series/comunes/INSTRUCCIONES.md` con las instrucciones de descarga de las cinco bases comunes y de las copias CSV; `consola.py` (COMPARTIDO) gana `instrucciones_insumo` y `tarjeta_insumo`, que leen ese texto y lo muestran en recuadro cuando falta un archivo (solo presentación: localizan una sección por el renglón `Archivo:` y la reparten al ancho); `pruebas/recorte_por_catalogo.py` la usa en vez de seguir sin archivos. Probado con carpeta vacía (una tarjeta por base) y con las bases presentes (salida idéntica). Pedido a Alejandro: llamarla desde `series_inegi.py`. |
 | 2026-10-30 | AMBOS  | Reunión: en `main` quedaron el núcleo de series (PR #77), el pastel del bloque A (PR #78, comprobado por el EQUIPO WORD en las seis industrias: mismas celdas que el Word) y la tarjeta de insumos (PR #79). Balance: MIP, Censos y Word estables; la decisión híbrida probada con archivos reales; cuello de botella: reescribir `series-emim-calzado` sobre el núcleo y escribir el 5.7. Lo que sigue por equipo y el orden de fusión quedan en 9.48. Decidido además que el genérico del INPC por industria va en el catálogo de industrias, campo `inpc` (6.3, DECISIÓN DEL 30 OCT). |
+| 2026-10-30 | WORD   | W-B, familia mensual (rama `word-series-mensuales`, sobre `main` + `alejandro/emim-xlsx-fuente`, que necesita para la EMIM): `motores/series_mensuales.py` (S4, S5, S9, S10, `deflactar`; S6 vacía con motivo), `motores/lector_precios_iqy.py` (movido desde `pruebas/`), `pruebas/test_series_mensuales.py` (22 casos) y `pruebas/prueba_series_mensuales.py`. Reproduce la maqueta en feb 2026 (INPC 4.0/144.3; 38 Calzado 1.7; INPP 3162 3.0/126.0) y la variación EMIM publicada por el tabulado. Contrato de la parte mensual propuesto en 5.7 (lo confirma el EQUIPO EXCEL, 9.46). El tabulado EMIM común del 29 oct se bajó solo con renglones Dato; la próxima descarga mensual debe incluir también "Variación anual" como control (INSTRUCCIONES.md). Pedido al EQUIPO EXCEL: registrar en el prompt 07 el lector de precios en `motores/` y el estado de S6. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
