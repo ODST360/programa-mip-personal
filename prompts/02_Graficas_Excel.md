@@ -95,7 +95,7 @@ Junto a cada `MIP_[Industria]_Resultados.xlsx`, en la MISMA carpeta que ese Exce
 | origen_comparativo.png | Barras apiladas horizontales, 5 conceptos (Comparativos A) |
 | vbp_insumos.png | Columnas "Insumos totales", 5 conceptos (Comparativos B) |
 | vbp_vab.png | Columnas "Valor agregado bruto", 5 conceptos (Comparativos B) |
-| demanda_intermedia_final.png | Pastel DI frente a DF (bloque B de Demandas) |
+| demanda_intermedia_final.png | Pastel DI frente a DF (bloque A de Demandas, el mismo que lee el texto del Word) |
 | demanda_final_componentes.png | Pastel Consumo privado y de gobierno frente a Exportaciones (bloque D) |
 | clientes.png | Barras horizontales, Top visible + Resto del último bloque de Clientes |
 
