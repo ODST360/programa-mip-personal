@@ -589,6 +589,18 @@ Lázaro (EQUIPO WORD):
   llegue C-B.
 - W-G (M). Auditoría de los capítulos nuevos (prompt 04); LEEME, README, manual (9.11) y
   `empaquetar.py` con el paso 1b y `datos/series/`.
+- W-H (L). HECHA la primera parte el 30 oct 2026 (rama `word-tarjeta-insumos`): tarjeta de
+  instrucciones para la base que falta. `datos/series/comunes/INSTRUCCIONES.md` describe cada
+  archivo común (qué es, herramienta del INEGI, pasos de descarga, cada cuánto, qué hace el
+  programa con él) en secciones con el renglón `Archivo: <patrón>`; `consola.tarjeta_insumo`
+  localiza la sección por el nombre del archivo y la muestra en recuadro; sin sección, pide
+  agregarla, no inventa pasos. Las rutas y nombres del INEGI viven en ese texto, no en código.
+  Enganchada en `pruebas/recorte_por_catalogo.py`. PEDIDO al EQUIPO EXCEL: que `series_inegi.py`
+  la llame cuando falte un IQY o un XLSX de `datos/series/comunes/` (una línea, ya probada).
+  Siguientes piezas de la misma idea, por acordar: tablero de insumos al arrancar (semáforo por
+  industria y fuente; el ámbar "copia vieja" necesita `fecha_datos` del núcleo) y aviso "¿qué
+  cambió?" (periodo de la copia contra el que publica hoy el INEGI). Descartado por ahora por
+  decisión de Lázaro (30 oct): doble clic (`Iniciar.command`/`.bat`) y buzón de entrada.
 
 Válvula: si S-B se atrasa, Lázaro toma `graficas_series.py` con acuerdo previo y
 Alejandro revisa el PR. Contrato de las hojas nuevas: se escribe en una sección 5.7 antes
@@ -821,6 +833,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-29 | WORD   | Página 91 (remuneraciones medias EMIM): con los absolutos del tabulado y el INPC se probaron tres construcciones (INPC del mes, nominal, INPC promedio anual) y ninguna reproduce 3.8 / 3.5 / 5.1 de la maqueta; tampoco el índice publicado (5.3 / 5.8 / 3.9). Sección 10 del documento de exploración y pregunta 2 a la tutora ampliada. S-9 sigue abierto; la página 91 no se programa hasta tener la fórmula. PR #75 fusionado (exploración de fuentes, archivos comunes, lector de precios, prompt 03 v2.11). |
 | 2026-10-30 | EXCEL  | Rama `alejandro/nucleo-fila-vacia` (sobre `borrador/s-b-nucleo`, con `main` hasta el PR #76). El aviso "(fila vacía)" de cada descarga del Banco no venía del INEGI: `_Tablas` del núcleo no seguía los `</table>` y sumaba a la tabla de datos la fila espaciadora de la tabla de maquetación. Se corrigió `_Tablas` sin silenciar nada; prueba nueva `pruebas/test_series_inegi.py`. No se regeneró ninguna copia CSV: nunca tuvieron esa fila, S3 espera a `borrador/s-b-scnm` y la EMIM pasa al tabulado común (decisión del 29 oct). Pendientes: (1) la copia S4_S5_S6 del 23 oct da el aviso conocido "Quedan 17 series y el IQY pide 18"; el IQY se retira cuando `series_mensuales.py` lea lo común; (2) las remuneraciones del Banco no están en el tabulado común (S-9); (3) un periodo sin valores: el núcleo conserva la fila y el lector XLSX quita, con aviso, los meses sin dato de los extremos; se igualan al integrar `alejandro/emim-xlsx-fuente`; (4) `pruebas/prueba_iqy.py` y `pruebas/nombres_por_clave.py` conservan el lector anterior; (5) falta fijar el lugar de `borrador/s-b-scnm` en el orden de fusión; esta rama sustituye a `borrador/s-b-nucleo` como paso 1; (6) `CLAUDE.md`, línea 71, sobre `datos/`, choca con agregar copias de series: aclarar la redacción con Lázaro. Detalle en el prompt 07 (hallazgo del 30 oct). |
 | 2026-10-30 | EXCEL  | Rama `alejandro/pastel-demanda-bloque-a` (9.47, parte del EQUIPO EXCEL): el pastel `demanda_ab` de `motores/graficas_png.py` lee el bloque A de Demandas (sin FBKF ni VarExist), las mismas celdas que el texto del Word; si un Excel viejo no lo trae, usa el B con aviso. En las seis industrias el pastel coincide con el texto y suma 100.0 (cambian Automotriz a 12.5 / 87.5, Calzado a 16.4 / 83.6 y TextilConfecc a 33.3 / 66.7; las otras tres no cambian). En los 93 Excel solo cambió la línea de Validacion que describe `demanda_intermedia_final.png` (además de la fecha de generación). Pendiente del EQUIPO WORD antes de fusionar: el subtítulo "Porcentaje respecto a la producción total" (`reporte_mip.py:934`), los comentarios de las líneas 909–911 y 927–928 y el aviso de la línea 938, que siguen diciendo "bloque B". |
+| 2026-10-30 | WORD   | W-H, tarjeta de insumos (rama `word-tarjeta-insumos`): `datos/series/comunes/INSTRUCCIONES.md` con las instrucciones de descarga de las cinco bases comunes y de las copias CSV; `consola.py` (COMPARTIDO) gana `instrucciones_insumo` y `tarjeta_insumo`, que leen ese texto y lo muestran en recuadro cuando falta un archivo (solo presentación: localizan una sección por el renglón `Archivo:` y la reparten al ancho); `pruebas/recorte_por_catalogo.py` la usa en vez de seguir sin archivos. Probado con carpeta vacía (una tarjeta por base) y con las bases presentes (salida idéntica). Pedido a Alejandro: llamarla desde `series_inegi.py`. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 

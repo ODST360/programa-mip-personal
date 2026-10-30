@@ -15,7 +15,7 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 | Archivo | Autor | Fecha | Para qué se escribió |
 |---|---|---|---|
 | `lector_precios_iqy.py` | Lázaro Jiménez | 2026-10-28 | Borrador del lector de IQY de la herramienta de índices de precios (INPC por genérico, INPP por rama y clase): misma salida que `obtener_serie` del núcleo; exploración de fuentes, no conectado al programa (PLAN 6.3, acuerdo del 27 oct) |
-| `recorte_por_catalogo.py` | Lázaro Jiménez | 2026-10-29 | Probar la regla de escala (archivos comunes en `datos/series/comunes/`, recorte por industria con `catalogo_industrias.py`): para cada industria dice qué series del PIB, la EMIM y el INPC encuentra y cuáles no se publican |
+| `recorte_por_catalogo.py` | Lázaro Jiménez | 2026-10-29 | Probar la regla de escala (archivos comunes en `datos/series/comunes/`, recorte por industria con `catalogo_industrias.py`): para cada industria dice qué series del PIB, la EMIM, el INPC y el INPP encuentra y cuáles no se publican; desde el 30 oct, si falta un archivo común muestra la tarjeta de instrucciones (`consola.tarjeta_insumo` con `datos/series/comunes/INSTRUCCIONES.md`) |
 | `prueba_iqy_precios.py` | Lázaro Jiménez | 2026-10-28 | Correr ese lector con uno o varios IQY e imprimir lo que irá a Validacion, como `prueba_series_inegi.py`; `--copias` para no escribir en datos/ |
 | `prueba_bloque_a.py` | Alejandro Acosta | 2026-09-17 | Comprobar el bloque A de Comparativos contra la maqueta y la regla de celda vacía |
 | `nombres_por_clave.py` | Alejandro Acosta | 2026-10-25 | Pedir al Banco de Indicadores el nombre de cada clave de serie de los IQY, una clave por consulta, para armar `datos/series/claves_series.xlsx` (tarea S-A, PLAN 6.3) |
