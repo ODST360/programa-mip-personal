@@ -31,7 +31,9 @@ import openpyxl
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "motores"))
+sys.path.insert(0, str(RAIZ))
 import catalogo_industrias as catalogo  # noqa: E402
+import consola as con  # noqa: E402
 
 COMUNES = RAIZ / "datos" / "series" / "comunes"
 MESES = {"Enero": "01", "Febrero": "02", "Marzo": "03", "Abril": "04", "Mayo": "05", "Junio": "06",
@@ -42,6 +44,20 @@ MESES = {"Enero": "01", "Febrero": "02", "Marzo": "03", "Abril": "04", "Mayo": "
 def ultimo(patron):
     archivos = sorted(COMUNES.glob(patron))
     return archivos[-1] if archivos else None
+
+
+def ultimo_o_tarjeta(patron, patron_fuente=None):
+    """El archivo más reciente que cumple `patron` o, si no hay, la tarjeta de
+    instrucciones (consola.tarjeta_insumo, 30 oct 2026) que dice de dónde sale.
+    Para las copias CSV, si tampoco está el IQY (`patron_fuente`) la tarjeta es
+    la del IQY, que es lo que hay que descargar; si el IQY sí está, la de las
+    copias, que explica que las escribe el paso de series."""
+    archivo = ultimo(patron)
+    if archivo:
+        return archivo
+    falta = patron if patron_fuente is None or ultimo(patron_fuente) else patron_fuente
+    con.tarjeta_insumo(falta, COMUNES / "INSTRUCCIONES.md", "datos/series/comunes/")
+    return None
 
 
 def codigo_de(encabezado):
@@ -86,11 +102,20 @@ def leer_xlsx_emim(ruta):
 
 def main():
     pedidas = sys.argv[1:] or sorted(catalogo.CATALOGO)
-    pib = leer_csv_banco(ultimo("S1_S2_pib_trimestral*.csv")) if ultimo("S1_S2_pib_trimestral*.csv") else {}
-    inpc = leer_csv_banco(ultimo("S9_inpc_*.csv")) if ultimo("S9_inpc_*.csv") else {}
-    inpp = leer_csv_banco(ultimo("S10_inpp_*.csv")) if ultimo("S10_inpp_*.csv") else {}
-    emim_i = leer_xlsx_emim(ultimo("EMIM_indices_*.xlsx")) if ultimo("EMIM_indices_*.xlsx") else {}
-    emim_a = leer_xlsx_emim(ultimo("EMIM_absolutos_*.xlsx")) if ultimo("EMIM_absolutos_*.xlsx") else {}
+    # Si falta un archivo común, en vez de seguir a ciegas se muestra la tarjeta
+    # con las instrucciones de descarga (datos/series/comunes/INSTRUCCIONES.md).
+    rutas = {
+        "pib": ultimo_o_tarjeta("S1_S2_pib_trimestral*.csv", "S1_S2_pib_trimestral*.iqy"),
+        "inpc": ultimo_o_tarjeta("S9_inpc_*.csv", "S9_inpc_*.iqy"),
+        "inpp": ultimo_o_tarjeta("S10_inpp_*.csv", "S10_inpp_*.iqy"),
+        "emim_i": ultimo_o_tarjeta("EMIM_indices_*.xlsx"),
+        "emim_a": ultimo_o_tarjeta("EMIM_absolutos_*.xlsx"),
+    }
+    pib = leer_csv_banco(rutas["pib"]) if rutas["pib"] else {}
+    inpc = leer_csv_banco(rutas["inpc"]) if rutas["inpc"] else {}
+    inpp = leer_csv_banco(rutas["inpp"]) if rutas["inpp"] else {}
+    emim_i = leer_xlsx_emim(rutas["emim_i"]) if rutas["emim_i"] else {}
+    emim_a = leer_xlsx_emim(rutas["emim_a"]) if rutas["emim_a"] else {}
     print(f"Archivos comunes: PIB {len(pib)} series; EMIM índices {len(emim_i)} series; "
           f"EMIM absolutos {len(emim_a)} series; INPC {len(inpc)} series; INPP {len(inpp)} series\n")
     for clave in pedidas:

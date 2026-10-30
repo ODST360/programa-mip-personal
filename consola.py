@@ -29,10 +29,16 @@ Vocabulario (todo en español, pensado para la responsable y la tutora):
     barra(i, n)          barra de avance de i sobre n industrias
     resumen(filas)       marcador final: una línea por industria y veredicto
     caja_alerta(titulo, lineas)   recuadro que explica una situación y qué hacer
+    tarjeta_insumo(nombre, instrucciones, carpeta)
+                                  recuadro para un archivo de datos que falta:
+                                  busca su sección en un archivo de
+                                  instrucciones (Markdown con renglón
+                                  `Archivo: patrón`) y la muestra tal cual
     pregunta(texto, por_defecto)  input() con valor por defecto si el usuario
                                   da Enter o la entrada no es interactiva
     sin_codigos(texto)   quita los códigos de color (para registro.txt)
 """
+import fnmatch
 import os
 import re
 import sys
@@ -245,6 +251,108 @@ def caja_alerta(titulo, lineas, color=AMARILLO, simbolo=None):
         for l in _ajustar(texto, ANCHO - 2):
             print(_linea_caja(l, _CV, color))
     print(pintar(_marco(_CBI, _CH, _CBD), color))
+
+
+# ----------------------------------------------------- tarjeta de insumo que falta
+def instrucciones_insumo(nombre, ruta_instrucciones):
+    """Busca en un archivo de instrucciones (Markdown) la sección que habla del
+    archivo `nombre`. Cada sección empieza con `## Título` y trae un renglón
+    `Archivo: patrón` (patrón con comodines, como `EMIM_indices_*.xlsx`).
+    Devuelve (titulo, lineas) con el texto de la sección sin ese renglón, o
+    (None, []) si no hay archivo de instrucciones o ninguna sección coincide.
+
+    Regla de coincidencia, en este orden: el patrón de la sección describe al
+    nombre (o al revés, si `nombre` también trae comodines); si ninguno,
+    la sección cuyo prefijo antes del primer comodín sea el más largo que
+    comparta `nombre`, prefiriendo la misma extensión. Así `S9_inpc_2026.iqy`
+    cae en la sección `S9_inpc_*.iqy` y una copia `S9_inpc_2026-10-29.csv`
+    en la de las copias CSV (`*_????-??-??.csv`).
+
+    No decide nada sobre datos: solo localiza y devuelve texto escrito por las
+    personas, para que una ruta del INEGI se corrija en el .md y no aquí."""
+    nombre = str(nombre)
+    try:
+        texto = open(ruta_instrucciones, encoding="utf-8").read()
+    except OSError:
+        return None, []
+    secciones, titulo, cuerpo = [], None, []
+    for linea in texto.splitlines():
+        if linea.startswith("## "):
+            if titulo is not None:
+                secciones.append((titulo, cuerpo))
+            titulo, cuerpo = linea[3:].strip(), []
+        elif titulo is not None:
+            cuerpo.append(linea.rstrip())
+    if titulo is not None:
+        secciones.append((titulo, cuerpo))
+
+    def _extension(t):
+        return t.rsplit(".", 1)[-1].lower() if "." in t else ""
+
+    def _prefijo(patron):
+        corte = [i for i in (patron.find("*"), patron.find("?"), patron.find("[")) if i >= 0]
+        return patron[:min(corte)] if corte else patron
+
+    mejor, puntaje = None, None
+    for tit, lineas in secciones:
+        patrones = [l.split(":", 1)[1].split() for l in lineas if l.startswith("Archivo:")]
+        patrones = [p for grupo in patrones for p in grupo]
+        if not patrones:
+            continue
+        cuerpo_sin = [l for l in lineas if not l.startswith("Archivo:")]
+        for patron in patrones:
+            if fnmatch.fnmatch(nombre, patron) or fnmatch.fnmatch(patron, nombre):
+                return tit, _recortar_vacias(cuerpo_sin)
+            pref = _prefijo(patron)
+            misma_ext = _extension(patron) == _extension(nombre)
+            if (pref and not nombre.startswith(pref)) or (not pref and not misma_ext):
+                continue
+            # (misma extensión, largo del prefijo): primero la extensión, luego el prefijo
+            actual = (1 if misma_ext else 0, len(pref))
+            if puntaje is None or actual > puntaje:
+                mejor, puntaje = (tit, _recortar_vacias(cuerpo_sin)), actual
+    return mejor if mejor else (None, [])
+
+
+def _recortar_vacias(lineas):
+    """Quita las líneas vacías del principio y del final de una sección y junta
+    en un solo párrafo cada renglón con sus continuaciones (las líneas sangradas
+    que le siguen), para que el recuadro las reparta a su ancho. Un renglón que
+    empieza con número y paréntesis, "1) ...", es un paso y abre párrafo propio
+    con sangría de dos espacios."""
+    parrafos = []
+    for linea in lineas:
+        if not linea.strip():
+            parrafos.append("")
+        elif not linea.startswith(" ") or re.match(r"\s+\d+\)\s", linea) or not parrafos \
+                or not parrafos[-1]:
+            sangria = "  " if linea.startswith(" ") else ""
+            parrafos.append(sangria + linea.strip())
+        else:
+            parrafos[-1] = parrafos[-1] + " " + linea.strip()
+    while parrafos and not parrafos[0]:
+        parrafos = parrafos[1:]
+    while parrafos and not parrafos[-1]:
+        parrafos = parrafos[:-1]
+    return parrafos
+
+
+def tarjeta_insumo(nombre, ruta_instrucciones, carpeta=None, color=AMARILLO):
+    """Recuadro para un archivo de datos que falta: dice cuál es, en qué carpeta
+    debería estar y muestra la sección de `ruta_instrucciones` que explica de
+    qué herramienta del INEGI sale y cómo se descarga. Si no hay sección, lo
+    dice y pide agregarla al archivo de instrucciones (no inventa pasos).
+    Devuelve True si encontró instrucciones."""
+    titulo, lineas = instrucciones_insumo(nombre, ruta_instrucciones)
+    donde = f" en {carpeta}" if carpeta else ""
+    if titulo is None:
+        caja_alerta(f"Falta el archivo {nombre}{donde}",
+                    [f"No hay instrucciones para este archivo en {ruta_instrucciones}.",
+                     "Agrega ahí una sección '## ...' con un renglón 'Archivo: <patrón>' "
+                     "que diga de dónde se descarga y cómo se llama."], color=color)
+        return False
+    caja_alerta(f"Falta el archivo {nombre}{donde}", [titulo, ""] + lineas, color=color)
+    return True
 
 
 def pregunta(texto, por_defecto=""):

@@ -586,6 +586,18 @@ Lázaro (EQUIPO WORD):
   llegue C-B.
 - W-G (M). Auditoría de los capítulos nuevos (prompt 04); LEEME, README, manual (9.11) y
   `empaquetar.py` con el paso 1b y `datos/series/`.
+- W-H (L). HECHA la primera parte el 30 oct 2026 (rama `word-tarjeta-insumos`): tarjeta de
+  instrucciones para la base que falta. `datos/series/comunes/INSTRUCCIONES.md` describe cada
+  archivo común (qué es, herramienta del INEGI, pasos de descarga, cada cuánto, qué hace el
+  programa con él) en secciones con el renglón `Archivo: <patrón>`; `consola.tarjeta_insumo`
+  localiza la sección por el nombre del archivo y la muestra en recuadro; sin sección, pide
+  agregarla, no inventa pasos. Las rutas y nombres del INEGI viven en ese texto, no en código.
+  Enganchada en `pruebas/recorte_por_catalogo.py`. PEDIDO al EQUIPO EXCEL: que `series_inegi.py`
+  la llame cuando falte un IQY o un XLSX de `datos/series/comunes/` (una línea, ya probada).
+  Siguientes piezas de la misma idea, por acordar: tablero de insumos al arrancar (semáforo por
+  industria y fuente; el ámbar "copia vieja" necesita `fecha_datos` del núcleo) y aviso "¿qué
+  cambió?" (periodo de la copia contra el que publica hoy el INEGI). Descartado por ahora por
+  decisión de Lázaro (30 oct): doble clic (`Iniciar.command`/`.bat`) y buzón de entrada.
 
 Válvula: si S-B se atrasa, Lázaro toma `graficas_series.py` con acuerdo previo y
 Alejandro revisa el PR. Contrato de las hojas nuevas: se escribe en una sección 5.7 antes
@@ -815,6 +827,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-29 | WORD   | Propuesta de genérico del INPC por industria para las 18 del catálogo (S-5 del prompt 07, P-21): regla agrupación / genérico / ninguno con aviso, tabla en la sección 8 del documento de exploración; sin genérico: cemento, construcción, autotransporte, mensajería y mezcal (quizá 106 Otros licores). IQY comunes preparados para descarga: INPP base 2025 con todo 31-33 (455 series) y PIB trimestral ampliado (117 series: total nacional, 23 y subsectores, 31-33 completo, subsectores 484, 492, 722 y 812; el PIB trimestral no publica ramas de servicios). |
 | 2026-10-29 | WORD   | IQY comunes definitivos en `datos/series/comunes/`: PIB trimestral ampliado (117 series: nacional, 23 y subsectores, 31-33 con 21 subsectores y 86 ramas, subsectores 484, 492, 722 y 812; 1980 a 2026/02) e INPP completo base julio 2025 (453 series, 1981 a 2026/09). El INPP reproduce exacto las páginas 94 y 95 de la maqueta (3162: 126.0 y 3.0 %): la maqueta ya usa la base 2025, P-22 con evidencia. Hallazgo para el núcleo: un IQY de índices de precios que mezcla series de dos estructuras del árbol devuelve vacías las que siguen a la primera ajena (120 de 455); se quitaron a mano las dos claves de "Insumos de obras públicas" y el lector avisa por serie vacía. `recorte_por_catalogo.py` recorta PIB (con nivel superior cuando el Banco no baja), EMIM e INPP para las 18 industrias. Sección 9 del documento de exploración. |
 | 2026-10-29 | WORD   | Página 91 (remuneraciones medias EMIM): con los absolutos del tabulado y el INPC se probaron tres construcciones (INPC del mes, nominal, INPC promedio anual) y ninguna reproduce 3.8 / 3.5 / 5.1 de la maqueta; tampoco el índice publicado (5.3 / 5.8 / 3.9). Sección 10 del documento de exploración y pregunta 2 a la tutora ampliada. S-9 sigue abierto; la página 91 no se programa hasta tener la fórmula. PR #75 fusionado (exploración de fuentes, archivos comunes, lector de precios, prompt 03 v2.11). |
+| 2026-10-30 | WORD   | W-H, tarjeta de insumos (rama `word-tarjeta-insumos`): `datos/series/comunes/INSTRUCCIONES.md` con las instrucciones de descarga de las cinco bases comunes y de las copias CSV; `consola.py` (COMPARTIDO) gana `instrucciones_insumo` y `tarjeta_insumo`, que leen ese texto y lo muestran en recuadro cuando falta un archivo (solo presentación: localizan una sección por el renglón `Archivo:` y la reparten al ancho); `pruebas/recorte_por_catalogo.py` la usa en vez de seguir sin archivos. Probado con carpeta vacía (una tarjeta por base) y con las bases presentes (salida idéntica). Pedido a Alejandro: llamarla desde `series_inegi.py`. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
