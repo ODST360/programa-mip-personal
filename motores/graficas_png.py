@@ -14,7 +14,7 @@ QUÉ HACE
         proveedores.png                 barras horizontales, Top 10 + Resto (último bloque de InsTot, sin Total)
         origen.png                      barras divergentes Nacional / Importada, Total ajustado + Top 10 + Resto
         clientes.png                    barras horizontales, Top + Resto (último bloque de Clientes, sin DI)
-        demanda_intermedia_final.png    pastel Demanda intermedia / Demanda final (bloque B de Demandas)
+        demanda_intermedia_final.png    pastel Demanda intermedia / Demanda final (bloque A de Demandas)
         demanda_final_componentes.png   pastel Consumo privado y de gobierno / Exportaciones (bloque D de Demandas)
         vbp_insumos.png                 columnas "Insumos totales", cinco conceptos (Comparativos B)
         vbp_vab.png                     columnas "Valor agregado bruto", cinco conceptos (Comparativos B)
@@ -585,16 +585,28 @@ def exportar_graficas(wb, carpeta):
             f"PNG {ARCHIVOS['clientes']}: Clientes sin bloque legible; no se generó"
         )
 
-    # 4) y 5) pasteles: bloque B (DI / DF) y bloque D (Consumo privado y de gobierno / Exportaciones)
+    # 4) y 5) pasteles: bloque A (DI / DF) y bloque D (Consumo privado y de gobierno / Exportaciones).
+    # El de DI / DF lee las mismas celdas que el texto del Word (parse_demandas): el bloque A,
+    # "Sin FBKF ni VarExist", el de la maqueta VF (PLAN 9.47, desde el 23 oct 2026). Si un Excel
+    # viejo no lo trae, el B, como hace el Word, y se avisa.
     if "Demandas" in hojas:
-        fila, d = _ultima_fila_demandas(wb["Demandas"], r"^B\..*FBKF")
+        bloque = "A"
+        fila, d = _ultima_fila_demandas(wb["Demandas"], r"^A\.\s.*sin\s+FBKF")
+        if fila is None:
+            bloque = "B"
+            fila, d = _ultima_fila_demandas(wb["Demandas"], r"^B\..*FBKF")
+            avisos.append(f"PNG {ARCHIVOS['demanda_ab']}: Demandas no trae el bloque A; se usa el B")
         di, df = (d or {}).get("Demanda intermedia"), (d or {}).get("Demanda final")
         if di is not None and df is not None:
+            if abs(di + df - 100.0) > 0.05:
+                avisos.append(f"PNG {ARCHIVOS['demanda_ab']}: en el bloque {bloque}, DI + DF = "
+                              f"{di + df:.1f} % por el redondeo de la hoja; se dibuja tal cual")
             _pastel(destino / ARCHIVOS["demanda_ab"], [("Demanda intermedia", di, PASTEL_AZUL, "FFFFFF"),
                                                         ("Demanda final", df, PASTEL_NARANJA, "000000")])
-            descripciones.append(f"{ARCHIVOS['demanda_ab']} <- Demandas!B{fila + 1}:C{fila + 1} (bloque B, última fila)")
+            descripciones.append(f"{ARCHIVOS['demanda_ab']} <- Demandas!B{fila + 1}:C{fila + 1} "
+                                 f"(bloque {bloque}, última fila)")
         else:
-            avisos.append(f"PNG {ARCHIVOS['demanda_ab']}: bloque B de Demandas sin DI y DF; no se generó")
+            avisos.append(f"PNG {ARCHIVOS['demanda_ab']}: bloque {bloque} de Demandas sin DI y DF; no se generó")
         fila, d = _ultima_fila_demandas(wb["Demandas"], r"^D\..*simplificada")
         cp, ex = (d or {}).get(ROTULO_CONSUMO), (d or {}).get("Exportaciones")
         if cp is not None and ex is not None:
