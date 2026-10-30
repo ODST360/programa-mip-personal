@@ -124,31 +124,48 @@ def pedir_tabla(direccion, parametros):
 
 
 class _Tablas(HTMLParser):
-    """Todas las tablas del HTML como listas de filas de texto (espacios normalizados)."""
+    """Todas las tablas del HTML como listas de filas de texto (espacios normalizados).
+
+    Cada fila va a la tabla que la contiene, aunque haya tablas dentro de tablas. La
+    respuesta del INEGI trae la tabla de datos (tableContainerSinScroll) dentro de una
+    tabla de maquetación (tablePrincipalSinScroll), que después de ella tiene una fila
+    espaciadora vacía (<tr><td></td></tr>) y luego la tabla de notas. Hasta el 30 oct 2026
+    este lector no seguía los </table>: esa fila se sumaba a la tabla de datos y se avisaba
+    en cada descarga como "(fila vacía)" (comprobado en los 5 IQY de Calzado). Por eso se
+    lleva la lista de tablas abiertas: la que se cierra ya no recibe filas."""
 
     def __init__(self):
         super().__init__()
-        self.tablas, self.fila, self.celda = [], None, None
+        self.tablas = []
+        # Tablas abiertas, la más interna al final; de cada una, sus filas y la fila y la
+        # celda que se están leyendo (None si no hay ninguna abierta).
+        self.abiertas = []
 
     def handle_starttag(self, tag, attrs):
         if tag == "table":
             self.tablas.append([])
-        elif tag == "tr":
-            self.fila = []
-        elif tag in ("td", "th"):
-            self.celda = ""
+            self.abiertas.append({"filas": self.tablas[-1], "fila": None, "celda": None})
+        elif self.abiertas and tag == "tr":
+            self.abiertas[-1]["fila"] = []
+        elif self.abiertas and tag in ("td", "th"):
+            self.abiertas[-1]["celda"] = ""
 
     def handle_endtag(self, tag):
-        if tag in ("td", "th") and self.fila is not None and self.celda is not None:
-            self.fila.append(re.sub(r"\s+", " ", self.celda).strip())
-            self.celda = None
-        elif tag == "tr" and self.tablas and self.fila is not None:
-            self.tablas[-1].append(self.fila)
-            self.fila = None
+        if not self.abiertas:
+            return
+        t = self.abiertas[-1]
+        if tag == "table":
+            self.abiertas.pop()
+        elif tag in ("td", "th") and t["fila"] is not None and t["celda"] is not None:
+            t["fila"].append(re.sub(r"\s+", " ", t["celda"]).strip())
+            t["celda"] = None
+        elif tag == "tr" and t["fila"] is not None:
+            t["filas"].append(t["fila"])
+            t["fila"] = None
 
     def handle_data(self, data):
-        if self.celda is not None:
-            self.celda += data
+        if self.abiertas and self.abiertas[-1]["celda"] is not None:
+            self.abiertas[-1]["celda"] += data
 
 
 def describir_encabezado(encabezado):
@@ -226,6 +243,34 @@ def leer_tabla(html):
     return _armar_tabla(datos[0], datos[1:], notas)
 
 
+def _fila_descartada(posicion, fila, antes, filas):
+    """Cómo se nombra en el aviso una fila de la tabla de datos que no es un periodo: su
+    posición, qué trae y entre qué periodos quedó, para que quien lea vea si puede faltar
+    un dato. Es "vacía" solo si TODAS sus celdas están vacías o traen solo espacios; si el
+    periodo está vacío pero otra celda trae algo, es "sin periodo" y se muestra lo que
+    trae. `antes` = cuántos periodos se leyeron antes de ella; `filas` = los periodos de
+    toda la tabla."""
+    primera = fila[0].strip() if fila else ""
+    textos = [c.strip() for c in fila if c and c.strip()]
+    if not textos:
+        que = "vacía"
+    elif not primera:
+        que = f"sin periodo; trae {textos[:3]}"
+    else:
+        que = f"«{primera[:60]}{'…' if len(primera) > 60 else ''}»"
+    previo = " ".join(filas[antes - 1][:2]).strip() if antes else ""
+    siguiente = " ".join(filas[antes][:2]).strip() if antes < len(filas) else ""
+    if previo and siguiente:
+        lugar = f"entre {previo} y {siguiente}"
+    elif previo:
+        lugar = f"después del último periodo, {previo}"
+    elif siguiente:
+        lugar = f"antes del primer periodo, {siguiente}"
+    else:
+        lugar = "la tabla no trae ningún periodo"
+    return f"fila {posicion} ({que}, {lugar})"
+
+
 def _armar_tabla(crudo, filas_crudas, notas):
     """Parte común de leer_tabla y leer_copia. crudo = encabezados tal como los da el
     INEGI (Periodos, Área geográfica, una columna por serie); filas_crudas = filas con el
@@ -235,20 +280,24 @@ def _armar_tabla(crudo, filas_crudas, notas):
 
     avisos, filas, descartadas = [], [], []
     ancho = len(crudo)
-    for f in filas_crudas:
+    for posicion, f in enumerate(filas_crudas, 1):
         primera = f[0].strip() if f else ""
         m = PATRON_PERIODO.match(primera)
         if not m:
-            # Nunca se descarta una fila en silencio (decisión del 23 oct 2026).
-            descartadas.append(primera or "(fila vacía)")
+            # Nunca se descarta una fila en silencio (decisión del 23 oct 2026): se avisa con
+            # su posición y los periodos entre los que quedó (_fila_descartada).
+            descartadas.append((posicion, f, len(filas)))
             continue
         resto = (list(f[1:]) + [""] * ancho)[:ancho - 1]
         filas.append([m.group(1), m.group(2) or ""] + resto)
+    detalle = "; ".join(_fila_descartada(p, f, antes, filas) for p, f, antes in descartadas)
     if descartadas:
-        avisos.append(f"{len(descartadas)} fila(s) de la tabla no son periodos y no se guardan: "
-                      f"{descartadas}")
+        avisos.append(f"{len(descartadas)} fila(s) de la tabla no son periodos y no se guardan "
+                      f"(contadas desde la primera fila después de los encabezados): {detalle}.")
     if not filas:
-        raise TablaNoEsperada("La tabla de datos no trae ningún periodo reconocible.")
+        motivo = (f"trae {len(descartadas)} fila(s) y ninguna es un periodo: {detalle}"
+                  if descartadas else "después de los encabezados no viene ninguna fila")
+        raise TablaNoEsperada(f"La tabla de datos no trae ningún periodo reconocible: {motivo}.")
 
     encabezados = [crudo[0], ENCABEZADO_MARCA] + crudo[1:]
     series = []
