@@ -260,6 +260,110 @@ def ingresos_internet_ce(carpeta, agregado):
     return None, f"{x.name}, hoja Tablas: no se encontró el Total del bloque «{agregado}»"
 
 
+# Prefijos con los que la etapa 1 titula cada bloque o renglón de unidad en los
+# Excel CE ("Rama 3162 …", "Clase 316211 …", "Suma de las tres ramas").
+_PREFIJOS_UNIDAD = ("Rama", "Clase", "Suma", "Subsector", "Subrama", "Sector")
+
+
+def _es_titulo_unidad_ce(texto):
+    return isinstance(texto, str) and texto.strip().startswith(_PREFIJOS_UNIDAD)
+
+
+def _en_prosa(denominacion):
+    """"Clase 316211 Fabricación de …" → "la clase 316211 Fabricación de …";
+    "Suma de las tres ramas" → "la suma de las tres ramas"."""
+    d = denominacion.strip()
+    return "la " + d[0].lower() + d[1:] if d else d
+
+
+def ingresos_internet_bloques_ce(carpeta):
+    """[(denominación, valor)] de TODOS los bloques del indicador 08, hoja Tablas:
+    el título del bloque (una sola celda con texto, "Rama …" o "Clase …") y,
+    dentro de él, el renglón "Total" en la columna "%". Es la misma lectura
+    que ingresos_internet_ce, para cada unidad (maqueta VF p. 62: una oración
+    por clase). Devuelve (lista, motivo)."""
+    x = excel_ce(carpeta, "08")
+    if x is None:
+        return [], "falta el Excel 08_… (ingresos por internet) en Indicadores_CE/"
+    wb = load_workbook(x, data_only=True)
+    if "Tablas" not in wb.sheetnames:
+        return [], f"{x.name} no trae la hoja Tablas"
+    filas = hoja_a_filas(wb["Tablas"])
+    out, titulo, j_pct = [], None, None
+    for r in filas:
+        textos = [str(v).strip() if v is not None else "" for v in r]
+        llenos = [t for t in textos if t]
+        if len(llenos) == 1 and _es_titulo_unidad_ce(llenos[0]):
+            titulo, j_pct = llenos[0], None
+            continue
+        if titulo is None:
+            continue
+        if j_pct is None and "%" in textos:
+            j_pct = textos.index("%")
+            continue
+        if j_pct is not None and "Total" in textos:
+            v = r[j_pct] if len(r) > j_pct else None
+            if es_num(v):
+                out.append((titulo, float(v)))
+            titulo, j_pct = None, None
+    return out, (None if out else f"{x.name}, hoja Tablas: sin bloques con renglón Total")
+
+
+def informales_ce(carpeta):
+    """[(denominación, %)] del indicador 05, hoja Tabla: renglones bajo los
+    encabezados "Denominación" y "%", en el orden de la hoja (el agregado va
+    primero). LECTURA (maqueta VF p. 74: una oración con la rama y cada clase)."""
+    x = excel_ce(carpeta, "05")
+    if x is None:
+        return [], "falta el Excel 05_… (informales) en Indicadores_CE/"
+    wb = load_workbook(x, data_only=True)
+    if "Tabla" not in wb.sheetnames:
+        return [], f"{x.name} no trae la hoja Tabla"
+    filas = hoja_a_filas(wb["Tabla"])
+    out, j_den, j_pct = [], None, None
+    for r in filas:
+        textos = [str(v).strip() if v is not None else "" for v in r]
+        if j_pct is None:
+            if "%" in textos and any(t.startswith("Denominaci") for t in textos):
+                j_pct = textos.index("%")
+                j_den = next(j for j, t in enumerate(textos) if t.startswith("Denominaci"))
+            continue
+        den = textos[j_den] if len(textos) > j_den else ""
+        v = r[j_pct] if len(r) > j_pct else None
+        if _es_titulo_unidad_ce(den) and es_num(v):
+            out.append((den, float(v)))
+    return out, (None if out else f"{x.name}, hoja Tabla: sin renglones de unidad con %")
+
+
+def informales_sexo_ce(carpeta):
+    """[(denominación, % de mujeres)] del indicador 12, hoja Final: por cada
+    bloque, el renglón cuyo Estrato es "Total de la actividad" y la columna
+    cuyo encabezado empieza con "% Mujeres" (del personal informal). LECTURA
+    (maqueta VF p. 89)."""
+    x = excel_ce(carpeta, "12")
+    if x is None:
+        return [], "falta el Excel 12_… (informales por sexo) en Indicadores_CE/"
+    wb = load_workbook(x, data_only=True)
+    if "Final" not in wb.sheetnames:
+        return [], f"{x.name} no trae la hoja Final"
+    filas = hoja_a_filas(wb["Final"])
+    out, j_est, j_muj = [], None, None
+    for r in filas:
+        textos = [str(v).strip() if v is not None else "" for v in r]
+        if any(t.startswith("Denominaci") for t in textos):
+            j_est = next((j for j, t in enumerate(textos) if t.startswith("Estrato")), None)
+            j_muj = next((j for j, t in enumerate(textos) if t.startswith("% Mujeres")), None)
+            continue
+        if j_est is None or j_muj is None:
+            continue
+        den = textos[0] if textos else ""
+        est = textos[j_est] if len(textos) > j_est else ""
+        v = r[j_muj] if len(r) > j_muj else None
+        if _es_titulo_unidad_ce(den) and est.lower().startswith("total de la actividad") and es_num(v):
+            out.append((den, float(v)))
+    return out, (None if out else f"{x.name}, hoja Final: sin renglones 'Total de la actividad'")
+
+
 def personal_por_sexo_ce(carpeta, agregado):
     """Indicador 09, hoja Tablas: renglón del agregado, columnas "Mujeres" y
     "Hombres". La hoja viene ordenada por la participación de las mujeres, así
@@ -457,7 +561,7 @@ def capitulo_censos(doc, xls, industria, IND):
     Devuelve un resumen para la consola: carpeta y Excel leídos, secciones
     incluidas, PNG que faltan, oraciones leídas de la hoja Oraciones (E11),
     oraciones que quedaron en [PENDIENTE] y otros pendientes."""
-    info = {"carpeta": None, "leidos": [], "incluidas": [], "faltan_png": [],
+    info = {"carpeta": None, "leidos": [], "incluidas": [], "faltan_png": [], "clases": 0,
             "oraciones": 0, "comparativas": 0, "pendientes": []}
 
     def marcador(motivo):
@@ -589,6 +693,15 @@ def capitulo_censos(doc, xls, industria, IND):
         info["leidos"].append("08 (Tablas)")
         parrafo(doc, f"En {IND}, las unidades económicas que realizaron ventas por "
                 f"internet concentraron el {f1(v)}% de los ingresos totales.")
+        # Una oración por clase (maqueta VF p. 62; W-D Censos, 23 oct 2026): los
+        # demás bloques de la misma hoja, misma lectura, en su orden.
+        bloques, _m = ingresos_internet_bloques_ce(carpeta)
+        for den, vb in bloques:
+            if den == agregado:
+                continue
+            parrafo(doc, f"En {_en_prosa(den)}, las unidades económicas que realizaron "
+                    f"ventas por internet concentraron el {f1(vb)}% de los ingresos totales.")
+            info["clases"] += 1
     else:
         marcador(f"oración de ingresos por internet: {motivo}")
     titulo_grafica(doc, *titulo_grafica_ce("08", IND))
@@ -632,6 +745,22 @@ def capitulo_censos(doc, xls, industria, IND):
     # 8. Informalidad de las unidades (indicador 05, hoja Tabla). Sin cifra en
     # el texto: definición censal fija (C-8: solo unidades de hasta 5 personas).
     encabezado_ce(doc, "Establecimientos que operan bajo un esquema informal")
+    # Oración de lectura con la rama y cada clase (maqueta VF p. 74; W-D Censos,
+    # 23 oct 2026): indicador 05, hoja Tabla, columna %, en el orden de la hoja.
+    inf, motivo_inf = informales_ce(carpeta)
+    if inf:
+        info["leidos"].append("05 (Tabla)")
+        agr = next(((d, v) for d, v in inf if d == agregado), inf[0])
+        resto = [(d, v) for d, v in inf if d != agr[0]]
+        txt = (f"En {IND}, las unidades económicas que operaron bajo un esquema informal "
+               f"fueron el {f1(agr[1])}%")
+        if resto:
+            partes = [f"en {_en_prosa(d)} {f1(v)}%" for d, v in resto]
+            txt += ", " + lista_y(partes)
+            info["clases"] += len(resto)
+        parrafo(doc, txt + ".")
+    else:
+        marcador(f"oración de establecimientos informales: {motivo_inf}")
     parrafo(doc, INTRO_INFORMAL_UE)
     titulo_grafica(doc, *titulo_grafica_ce("05", IND))
     grafica_ce("informales", ANCHO_GRAFICA_CE)
@@ -699,6 +828,23 @@ def capitulo_censos(doc, xls, industria, IND):
     # "Total de la actividad" de cada bloque, columnas "% Mujeres (del
     # personal informal)" y "% Hombres …"). Sin cifra en el texto.
     encabezado_ce(doc, "Personal ocupado que labora bajo un esquema informal, según sexo")
+    # Oración de lectura con la rama y cada clase (maqueta VF p. 89; W-D Censos,
+    # 23 oct 2026): indicador 12, hoja Final, renglón "Total de la actividad" de
+    # cada bloque, columna "% Mujeres (del personal informal)".
+    isx, motivo_isx = informales_sexo_ce(carpeta)
+    if isx:
+        info["leidos"].append("12 (Final)")
+        agr = next(((d, v) for d, v in isx if d == agregado), isx[0])
+        resto = [(d, v) for d, v in isx if d != agr[0]]
+        txt = (f"En {IND}, las mujeres que laboraron bajo un esquema informal presentaron "
+               f"una proporción de {f1(agr[1])}%.")
+        if resto:
+            partes = [f"en {_en_prosa(d)} fue de {f1(v)}%" for d, v in resto]
+            txt += " Esta proporción " + lista_y(partes) + "."
+            info["clases"] += len(resto)
+        parrafo(doc, txt)
+    else:
+        marcador(f"oración de personal informal según sexo: {motivo_isx}")
     parrafo(doc, INTRO_INFORMAL_PO)
     titulo_grafica(doc, *titulo_grafica_ce("12", IND))
     grafica_ce("informales_sexo", ANCHO_GRAFICA_CE)

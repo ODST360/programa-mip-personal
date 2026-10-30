@@ -827,6 +827,15 @@ R_TEND_FIN = "Tendencia financiamiento por tamaño"
 R_FUENTES = "Fuentes principales de financiamiento"
 R_SEXO = "Estratos con menor participación de mujeres que de hombres"
 R_TEND_DISC = "Tendencia discapacidad por tamaño"
+# Página 3 del Word, "Importancia de las clases" (C-A1, 23 oct 2026; pedido P-18 del
+# prompt 03). Solo con dos o más unidades; los lee word_inicio.py.
+R_CLASE_DESTACA = "Clase que destaca"
+R_CLASE_DESTACA_CRITERIO = "Clase que destaca, criterio"
+R_CLASE_DESTACA_UE = "Clase que destaca, unidades económicas"
+R_CLASE_DESTACA_PB = "Clase que destaca, producción bruta"
+R_CLASE_DESTACA_PO = "Clase que destaca, personal ocupado"
+ARTICULO_NIVEL = {"Clase": "la clase", "Rama": "la rama", "Subrama": "la subrama",
+                  "Subsector": "el subsector", "Sector": "el sector"}
 
 # Umbrales acordados el 19 oct 2026 (por revisar con la tutora, PLAN 9.43).
 UMBRAL_CONCENTRACION = 50.0   # % acumulado de producción Y de personal que "concentra"
@@ -947,13 +956,70 @@ def _menor_mujeres(rows):
     return "; ".join(menores) if menores else "ninguno"
 
 
+def _clase_que_destaca(blocks):
+    """Página 3 del Word (C-A1, pedido P-18): la unidad que destaca entre las que componen
+    la industria (bloques 2 en adelante), con sus tres participaciones en el total del
+    bloque 1: las MISMAS cifras de hoja_importancia_clases (pct_value, un decimal).
+
+    Criterio: si una misma unidad tiene, ella sola, el % más alto en unidades económicas,
+    personal ocupado y producción bruta, se elige esa y el criterio es "los tres
+    porcentajes" (la oración de la maqueta VF de Calzado, p. 3). Si no, se elige la de
+    mayor producción bruta y el criterio es "producción bruta". Razón económica: la
+    producción bruta mide el peso económico de cada unidad (el valor de lo que produce);
+    las unidades económicas solo cuentan establecimientos y las dominan las micro (en
+    Calzado, la clase 316219 tiene 20.6 % de las unidades y 1.7 % de la producción). Es
+    también la medida con la que se ordena la oración de concentración (sección 1).
+
+    Empates, con las cifras a un decimal tal como se publican: un empate en el primer
+    lugar de cualquiera de las tres medidas impide "los tres porcentajes"; en producción
+    bruta desempata el mayor personal ocupado (el empleo) y, si persiste, la primera
+    unidad de la tabla, como en las demás oraciones.
+
+    Devuelve {rótulo: valor} con los cinco campos, o None si hay menos de dos unidades
+    (sin página 3). Si a alguna unidad le falta una cifra (denominador 0), los cinco
+    valores quedan vacíos: no se decide con datos incompletos y el Word deja [PENDIENTE]."""
+    if len(blocks) < 2:
+        return None
+    total = blocks[0]["rows"][0]
+    unidades = []                       # (nombre con artículo, UE %, personal %, producción %)
+    for b in blocks[1:]:
+        m = _RE_UNIDAD.match(norm(b["title"]))
+        nombre = (f"{ARTICULO_NIVEL[m.group(1)]} {m.group(2)} {m.group(3)}" if m
+                  else f"la unidad {norm(b['title'])}")
+        rec = b["rows"][0]
+        ue, po, pb = (_num(pct_value(rec[k], total[k])) for k in ("ue", "personal", "prod"))
+        unidades.append((nombre, ue, po, pb))
+    campos = {R_CLASE_DESTACA: None, R_CLASE_DESTACA_CRITERIO: None, R_CLASE_DESTACA_UE: None,
+              R_CLASE_DESTACA_PB: None, R_CLASE_DESTACA_PO: None}
+    if any(v is None for u in unidades for v in u[1:]):
+        return campos
+
+    def lider_unico(i):
+        maximo = max(u[i] for u in unidades)
+        lideres = [u for u in unidades if u[i] == maximo]
+        return lideres[0] if len(lideres) == 1 else None
+
+    ue_max, po_max, pb_max = (lider_unico(i) for i in (1, 2, 3))
+    if ue_max is not None and ue_max is po_max is pb_max:
+        elegida, criterio = ue_max, "los tres porcentajes"
+    else:
+        k = min(range(len(unidades)), key=lambda j: (-unidades[j][3], -unidades[j][2], j))
+        elegida, criterio = unidades[k], "producción bruta"
+    campos.update({R_CLASE_DESTACA: elegida[0], R_CLASE_DESTACA_CRITERIO: criterio,
+                   R_CLASE_DESTACA_UE: elegida[1], R_CLASE_DESTACA_PB: elegida[3],
+                   R_CLASE_DESTACA_PO: elegida[2]})
+    return campos
+
+
 def hoja_oraciones(wb, blocks):
     """E11: hoja 'Oraciones' en el Excel 01 con un campo por oración comparativa del
     capítulo de Censos (prompt 05, secciones 1, 2, 3, 4, 6, 7, 10 y 11). Solo el
     agregado de la industria (bloque 1), que es lo que el Word redacta. Cada fila:
     sección, rótulo, valor, regla y origen. Las cifras comparadas son las MISMAS de
     las hojas finales (pct_value, un decimal), así que lo que diga la oración se puede
-    comprobar a mano en la tabla o gráfica de esa sección."""
+    comprobar a mano en la tabla o gráfica de esa sección. Con dos o más unidades lleva
+    además los cinco campos de "Clase que destaca" para la página 3 del Word (C-A1,
+    _clase_que_destaca), con las cifras de la hoja Importancia_clases."""
     rows = blocks[0]["rows"]
     total = rows[0]
     tic = _por_estrato_dict(rows, lambda r: pct_value(r["digital_si"], r["ue"]))
@@ -988,6 +1054,25 @@ def hoja_oraciones(wb, blocks):
         (11, R_TEND_DISC, _tendencia(disc), regla_tend,
          "11, Final (columna 'Si contrataron…' del bloque 1)"),
     ]
+    destaca = _clase_que_destaca(blocks)
+    if destaca is not None:                        # solo con dos o más unidades (C-A1)
+        sec = "Importancia de las clases"
+        origen_imp = "01, Importancia_clases (cada unidad sobre el total del bloque 1)"
+        filas += [
+            (sec, R_CLASE_DESTACA, destaca[R_CLASE_DESTACA],
+             "la unidad sola con el % más alto en unidades económicas, personal ocupado y "
+             "producción bruta; si no la hay, la de mayor producción bruta (empate: mayor "
+             "personal ocupado, luego la primera de la tabla); con artículo, nivel y código",
+             origen_imp),
+            (sec, R_CLASE_DESTACA_CRITERIO, destaca[R_CLASE_DESTACA_CRITERIO],
+             "'los tres porcentajes' o 'producción bruta'", origen_imp),
+            (sec, R_CLASE_DESTACA_UE, destaca[R_CLASE_DESTACA_UE],
+             "% de las unidades económicas de la industria", origen_imp),
+            (sec, R_CLASE_DESTACA_PB, destaca[R_CLASE_DESTACA_PB],
+             "% de la producción bruta de la industria", origen_imp),
+            (sec, R_CLASE_DESTACA_PO, destaca[R_CLASE_DESTACA_PO],
+             "% del personal ocupado de la industria", origen_imp),
+        ]
     ws = wb.create_sheet(HOJA_ORACIONES)
     title(ws, 1, 1, "Oraciones comparativas del capítulo de Censos (las lee el Word; "
                     "criterios del 19 oct 2026, por revisar con la tutora)", 5)
