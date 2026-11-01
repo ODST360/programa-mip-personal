@@ -183,7 +183,9 @@ def es_manufactura(codigos):
 
 def copias_emim(industria):
     """[(iqy, ruta de la copia, fecha, tabla sin repetidas)] de los IQY de la industria cuya
-    última copia CSV trae series de la EMIM. Solo lee: ultima_copia y leer_copia."""
+    última copia CSV trae series de la EMIM. Solo lee: ultima_copia y leer_copia.
+    Una copia sin la forma de la tabla del Banco (la del INPP de la herramienta de índices
+    de precios no trae "Área geográfica") no es de la EMIM: se omite con su motivo."""
     salida, omitidos = [], []
     carpeta = SERIES / industria
     for iqy in sorted(carpeta.glob("*.iqy")) if carpeta.is_dir() else []:
@@ -191,7 +193,11 @@ def copias_emim(industria):
         if ruta is None:
             omitidos.append(f"{iqy.name} (sin copia CSV)")
             continue
-        completa = nucleo.leer_copia(ruta)
+        try:
+            completa = nucleo.leer_copia(ruta)
+        except nucleo.TablaNoEsperada as e:
+            omitidos.append(f"{ruta.name} (no tiene la forma de la tabla del Banco: {e})")
+            continue
         if not any(EMIM_EN_RUTA in _norm(s["encabezado"]) for s in completa["series"]):
             omitidos.append(f"{ruta.name} (no es de la EMIM)")
             continue
