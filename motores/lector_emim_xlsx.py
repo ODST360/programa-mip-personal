@@ -1,18 +1,27 @@
 # -*- coding: utf-8 -*-
 """
-LECTOR DEL TABULADO DE LA EMIM EN EXCEL (fuente alternativa a los IQY; prueba, fase 2a)
-======================================================================================
-Origen: el libro "Todos los indices EMIM.xlsx" que entregó la tutora (28 oct 2026), un
-tabulado del INEGI de la Encuesta Mensual de la Industria Manufacturera (EMIM), serie 2018:
-cuatro índices mensuales (base 2018 = 100) para todos los niveles SCIAN de la industria
-manufacturera (sector 31-33, subsectores, ramas y clases), con un renglón "Dato" y otro
-"Variación anual (Porcentaje)" por código. Parte del lector provisional de la prueba de
-3162 (sin versionar), con sus dos fallas corregidas: la descripción SCIAN ya no se corta y
-el código "31-33" se reconoce. Ya no fija el periodo ni el nombre de la hoja.
+LECTOR DEL TABULADO DE LA EMIM EN EXCEL (fuente de la EMIM para las series del INEGI)
+=====================================================================================
+Origen: los tabulados comunes de la Encuesta Mensual de la Industria Manufacturera (EMIM),
+serie 2018, que se descargan del INEGI a datos/series/comunes/ (decisión del 29 oct 2026: la
+EMIM se lee del tabulado común, no de un IQY por industria; los pasos de descarga están en
+datos/series/comunes/INSTRUCCIONES.md):
+    EMIM_indices_<fecha>.xlsx     índices mensuales (base 2018 = 100) desde enero de 2007:
+                                  personal ocupado total, volumen físico de la producción,
+                                  volumen físico de ventas y remuneraciones medias reales
+    EMIM_absolutos_<fecha>.xlsx   valores absolutos desde enero de 2018: personal ocupado
+                                  total (personas) y remuneraciones pagadas
+Los dos traen todos los niveles SCIAN de la industria manufacturera (sector 31-33,
+subsectores, ramas y clases), con un renglón "Dato" por código; el tabulado puede traer
+además un renglón "Variación anual (Porcentaje)" (los del 29 oct 2026 no lo traen). El
+lector se escribió con el libro "Todos los indices EMIM.xlsx" que entregó la tutora (28 oct
+2026), de la misma forma, a partir del lector provisional de la prueba de 3162 (sin
+versionar), con sus dos fallas corregidas: la descripción SCIAN ya no se corta y el código
+"31-33" se reconoce. No fija el periodo ni el nombre de la hoja.
 
-Este archivo NO está conectado a ejecutar.py ni a reporte_mip.py. Hoy lo usan solo
-pruebas/test_lector_emim_xlsx.py y pruebas/comparar_fuentes_emim.py. Solo openpyxl y
-librería estándar.
+Lo usará motores/series_mensuales.py (rama word-series-mensuales, W-B, del EQUIPO WORD),
+que llama leer_tabulado y tabla_indice; también pruebas/test_lector_emim_xlsx.py y
+pruebas/comparar_fuentes_emim.py. Solo openpyxl y librería estándar.
 
 QUÉ HACE
     Abre el libro en modo de solo lectura (nunca lo escribe, lo convierte ni lo copia) y
@@ -44,7 +53,7 @@ DIFERENCIAS CON LA TABLA DEL BANCO (se avisan en cada resultado)
       ejemplo "102.4", porque el núcleo guarda texto. El Banco los escribe con diez
       decimales ("102.4000000000"): cambia el texto, no el número.
     - Meses sin publicar: el tabulado trae columnas con guion "-" en TODOS sus renglones
-      Dato al final (en el libro de la tutora, septiembre a diciembre de 2026). Esos meses
+      Dato al final (en los tabulados del 29 oct, septiembre a diciembre de 2026). Esos meses
       no están publicados y no entran a la tabla; se avisa cuáles son. Un guion dentro del
       periodo publicado es un mes sin dato de esa serie: celda vacía, nunca 0.
 """
