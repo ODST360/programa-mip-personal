@@ -165,9 +165,10 @@ PLAN_EQUIPO.md 5.7 (lo confirma el EQUIPO EXCEL, 9.46): el Word lee
 `resultados/<Industria>/Series/Series_<Industria>_Resultados.xlsx` y, si no existe, omite esas
 páginas y lo dice en consola. Las páginas de la familia SCNM (4, 6, 7, 75 y 90) se programan
 cuando existan las hojas S1, S2, S3, S7 y S8. Mientras el EQUIPO EXCEL no entregue
-`graficas_series.py`, las gráficas van como [PENDIENTE] por el PNG. Para probar con un Excel
-provisional (`pruebas/escribir_excel_series_provisional.py`, que vuelca
-`motores/series_mensuales.py`): `python3 reporte_mip.py <Excel MIP> --series <carpeta>`.
+`graficas_series.py`, las gráficas van como [PENDIENTE] por el PNG. Mientras no exista el escritor del
+EQUIPO EXCEL, `pruebas/escribir_excel_series_provisional.py` vuelca `motores/series_mensuales.py`
+a esa misma ruta de `resultados/` (su Validacion dice que es provisional) y `python3
+reporte_mip.py` incluye las páginas; `--series <carpeta>` permite probar otro Excel.
 Lo que sigue es lo que el Word lee, para que el EQUIPO EXCEL lo tome en cuenta al confirmar 5.7. Orden en el documento, como la maqueta: las páginas 4 a 7
 van después de "Importancia de las clases" y antes de cadenas de valor; las de personal (75,
 76) y remuneraciones y precios (90 a 95) van después del capítulo de Censos y antes de

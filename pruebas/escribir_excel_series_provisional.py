@@ -9,13 +9,16 @@ con la forma propuesta en PLAN_EQUIPO.md 5.7, para que `reporte_mip.py --series`
 armar las páginas 5, 76 y 91 a 95 antes de que exista el definitivo. Las hojas de la
 familia SCNM (S1, S2, S3, S7, S8) no van: no son de este equipo.
 
-Escribe en pruebas/salida/<Industria>/Series/ (carpeta ignorada por git), nunca en
-resultados/. La primera fila de Validacion dice que el archivo es provisional.
+Escribe en resultados/<Industria>/Series/Series_<Industria>_Resultados.xlsx, junto a la carpeta
+MIP/ de cada industria que ya tenga resultados (la misma ruta que usará el Excel definitivo,
+prompt 07, "Salida"), para que `python3 reporte_mip.py` lo encuentre solo. resultados/ no se
+versiona. La primera fila de Validacion dice que el archivo es provisional; cuando corra el
+paso 1b definitivo, lo sustituye.
 
 Uso, desde la raíz:
-    python3 pruebas/escribir_excel_series_provisional.py                 # todas las industrias
-    python3 pruebas/escribir_excel_series_provisional.py calzado         # una
-    python3 pruebas/escribir_excel_series_provisional.py calzado --solo-copias   # sin INEGI
+    python3 pruebas/escribir_excel_series_provisional.py                 # todas las industrias con resultados/
+    python3 pruebas/escribir_excel_series_provisional.py Calzado         # una (nombre de su carpeta en resultados/)
+    python3 pruebas/escribir_excel_series_provisional.py Calzado --solo-copias   # sin consultar al INEGI
 """
 import sys
 from datetime import datetime
@@ -30,7 +33,7 @@ import catalogo_industrias as catalogo  # noqa: E402
 import consola as con  # noqa: E402
 import series_mensuales as sm  # noqa: E402
 
-SALIDA = RAIZ / "pruebas" / "salida"
+RESULTADOS = RAIZ / "resultados"
 ORDEN_HOJAS = (sm.HOJA_S4, sm.HOJA_S5, sm.HOJA_S6, sm.HOJA_S9, sm.HOJA_S10)
 AVISO_PROVISIONAL = ("ARCHIVO PROVISIONAL DE PRUEBA del EQUIPO WORD "
                      "(pruebas/escribir_excel_series_provisional.py): el Excel de series "
@@ -53,12 +56,25 @@ def numero(texto):
     return float(d) if d is not None else None
 
 
-def escribir(clave, solo_copias):
+def industrias_con_resultados():
+    """[(carpeta de resultados, clave del catálogo)] de las industrias que ya tienen MIP/ en
+    resultados/; la clave se resuelve con el catálogo (nombre de la carpeta en minúsculas o
+    uno de sus aliases). Las que el catálogo no reconoce se avisan y se omiten."""
+    pares, sin_clave = [], []
+    for carpeta in sorted(p for p in RESULTADOS.iterdir() if p.is_dir() and (p / "MIP").is_dir()):
+        clave = carpeta.name.lower()
+        if catalogo.obtener(clave) is not None:
+            pares.append((carpeta, catalogo.ALIASES.get(clave, clave)))
+        else:
+            sin_clave.append(carpeta.name)
+    return pares, sin_clave
+
+
+def escribir(carpeta_industria, clave, solo_copias):
     r = sm.series_mensuales(clave, solo_copias=solo_copias)
-    nombre_carpeta = clave.replace("_", " ").title().replace(" ", "")
-    carpeta = SALIDA / nombre_carpeta / "Series"
+    carpeta = carpeta_industria / "Series"
     carpeta.mkdir(parents=True, exist_ok=True)
-    ruta = carpeta / f"Series_{nombre_carpeta}_Resultados.xlsx"
+    ruta = carpeta / f"Series_{carpeta_industria.name.lower()}_Resultados.xlsx"
 
     wb = Workbook()
     wb.remove(wb.active)
@@ -101,15 +117,26 @@ def escribir(clave, solo_copias):
 def main():
     args = sys.argv[1:]
     solo_copias = "--solo-copias" in args
-    pedidas = [a for a in args if not a.startswith("--")] or sorted(catalogo.CATALOGO)
+    pedidas = [a.lower() for a in args if not a.startswith("--")]
     con.portada("EXCEL DE SERIES PROVISIONAL (prueba del EQUIPO WORD)", None, None,
                 "pruebas/escribir_excel_series_provisional.py")
-    for clave in pedidas:
-        ruta, r = escribir(clave, solo_copias)
+    if not RESULTADOS.is_dir():
+        con.error("No existe resultados/: corre antes 'python3 ejecutar.py' (opción 3).")
+        return 1
+    pares, sin_clave = industrias_con_resultados()
+    if pedidas:
+        pares = [(c, k) for c, k in pares if c.name.lower() in pedidas]
+    if sin_clave:
+        con.aviso("Carpetas de resultados/ que el catálogo no reconoce (se omiten): " + ", ".join(sin_clave))
+    for carpeta, clave in pares:
+        ruta, r = escribir(carpeta, clave, solo_copias)
         con_valor = sum(1 for o in r["oraciones"] if o["valor"] is not None)
-        con.ok(f"{clave}: {ruta.relative_to(RAIZ)} ({con_valor} de {len(r['oraciones'])} rótulos con valor)")
-    con.nota("Estos Excel son de prueba y no viajan en la entrega (pruebas/salida/ está en .gitignore).", sangria=3)
+        con.ok(f"{carpeta.name}: {ruta.relative_to(RAIZ)} ({con_valor} de {len(r['oraciones'])} rótulos con valor)")
+    con.nota("Excel PROVISIONALES (lo dice su hoja Validacion): el definitivo lo escribe series_inegi.py "
+             "del EQUIPO EXCEL en la misma ruta. Ahora 'python3 reporte_mip.py' incluye las páginas de series.",
+             sangria=3)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
