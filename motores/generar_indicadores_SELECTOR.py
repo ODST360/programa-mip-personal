@@ -1729,6 +1729,7 @@ def procesar_industria(blocks, industry, short):
         print(f"[CE PNG] {short}: {len(png_ok)} de {esperadas} gráficas en graficas/")
         for m in png_avisos:
             print(f"    AVISO PNG: {m}")
+        verif["png"] = png_avisos                       # ejecutar.py los lleva al RESUMEN (⚠)
     create_validation_docx(report, verif=verif)
     return output_files, None, verif
 

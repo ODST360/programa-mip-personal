@@ -448,6 +448,13 @@ def estado_ce(output_files, verif):
     if verif["errores"]:
         return f"{n} Excel, VERIFICACIÓN CON {len(verif['errores'])} ERRORES"
     avisos = [f"{len(verif['datos'])} avisos de datos"] if verif.get("datos") else []
+    # Avisos de las gráficas (graficas_ce): un PNG que no se dibujó, o un lector que se
+    # detuvo ("SE DETUVO", tablas por unidad del 06 y 07), se ve también aquí con ⚠.
+    png = verif.get("png") or []
+    if png:
+        detenidos = [a.split(":")[0] for a in png if "SE DETUVO" in a]
+        avisos.append(f"{len(png)} avisos de PNG"
+                      + (f", SE DETUVO: {', '.join(detenidos)}" if detenidos else ""))
     return f"{n} Excel, verificación OK" + (f" ({', '.join(avisos)})" if avisos else "")
 
 
