@@ -17,6 +17,11 @@ QUÉ HACE
 
     El núcleo NO imprime: devuelve los datos y una lista de avisos en español, y quien
     lo llama decide cómo mostrarlos (consola.py, hoja Validacion).
+
+    Si falta un archivo (el IQY, o la copia CSV cuando el INEGI no responde), el nombre
+    va en `archivos_faltantes` del resultado (tarea 9.48 e). Quien llama muestra para cada
+    uno la tarjeta de instrucciones: consola.tarjeta_insumo(nombre,
+    datos/series/comunes/INSTRUCCIONES.md, carpeta), como pruebas/prueba_series_inegi.py.
 """
 import csv
 from datetime import datetime
@@ -489,21 +494,32 @@ def obtener_serie(ruta_iqy, carpeta_copias=None):
        nada.
     En los dos primeros casos se quitan las columnas repetidas (quitar_repetidas) y se
     comprueba que queden tantas series como claves distintas pide el IQY.
+    Si el IQY no existe, la serie queda "sin datos" sin consultar al INEGI.
 
     Devuelve un diccionario con: iqy, direccion, estado, descarga (fecha y hora, o None si
     no se descargó), copia (ruta de la copia guardada o usada, o None), fecha_datos
     ("AAAA-MM-DD" de la descarga o de la copia usada), observaciones, primer_periodo y
     ultimo_periodo (con su marca, "2026/02 r1"), series (nombre, unidad, frecuencia,
     llamadas, encabezado, columna, celdas vacías y "ND"), notas, columnas_quitadas,
-    claves_esperadas, tabla (la tabla sin repetidas, para los cálculos) y avisos."""
+    claves_esperadas, tabla (la tabla sin repetidas, para los cálculos), avisos y
+    archivos_faltantes: lista vacía, o el nombre del IQY si no existe, o
+    "<nombre del IQY>_AAAA-MM-DD.csv" si el INEGI no respondió y no hay copia (el IQY sí
+    está; lo que falta es la copia que escribe el programa). Una copia que existe pero no
+    se puede leer no es un archivo faltante: va en los avisos."""
     ruta_iqy = Path(ruta_iqy)
-    direccion, parametros, avisos = leer_iqy(ruta_iqy)
-    n_claves = len(claves_distintas(parametros))
-    resultado = {"iqy": ruta_iqy.name, "direccion": direccion, "estado": ESTADO_SIN_DATOS,
+    resultado = {"iqy": ruta_iqy.name, "direccion": None, "estado": ESTADO_SIN_DATOS,
                  "descarga": None, "copia": None, "fecha_datos": None, "observaciones": 0,
                  "primer_periodo": None, "ultimo_periodo": None, "series": [], "notas": [],
-                 "columnas_quitadas": [], "claves_esperadas": n_claves, "tabla": None,
-                 "avisos": avisos}
+                 "columnas_quitadas": [], "claves_esperadas": None, "tabla": None,
+                 "avisos": [], "archivos_faltantes": []}
+    if not ruta_iqy.is_file():
+        resultado["avisos"].append(f"{ruta_iqy.name}: no existe en {ruta_iqy.parent}; la serie "
+                                   "queda sin datos.")
+        resultado["archivos_faltantes"].append(ruta_iqy.name)
+        return resultado
+    direccion, parametros, avisos = leer_iqy(ruta_iqy)
+    n_claves = len(claves_distintas(parametros))
+    resultado.update(direccion=direccion, claves_esperadas=n_claves, avisos=avisos)
     try:
         html, momento = pedir_tabla(direccion, parametros)
         completa = leer_tabla(html)
@@ -512,6 +528,9 @@ def obtener_serie(ruta_iqy, carpeta_copias=None):
         ruta_copia, fecha = ultima_copia(ruta_iqy, carpeta_copias)
         if ruta_copia is None:
             avisos.append(f"{ruta_iqy.name}: no hay copia anterior; la serie queda sin datos.")
+            # El nombre lleva la forma de las copias (_patron_copia) con la fecha en letras,
+            # para que la tarjeta muestre la sección de las copias CSV, no la del IQY.
+            resultado["archivos_faltantes"].append(f"{ruta_iqy.stem}_AAAA-MM-DD.csv")
             return resultado
         try:
             completa = leer_copia(ruta_copia)
