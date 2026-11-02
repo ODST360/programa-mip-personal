@@ -89,6 +89,7 @@ CODIGO_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d{2,6})\
 POR_UNIDAD = {
     "03": ("Hoja1", 1, 1, 2, (3,), ("",)),
     "04": ("Hoja1", 1, 1, 2, (3,), ("",)),
+    "08": ("Tablas", 4, 4, 5, (6,), ("",)),
 }
 TITULO_BLOQUE = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector|Suma)\b")
 
