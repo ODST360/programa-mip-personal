@@ -836,10 +836,25 @@ R_CLASE_DESTACA_PB = "Clase que destaca, producción bruta"
 R_CLASE_DESTACA_PO = "Clase que destaca, personal ocupado"
 ARTICULO_NIVEL = {"Clase": "la clase", "Rama": "la rama", "Subrama": "la subrama",
                   "Subsector": "el subsector", "Sector": "el sector"}
+# Propuesta por unidad para la p. 47 de la maqueta VF de Calzado (piloto por clase, 2 nov
+# 2026). Es una HIPÓTESIS ajustada a las seis oraciones de esa página (reproduce cinco; en
+# 316219 la VF omite el personal), POR CONFIRMAR con la tutora: no cambia la oración de la
+# industria (R_CONCENTRACION, bloque 1) ni nada de lo que el Word lee hoy. Cada rótulo
+# lleva el código de la unidad entre paréntesis para no repetir los del bloque 1: el Word
+# lee la hoja como {rótulo: valor} y un rótulo repetido pisaría al de la industria.
+R_U_UNIDAD = "Unidad"
+R_U_TAMANOS = "Tamaños que concentran"
+R_U_CON_PERSONAL = "Concentra también el personal ocupado"
+R_U_SIN_UE = "Tamaños sin unidades económicas"
+TAMANOS = (("micro", ("Hasta 2", "3 a 5", "De 6 a 10")), ("pequeñas", ("De 11 a 50",)),
+           ("medianas", ("De 51 a 250",)), ("grandes", ("De 251 y más",)))
 
 # Umbrales acordados el 19 oct 2026 (por revisar con la tutora, PLAN 9.43).
 UMBRAL_CONCENTRACION = 50.0   # % acumulado de producción Y de personal que "concentra"
 N_FUENTES = 2                 # fuentes "principales": las dos mayores del total
+# Hipótesis por unidad (VF p. 47, 2 nov 2026; por confirmar con la tutora).
+UMBRAL_TAMANOS_PB = 60.0      # % acumulado de producción bruta que "concentra"
+UMBRAL_TAMANOS_PO = 50.0      # % del personal en esos tamaños para nombrarlo también
 
 _RE_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d+)\s+(.+)$")
 PLURAL_NIVEL = {"Clase": "las clases", "Rama": "las ramas", "Subrama": "las subramas",
@@ -896,6 +911,66 @@ def _concentracion(rows):
         if acum_p >= UMBRAL_CONCENTRACION and acum_e >= UMBRAL_CONCENTRACION:
             break
     return "; ".join(elegidos)
+
+
+def _concentracion_tamanos(rows):
+    """Propuesta por unidad (VF p. 47). Los cuatro tamaños (micro = sus tres estratos),
+    ordenados por su % de producción bruta de mayor a menor (empate: orden de TAMANOS),
+    tomados hasta que el acumulado llega a UMBRAL_TAMANOS_PB; si esos mismos tamaños
+    reúnen al menos UMBRAL_TAMANOS_PO % del personal ocupado, la oración nombra también
+    el personal. Los % son los de la hoja final (pct_value, un decimal) sumados por
+    tamaño, así que se comprueban a mano en TablasCon100. Un tamaño "no tiene unidades
+    económicas" solo si las UE ABSOLUTAS de todos sus estratos son 0 (un 0.0 % con
+    unidades es una cifra que redondea a cero). Devuelve (tamaños 'a; b' en orden de
+    tamaño, 'sí' o 'no', tamaños sin unidades 'a; b' o 'ninguno'), o tres None si falta
+    un estrato o un denominador es 0."""
+    total = rows[0]
+    idx = {norm(r["estrato"]): r for r in rows[1:]}
+    prod = _por_estrato_dict(rows, lambda r: pct_value(r["prod"], total["prod"]))
+    pers = _por_estrato_dict(rows, lambda r: pct_value(r["personal"], total["personal"]))
+    if any(e not in idx or prod[e] is None or pers[e] is None for e in STRATA):
+        return None, None, None
+    orden = [t for t, _ in TAMANOS]
+    pb = {t: round(sum(prod[e] for e in es), 1) for t, es in TAMANOS}
+    po = {t: round(sum(pers[e] for e in es), 1) for t, es in TAMANOS}
+    elegidos, acum = [], 0.0
+    for t in sorted(orden, key=lambda x: -pb[x]):         # empate: orden de TAMANOS
+        elegidos.append(t)
+        acum = round(acum + pb[t], 1)
+        if acum >= UMBRAL_TAMANOS_PB:
+            break
+    elegidos = [t for t in orden if t in elegidos]
+    con_po = "sí" if round(sum(po[t] for t in elegidos), 1) >= UMBRAL_TAMANOS_PO else "no"
+    sin_ue = [t for t, es in TAMANOS if all(idx[e]["ue"] == 0 for e in es)]
+    return "; ".join(elegidos), con_po, "; ".join(sin_ue) or "ninguno"
+
+
+def _filas_por_unidad(blocks):
+    """Filas de la propuesta por unidad (bloques 2 a n; nada con una sola unidad), con el
+    mismo formato que las de hoja_oraciones: (sección, rótulo, valor, regla, origen)."""
+    filas = []
+    for b in blocks[1:] if len(blocks) > 1 else []:
+        m = _RE_UNIDAD.match(norm(b["title"]))
+        cod = m.group(2) if m else norm(b["title"])
+        nombre = (f"{ARTICULO_NIVEL[m.group(1)]} {m.group(2)} {m.group(3)}" if m
+                  else f"la unidad {norm(b['title'])}")
+        tam, con_po, sin_ue = _concentracion_tamanos(b["rows"])
+        sec = "1, por unidad"
+        filas += [
+            (sec, f"{R_U_UNIDAD} ({cod})", nombre,
+             "nivel, código y nombre de la unidad, con artículo", "01, TablasCon100 (título del bloque)"),
+            (sec, f"{R_U_TAMANOS} ({cod})", tam,
+             f"tamaños (micro = Hasta 2, 3 a 5 y De 6 a 10) por % de producción bruta, de mayor "
+             f"a menor, hasta que el acumulado llega a {UMBRAL_TAMANOS_PB:g} %; en orden de tamaño",
+             "01, TablasCon100 (Producción bruta del bloque)"),
+            (sec, f"{R_U_CON_PERSONAL} ({cod})", con_po,
+             f"'sí' si esos tamaños reúnen al menos {UMBRAL_TAMANOS_PO:g} % del personal ocupado",
+             "01, TablasCon100 (Personal ocupado del bloque)"),
+            (sec, f"{R_U_SIN_UE} ({cod})", sin_ue,
+             "tamaños cuyos estratos tienen 0 unidades económicas absolutas; 'ninguno' si no hay",
+             "01, BaseCalcEstratos (Total de Unidades económicas del bloque)"),
+        ]
+    return filas
 
 
 def _mas_utilizada(total):
@@ -1078,7 +1153,8 @@ def hoja_oraciones(wb, blocks):
                     "criterios del 19 oct 2026, por revisar con la tutora)", 5)
     title(ws, 2, 1, blocks[0]["title"], 5)
     headers(ws, 3, ["Sección del Word", "Rótulo", "Valor", "Regla", "Origen (indicador, hoja)"])
-    for i, (sec, rot, val, regla, origen) in enumerate(filas, 4):
+
+    def escribir(i, sec, rot, val, regla, origen):
         style_cell(ws.cell(i, 1, sec), align=ALIGN_CENTER)
         style_cell(ws.cell(i, 2, rot), bold=True)
         if isinstance(val, (int, float)) and not isinstance(val, bool):
@@ -1087,8 +1163,20 @@ def hoja_oraciones(wb, blocks):
             style_cell(ws.cell(i, 3, val))              # texto, o vacía si no se pudo decidir
         style_cell(ws.cell(i, 4, regla))
         style_cell(ws.cell(i, 5, origen))
+
+    for i, fila in enumerate(filas, 4):
+        escribir(i, *fila)
     style_cell(ws.cell(len(filas) + 5, 1, "Nota: celda de Valor vacía = no se pudo decidir con los "
                "datos (falta un estrato o un denominador es 0); el Word deja [PENDIENTE]."), border=False)
+    # Propuesta por unidad (VF p. 47): debajo de la nota, con rótulos que llevan el código.
+    por_unidad = _filas_por_unidad(blocks)
+    if por_unidad:
+        inicio = len(filas) + 7
+        style_cell(ws.cell(inicio, 1, "Propuesta por unidad (piloto VF de Calzado, p. 47, 2 nov "
+                   "2026): hipótesis por confirmar con la tutora; el Word todavía no la lee."),
+                   bold=True, border=False)
+        for i, fila in enumerate(por_unidad, inicio + 1):
+            escribir(i, *fila)
     return ws
 
 
