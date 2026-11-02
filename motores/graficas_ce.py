@@ -39,8 +39,9 @@ QUÉ HACE
     y, con el mismo criterio, un PNG por unidad de cada gráfica de columnas de POR_UNIDAD
     (VF p. 50 a 88), con la barra Total: ce03_ventas_internet_<código>.png, etc.
     Con el mismo criterio, una tabla por unidad de cada indicador de TABLAS_POR_UNIDAD
-    (06 VF p. 54 a 58): ce06_tipos_tecnologia_<código>.png, leída de su bloque de la
-    hoja Tablas (los bloques van lado a lado, uno por unidad).
+    (06 VF p. 54 a 58, 07 VF p. 69 a 73): ce06_tipos_tecnologia_<código>.png y
+    ce07_fuentes_financiamiento_<código>.png, leídas de su bloque de la hoja Tablas (los
+    bloques van lado a lado, uno por unidad).
 
     SOLO LEE las hojas finales ya escritas y verificadas: no calcula ni redondea nada.
     Cada cifra se busca por su rótulo (estrato, tecnología, fuente, encabezado), nunca
@@ -98,10 +99,11 @@ POR_UNIDAD = {
     "11": ("Final", 1, 2, 3, (4,), ("",)),
 }
 TITULO_BLOQUE = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector|Suma)\b")
-# Tablas por unidad (maqueta VF de Calzado, 06 p. 54 a 58; 2 nov 2026): cada bloque de la
-# hoja Tablas, del segundo en adelante, como la tabla de la industria y sin los estratos
-# sin unidades económicas (regla del piloto). ce06_tipos_tecnologia_316211.png, etc.
-TABLAS_POR_UNIDAD = ("06",)
+# Tablas por unidad (maqueta VF de Calzado, 06 p. 54 a 58 y 07 p. 69 a 73; 2 nov 2026):
+# cada bloque de la hoja Tablas, del segundo en adelante, como la tabla de la industria y
+# sin los estratos sin unidades económicas (regla del piloto). ce06_tipos_tecnologia_
+# 316211.png, ce07_fuentes_financiamiento_316211.png, etc.
+TABLAS_POR_UNIDAD = ("06", "07")
 
 
 def _norm(v):
@@ -714,6 +716,6 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
         tarea("13", g13)
     for num in POR_UNIDAD:                              # gráficas por unidad (VF p. 50 a 88)
         unidades(num)
-    for num in TABLAS_POR_UNIDAD:                       # tablas por unidad (VF p. 54 a 58)
+    for num in TABLAS_POR_UNIDAD:                       # tablas por unidad (VF p. 54 a 73)
         tablas_unidades(num)
     return generados, avisos, datos

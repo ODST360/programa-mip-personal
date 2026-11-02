@@ -3,7 +3,7 @@
 """
 prueba_ce_tablas_por_clase_vf.py — Las tablas de Censos por unidad
 (graficas_ce.TABLAS_POR_UNIDAD) contra la maqueta VF de Calzado (2 nov 2026, EQUIPO EXCEL):
-06, tipo de tecnología, p. 54 a 58.
+06, tipo de tecnología, p. 54 a 58; 07, fuentes de financiamiento, p. 69 a 73.
 
 No hay cifras transcritas a mano: la prueba lee cada página del PDF de la VF
 (prompts/referencias/MaquetaCalzado26_VF.pdf) con `pdftotext -raw`, que viene con Git for
@@ -41,7 +41,7 @@ sys.path.insert(0, str(RAIZ / "motores"))
 import graficas_ce  # noqa: E402  (EQUIPO EXCEL)
 
 PDF_VF = RAIZ / "prompts" / "referencias" / "MaquetaCalzado26_VF.pdf"
-PAGINAS = {"06": range(54, 59)}
+PAGINAS = {"06": range(54, 59), "07": range(69, 74)}
 NUMERO = re.compile(r"^\d+(?:\.\d+)?$")
 # Palabras del encabezado de tamaños y estratos, incluidos los cortes de palabra de la VF
 # ("Pequeñ" / "as", "Mediana" / "s"): una línea hecha solo de ellas no es parte de un nombre.
@@ -110,7 +110,7 @@ def main():
     for a in avisos:
         print(f"AVISO PNG: {a}")
     total = fallas = 0
-    aspecto, vacios = [], []
+    aspecto, vacios, enteras = [], [], {}             # enteras: (página, código) -> cifras
     for num in graficas_ce.TABLAS_POR_UNIDAD:
         print(f"\nIndicador {num} ({graficas_ce.NOMBRES[num]} por unidad)")
         for pagina in PAGINAS[num]:
@@ -150,15 +150,16 @@ def main():
                     elif prog is None or round(vf, 1) != round(prog, 1):
                         problemas.append(f"{n_vf}, {col}: VF {txt} / PNG {prog}")
                     elif "." not in txt:
-                        aspecto.append(f"p. {pagina} {codigo}, {n_vf}, {col}: VF '{txt}' / "
-                                       f"PNG '{prog:.1f}'")
+                        enteras[(pagina, codigo)] = enteras.get((pagina, codigo), 0) + 1
             fallas += len(problemas)
             print(f"  p. {pagina} {codigo} {png:42} {len(renglones)} renglones x "
                   f"{len(columnas)} columnas  {'coincide' if not problemas else 'NO COINCIDE'}")
             for p in problemas:
                 print(f"         {p}")
+    aspecto += [f"p. {p} {c}: {n} cifra(s) que la VF escribe sin decimal ('0', '32') y el PNG "
+                f"con uno ('0.0', '32.0')" for (p, c), n in sorted(enteras.items())]
     if aspecto:
-        print(f"\nAspecto ({len(aspecto)}; misma cifra o mismo rótulo, no se cambia):")
+        print("\nAspecto (misma cifra o mismo rótulo, no se cambia):")
         for a in aspecto:
             print(f"  {a}")
     if vacios:
@@ -166,7 +167,8 @@ def main():
         for v in vacios:
             print(f"  {v}")
     print(f"\n{total} cifras comparadas contra la VF; {fallas} diferencias; "
-          f"{len(aspecto)} de aspecto; {len(vacios)} VF 0 / Excel vacío.")
+          f"{sum(enteras.values())} cifras y {len(aspecto) - len(enteras)} rótulos de aspecto; "
+          f"{len(vacios)} VF 0 / Excel vacío.")
     return 1 if fallas else 0
 
 
