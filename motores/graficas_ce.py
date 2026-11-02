@@ -91,6 +91,7 @@ POR_UNIDAD = {
     "03": ("Hoja1", 1, 1, 2, (3,), ("",)),
     "04": ("Hoja1", 1, 1, 2, (3,), ("",)),
     "08": ("Tablas", 4, 4, 5, (6,), ("",)),
+    "10": ("Final", 1, 1, 2, (3, 4), ("Mujeres", "Hombres")),
     "11": ("Final", 1, 2, 3, (4,), ("",)),
 }
 TITULO_BLOQUE = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector|Suma)\b")
