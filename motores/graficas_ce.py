@@ -13,7 +13,10 @@ QUÉ HACE
     Deja en Indicadores_CE/graficas/ los PNG que el Word inserta tal cual, doce siempre:
         ce01_tamano.png                 01 TablasCon100  columnas, 3 series, 6 estratos (sin Total)
         ce02_tecnologia.png             02 Hoja1         columnas, Total + 6 estratos
-        ce03_ventas_internet.png        03 Hoja1         columnas, 6 estratos (sin Total, como la maqueta)
+        ce03_ventas_internet.png        03 Hoja1         columnas, Total y 6 estratos (maqueta VF
+                                                         de Calzado, p. 59; PROPUESTA del 2 nov
+                                                         2026: el prompt 05, fila 4, dice "sin
+                                                         Total", que era la maqueta anterior)
         ce04_financiamiento.png         04 Hoja1         columnas, Total + 6 estratos
         ce05_informales.png             05 Tabla         columnas, una por renglón (agregado y clases)
         ce06_tipos_tecnologia.png       06 Tablas        tabla, tecnologías × Total + 6 estratos
@@ -412,7 +415,9 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
 
     tarea("01", g01)
     tarea("02", una_serie("02", "Hoja1", 2, 3))
-    tarea("03", una_serie("03", "Hoja1", 2, 3, con_total=False))
+    # Con la barra Total, como la maqueta VF (p. 59, 3.9 en Calzado) y como las demás gráficas
+    # por estrato: el total de la industria es la referencia contra la que se lee cada estrato.
+    tarea("03", una_serie("03", "Hoja1", 2, 3))
     tarea("04", una_serie("04", "Hoja1", 2, 3))
     tarea("05", g05)
     tarea("06", g_tabla("06", "Total de la actividad"))
