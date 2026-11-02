@@ -42,7 +42,7 @@ no lo hace por su cuenta.
 |---------------------------------------------------------------|--------------|
 | `ejecutar.py`, `motores/` (los tres módulos)                   | EQUIPO EXCEL |
 | `datos/`, `prompts/01_Motor_MIP_por_Industria.md`, `prompts/02_Graficas_Excel.md` | EQUIPO EXCEL |
-| `reporte_mip.py` y cualquier módulo nuevo que use solo el Word | EQUIPO WORD  |
+| `reporte_mip.py` y la carpeta `word/` (sus módulos internos: `lectores`, `formato`, `censos`, `clases`, `inicio`, `series`; en la raíz como `word_*.py` del 22 oct al 1 nov 2026) | EQUIPO WORD  |
 | `prompts/03_Reporte_Word.md`                                   | EQUIPO WORD  |
 | `prompts/04_Auditoria.md`                                      | COMPARTIDO: la parte Excel el EQUIPO EXCEL, la sección 7.2 el EQUIPO WORD |
 | `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`  | COMPARTIDOS: se editan al final y avisando |
@@ -53,6 +53,13 @@ no lo hace por su cuenta.
 | `PLAN_EQUIPO.md` (este archivo)                                | COMPARTIDO: cualquiera lo edita, siempre anotando en la Bitácora |
 | `CLAUDE.md` (reglas para la IA de cada equipo)                  | COMPARTIDO: se edita avisando |
 | `prompts/referencias/`                                             | Referencia de la responsable. No se modifica. |
+
+Regla de la raíz (acordada el 1 nov 2026 a petición de Lázaro, pensando en la entrega al personal
+del INEGI): en la raíz viven solo los programas que se ejecutan (`ejecutar.py`, `series_inegi.py`,
+`reporte_mip.py`, `exportar_csv.py`, `empaquetar.py`) y la consola compartida. Todo módulo interno va
+en `motores/` (EQUIPO EXCEL) o `word/` (EQUIPO WORD); las pruebas en `pruebas/`; lo que no es del
+programa (maquetas, notas, archivos de la tutora) en `documentos/` o `prompts/referencias/`. Nada
+suelto en la raíz, ni temporalmente, salvo los archivos "en sucio" que se acomodan el mismo día.
 
 ## 4. Ramas y forma de trabajo en git
 
@@ -653,7 +660,16 @@ Lázaro (EQUIPO WORD):
   `Oraciones`, E20) y las galerías de gráficas por clase (PNG por clase, pedir en E20).
   Texto original: Word por clase en cadenas de valor y Censos, con los bloques que ya existen
   en los Excel (puede empezar sin esperar nada).
-- W-E (M). Secciones de S5 a S10 (páginas 75, 76, 90 a 95 de la maqueta).
+- W-E (M). HECHA la parte mensual el 1 nov 2026 (rama `word-series-paginas`): `word_series.py`
+  escribe las páginas 76 (personal EMIM), 91 (remuneraciones EMIM: [PENDIENTE] con el motivo
+  mientras no haya fórmula), 92 y 93 (INPC) y 94 y 95 (INPP) leyendo la hoja `Oraciones` del
+  Excel de series por rótulo (5.7) y los nombres de clase de los encabezados de cada hoja; las
+  clases no publicadas van en nota al pie; sin PNG en `Series/graficas/` la gráfica queda
+  [PENDIENTE]. También la página 5 (volumen EMIM) en el bloque de producción (W-C). Faltan las
+  páginas 75 y 90 (S7, S8) y 4, 6 y 7 (S1 a S3): cuando el EQUIPO EXCEL entregue sus hojas.
+  Probado con el Excel provisional de `pruebas/escribir_excel_series_provisional.py` en las seis industrias con resultados;
+  sin Excel de series los seis Word salen idénticos. Texto original: Secciones de S5 a S10
+  (páginas 75, 76, 90 a 95 de la maqueta).
 - W-F (M). PÁGINAS 2, 3 y 97 HECHAS el 22 oct 2026 (rama `word-inicio-clasificadores`,
   módulo `word_inicio.py`; prompt 03, "Páginas de apertura y cierre", P-16 a P-18). Pedidos a
   la etapa 1 en C-A: PNG `ce13_importancia_clases.png` y fila "Clase que destaca" en
@@ -913,6 +929,8 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-10-30 | AMBOS  | Reunión: en `main` quedaron el núcleo de series (PR #77), el pastel del bloque A (PR #78, comprobado por el EQUIPO WORD en las seis industrias: mismas celdas que el Word) y la tarjeta de insumos (PR #79). Balance: MIP, Censos y Word estables; la decisión híbrida probada con archivos reales; cuello de botella: reescribir `series-emim-calzado` sobre el núcleo y escribir el 5.7. Lo que sigue por equipo y el orden de fusión quedan en 9.48. Decidido además que el genérico del INPC por industria va en el catálogo de industrias, campo `inpc` (6.3, DECISIÓN DEL 30 OCT). |
 | 2026-10-30 | WORD   | W-B, familia mensual (rama `word-series-mensuales`, sobre `main` + `alejandro/emim-xlsx-fuente`, que necesita para la EMIM): `motores/series_mensuales.py` (S4, S5, S9, S10, `deflactar`; S6 vacía con motivo), `motores/lector_precios_iqy.py` (movido desde `pruebas/`), `pruebas/test_series_mensuales.py` (22 casos) y `pruebas/prueba_series_mensuales.py`. Reproduce la maqueta en feb 2026 (INPC 4.0/144.3; 38 Calzado 1.7; INPP 3162 3.0/126.0) y la variación EMIM publicada por el tabulado. Contrato de la parte mensual propuesto en 5.7 (lo confirma el EQUIPO EXCEL, 9.46). El tabulado EMIM común del 29 oct se bajó solo con renglones Dato; la próxima descarga mensual debe incluir también "Variación anual" como control (INSTRUCCIONES.md). Pedido al EQUIPO EXCEL: registrar en el prompt 07 el lector de precios en `motores/` y el estado de S6. |
 | 2026-11-01 | WORD   | IQY común del INPC rebajado con los genéricos del campo `inpc` (PR #82 de Alejandro): `datos/series/comunes/S9_inpc_general_y_genericos_industrias.iqy` (15 series: general, 38 Calzado y 133 a 137, 206, 108, 24, 55, 210, 240, 74, 105; 1970/01 a 2026/09) con copia del 1 nov; sustituye a `S9_inpc_general_y_calzado`. Los 14 nombres coinciden exactos con el catálogo; `series_mensuales.py` ya da el genérico de 9 industrias (automotriz −0.4 %, cerveza 2.5 %, chocolate 8.9 %, farmacéutica 4.6 %, hule 0.4 %, juguetes 2.2 %, restaurantes 7.0 %, tequila −1.5 %, calzado 1.9 % en sep 2026). Falta "39 Limpieza de vestido y mantenimiento" (lavanderías): la selección preparada en el navegador no la encontró con ese nombre; comprobar el nombre exacto en el árbol del INPC y volver a bajar. Química y textil esperan a la tutora (P-21). Rama `word-series-mensuales`, que ya trae `main` con #81 y #82. |
+| 2026-11-01 | WORD   | W-C y W-E, parte mensual (rama `word-series-paginas`): `word_series.py` (páginas 5, 76, 91 a 95) enganchado en `reporte_mip.py` después de "Importancia de las clases" (p. 5) y después de Censos (76, 91 a 95); lee `resultados/<Industria>/Series/Series_*_Resultados.xlsx` o la carpeta de `--series`; sin Excel omite y avisa. `pruebas/escribir_excel_series_provisional.py` vuelca `series_mensuales.py` a `resultados/<Industria>/Series/` (la ruta del definitivo; Validacion dice que es provisional) con la forma de 5.7, así `python3 reporte_mip.py` incluye las páginas antes del escritor del EQUIPO EXCEL. Prompt 03 v2.12. Las seis gráficas de series quedan [PENDIENTE] hasta `graficas_series.py` (EQUIPO EXCEL). |
+| 2026-11-01 | WORD   | Raíz limpia (rama `word-carpeta-word`, pedido de Lázaro): los seis `word_*.py` pasan a la carpeta `word/` (`lectores`, `formato`, `censos`, `clases`, `inicio`, `series`) como espejo de `motores/`; solo cambian las importaciones y dos rutas relativas (consola y motores, un nivel arriba). `empaquetar.py` (COMPARTIDO) lleva `word` en CARPETAS y ya no lista los módulos sueltos. El Excel de la tutora `Todos los indices EMIM.xlsx` pasa de la raíz a `prompts/referencias/` (conserva las variaciones anuales publicadas, que el tabulado común no trae). Regla de la raíz en la sección 3. Los seis Word salen idénticos. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-word_censos.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
+word/censos.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
 capítulo de Censos Económicos (prompt 05), función capitulo_censos y sus
 lectores de los 12 Excel CE y de la hoja Oraciones.
 
@@ -18,9 +18,9 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 
 # Lectores, estilo e imágenes del mismo paquete del Word.
-from word_lectores import *  # noqa: F401,F403
-from word_formato import *   # noqa: F401,F403
-from word_formato import _borde_celda, _margenes_celda, _sombrear_celda
+from word.lectores import *  # noqa: F401,F403
+from word.formato import *   # noqa: F401,F403
+from word.formato import _borde_celda, _margenes_celda, _sombrear_celda
 
 # ----------------------------------------------------------------------
 # Capítulo de Censos Económicos (prompts/05_Reporte_Word_Censos.md,
