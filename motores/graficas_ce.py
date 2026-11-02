@@ -88,6 +88,7 @@ CODIGO_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d{2,6})\
 # El PNG se llama como el de la industria más "_<código>" (ce03_ventas_internet_316211.png).
 POR_UNIDAD = {
     "03": ("Hoja1", 1, 1, 2, (3,), ("",)),
+    "04": ("Hoja1", 1, 1, 2, (3,), ("",)),
 }
 TITULO_BLOQUE = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector|Suma)\b")
 
