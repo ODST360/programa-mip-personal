@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-word_clases.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
+word/clases.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
 páginas y oraciones POR CLASE del capítulo de cadenas de valor, según la
 maqueta final de Calzado (prompts/referencias/MaquetaCalzado26_VF.pdf,
 páginas 22 a 43; tarea W-D de la sección 6.3, 22 oct 2026; decisión 3 del
@@ -47,10 +47,10 @@ from docx.shared import Pt, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 
-from word_lectores import *                      # noqa: F401,F403
-from word_lectores import _celda_txt, _buscar_bloque
-from word_formato import *                       # noqa: F401,F403
-from word_formato import _borde_celda, _sombrear_celda, _margenes_celda
+from word.lectores import *                      # noqa: F401,F403
+from word.lectores import _celda_txt, _buscar_bloque
+from word.formato import *                       # noqa: F401,F403
+from word.formato import _borde_celda, _sombrear_celda, _margenes_celda
 
 # Paleta de la maqueta (la misma de motores/graficas_png.py y del prompt 02, P-5).
 ENCABEZADO_INSUMOS = "94DCF8"     # azul: proveedores y origen

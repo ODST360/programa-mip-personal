@@ -188,24 +188,24 @@ except ImportError:
     print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
     sys.exit(1)
 # Los módulos del Word (EQUIPO WORD; separados el 22 oct 2026, tarea W-A):
-#   word_lectores.py  lectores del Excel MIP, nombres y textos fijos
-#   word_formato.py   estilo del Word, imágenes y mapa de encadenamientos
-#   word_censos.py    capítulo de Censos Económicos (prompt 05)
-#   word_clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
-#   word_inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
-#   word_series.py    páginas de series del INEGI: EMIM, INPC e INPP (W-C y W-E, 1 nov 2026)
+#   word/lectores.py  lectores del Excel MIP, nombres y textos fijos
+#   word/formato.py   estilo del Word, imágenes y mapa de encadenamientos
+#   word/censos.py    capítulo de Censos Económicos (prompt 05)
+#   word/clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
+#   word/inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
+#   word/series.py    páginas de series del INEGI: EMIM, INPC e INPP (W-C y W-E, 1 nov 2026)
 # Se importan con * para que todo siga disponible como reporte_mip.<nombre>
 # (exportar_csv.py usa estos lectores a través de este archivo).
 try:
-    from word_lectores import *   # noqa: F401,F403
-    from word_lectores import _celda_txt  # lo usa exportar_csv.py
-    from word_formato import *    # noqa: F401,F403
-    from word_censos import *     # noqa: F401,F403
-    from word_clases import *     # noqa: F401,F403  (páginas por clase, W-D)
-    from word_inicio import *     # noqa: F401,F403  (delimitación, importancia, clasificadores, W-F)
-    from word_series import *     # noqa: F401,F403  (páginas de series del INEGI, W-C y W-E)
+    from word.lectores import *   # noqa: F401,F403
+    from word.lectores import _celda_txt  # lo usa exportar_csv.py
+    from word.formato import *    # noqa: F401,F403
+    from word.censos import *     # noqa: F401,F403
+    from word.clases import *     # noqa: F401,F403  (páginas por clase, W-D)
+    from word.inicio import *     # noqa: F401,F403  (delimitación, importancia, clasificadores, W-F)
+    from word.series import *     # noqa: F401,F403  (páginas de series del INEGI, W-C y W-E)
 except ImportError as e:
-    print(f"ERROR: falta un módulo del Word junto a reporte_mip.py ({e}).")
+    print(f"ERROR: falta un módulo del Word en la carpeta word/ junto a reporte_mip.py ({e}).")
     print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
     sys.exit(1)
 
@@ -538,7 +538,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     res["comparativos"] = comp
 
     # ---- Bloques por clase (tarea W-D, 22 oct 2026; decisión 3 del 3 oct):
-    # solo si la industria tiene dos o más unidades SCIAN. Los lee word_clases
+    # solo si la industria tiene dos o más unidades SCIAN. Los lee word/clases.py
     # de los mismos bloques por unidad que la etapa 1 ya escribe en InsTot,
     # Origen, Demandas y Clientes (prompt 01); el Word no calcula nada con ellos.
     uc = unidades_clases(wb)
@@ -664,7 +664,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # "Delimitación" (p. 2) e "Importancia de las clases" (p. 3), antes del
     # capítulo de cadenas de valor. Leen Validacion e InsTot del Excel MIP y la
     # hoja Importancia_clases del Excel 01 de Censos; lo que falta se omite y
-    # se avisa (word_inicio.py). "Clasificadores" (p. 97) va al final.
+    # se avisa (word/inicio.py). "Clasificadores" (p. 97) va al final.
     carpeta_ce_inicio = carpeta_censos(xls, industria)
     avisos_inicio = []
     ok_d, av = pagina_delimitacion(doc, wb, IND, IND_C)
@@ -1043,7 +1043,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         incluidas += [f"Series: {s_}" for s_ in se2["incluidas"]]
 
     # Cierre: "Clasificadores" (maqueta, p. 97), tabla Nivel / Código / Nombre
-    # con el rector y las unidades de InsTot (word_inicio.py).
+    # con el rector y las unidades de InsTot (word/inicio.py).
     ok_c, av = pagina_clasificadores(doc, wb, IND, IND_C)
     avisos_inicio += av
     if ok_c:

@@ -60,13 +60,6 @@ ARCHIVOS_RAIZ = [
     "README.md",
     "ejecutar.py",
     "reporte_mip.py",
-    # módulos del Word (EQUIPO WORD, 22 oct 2026, tarea W-A): reporte_mip.py los
-    # importa; sin ellos el paso 2 se detiene con un aviso
-    "word_lectores.py",
-    "word_formato.py",
-    "word_censos.py",
-    "word_clases.py",
-    "word_inicio.py",
     "consola.py",            # mensajes de consola de los dos pasos (compartido)
     "requirements.txt",
     # este mismo programa viaja en el ZIP: quien reciba la carpeta puede
@@ -75,7 +68,9 @@ ARCHIVOS_RAIZ = [
     "empaquetar.py",
 ]
 
-CARPETAS = ["datos", "motores", "prompts", "documentos"]
+# word/: módulos del paso 2 (EQUIPO WORD; en la raíz hasta el 1 nov 2026 como word_*.py);
+# sin ellos reporte_mip.py se detiene con un aviso.
+CARPETAS = ["datos", "motores", "word", "prompts", "documentos"]
 
 # ---------------------------------------------------------------------
 # ENTRADAS QUE NO PUEDEN FALTAR

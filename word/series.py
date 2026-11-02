@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-word_series.py — Páginas del Word que leen el Excel de series del INEGI (familia mensual)
+word/series.py — Páginas del Word que leen el Excel de series del INEGI (familia mensual)
 =========================================================================================
 Módulo del EQUIPO WORD (tareas W-C y W-E, 1 nov 2026). Lo importa `reporte_mip.py`.
 Escribe las páginas de la maqueta VF de Calzado que se alimentan de la familia mensual
@@ -38,8 +38,8 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-from word_lectores import f1, es_num, hoja_a_filas
-from word_formato import (parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina, nota_pie,
+from word.lectores import f1, es_num, hoja_a_filas
+from word.formato import (parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina, nota_pie,
                           WD_ALIGN_PARAGRAPH)
 
 # Hojas y PNG (prompt 07, "Especificación del Excel de series" y "Gráficas").
