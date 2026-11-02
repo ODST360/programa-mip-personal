@@ -5,6 +5,8 @@
 __pycache__/
 *.pyc
 resultados/
+# Excel de series provisionales de prueba (EQUIPO WORD, 1 nov 2026)
+pruebas/salida/
 Indicadores_CE/
 MIP/
 PAQUETE_*
