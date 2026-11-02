@@ -87,6 +87,7 @@ CODIGO_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d{2,6})\
 # Total, como la VF, y omite los estratos sin unidades económicas (regla del piloto).
 # El PNG se llama como el de la industria más "_<código>" (ce03_ventas_internet_316211.png).
 POR_UNIDAD = {
+    "02": ("Hoja1", 1, 1, 2, (3,), ("",)),
     "03": ("Hoja1", 1, 1, 2, (3,), ("",)),
     "04": ("Hoja1", 1, 1, 2, (3,), ("",)),
     "08": ("Tablas", 4, 4, 5, (6,), ("",)),
