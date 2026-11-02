@@ -12,10 +12,20 @@ QUÉ HACE
     Oraciones y Validacion. Es el libro que lee el Word (word/series.py). No imprime nada:
     quien lo llama (el script de raíz del paso 1b) muestra los avisos en consola.
 
-    NO CALCULA. Cada cifra ya viene calculada por series_mensuales.py con su regla y su
-    origen (columna Origen de Oraciones; fila de la hoja en Validacion). Aquí solo se pasa
-    el texto que publica el INEGI a número de celda ("123.456" → 123.456) para que Excel y el
+    Las cifras de Oraciones ya vienen calculadas por series_mensuales.py con su regla y su
+    origen (columna Origen de Oraciones; fila de la hoja en Validacion). Aquí se pasa el
+    texto que publica el INEGI a número de celda ("123.456" → 123.456) para que Excel y el
     Word lo lean como cifra; un "ND", un "-" o una celda vacía quedan vacíos, nunca en 0.
+
+    ÚNICO CÁLCULO DE ESTE MÓDULO (decisión del 2 nov 2026): las COLUMNAS DERIVADAS de S9 y
+    S10, "Variación anual (%): <serie>", una por serie y a la derecha de `Unidad`. Son la
+    variación anual de cada mes, que dibujan las gráficas de las páginas 92 y 94 de la
+    maqueta (las gráficas no calculan: leen estas columnas). Se calculan con
+    `series_mensuales.variacion_anual`, la MISMA función y regla de las cifras de Oraciones:
+    (valor del mes / valor del mismo mes del año anterior − 1) × 100, un decimal, mitad hacia
+    arriba; vacía si falta alguno de los dos valores o el del año anterior es cero. Razón
+    económica: es la inflación anual de cada mes, la lectura estándar de precios, que quita
+    la estacionalidad. Validacion lo dice en su sección "Columnas derivadas".
 
 FORMA DEL LIBRO (lo que lee word/series.py; no cambiar sin avisar al EQUIPO WORD)
     Hojas de serie: `Periodo` (tal como lo publica el INEGI: "2026/08"), `Marca` ("p1", "r1"
@@ -23,8 +33,10 @@ FORMA DEL LIBRO (lo que lee word/series.py; no cambiar sin avisar al EQUIPO WORD
         `<código> - <nombre>` cuando el nombre empieza con código SCIAN ("3162 - Fabricación
         de calzado"); el Word saca de ahí el nombre de cada clase. En S9 el nombre va tal
         como lo publica el INEGI ("Índice general", "38 Calzado"): el número de un genérico
-        del INPC no es un código SCIAN. Hoja sin datos: solo "Sin datos: <motivo>" en A1;
-        el Word la reconoce por ese prefijo y pone el motivo en su [PENDIENTE].
+        del INPC no es un código SCIAN. En S9 y S10, después de `Unidad`, las columnas
+        derivadas "Variación anual (%): <encabezado de la serie>"; empiezan con texto, así
+        que el Word no las toma por clases. Hoja sin datos: solo "Sin datos: <motivo>" en
+        A1; el Word la reconoce por ese prefijo y pone el motivo en su [PENDIENTE].
     Oraciones: encabezados `Sección del Word`, `Rótulo`, `Valor`, `Regla` y `Origen`, este
         último EXACTO (decisión del 2 nov 2026): word/series.py solo lee la columna si se
         llama así. Valor vacío = no se pudo calcular; Origen dice por qué.
@@ -43,6 +55,13 @@ import series_mensuales as sm
 
 HOJAS_MENSUALES = (sm.HOJA_S4, sm.HOJA_S5, sm.HOJA_S6, sm.HOJA_S9, sm.HOJA_S10)
 HOJAS_SIN_CODIGO_SCIAN = (sm.HOJA_S9,)       # genéricos del INPC: número del INEGI, no SCIAN
+HOJAS_CON_VARIACION = (sm.HOJA_S9, sm.HOJA_S10)   # gráficas de variación, pp. 92 y 94
+PREFIJO_VARIACION = "Variación anual (%): "
+NOTA_DERIVADAS = ("columnas derivadas, calculadas por motores/excel_series.py con "
+                  "series_mensuales.variacion_anual (la misma regla de las cifras de Oraciones): "
+                  "(valor del mes / valor del mismo mes del año anterior − 1) × 100, un decimal, "
+                  "mitad hacia arriba; vacía si falta alguno de los dos valores o el del año "
+                  "anterior es cero. Las dibujan las gráficas de las páginas 92 y 94")
 HOJA_ORACIONES = "Oraciones"
 HOJA_VALIDACION = "Validacion"
 ENCABEZADOS_ORACIONES = ("Sección del Word", "Rótulo", "Valor", "Regla", "Origen")
@@ -82,6 +101,14 @@ def a_celda(texto):
     return float(d) if d is not None else None
 
 
+def variacion_del_periodo(valores, periodo):
+    """Celda de una columna derivada: variación anual del periodo con
+    series_mensuales.variacion_anual, o vacía si no se puede calcular (motivo: falta un
+    valor o el del año anterior es cero; el motivo general va en Validacion)."""
+    valor, _motivo = sm.variacion_anual(valores, periodo)
+    return valor
+
+
 def _texto_lista(valor):
     if isinstance(valor, (list, tuple)):
         return ", ".join(str(v) for v in valor)
@@ -108,14 +135,21 @@ def _hoja_serie(wb, hoja, datos):
         return
     series = tabla["series"]
     unidad = "; ".join(sorted({s["unidad"] for s in series if s.get("unidad")}))
-    _encabezado(ws, 1, ["Periodo", "Marca"] + [encabezado_serie(s, hoja) for s in series] + ["Unidad"])
+    nombres = [encabezado_serie(s, hoja) for s in series]
+    derivadas = hoja in HOJAS_CON_VARIACION
+    _encabezado(ws, 1, ["Periodo", "Marca"] + nombres + ["Unidad"]
+                + ([PREFIJO_VARIACION + n for n in nombres] if derivadas else []))
+    valores = [sm.valores_por_periodo(tabla, s["columna"]) for s in series]
     for r, f in enumerate(tabla["filas"], 2):
         ws.cell(r, 1, str(f[0]))
         ws.cell(r, 2, str(f[1]) if f[1] else None)
         for c, s in enumerate(series, 3):
             ws.cell(r, c, a_celda(f[s["columna"]]))
         ws.cell(r, len(series) + 3, unidad)
-    _anchos(ws, [10, 7] + [22] * len(series) + [24])
+        if derivadas:
+            for k, v in enumerate(valores):
+                ws.cell(r, len(series) + 4 + k, variacion_del_periodo(v, f[0]))
+    _anchos(ws, [10, 7] + [22] * len(series) + [24] + ([22] * len(series) if derivadas else []))
 
 
 def _hoja_oraciones(wb, oraciones):
@@ -151,6 +185,14 @@ def _hoja_validacion(wb, resultado, generado):
         fila += 1
         ws.cell(fila, 1, hoja)
         ws.cell(fila, 2, motivo)
+    fila += 2
+    ws.cell(fila, 1, "Columnas derivadas").font = NEGRITA
+    con_variacion = [h for h in HOJAS_CON_VARIACION if (resultado["hojas"].get(h) or {}).get("tabla")]
+    for hoja in con_variacion or ["ninguna (S9 y S10 sin datos)"]:
+        fila += 1
+        ws.cell(fila, 1, hoja)
+        if con_variacion:
+            ws.cell(fila, 2, f'"{PREFIJO_VARIACION}<serie>": {NOTA_DERIVADAS}')
     fila += 2
     ws.cell(fila, 1, "Archivos que faltan en datos/series/comunes/").font = NEGRITA
     for nombre in resultado.get("archivos_faltantes") or ["ninguno"]:

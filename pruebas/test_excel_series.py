@@ -25,8 +25,8 @@ import catalogo_industrias as catalogo  # noqa: E402
 import excel_series as es  # noqa: E402
 import series_mensuales as sm  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
-from word.series import (carpeta_series, excel_series, hoja_sin_datos,  # noqa: E402
-                         leer_oraciones_series, nombres_clases)
+from word.series import (PATRON_ENCABEZADO, carpeta_series, excel_series,  # noqa: E402
+                         hoja_sin_datos, leer_oraciones_series, nombres_clases)
 
 # Carpetas de resultados/ de las seis industrias de la base CE (las del paso 1).
 INDUSTRIAS = ("Automotriz", "Calzado", "Cemento", "Cerveza", "Chocolate", "TextilConfecc")
@@ -119,7 +119,7 @@ class LibrosDeLasSeisIndustrias(unittest.TestCase):
                 with self.subTest(industria=carpeta, hoja=hoja):
                     filas = list(wb[hoja].iter_rows(values_only=True))
                     self.assertEqual(filas[0][:2], ("Periodo", "Marca"))
-                    self.assertEqual(filas[0][-1], "Unidad")
+                    self.assertEqual(filas[0][2 + len(tabla["series"])], "Unidad")
                     self.assertEqual(len(filas) - 1, len(tabla["filas"]))
                     for leida, original in zip(filas[1:], tabla["filas"]):
                         self.assertEqual(leida[0], original[0])
@@ -137,6 +137,34 @@ class LibrosDeLasSeisIndustrias(unittest.TestCase):
         s10 = nombres_clases(wb, sm.HOJA_S10)
         self.assertIn("316211", s10)
         self.assertIn("316219", s10)
+
+    def test_columnas_derivadas_de_variacion(self):
+        """S9 y S10 llevan, después de Unidad, una "Variación anual (%): <serie>" por serie,
+        calculada con series_mensuales.variacion_anual: el Word no las toma por clases y su
+        último mes es la misma cifra de Oraciones. S4 y S5 no llevan."""
+        _r, _ruta, wb = self.abrir("Calzado")
+        for hoja in (sm.HOJA_S4, sm.HOJA_S5):
+            self.assertFalse([c.value for c in wb[hoja][1] if str(c.value).startswith("Variación anual")])
+        leidas, _ = leer_oraciones_series(wb)
+        for hoja, general, rotulo in ((sm.HOJA_S9, "Índice general", "Variación anual INPC general"),
+                                      (sm.HOJA_S10, sm.NOMBRE_INPP_GENERAL, "Variación anual INPP, general")):
+            with self.subTest(hoja=hoja):
+                filas = list(wb[hoja].iter_rows(values_only=True))
+                encabezados = list(filas[0])
+                j_unidad = encabezados.index("Unidad")
+                series = encabezados[2:j_unidad]
+                derivadas = encabezados[j_unidad + 1:]
+                self.assertEqual(derivadas, ["Variación anual (%): " + s for s in series])
+                clases = nombres_clases(wb, hoja)
+                self.assertFalse([n for n in clases.values() if n.startswith("Variación")], clases)
+                self.assertEqual(len(clases), len([s for s in series if PATRON_ENCABEZADO.match(s)]))
+                j = encabezados.index("Variación anual (%): " + next(s for s in series
+                                                                     if sm.sin_acentos(s) == sm.sin_acentos(general)))
+                self.assertEqual(filas[-1][j], leidas[rotulo][0])
+                self.assertIsNone(filas[1][j])        # primer mes: no hay año anterior
+        textos = [str(c) for f in wb["Validacion"].iter_rows(values_only=True) for c in f if c]
+        self.assertIn("Columnas derivadas", textos)
+        self.assertTrue([t for t in textos if "series_mensuales.variacion_anual" in t])
 
     def test_s9_conserva_el_nombre_del_inegi(self):
         """"38 Calzado" es el número del genérico en el INPC, no un código SCIAN: no se parte."""
