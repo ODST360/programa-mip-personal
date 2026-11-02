@@ -2,11 +2,30 @@
 """Catálogo versionado de metadatos por industria.
 
 E8: concentra códigos SCIAN, código rector cuando está documentado,
-nombre editorial y correspondencias aprobadas con la MIP 2018.
+nombre editorial, correspondencias aprobadas con la MIP 2018 y el índice
+de precios al consumidor que representa a cada industria (campo "inpc").
 
 Este módulo solo declara metadatos. No modifica datos de entrada ni activa
 el uso de códigos rectores o equivalencias en los cálculos.
 """
+
+# Campo "inpc" (DECISIÓN DEL 30 OCT 2026, PLAN_EQUIPO.md 6.3; tarea 9.48 j). Índice de
+# precios al consumidor que representa lo que produce la industria, para las páginas 92 y
+# 93 del Word; lo lee motores/series_mensuales.py. Forma:
+#   {"nombre": "<número y nombre tal como los escribe el INEGI en la herramienta de índices
+#    de precios>", "tipo": "agrupación" | "genérico"}; una lista de esos diccionarios si la
+#   industria necesita más de uno (cada uno va en su renglón; no se promedian índices); o
+#   None cuando el consumidor no compra lo que la industria produce: la página 92 va con el
+#   INPC general y una nota, nunca se inventa.
+# Solo el nombre, no la clave: la clave viaja en el IQY común
+# datos/series/comunes/S9_inpc_*.iqy y el lector empareja por el nombre que devuelve el INEGI.
+# Regla propuesta en la sección 8 de documentos/Exploracion_fuentes_series_2026-10-28.md:
+# una agrupación cuando cubre a la industria; un genérico cuando la agrupación mezcla
+# productos ajenos; nada cuando el INPC no mide ese producto.
+# PROPUESTA PENDIENTE DE LA TUTORA (prompt 03, P-21): los nombres salen de esa sección 8
+# (árbol del INPC, base segunda quincena de julio 2018, canasta 2024). Al 1 nov 2026 solo
+# "38 Calzado" está comprobado contra el IQY común; los demás se comprueban cuando se vuelva
+# a bajar ese IQY con sus series.
 
 CATALOGO = {
     "automotriz": {
@@ -16,6 +35,7 @@ CATALOGO = {
             {"codigo": "3362"},
             {"codigo": "3363"},
         ],
+        "inpc": {"nombre": "206 Automóviles", "tipo": "genérico"},
     },
     "calzado": {
         "nombre_editorial": "la industria del calzado",
@@ -27,6 +47,7 @@ CATALOGO = {
             {"codigo": "316214", "rol": "desglose"},
             {"codigo": "316219", "rol": "desglose"},
         ],
+        "inpc": {"nombre": "38 Calzado", "tipo": "agrupación"},
     },
     "cemento": {
         "nombre_editorial": "la industria del cemento y productos de concreto",
@@ -38,12 +59,16 @@ CATALOGO = {
             {"codigo": "327391", "rol": "desglose"},
             {"codigo": "327399", "rol": "desglose"},
         ],
+        # DECISIÓN DEL 30 OCT: el consumidor no compra lo que la industria produce; página 92
+        # con el INPC general y nota.
+        "inpc": None,
     },
     "cerveza": {
         "nombre_editorial": "la industria de la cerveza",
         "codigos": [
             {"codigo": "312120"},
         ],
+        "inpc": {"nombre": "108 Cerveza", "tipo": "genérico"},
     },
     "chocolate_y_confiteria": {
         "nombre_editorial": "la industria del chocolate y la confitería",
@@ -51,6 +76,7 @@ CATALOGO = {
             {"codigo": "311350"},
             {"codigo": "311340"},
         ],
+        "inpc": {"nombre": "24 Chocolates y golosinas", "tipo": "agrupación"},
     },
     "construccion": {
         "nombre_editorial": "la industria de la construcción",
@@ -60,6 +86,9 @@ CATALOGO = {
             {"codigo": "237", "rol": "desglose"},
             {"codigo": "238", "rol": "desglose"},
         ],
+        # DECISIÓN DEL 30 OCT: el consumidor no compra lo que la industria produce; página 92
+        # con el INPC general y nota.
+        "inpc": None,
     },
     "farmaceutica": {
         "nombre_editorial": "la industria farmacéutica",
@@ -68,6 +97,7 @@ CATALOGO = {
             {"codigo": "325411", "rol": "desglose"},
             {"codigo": "325412", "rol": "desglose"},
         ],
+        "inpc": {"nombre": "55 Medicamentos", "tipo": "agrupación"},
     },
     "hule": {
         "nombre_editorial": "la industria del hule",
@@ -78,6 +108,7 @@ CATALOGO = {
             {"codigo": "326220", "rol": "desglose"},
             {"codigo": "326290", "rol": "desglose"},
         ],
+        "inpc": {"nombre": "210 Neumáticos", "tipo": "genérico"},
     },
     "juguetes": {
         "nombre_editorial": "la industria del juguete",
@@ -85,12 +116,14 @@ CATALOGO = {
             {"codigo": "339930"},
             {"codigo": "336992"},
         ],
+        "inpc": {"nombre": "240 Juguetes y juegos de mesa", "tipo": "genérico"},
     },
     "lavanderias": {
         "nombre_editorial": "los servicios de lavandería y tintorería",
         "codigos": [
             {"codigo": "8122"},
         ],
+        "inpc": {"nombre": "39 Limpieza de vestido y mantenimiento", "tipo": "agrupación"},
     },
     "quimica": {
         "nombre_editorial": "la industria química",
@@ -114,6 +147,10 @@ CATALOGO = {
             {"codigo": "325993"},
             {"codigo": "325999"},
         ],
+        # Sin campo "inpc" por ahora: la sección 8 del documento de exploración propone
+        # "54 Detergentes y productos similares" (limpieza) o "59 Artículos para el cuidado
+        # personal" (cosméticos); la decisión (54, 59 o las dos) es de la tutora (P-21).
+        # series_mensuales.py avisa que falta.
     },
     "restaurantes": {
         "nombre_editorial": "los servicios de preparación de alimentos y bebidas",
@@ -123,6 +160,7 @@ CATALOGO = {
             {"codigo": "7224", "rol": "desglose"},
             {"codigo": "7225", "rol": "desglose"},
         ],
+        "inpc": {"nombre": "74 Restaurantes, bares y similares", "tipo": "agrupación"},
     },
     "textil_y_confeccion": {
         "nombre_editorial": "la industria textil y de la confección",
@@ -131,6 +169,9 @@ CATALOGO = {
             {"codigo": "314"},
             {"codigo": "315"},
         ],
+        # Sin campo "inpc" por ahora: la sección 8 del documento de exploración propone las
+        # agrupaciones 29 a 37 de ropa (genéricos 110 a 129), pero todavía no se tienen sus
+        # nombres exactos del INEGI; series_mensuales.py avisa que falta.
     },
     "mensajeria": {
         "nombre_editorial": "los servicios de mensajería y paquetería",
@@ -139,12 +180,19 @@ CATALOGO = {
             {"codigo": "4921", "rol": "desglose"},
             {"codigo": "4922", "rol": "desglose"},
         ],
+        # DECISIÓN DEL 30 OCT: el consumidor no compra lo que la industria produce; página 92
+        # con el INPC general y nota.
+        "inpc": None,
     },
     "autotransporte_de_carga": {
         "nombre_editorial": "el autotransporte de carga general",
         "codigos": [
             {"codigo": "4841"},
         ],
+        # DECISIÓN DEL 30 OCT: el consumidor no compra lo que la industria produce; página 92
+        # con el INPC general y nota. Sección 8 del documento de exploración: en el árbol del
+        # INPC solo hay transporte de pasajeros (61, 62).
+        "inpc": None,
     },
     "tequila": {
         "nombre_editorial": None,
@@ -152,6 +200,7 @@ CATALOGO = {
             {"codigo": "312144"},
         ],
         "codigo_mip": "312142",
+        "inpc": {"nombre": "105 Tequila", "tipo": "genérico"},
     },
     "mezcal": {
         "nombre_editorial": None,
@@ -159,6 +208,10 @@ CATALOGO = {
             {"codigo": "312145"},
         ],
         "codigo_mip": "312142",
+        # DECISIÓN DEL 30 OCT: el consumidor no compra lo que la industria produce; página 92
+        # con el INPC general y nota. Sección 8 del documento de exploración: sin genérico
+        # propio, "probablemente dentro de 106 Otros licores (no verificado)" (P-21).
+        "inpc": None,
     },
 }
 

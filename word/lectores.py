@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-word_lectores.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
+word/lectores.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
 lectores de las hojas del Excel MIP, nombres de industria y textos fijos.
 
 Se separó de reporte_mip.py el 22 oct 2026 (tarea W-A, sección 6.3 del plan)
@@ -25,8 +25,8 @@ import sys
 import textwrap
 from pathlib import Path
 
-# Mensajes de consola (consola.py, archivo COMPARTIDO en la raíz).
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# Mensajes de consola (consola.py, archivo COMPARTIDO en la raíz, un nivel arriba de word/).
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import consola as con  # noqa: E402
 
 # ----------------------------------------------------------------------

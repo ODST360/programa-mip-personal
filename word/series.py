@@ -1,0 +1,483 @@
+# -*- coding: utf-8 -*-
+"""
+word/series.py — Páginas del Word que leen el Excel de series del INEGI (familia mensual)
+=========================================================================================
+Módulo del EQUIPO WORD (tareas W-C y W-E, 1 nov 2026). Lo importa `reporte_mip.py`.
+Escribe las páginas de la maqueta VF de Calzado que se alimentan de la familia mensual
+del paso 1b (prompt 07; `motores/series_mensuales.py`):
+
+    5   Producción: volumen físico EMIM (hoja S4_EMIM_volumen)
+    76  Personal ocupado EMIM (S5_EMIM_personal)
+    91  Remuneraciones medias EMIM (S6_EMIM_remuneraciones; hoy sin datos: fórmula pendiente)
+    92  INPC: variación del genérico y del general (S9_INPC)
+    93  INPC: índices (S9_INPC)
+    94  INPP: variación general, industria y clases (S10_INPP)
+    95  INPP: índices (S10_INPP)
+
+Las páginas de la familia SCNM (4, 6, 7, 75, 90) las agregará este mismo módulo cuando el
+EQUIPO EXCEL entregue sus hojas (S1, S2, S3, S7, S8) y el contrato 5.7 quede confirmado.
+
+REGLA (CLAUDE.md, PLAN 5.4): el Word NO calcula. Cada cifra de las oraciones se lee de la
+hoja `Oraciones` del Excel de series por su rótulo exacto (prompt 03 v2.11, capítulo de
+producción, personal, remuneraciones y precios; PLAN 5.7). El nombre del periodo ("agosto de
+2026") y el nombre del genérico también vienen escritos ahí. Los nombres de las clases se
+leen de los encabezados de la hoja de la serie (`<código> - <nombre>`). Las clases que una
+fuente no publica no se nombran ni se grafican; van en una nota al pie de la gráfica. Si una
+hoja no trae datos o un rótulo no trae valor, la página lleva [PENDIENTE] con el motivo que
+la etapa 1 escribió en la columna Origen; nunca se inventa ni se rellena.
+
+Las gráficas son los PNG de `Series/graficas/` con los nombres fijos del prompt 07
+(`motores/graficas_series.py`, EQUIPO EXCEL); mientras no existan, la página lleva
+[PENDIENTE] por el PNG y la fuente no va.
+
+Origen de cada cifra: hoja Oraciones del Excel de series (columna Origen: serie, periodos y
+archivo del INEGI) y hoja Validacion de ese Excel; cadena completa en PLAN_EQUIPO.md 11.
+"""
+import re
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+from word.lectores import f1, es_num, hoja_a_filas
+from word.formato import (parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina, nota_pie,
+                          WD_ALIGN_PARAGRAPH)
+
+# Hojas y PNG (prompt 07, "Especificación del Excel de series" y "Gráficas").
+HOJA_S4, HOJA_S5, HOJA_S6, HOJA_S9, HOJA_S10 = ("S4_EMIM_volumen", "S5_EMIM_personal",
+                                                "S6_EMIM_remuneraciones", "S9_INPC", "S10_INPP")
+IMAGENES_SERIES = {
+    "s04": "s04_emim_volumen.png",
+    "s05": "s05_emim_personal.png",
+    "s06": "s06_emim_remuneraciones.png",
+    "s09v": "s09_inpc_variacion.png",
+    "s09i": "s09_inpc_indice.png",
+    "s10v": "s10_inpp_variacion.png",
+    "s10i": "s10_inpp_indice.png",
+}
+ANCHO_GRAFICA_SERIES = 6.5    # pulgadas: líneas de la maqueta, al ancho de texto menos margen
+
+FUENTE_EMIM = "Fuente: INEGI. Encuesta Mensual de la Industria Manufacturera (EMIM). Base 2018 = 100."
+FUENTE_INPC = ("Fuente: INEGI. Índice Nacional de Precios al Consumidor. Base segunda quincena de "
+               "julio de 2018.")
+FUENTE_INPP = "Fuente: INEGI. Índice Nacional de Precios Productor (INPP). {base}."
+FUENTE_S6 = ("Fuente: INEGI. Encuesta Mensual de la Industria Manufacturera (EMIM), serie 2018. "
+             "Índice Nacional de Precios al Consumidor, base segunda quincena de julio de 2018.")
+
+PATRON_ENCABEZADO = re.compile(r"^\s*(\d{2}-\d{2}|\d{2,6})\s*-\s*(.+?)\s*$")
+PATRON_CLASE_ROTULO = re.compile(r", clase (\d{2,6})$")
+
+
+# ----------------------------------------------------------------------- lectura
+def carpeta_series(xls, industria):
+    """Carpeta Series/ de la industria: resultados/<Industria>/Series/, hermana de la
+    carpeta MIP/ donde vive el Excel MIP (prompt 07, "Salida"). None si no existe."""
+    for candidata in (xls.parent.parent / "Series", xls.parent / "Series"):
+        if candidata.is_dir():
+            return candidata
+    return None
+
+
+def excel_series(carpeta):
+    """El Excel Series_*_Resultados.xlsx de la carpeta (el más reciente si hay varios)."""
+    if carpeta is None:
+        return None
+    archivos = sorted(Path(carpeta).glob("Series_*_Resultados*.xlsx"), key=lambda p: p.stat().st_mtime)
+    return archivos[-1] if archivos else None
+
+
+def leer_oraciones_series(wb):
+    """{rótulo: (valor, origen)} de la hoja Oraciones del Excel de series. Localiza los
+    encabezados por texto ("Rótulo", "Valor", "Origen"); una celda Valor vacía queda None.
+    Devuelve (dict o None, motivo)."""
+    if "Oraciones" not in wb.sheetnames:
+        return None, "el Excel de series no trae la hoja Oraciones"
+    filas = hoja_a_filas(wb["Oraciones"])
+    for i, r in enumerate(filas):
+        textos = [str(v).strip() if v is not None else "" for v in r]
+        if "Rótulo" in textos and "Valor" in textos:
+            j_r, j_v = textos.index("Rótulo"), textos.index("Valor")
+            j_o = textos.index("Origen") if "Origen" in textos else None
+            campos = {}
+            for r2 in filas[i + 1:]:
+                if len(r2) > j_r and isinstance(r2[j_r], str) and r2[j_r].strip():
+                    v = r2[j_v] if len(r2) > j_v else None
+                    v = None if v is None or str(v).strip() == "" else v
+                    o = r2[j_o] if j_o is not None and len(r2) > j_o and r2[j_o] is not None else ""
+                    campos[r2[j_r].strip()] = (v, str(o))
+            return campos, ""
+    return None, "la hoja Oraciones no tiene encabezados Rótulo y Valor"
+
+
+def nombres_clases(wb, hoja):
+    """{código: nombre} de los encabezados `<código> - <nombre>` de una hoja de serie; {}
+    si la hoja no existe o está sin datos."""
+    if hoja not in wb.sheetnames:
+        return {}
+    filas = hoja_a_filas(wb[hoja])
+    if not filas:
+        return {}
+    nombres = {}
+    for celda in filas[0]:
+        m = PATRON_ENCABEZADO.match(str(celda)) if celda is not None else None
+        if m:
+            nombres[m.group(1)] = m.group(2)
+    return nombres
+
+
+def hoja_sin_datos(wb, hoja):
+    """Motivo si la hoja no existe o la etapa 1 la dejó sin datos ("Sin datos: …" en A1);
+    cadena vacía si trae datos."""
+    if hoja not in wb.sheetnames:
+        return f"el Excel de series no trae la hoja {hoja}"
+    filas = hoja_a_filas(wb[hoja])
+    primera = str(filas[0][0]).strip() if filas and filas[0] and filas[0][0] is not None else ""
+    if not filas or primera.lower().startswith("sin datos"):
+        return primera[len("Sin datos:"):].strip() if primera else f"la hoja {hoja} está vacía"
+    return ""
+
+
+def imagen_series(carpeta, clave):
+    """Ruta del PNG de Series/graficas/ (EQUIPO EXCEL, graficas_series.py), o None."""
+    png = Path(carpeta) / "graficas" / IMAGENES_SERIES[clave]
+    if png.exists() and png.stat().st_size > 1000:
+        return png
+    return None
+
+
+# ----------------------------------------------------------------------- redacción
+def subtitulo(doc, texto):
+    """Subtítulo de página de la maqueta (p. 76): negrita al tamaño del texto."""
+    q = parrafo(doc, texto, 12, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=8)
+    q.paragraph_format.keep_with_next = True
+    return q
+
+
+def pct(v):
+    return f"{f1(v)}%"
+
+
+def sin_numero(nombre):
+    """"38 Calzado" → "calzado"; "74 Restaurantes, bares y similares" → "restaurantes, bares y
+    similares". Solo quita el número del INEGI y baja la inicial; no cambia el nombre."""
+    texto = re.sub(r"^\d+\s+", "", str(nombre)).strip()
+    return texto[:1].lower() + texto[1:] if texto else str(nombre)
+
+
+def tramo_clases(items, plantilla, cierre="por ciento"):
+    """Une "la clase 316211 Fabricación de … de 1.6%" para varias clases: las intermedias
+    con %, la última con "por ciento". `plantilla(codigo, nombre, texto_valor)` arma cada
+    tramo. Devuelve "" si no hay clases."""
+    if not items:
+        return ""
+    partes = []
+    for k, (codigo, nombre, valor) in enumerate(items):
+        ultimo = k == len(items) - 1
+        texto_valor = f"{f1(valor)} {cierre}" if ultimo else pct(valor)
+        partes.append(plantilla(codigo, nombre, texto_valor))
+    if len(partes) == 1:
+        return partes[0]
+    return ", ".join(partes[:-1]) + " y " + partes[-1]
+
+
+def clases_con_valor(oraciones, rotulo_base, nombres):
+    """[(código, nombre, valor)] de los rótulos "<rotulo_base>, clase <código>" con valor,
+    en el orden de la hoja Oraciones, y [códigos] de los que quedaron sin valor."""
+    con_valor, sin_valor = [], []
+    for rotulo, (valor, _origen) in oraciones.items():
+        if not rotulo.startswith(rotulo_base + ", clase "):
+            continue
+        m = PATRON_CLASE_ROTULO.search(rotulo)
+        if not m:
+            continue
+        codigo = m.group(1)
+        if es_num(valor):
+            con_valor.append((codigo, nombres.get(codigo, ""), valor))
+        else:
+            sin_valor.append(codigo)
+    return con_valor, sin_valor
+
+
+# ----------------------------------------------------------------------- capítulos
+def _info_vacia():
+    return {"carpeta": None, "excel": None, "incluidas": [], "faltan_png": [], "pendientes": [],
+            "oraciones": 0, "sin_valor": 0}
+
+
+def _abrir(xls, industria, carpeta_forzada=None):
+    """(carpeta, ruta del Excel, libro, oraciones, info). Si no hay Excel de series, el libro
+    es None y la info dice por qué (el paso 1b no corrió para esta industria)."""
+    info = _info_vacia()
+    carpeta = Path(carpeta_forzada) if carpeta_forzada else carpeta_series(xls, industria)
+    ruta = excel_series(carpeta)
+    info["carpeta"], info["excel"] = carpeta, ruta
+    if ruta is None:
+        return carpeta, None, None, None, info
+    wb = load_workbook(ruta, data_only=True)
+    oraciones, motivo = leer_oraciones_series(wb)
+    if oraciones is None:
+        info["pendientes"].append(motivo)
+        oraciones = {}
+    return carpeta, ruta, wb, oraciones, info
+
+
+class _Paginas:
+    """Ayudantes comunes a las páginas: marcador, valor de un rótulo, gráfica con fuente."""
+
+    def __init__(self, doc, wb, oraciones, carpeta, info, IND):
+        self.doc, self.wb, self.oraciones, self.carpeta, self.info, self.IND = doc, wb, oraciones, carpeta, info, IND
+
+    def marcar(self, motivo):
+        self.info["pendientes"].append(motivo)
+        pendiente(self.doc, motivo)
+
+    def valor(self, rotulo):
+        """(valor, origen) del rótulo; (None, motivo) si no está o está vacío."""
+        if rotulo not in self.oraciones:
+            return None, f"la hoja Oraciones no trae el rótulo «{rotulo}»"
+        v, origen = self.oraciones[rotulo]
+        if v is None:
+            self.info["sin_valor"] += 1
+            return None, origen or f"la hoja Oraciones no trae valor en «{rotulo}»"
+        self.info["oraciones"] += 1
+        return v, origen
+
+    def grafica(self, clave, fuente_texto, nota=""):
+        ruta = imagen_series(self.carpeta, clave)
+        if ruta is None:
+            self.info["faltan_png"].append(IMAGENES_SERIES[clave])
+            self.marcar(f"falta Series/graficas/{IMAGENES_SERIES[clave]} (la dibuja la etapa 1b, "
+                        "motores/graficas_series.py del EQUIPO EXCEL)")
+            if nota:
+                nota_pie(self.doc, nota)
+            return False
+        foto(self.doc.add_paragraph(), ruta, ANCHO_GRAFICA_SERIES)
+        if nota:
+            nota_pie(self.doc, nota)
+        parrafo(self.doc, fuente_texto, 10, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=8)
+        return True
+
+    def nota_no_publicadas(self, codigos, fuente):
+        if not codigos:
+            return ""
+        return (f"Nota: la clase {codigos[0]} no se publica en {fuente}." if len(codigos) == 1
+                else f"Nota: las clases {', '.join(codigos[:-1])} y {codigos[-1]} no se publican en {fuente}.")
+
+
+def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, nombre_pagina):
+    """Páginas 5 y 76: oración con industria, clases publicadas y manufacturas; gráfica."""
+    doc, IND = p.doc, p.IND
+    motivo = hoja_sin_datos(p.wb, hoja)
+    if motivo:
+        p.marcar(f"{nombre_pagina}: sin datos de la EMIM ({motivo})")
+        return False
+    periodo, _ = p.valor("Periodo EMIM")
+    ind, motivo_ind = p.valor(f"{rotulo_base}, industria")
+    man, _ = p.valor(f"{rotulo_base}, manufacturas")
+    nombres = nombres_clases(p.wb, hoja)
+    clases, no_publicadas = clases_con_valor(p.oraciones, rotulo_base, nombres)
+    if periodo is None or (ind is None and not clases):
+        p.marcar(f"{nombre_pagina}: {motivo_ind if ind is None else 'sin periodo en la hoja Oraciones'}")
+    else:
+        parrafo(doc, redactar(periodo, ind, clases, man))
+        if ind is None:
+            nota_pie(doc, f"Nota: {motivo_ind}.")
+    titulo_grafica(doc, titulo, unidades)
+    p.grafica(clave_png, FUENTE_EMIM, p.nota_no_publicadas(no_publicadas, "la EMIM"))
+    p.info["incluidas"].append(nombre_pagina)
+    salto_pagina(doc)
+    return True
+
+
+def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
+    """Página 5 de la maqueta (volumen físico EMIM). Va después de "Importancia de las
+    clases" y antes de cadenas de valor. Las páginas 4, 6 y 7 (PIB trimestral y ranking,
+    familia SCNM) se agregarán aquí cuando el EQUIPO EXCEL entregue sus hojas."""
+    carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
+    if wb is None:
+        return info
+    p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
+    # Encabezado del capítulo como la maqueta (p. 4, "Producción"). La página 4 (PIB
+    # trimestral, hoja S1) irá entre este encabezado y la página 5 cuando exista la hoja.
+    encabezado(doc, "Producción")
+
+    def redactar(periodo, ind, clases, man):
+        tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} de {t}")
+        partes = [f"En {periodo} respecto al mismo mes del año anterior, "]
+        if ind is not None:
+            partes.append(f"{IND} presentó una variación de {pct(ind) if tramo else f1(ind) + ' por ciento'}")
+            if tramo:
+                partes.append(f", {tramo}")
+        else:
+            partes.append(f"las clases de {IND} presentaron las siguientes variaciones: {tramo}")
+        partes.append(".")
+        if man is not None:
+            partes.append(f" Por su parte, en las Industrias manufactureras fue de {f1(man)} por ciento.")
+        return "".join(partes)
+
+    _pagina_emim(p, HOJA_S4, "Variación anual volumen EMIM", f"Producción de {IND}",
+                 "Índice de volumen físico de producción, base 2018 = 100", "s04", redactar,
+                 "Producción (volumen físico EMIM)")
+    return info
+
+
+def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=None):
+    """Páginas 76 y 91 a 95 de la maqueta: personal ocupado EMIM, remuneraciones EMIM, INPC
+    e INPP. Van después del capítulo de Censos y antes de "Clasificadores". Las páginas 75 y
+    90 (puestos y remuneraciones anuales del SCNM) se agregarán con las hojas S7 y S8."""
+    carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
+    if wb is None:
+        return info
+    p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
+
+    # 76. Personal ocupado EMIM.
+    def redactar_personal(periodo, ind, clases, man):
+        tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} {t}")
+        texto = (f"En {periodo} respecto al mismo mes del año anterior, el personal ocupado de {IND} "
+                 "presentó las siguientes variaciones porcentuales: ")
+        if ind is not None:
+            texto += f"{IND} {pct(ind) if tramo else f1(ind) + ' por ciento'}" + (f", {tramo}" if tramo else "")
+        else:
+            texto += tramo
+        texto += "."
+        if man is not None:
+            texto += f" Las industrias manufactureras mostraron una variación de {f1(man)} por ciento."
+        return texto
+
+    # Encabezado como la maqueta (p. 75, "Personal ocupado"); la página 75 (puestos, hoja
+    # S7) irá entre el encabezado y esta cuando exista la hoja. Subtítulo de la p. 76.
+    encabezado(doc, "Personal ocupado")
+    subtitulo(doc, "Evolución del número de personas ocupadas")
+    _pagina_emim(p, HOJA_S5, "Variación anual personal EMIM", f"Personal ocupado en {IND}",
+                 "Índice base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
+
+    # 91. Remuneraciones medias EMIM: hoy la etapa 1 la deja sin datos (fórmula pendiente).
+    motivo = hoja_sin_datos(wb, HOJA_S6)
+    # Encabezado como la maqueta (p. 90, "Remuneraciones"); la página 90 (hoja S8) irá
+    # entre el encabezado y esta cuando exista la hoja.
+    encabezado(doc, "Remuneraciones")
+    titulo_grafica(doc, "Remuneraciones medias mensuales", "Pesos a precios de 2018")
+    if motivo:
+        p.marcar(f"Remuneraciones medias EMIM: {motivo}")
+    else:
+        nombres = nombres_clases(wb, HOJA_S6)
+        periodo, _ = p.valor("Periodo EMIM")
+        ind, motivo_ind = p.valor("Variación anual remuneraciones EMIM, industria")
+        clases, no_pub = clases_con_valor(oraciones, "Variación anual remuneraciones EMIM", nombres)
+        if periodo is None or (ind is None and not clases):
+            p.marcar(f"Remuneraciones medias EMIM: {motivo_ind}")
+        else:
+            tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} {t}")
+            texto = (f"Las remuneraciones medias de las personas ocupadas en {IND} presentaron una variación "
+                     f"en {periodo} respecto al mismo mes del año anterior de ")
+            texto += (f"{pct(ind) if tramo else f1(ind) + ' por ciento'}" if ind is not None else "") + \
+                     (f", {tramo}" if ind is not None and tramo else tramo) + "."
+            parrafo(doc, texto)
+            p.grafica("s06", FUENTE_S6, p.nota_no_publicadas(no_pub, "la EMIM"))
+    p.info["incluidas"].append("Remuneraciones medias (EMIM)")
+    salto_pagina(doc)
+
+    # 92 y 93. INPC.
+    motivo = hoja_sin_datos(wb, HOJA_S9)
+    encabezado(doc, "Inflación - Consumidor")     # encabezado de la maqueta, p. 92
+    if motivo:
+        p.marcar(f"Precios al consumidor: sin datos del INPC ({motivo})")
+        salto_pagina(doc)
+    else:
+        periodo, _ = p.valor("Periodo INPC")
+        generico, motivo_gen = p.valor("Nombre del genérico")
+        var_gen, _ = p.valor("Variación anual INPC genérico")
+        var_gral, _ = p.valor("Variación anual INPC general")
+        ind_gen, _ = p.valor("Índice INPC genérico, último mes")
+        ind_gral, _ = p.valor("Índice INPC general, último mes")
+        nombre = sin_numero(generico) if generico else None
+        if periodo is None or var_gral is None:
+            p.marcar("Precios al consumidor: la hoja Oraciones no trae el periodo o la variación del INPC general")
+        elif nombre and es_num(var_gen):
+            parrafo(doc, f"En {periodo} con respecto al mismo mes del año anterior, los precios del {nombre} "
+                         f"tuvieron una variación del {pct(var_gen)}. Por su parte la tasa de inflación general "
+                         f"fue del {f1(var_gral)} por ciento.")
+        else:
+            parrafo(doc, f"En {periodo} con respecto al mismo mes del año anterior, la tasa de inflación general "
+                         f"fue del {f1(var_gral)} por ciento.")
+            nota_pie(doc, f"Nota: {motivo_gen}.")
+        titulo_grafica(doc, f"Inflación y variación del precio del {nombre}" if nombre else "Inflación general",
+                       "Variación porcentual respecto al año anterior")
+        p.grafica("s09v", FUENTE_INPC)
+        p.info["incluidas"].append("INPC, variación")
+        salto_pagina(doc)
+
+        if periodo is not None and ind_gral is not None:
+            if nombre and es_num(ind_gen):
+                parrafo(doc, f"En {periodo}, el índice de precios del {nombre} se ubicó en {f1(ind_gen)} frente al "
+                             f"{f1(ind_gral)} del INPC.")
+            else:
+                parrafo(doc, f"En {periodo}, el Índice Nacional de Precios al Consumidor se ubicó en {f1(ind_gral)}.")
+        else:
+            p.marcar("Precios al consumidor: la hoja Oraciones no trae el índice general del último mes")
+        titulo_grafica(doc, f"Índice Nacional de Precios al Consumidor y el índice del {nombre}" if nombre
+                       else "Índice Nacional de Precios al Consumidor", "Índice")
+        p.grafica("s09i", FUENTE_INPC)
+        p.info["incluidas"].append("INPC, índice")
+        salto_pagina(doc)
+
+    # 94 y 95. INPP.
+    motivo = hoja_sin_datos(wb, HOJA_S10)
+    if motivo:
+        p.marcar(f"Precios productor: sin datos del INPP ({motivo})")
+        salto_pagina(doc)
+        return info
+    nombres = nombres_clases(wb, HOJA_S10)
+    periodo, _ = p.valor("Periodo INPP")
+    base, _ = p.valor("Base INPP")
+    fuente_inpp = FUENTE_INPP.format(base=base or "base según el INEGI")
+    var_gral, _ = p.valor("Variación anual INPP, general")
+    var_ind, motivo_ind = p.valor("Variación anual INPP, industria")
+    clases, no_pub = clases_con_valor(oraciones, "Variación anual INPP", nombres)
+    if periodo is None or var_gral is None:
+        p.marcar("Precios productor: la hoja Oraciones no trae el periodo o la variación del INPP general")
+    else:
+        tramo = tramo_clases(clases, lambda c, n, t: f"para la clase {c} {n} fue {t}")
+        texto = f"En {periodo} con respecto al mismo mes del año anterior, "
+        if var_ind is not None:
+            texto += f"la variación de los precios para {IND} fue de {pct(var_ind) if tramo else f1(var_ind) + ' por ciento'}"
+            texto += f", {tramo}" if tramo else ""
+        elif tramo:
+            texto += f"la variación de los precios {tramo}"
+        else:
+            texto += "la variación de los precios de la industria no se publica"
+        texto += f". Por su parte la variación del INPP fue de {f1(var_gral)} por ciento."
+        parrafo(doc, texto)
+        if var_ind is None:
+            nota_pie(doc, f"Nota: {motivo_ind}.")
+    titulo_grafica(doc, f"Variaciones porcentuales del INPP y de las clases de {IND}",
+                   "Variación porcentual respecto al año anterior")
+    p.grafica("s10v", fuente_inpp, p.nota_no_publicadas(no_pub, "el INPP"))
+    p.info["incluidas"].append("INPP, variación")
+    salto_pagina(doc)
+
+    ind_gral, _ = p.valor("Índice INPP general, último mes")
+    ind_ind, _ = p.valor("Índice INPP industria")
+    indices = []
+    for codigo, nombre_clase, _v in clases:
+        v, _o = p.valor(f"Índice INPP clase {codigo}")
+        if es_num(v):
+            indices.append((codigo, nombre_clase, v))
+    if periodo is None or ind_gral is None:
+        p.marcar("Precios productor: la hoja Oraciones no trae el índice general del último mes")
+    else:
+        texto = f"En {periodo}, el Índice Nacional de Precios al Productor (INPP) se ubicó en {f1(ind_gral)}."
+        if ind_ind is not None:
+            texto += f" Para {IND}, el índice fue de {f1(ind_ind)}."
+        if indices:
+            # Plantilla de la maqueta (p. 95): "la <clase> (<código>) registró un valor de X,
+            # mientras que la <clase> (<código>) se ubicó en Y".
+            partes = [f"la {n} ({c}) registró un valor de {f1(v)}" for c, n, v in indices[:-1]]
+            c, n, v = indices[-1]
+            ultima = f"la {n} ({c}) se ubicó en {f1(v)}" if partes else f"la {n} ({c}) registró un valor de {f1(v)}"
+            texto += " A nivel de clase de actividad, " + (", ".join(partes) + ", mientras que " if partes else "") + ultima + "."
+        parrafo(doc, texto)
+    titulo_grafica(doc, f"INPP e índices de precios de las clases de {IND}", "Índice")
+    p.grafica("s10i", fuente_inpp, p.nota_no_publicadas(no_pub, "el INPP"))
+    p.info["incluidas"].append("INPP, índice")
+    salto_pagina(doc)
+    return info

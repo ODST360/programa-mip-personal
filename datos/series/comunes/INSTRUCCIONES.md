@@ -53,9 +53,14 @@ Qué hace el programa con él: variación anual del PIB de la industria,
 Archivo: S9_inpc_*.iqy
 Qué es: Índice Nacional de Precios al Consumidor, base segunda quincena de
   julio de 2018, mensual: índice general y la agrupación o genérico que le toca
-  a cada industria (para Calzado, "38 Calzado" y sus cinco genéricos 133 a 137;
-  tabla por industria en la sección 8 de
-  documentos/Exploracion_fuentes_series_2026-10-28.md).
+  a cada industria según el campo `inpc` del catálogo de industrias
+  (motores/catalogo_industrias.py). Al 1 nov 2026 el archivo trae 15 series:
+  índice general; 38 Calzado con sus genéricos 133 a 137; 206 Automóviles; 108
+  Cerveza; 24 Chocolates y golosinas; 55 Medicamentos; 210 Neumáticos; 240
+  Juguetes y juegos de mesa; 74 Restaurantes, bares y similares; 105 Tequila.
+  Falta "39 Limpieza de vestido y mantenimiento" (lavanderías) y lo que decida
+  la tutora para química y textil: cuando se agreguen, se vuelve a bajar el IQY
+  completo con todas las series y sustituye a este.
 Herramienta: Índices de precios del INEGI (inegi.org.mx, menú Datos, Índices
   de precios), estructura "INPC por objeto del gasto".
 Cómo se descarga:
@@ -105,7 +110,10 @@ Herramienta: Tabulados interactivos del INEGI (inegi.org.mx, menú Datos,
   cuadro "EMIM_NACIONAL_50" (índices).
 Cómo se descarga:
   1) Abre el tabulado de índices y en los filtros deja todas las variables,
-     todos los códigos SCIAN y todos los meses disponibles.
+     todos los códigos SCIAN, todos los meses disponibles y los dos tipos de
+     dato ("Dato" y "Variación anual"): la variación publicada sirve para
+     comprobar la que calcula el programa (el archivo del 29 oct 2026 trae
+     solo "Dato").
   2) Descargar en formato XLSX. El INEGI pide un correo electrónico y envía el
      archivo a ese correo; no es un registro ni una clave, solo su forma de
      entregar archivos grandes.
