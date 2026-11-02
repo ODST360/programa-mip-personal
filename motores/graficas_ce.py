@@ -38,6 +38,9 @@ QUÉ HACE
                                         económicas ABSOLUTAS (BaseCalcEstratos) son 0
     y, con el mismo criterio, un PNG por unidad de cada gráfica de columnas de POR_UNIDAD
     (VF p. 50 a 88), con la barra Total: ce03_ventas_internet_<código>.png, etc.
+    Con el mismo criterio, una tabla por unidad de cada indicador de TABLAS_POR_UNIDAD
+    (06 VF p. 54 a 58): ce06_tipos_tecnologia_<código>.png, leída de su bloque de la
+    hoja Tablas (los bloques van lado a lado, uno por unidad).
 
     SOLO LEE las hojas finales ya escritas y verificadas: no calcula ni redondea nada.
     Cada cifra se busca por su rótulo (estrato, tecnología, fuente, encabezado), nunca
@@ -95,6 +98,10 @@ POR_UNIDAD = {
     "11": ("Final", 1, 2, 3, (4,), ("",)),
 }
 TITULO_BLOQUE = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector|Suma)\b")
+# Tablas por unidad (maqueta VF de Calzado, 06 p. 54 a 58; 2 nov 2026): cada bloque de la
+# hoja Tablas, del segundo en adelante, como la tabla de la industria y sin los estratos
+# sin unidades económicas (regla del piloto). ce06_tipos_tecnologia_316211.png, etc.
+TABLAS_POR_UNIDAD = ("06",)
 
 
 def _norm(v):
@@ -209,6 +216,51 @@ def _tabla_primer_bloque(ws):
         valores.append([_num(ws.cell(r, cols[e]).value) for e in orden])
         r += 1
     return nombres, orden, valores
+
+
+def _bloques_tabla(ws):
+    """06 y 07: [(título, {estrato: tamaño}, nombres, valores)] de TODOS los bloques de
+    'Tablas', de izquierda a derecha (uno por unidad, lado a lado). Cada bloque empieza
+    en una celda 'Total de la actividad' del renglón de encabezados: su columna de
+    nombres es la de la izquierda, el título va un renglón arriba de esa columna, los
+    estratos en el renglón de abajo (hasta la columna de nombres del bloque siguiente) y
+    el tamaño (Micros, Pequeñas…) en el renglón de encabezados, heredado a la derecha.
+    Renglones = nombres hasta el primer vacío; valores = Total + estratos, en el orden
+    de STRATA. Una celda vacía queda en None ('n.d.'), nunca en 0. Si la hoja no trae el
+    encabezado o un bloque viene incompleto, se detiene con KeyError: no salta bloques."""
+    fila = next((r for r in range(1, 13) for c in range(1, ws.max_column + 1)
+                 if _norm(ws.cell(r, c).value) == "Total de la actividad"), None)
+    if fila is None:
+        raise KeyError(f"{ws.title}: no se encontró el encabezado 'Total de la actividad' "
+                       "en los primeros 12 renglones")
+    inicios = [c for c in range(1, ws.max_column + 1)
+               if _norm(ws.cell(fila, c).value) == "Total de la actividad"]
+    out = []
+    for k, c_tot in enumerate(inicios):
+        c_nom = c_tot - 1
+        fin = inicios[k + 1] - 1 if k + 1 < len(inicios) else ws.max_column + 1
+        titulo = _norm(ws.cell(fila - 1, c_nom).value)
+        cols, tamanos, tam = {}, {}, ""
+        for c in range(c_tot + 1, fin):
+            tam = _norm(ws.cell(fila, c).value) or tam
+            e = _norm(ws.cell(fila + 1, c).value)
+            if e in STRATA:
+                cols[e], tamanos[e] = c, tam
+        faltan = [e for e in STRATA if e not in cols]
+        if not titulo or faltan:
+            raise KeyError(f"{ws.title}: el bloque {k + 1} (columna {c_tot}) no trae título o "
+                           f"le faltan los encabezados de estrato {faltan}")
+        nombres, valores = [], []
+        r = fila + 2
+        while _norm(ws.cell(r, c_nom).value):
+            nombres.append(_norm(ws.cell(r, c_nom).value))
+            valores.append([_num(ws.cell(r, c_tot).value)]
+                           + [_num(ws.cell(r, cols[e]).value) for e in STRATA])
+            r += 1
+        if not nombres:
+            raise KeyError(f"{ws.title}: el bloque '{titulo}' no trae renglones")
+        out.append((titulo, tamanos, nombres, valores))
+    return out
 
 
 def _importancia_clases(ws):
@@ -337,12 +389,15 @@ def _barras_agrupadas_h(ruta, nombres, series):
     plt.close(fig)
 
 
-def _tabla(ruta, nombres, columnas, valores, titulo_col):
+def _tabla(ruta, nombres, columnas, valores, titulo_col, estratos=None, grupos=None):
     """Tabla con encabezado de dos niveles (tamaño / estrato) y cifras con un decimal.
     Los nombres largos se parten en líneas y su renglón crece: nada se sale de su celda.
-    La columna Total ocupa los dos niveles del encabezado."""
+    La columna Total ocupa los dos niveles del encabezado. `estratos` y `grupos` (tablas
+    por unidad sin algún estrato) reemplazan a STRATA y GRUPOS; la columna de nombres
+    toma el ancho de las columnas que faltan. Sin ellos la tabla es la de la industria."""
     plt = _plt()
-    anchos = [0.30] + [0.10] * 7                       # fracción del ancho total
+    estratos, grupos = estratos or STRATA, grupos or GRUPOS
+    anchos = [0.30 + 0.10 * (len(STRATA) - len(estratos))] + [0.10] * (1 + len(estratos))
     xs = [sum(anchos[:i]) for i in range(len(anchos))]
     linea, pad = 0.15, 0.09                            # pulgadas por línea de texto y margen
     nombres_partidos = ["\n".join(textwrap.wrap(n, 40)) for n in nombres]
@@ -364,9 +419,9 @@ def _tabla(ruta, nombres, columnas, valores, titulo_col):
     celda(xs[0], y_top - h1 - h2, anchos[0], h1 + h2, "", True, AZUL)
     celda(xs[1], y_top - h1 - h2, anchos[1], h1 + h2, "Total de la\nactividad", True, AZUL)
     c = 2                                              # nivel 1: tamaños
-    for g, m in GRUPOS:
+    for g, m in grupos:
         celda(xs[c], y_top - h1, sum(anchos[c:c + m]), h1, g, True, AZUL); c += m
-    for k, e in enumerate(STRATA):                     # nivel 2: estratos
+    for k, e in enumerate(estratos):                   # nivel 2: estratos
         celda(xs[2 + k], y_top - h1 - h2, anchos[2 + k], h2, e, True, AZUL, tam=TAM - 1.5)
     y = y_top - h1 - h2
     for nom, vals, h in zip(nombres_partidos, valores, altos_cuerpo):
@@ -463,6 +518,66 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
             except Exception as e:                       # se avisa; nunca se inventa la gráfica
                 avisos.append(f"{nombre} no se generó: {type(e).__name__}: {e}")
 
+    def estratos_con_ue(nombre, filas_abs):
+        """Estratos que se dibujan para una unidad (regla del piloto, VF p. 48 a 88): los
+        de STRATA salvo los que tienen 0 unidades económicas ABSOLUTAS en su bloque de
+        BaseCalcEstratos (Excel 01). Un estrato con 0 unidades pero personal o producción
+        distintos de 0 es un dato raro: se dibuja y se avisa."""
+        sin_ue = [e for e in STRATA if e in filas_abs and filas_abs[e][1][0] == 0]
+        con_otros = [e for e in sin_ue if any(v for v in filas_abs[e][1][1:])]
+        for e in con_otros:
+            avisos.append(f"{nombre}: el estrato {e} tiene 0 unidades económicas pero "
+                          "personal o producción distintos de 0; se dibuja")
+        return [e for e in STRATA if e not in sin_ue or e in con_otros]
+
+    def tablas_unidades(num):
+        """Una tabla por unidad del 06 o el 07 (TABLAS_POR_UNIDAD): bloques del segundo en
+        adelante de su hoja Tablas, con Total y los estratos de estratos_con_ue; la tabla
+        de la industria (bloque 1) la sigue dibujando g_tabla. Si el lector no encuentra
+        los bloques, o no son exactamente las unidades del Excel 01 (mismos títulos, mismo
+        orden), no se dibuja la tabla de NINGUNA unidad y se avisa: nunca se salta un
+        bloque en silencio ni se dibuja una tabla con la unidad equivocada."""
+        if num not in por_num or "01" not in por_num:
+            return
+        try:
+            unidades_01 = _bloques_01(hoja("01", "BaseCalcEstratos"), ENCAB_ABS_01)
+            bloques = _bloques_tabla(hoja(num, "Tablas"))
+            t_01, t_num = [t for t, _ in unidades_01], [b[0] for b in bloques]
+            if t_num != t_01:
+                raise ValueError(f"la hoja Tablas trae {len(t_num)} bloque(s) {t_num} y el Excel "
+                                 f"01 (BaseCalcEstratos) {len(t_01)} unidad(es) {t_01}; no coinciden")
+        except Exception as e:
+            avisos.append(f"{NOMBRES[num]} por unidad: SE DETUVO, no se generó la tabla de "
+                          f"ninguna unidad. {type(e).__name__}: {e}")
+            return
+        absol = dict(unidades_01)
+        for titulo, tamanos, nombres, valores in bloques[1:]:
+            m = CODIGO_UNIDAD.match(titulo)
+            if not m:
+                avisos.append(f"{NOMBRES[num]} por unidad: el bloque '{titulo}' no trae código; "
+                              "no se dibuja")
+                continue
+            codigo = m.group(2)
+            nombre = NOMBRES[num].replace(".png", f"_{codigo}.png")
+            try:
+                estratos = estratos_con_ue(nombre, absol[titulo])
+                grupos = []                             # tamaños de los estratos que quedan
+                for e in estratos:
+                    if grupos and grupos[-1][0] == tamanos[e]:
+                        grupos[-1] = (grupos[-1][0], grupos[-1][1] + 1)
+                    else:
+                        grupos.append((tamanos[e], 1))
+                pos = [0] + [1 + STRATA.index(e) for e in estratos]   # Total + estratos dibujados
+                vals = [[v[i] for i in pos] for v in valores]
+                columnas = ["Total de la actividad"] + estratos
+                _tabla(destino / nombre, nombres, columnas, vals, "Total de la actividad",
+                       estratos=estratos, grupos=grupos)
+                datos[f"{num}_{codigo}"] = {"columnas": columnas,
+                                            "filas": list(zip(nombres, vals))}
+                generados.append(nombre)
+            except Exception as e:                       # se avisa; nunca se inventa la tabla
+                avisos.append(f"{nombre} no se generó: {type(e).__name__}: {e}")
+
     def unidades(num):
         """Un PNG por unidad de la gráfica de columnas `num` (POR_UNIDAD): bloques del
         segundo en adelante de su hoja, con Total y los estratos que tienen unidades
@@ -490,12 +605,7 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
                 faltan = [e for e in ["Total"] + STRATA if e not in filas]
                 if faltan:
                     raise KeyError(f"al bloque '{titulo}' le faltan {faltan}")
-                sin_ue = [e for e in STRATA if e in filas_abs and filas_abs[e][1][0] == 0]
-                con_otros = [e for e in sin_ue if any(v for v in filas_abs[e][1][1:])]
-                for e in con_otros:                     # dato raro: se dibuja y se avisa
-                    avisos.append(f"{nombre}: el estrato {e} tiene 0 unidades económicas pero "
-                                  "personal o producción distintos de 0; se dibuja")
-                etiquetas = ["Total"] + [e for e in STRATA if e not in sin_ue or e in con_otros]
+                etiquetas = ["Total"] + estratos_con_ue(nombre, filas_abs)
                 grupos = [("", 1)]                      # la barra Total no lleva tamaño
                 for e in etiquetas[1:]:
                     if len(grupos) > 1 and grupos[-1][0] == filas[e][0]:
@@ -604,4 +714,6 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
         tarea("13", g13)
     for num in POR_UNIDAD:                              # gráficas por unidad (VF p. 50 a 88)
         unidades(num)
+    for num in TABLAS_POR_UNIDAD:                       # tablas por unidad (VF p. 54 a 58)
+        tablas_unidades(num)
     return generados, avisos, datos
