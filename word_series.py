@@ -39,7 +39,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from word_lectores import f1, es_num, hoja_a_filas
-from word_formato import (parrafo, titulo_grafica, foto, pendiente, salto_pagina, nota_pie,
+from word_formato import (parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina, nota_pie,
                           WD_ALIGN_PARAGRAPH)
 
 # Hojas y PNG (prompt 07, "Especificación del Excel de series" y "Gráficas").
@@ -145,6 +145,13 @@ def imagen_series(carpeta, clave):
 
 
 # ----------------------------------------------------------------------- redacción
+def subtitulo(doc, texto):
+    """Subtítulo de página de la maqueta (p. 76): negrita al tamaño del texto."""
+    q = parrafo(doc, texto, 12, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=8)
+    q.paragraph_format.keep_with_next = True
+    return q
+
+
 def pct(v):
     return f"{f1(v)}%"
 
@@ -289,6 +296,9 @@ def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
     if wb is None:
         return info
     p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
+    # Encabezado del capítulo como la maqueta (p. 4, "Producción"). La página 4 (PIB
+    # trimestral, hoja S1) irá entre este encabezado y la página 5 cuando exista la hoja.
+    encabezado(doc, "Producción")
 
     def redactar(periodo, ind, clases, man):
         tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} de {t}")
@@ -333,11 +343,18 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
             texto += f" Las industrias manufactureras mostraron una variación de {f1(man)} por ciento."
         return texto
 
+    # Encabezado como la maqueta (p. 75, "Personal ocupado"); la página 75 (puestos, hoja
+    # S7) irá entre el encabezado y esta cuando exista la hoja. Subtítulo de la p. 76.
+    encabezado(doc, "Personal ocupado")
+    subtitulo(doc, "Evolución del número de personas ocupadas")
     _pagina_emim(p, HOJA_S5, "Variación anual personal EMIM", f"Personal ocupado en {IND}",
                  "Índice base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
 
     # 91. Remuneraciones medias EMIM: hoy la etapa 1 la deja sin datos (fórmula pendiente).
     motivo = hoja_sin_datos(wb, HOJA_S6)
+    # Encabezado como la maqueta (p. 90, "Remuneraciones"); la página 90 (hoja S8) irá
+    # entre el encabezado y esta cuando exista la hoja.
+    encabezado(doc, "Remuneraciones")
     titulo_grafica(doc, "Remuneraciones medias mensuales", "Pesos a precios de 2018")
     if motivo:
         p.marcar(f"Remuneraciones medias EMIM: {motivo}")
@@ -361,6 +378,7 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
 
     # 92 y 93. INPC.
     motivo = hoja_sin_datos(wb, HOJA_S9)
+    encabezado(doc, "Inflación - Consumidor")     # encabezado de la maqueta, p. 92
     if motivo:
         p.marcar(f"Precios al consumidor: sin datos del INPC ({motivo})")
         salto_pagina(doc)
