@@ -30,6 +30,12 @@ QUÉ HACE
                                         bruta de cada clase (maqueta VF de Calzado, p. 3)
     Salvo 05, 09, 12 y 13, se grafica el PRIMER bloque de cada hoja, que es el agregado de
     la industria (prompt 05, "Nivel de detalle").
+    Además, con dos o más unidades, un PNG de tamaño por unidad (piloto por clase de la
+    maqueta VF de Calzado, p. 48 y 49; 2 nov 2026):
+        ce01_tamano_<código>.png        01 TablasCon100  como ce01_tamano.png, para cada
+                                        bloque del segundo en adelante (clase, rama o
+                                        subsector); sin los estratos cuyas unidades
+                                        económicas ABSOLUTAS (BaseCalcEstratos) son 0
 
     SOLO LEE las hojas finales ya escritas y verificadas: no calcula ni redondea nada.
     Cada cifra se busca por su rótulo (estrato, tecnología, fuente, encabezado), nunca
@@ -42,6 +48,7 @@ QUÉ HACE
     ancho de texto del Word (7.5" = 19.05 cm), así que el tamaño de letra de aquí es
     el que se imprime.
 """
+import re
 import textwrap
 from pathlib import Path
 
@@ -65,6 +72,13 @@ NOMBRES = {"01": "ce01_tamano.png", "02": "ce02_tecnologia.png", "03": "ce03_ven
            "11": "ce11_discapacidad.png", "12": "ce12_informales_sexo.png",
            "13": "ce13_importancia_clases.png"}    # 13: solo con 2 o más unidades (C-A2)
 HOJA_IMPORTANCIA = "Importancia_clases"            # hoja del Excel 01 que escribe E13
+NOMBRE_01_UNIDAD = "ce01_tamano_{codigo}.png"     # un PNG de tamaño por unidad (VF p. 48 y 49)
+# Columnas de las dos hojas del Excel 01 que lee el PNG por unidad, por el texto de su
+# encabezado (renglón "Grupos"): porcentajes que se dibujan y absolutos que deciden qué
+# estratos no tienen unidades económicas.
+ENCAB_PCT_01 = ("Unidades económicas", "Personal ocupado", "Producción bruta")
+ENCAB_ABS_01 = ("Total de Unidades económicas", "Personal ocupado total", "Producción bruta")
+CODIGO_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d{2,6})\b")
 
 
 def _norm(v):
@@ -104,6 +118,25 @@ def _primer_bloque(ws, col_etq, cols, col_total=None):
             out["Total"] = [_num(ws.cell(r, c).value) for c in cols]
         elif dentro and e in STRATA:
             out[e] = [_num(ws.cell(r, c).value) for c in cols]
+    return out
+
+
+def _bloques_01(ws, encabezados):
+    """[(título, {estrato: (tamaño, [valores])})] de cada bloque de TablasCon100 o de
+    BaseCalcEstratos (Excel 01), en el orden de la hoja. Cada bloque empieza en su
+    renglón de encabezados (col A "Grupos"); el título es el renglón anterior. Las
+    columnas se buscan por el texto del encabezado (la primera que empieza con cada
+    texto, de izquierda a derecha); los estratos son los renglones con un rótulo de
+    STRATA en la col B, y el tamaño (Micros, Pequeñas…) es su col A."""
+    out, filas, cols = [], None, None
+    for r in range(1, ws.max_row + 1):
+        a, b = _norm(ws.cell(r, 1).value), _norm(ws.cell(r, 2).value)
+        if a == "Grupos":
+            cols = [_col_por_encabezado(ws, r, t) for t in encabezados]
+            filas = {}
+            out.append((_norm(ws.cell(r - 1, 1).value), filas))
+        elif filas is not None and b in STRATA:
+            filas[b] = (a, [_num(ws.cell(r, c).value) for c in cols])
     return out
 
 
@@ -308,7 +341,8 @@ def _tabla(ruta, nombres, columnas, valores, titulo_col):
 def generar_graficas_ce(files, carpeta=CARPETA_PNG):
     """Dibuja los 12 PNG a partir de las hojas finales de `files` (los 12 Excel CE de
     UNA industria, en la carpeta actual), más ce13 si el Excel 01 trae la hoja
-    Importancia_clases (dos o más unidades). Devuelve (generados, avisos): un PNG que no
+    Importancia_clases (dos o más unidades) y un ce01_tamano_<código>.png por unidad
+    cuando hay dos o más bloques. Devuelve (generados, avisos): un PNG que no
     se puede dibujar (falta su Excel, su hoja o un rótulo) no se genera y se avisa;
     nunca se rellena con una cifra inventada. Devuelve también, en `datos`, lo que se
     dibujó en cada PNG, para que las pruebas lo comparen contra su origen."""
@@ -336,6 +370,57 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
                   ("Producción bruta", VERDE, [v[2] for v in vals])]
         _columnas(ruta, STRATA, series, grupos=GRUPOS, alto=3.4)
         return {s[0]: s[2] for s in series}
+
+    def g01_unidades():
+        """Un ce01_tamano_<código>.png por unidad: bloques del segundo en adelante del
+        Excel 01 (el primero es el agregado, que dibuja g01), mismas tres series y mismo
+        aspecto (maqueta VF de Calzado, p. 48 y 49). Un estrato cuyas unidades económicas
+        ABSOLUTAS son 0 no se dibuja: la unidad no tiene establecimientos de ese tamaño y
+        la maqueta omite la columna (316214 y 316219, sin grandes). Un 0.0 % con unidades
+        sí se dibuja: es una cifra que redondea a cero, no una ausencia."""
+        if "01" not in por_num:
+            return
+        wb = load_workbook(por_num["01"], data_only=True)
+        pct = _bloques_01(wb["TablasCon100"], ENCAB_PCT_01)
+        absol = _bloques_01(wb["BaseCalcEstratos"], ENCAB_ABS_01)
+        if len(pct) < 2:
+            return                                      # una sola unidad: no hay páginas por clase
+        if [t for t, _ in pct] != [t for t, _ in absol]:
+            avisos.append("ce01_tamano por unidad no se generó: TablasCon100 y "
+                          "BaseCalcEstratos no traen los mismos bloques")
+            return
+        for (titulo, filas), (_t, filas_abs) in zip(pct[1:], absol[1:]):
+            m = CODIGO_UNIDAD.match(titulo)
+            if not m:
+                avisos.append(f"ce01_tamano por unidad: el bloque '{titulo}' no trae código; "
+                              "no se dibuja")
+                continue
+            codigo = m.group(2)
+            nombre = NOMBRE_01_UNIDAD.format(codigo=codigo)
+            try:
+                faltan = [e for e in STRATA if e not in filas or e not in filas_abs]
+                if faltan:
+                    raise KeyError(f"al bloque '{titulo}' le faltan los estratos {faltan}")
+                sin_ue = [e for e in STRATA if filas_abs[e][1][0] == 0]
+                con_otros = [e for e in sin_ue if any(v for v in filas_abs[e][1][1:])]
+                for e in con_otros:                     # dato raro: se dibuja y se avisa
+                    avisos.append(f"{nombre}: el estrato {e} tiene 0 unidades económicas pero "
+                                  "personal o producción distintos de 0; se dibuja")
+                estratos = [e for e in STRATA if e not in sin_ue or e in con_otros]
+                grupos = []                             # tamaños de los estratos dibujados
+                for e in estratos:
+                    if grupos and grupos[-1][0] == filas[e][0]:
+                        grupos[-1] = (grupos[-1][0], grupos[-1][1] + 1)
+                    else:
+                        grupos.append((filas[e][0], 1))
+                series = [("Unidades económicas", AZUL, [filas[e][1][0] for e in estratos]),
+                          ("Personal ocupado", NARANJA, [filas[e][1][1] for e in estratos]),
+                          ("Producción bruta", VERDE, [filas[e][1][2] for e in estratos])]
+                _columnas(destino / nombre, estratos, series, grupos=grupos, alto=3.4)
+                datos[f"01_{codigo}"] = {"estratos": estratos, **{s[0]: s[2] for s in series}}
+                generados.append(nombre)
+            except Exception as e:                       # se avisa; nunca se inventa la gráfica
+                avisos.append(f"{nombre} no se generó: {type(e).__name__}: {e}")
 
     def una_serie(num, nombre_hoja, col_etq, col_val, con_total=True):
         def g(ruta):
@@ -411,6 +496,7 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
             wb.close()
 
     tarea("01", g01)
+    g01_unidades()
     tarea("02", una_serie("02", "Hoja1", 2, 3))
     tarea("03", una_serie("03", "Hoja1", 2, 3, con_total=False))
     tarea("04", una_serie("04", "Hoja1", 2, 3))
