@@ -137,8 +137,10 @@ def main():
         con.aviso("Carpetas de resultados/ que el catálogo no reconoce (se omiten): " + ", ".join(sin_clave))
     for carpeta, clave in pares:
         ruta, r = escribir(carpeta, clave, solo_copias)
-        con_valor = sum(1 for o in r["oraciones"] if o["valor"] is not None)
-        con.ok(f"{carpeta.name}: {ruta.relative_to(RAIZ)} ({con_valor} de {len(r['oraciones'])} rótulos con valor)")
+        con_valor = sum(1 for o in r["oraciones"] if o["valor"] not in (None, sm.NO_SE_PUBLICA))
+        no_pub = sum(1 for o in r["oraciones"] if o["valor"] == sm.NO_SE_PUBLICA)
+        con.ok(f"{carpeta.name}: {ruta.relative_to(RAIZ)} ({con_valor} de {len(r['oraciones'])} rótulos con valor"
+               + (f"; {no_pub} «{sm.NO_SE_PUBLICA}»" if no_pub else "") + ")")
     con.nota("Excel PROVISIONALES (lo dice su hoja Validacion): el definitivo lo escribe series_inegi.py "
              "del EQUIPO EXCEL en la misma ruta. Ahora 'python3 reporte_mip.py' incluye las páginas de series.",
              sangria=3)

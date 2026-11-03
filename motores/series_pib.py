@@ -332,7 +332,7 @@ def series_pib(clave_industria, carpeta_comunes=None, carpeta_copias=None, solo_
 
     for hoja, patron, armar in ((HOJA_S1, PATRON_PIB_CONSTANTES, hoja_pib),
                                 (HOJA_S2, PATRON_PIB_CORRIENTES, hoja_participacion)):
-        ruta = sm.ultimo_archivo(patron, comunes)
+        ruta = sm.ultimo_archivo(patron, comunes, salida["avisos"])
         if ruta is None:
             # Sin el IQY no hay nada que leer: la hoja y sus oraciones quedan vacías con el
             # motivo, y el nombre va a archivos_faltantes para la tarjeta de instrucciones.
