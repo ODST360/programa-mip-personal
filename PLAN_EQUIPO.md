@@ -669,6 +669,13 @@ Lázaro (EQUIPO WORD):
   (ingresos por internet, informales, informales por sexo), leídas de los bloques por clase
   de los Excel 08, 05 y 12. FALTAN las oraciones comparativas por clase (campos por clase en
   `Oraciones`, E20) y las galerías de gráficas por clase (PNG por clase, pedir en E20).
+  2026-11-02: E20 AVANZA del lado del EQUIPO EXCEL (PR #89 a #91 en `main`): PNG por unidad de
+  tamaño, tecnología, ventas e ingresos por internet, financiamiento, sexo por estrato y
+  discapacidad, y tablas por unidad de tipos de tecnología y fuentes de financiamiento; y la
+  propuesta por unidad de la sección 1 en `Oraciones` ("<rótulo> (<código>)", 5.6). SECCIÓN 1
+  POR CLASE HECHA en el Word (rama `word-censos-tamano-clases`, VF pp. 47 a 49). FALTAN en el
+  Word las galerías de las demás secciones (pp. 50 a 58, 60 a 73, 83 a 88) y, del EQUIPO EXCEL,
+  las oraciones comparativas por unidad de esas secciones con el mismo formato.
   Texto original: Word por clase en cadenas de valor y Censos, con los bloques que ya existen
   en los Excel (puede empezar sin esperar nada).
 - W-E (M). HECHA la parte mensual el 1 nov 2026 (rama `word-series-paginas`): `word_series.py`
