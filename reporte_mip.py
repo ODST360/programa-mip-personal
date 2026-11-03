@@ -574,8 +574,8 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # proveedores y clientes, mismos porcentajes que las páginas de origen,
     # valor agregado y demandas. Sin InsTot o sin Clientes no hay mapa.
     # Origen por bloque: proveedores = InsTot (col B y C); clientes = Clientes
-    # (col A y B) con "Demanda intermedia: X%" de Demandas bloque B; demanda
-    # final = Demandas bloque D con "Y%" del bloque B; centro = unidades SCIAN
+    # (col A y B) con "Demanda intermedia: X%" de Demandas bloque A; demanda
+    # final = Demandas bloque D con "Y%" del bloque A; centro = unidades SCIAN
     # de InsTot (col A) e insumos/VAB de la hoja VAB, bloque B. Resto y Total
     # de cada bloque: filas "Mapa: resto desde el séptimo" y "Mapa: total" de
     # InsTot (col B y C) y de Clientes (col A y B), y columna "Total" del
@@ -666,6 +666,10 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # hoja Importancia_clases del Excel 01 de Censos; lo que falta se omite y
     # se avisa (word/inicio.py). "Clasificadores" (p. 97) va al final.
     carpeta_ce_inicio = carpeta_censos(xls, industria)
+    # La página 3 inserta ce13 de graficas/ de Censos: si una corrida anterior del
+    # paso 2 la borró, se redibuja aquí, antes de armarla (2 nov 2026, hallazgo de
+    # Alejandro: redibujada hasta el capítulo de Censos, la página salía sin gráfica).
+    avisos_redibujo += png_temporales_ce(carpeta_ce_inicio)
     avisos_inicio = []
     ok_d, av = pagina_delimitacion(doc, wb, IND, IND_C)
     avisos_inicio += av
@@ -918,12 +922,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     salto_pagina(doc)
 
     # 6. Encadenamientos hacia adelante: demanda final e intermedia
-    # Origen: Demandas, bloque B de la hoja (base UPPB, la producción), fila
-    # del agregado, cols "Demanda final" y "Demanda intermedia" (en el código,
-    # demandas_A). Las dos actividades nombradas son las dos primeras de
-    # Clientes. Texto de la maqueta; su "consumo final, es decir, directamente
-    # al consumidor" no es exacto: la demanda final también incluye
-    # exportaciones, inversión (FBKF) y variación de existencias (9.23).
+    # Origen: Demandas, bloque A de la hoja ("Sin FBKF ni VarExist", universo DI +
+    # consumo + exportaciones; hasta el 22 oct 2026 el bloque B, que queda de
+    # respaldo para un Excel viejo), fila del agregado, cols "Demanda final" y
+    # "Demanda intermedia" (en el código, demandas_A). Las dos actividades
+    # nombradas son las dos primeras de Clientes. Texto de la maqueta; su
+    # "consumo final, es decir, directamente al consumidor" no es exacto: la
+    # demanda final también incluye exportaciones (9.23).
     encabezado(doc, "Encadenamientos hacia adelante: destino de la producción")
     A = res.get("demandas_A")
     if A and None not in A.values():
@@ -937,17 +942,19 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
                    f"como {lista_y(cl_nombres[:2])}, como se detallará más adelante."
                    if cl_nombres else ""))
         # Una oración por clase (maqueta, página 36; patrón B): DI y DF de la
-        # fila de la unidad en el mismo bloque B. La gráfica sigue siendo la
+        # fila de la unidad en el mismo bloque A. La gráfica sigue siendo la
         # de la industria.
         n, av = oraciones_demandas_clases(doc, uc.get("demandas", []))
         ora_clases += n
         avisos_clases += av
-        titulo_grafica(doc, f"Demanda final e intermedia de {IND}",
-                       "Porcentaje respecto a la producción total")
+        # Línea de unidades "Porcentaje", como la maqueta VF (p. 36): con el
+        # bloque A la base ya no es la producción total (9.47).
+        titulo_grafica(doc, f"Demanda final e intermedia de {IND}")
         cierre(grafica("dem_a", 5.0), ["dem_a"])
         incluidas.append("Demanda final e intermedia")
     else:
-        marcar_pendiente("falta la hoja Demandas o su bloque B en el Excel MIP")
+        marcar_pendiente("falta la hoja Demandas o su bloque A (o el B de un Excel viejo) "
+                         "en el Excel MIP")
     nota_pie(doc, NOTA_DI)
     salto_pagina(doc)
 
@@ -1032,9 +1039,8 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     pag_clases += n
     avisos_clases += av
 
-    # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word).
-    # Antes, si faltan sus PNG temporales, se redibujan con graficas_ce.
-    avisos_redibujo += png_temporales_ce(carpeta_censos(xls, industria))
+    # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word). Sus
+    # PNG temporales ya se redibujaron, si faltaban, antes de la página 3.
     ce = capitulo_censos(doc, xls, industria, IND)
 
     # Series del INEGI, personal y precios (maqueta pp. 76, 91 a 95; W-E, 1 nov 2026).
