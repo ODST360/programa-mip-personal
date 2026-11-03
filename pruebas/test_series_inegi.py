@@ -9,21 +9,37 @@ Las respuestas se imitan con HTML SINTÉTICO armado aquí, con la maquetación q
 el Banco de Indicadores (comprobada el 30 oct 2026 en los 5 IQY de Calzado): la tabla de
 datos va dentro de una tabla de maquetación, que después trae una fila espaciadora vacía
 y la tabla de notas. Las cifras son inventadas. No consultan internet ni escriben
-archivos; la última prueba solo LEE las copias CSV reales de datos/series/calzado/.
+archivos; la última prueba de FilasDeLaRespuesta solo LEE las copias CSV reales de
+datos/series/calzado/.
+
+ArchivosFaltantes (1 nov 2026, tarea 9.48 e): qué devuelve obtener_serie en
+`archivos_faltantes` cuando no existe el IQY o el INEGI no responde y no hay copia, y qué
+sección de datos/series/comunes/INSTRUCCIONES.md le toca a cada nombre. La respuesta del
+INEGI se simula (unittest.mock sobre pedir_tabla): no hay consulta real. Los IQY y las
+copias son sintéticos y se escriben solo en una carpeta temporal del sistema;
+INSTRUCCIONES.md solo se LEE.
 
 Uso, desde la raíz del repositorio (cmd de Windows):
     python -m unittest pruebas.test_series_inegi
     python pruebas\\test_series_inegi.py
 """
+import contextlib
 import csv
+import io
 from pathlib import Path
 import re
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "motores"))
+sys.path.insert(0, str(RAIZ))
 import series_inegi  # noqa: E402  (núcleo del EQUIPO EXCEL)
+import consola  # noqa: E402  (compartido: solo presenta mensajes)
+
+INSTRUCCIONES = RAIZ / "datos" / "series" / "comunes" / "INSTRUCCIONES.md"
 
 ENCABEZADOS = ("<tr><th>Periodos</th><th>Área geográfica</th>"
                "<th>A &gt; 3162 Fabricación de calzado (Millones de pesos) Trimestral /f1</th></tr>")
@@ -154,6 +170,85 @@ class FilasDeLaRespuesta(unittest.TestCase):
                 self.assertEqual(avisos_de_filas(t), [])
                 self.assertEqual(len(t["filas"]), esperados)
         self.assertTrue(leidas, "no hay copias CSV de IQY del Banco en datos/series/calzado/")
+
+
+IQY_SINTETICO = ("WEB\n1\nhttps://www.inegi.org.mx/app/indicadores/exportacion.aspx\n"
+                 "cveser=733719,733692&aamin=1993&aamax=9999\n")
+SIN_INTERNET = series_inegi.SinRespuesta("No se pudo conectar con el INEGI (simulado).")
+
+
+class ArchivosFaltantes(unittest.TestCase):
+
+    def setUp(self):
+        self._temporal = tempfile.TemporaryDirectory()
+        self.carpeta = Path(self._temporal.name)
+        self.iqy = self.carpeta / "S1_S2_pib_trimestral_prueba.iqy"
+
+    def tearDown(self):
+        self._temporal.cleanup()
+
+    def escribir_iqy(self):
+        self.iqy.write_text(IQY_SINTETICO, encoding="utf-8")
+
+    def test_iqy_que_no_existe_no_se_cae_y_se_da_como_faltante(self):
+        with mock.patch.object(series_inegi, "pedir_tabla") as pedir:
+            r = series_inegi.obtener_serie(self.iqy)
+        pedir.assert_not_called()
+        self.assertEqual(r["estado"], series_inegi.ESTADO_SIN_DATOS)
+        self.assertEqual(r["archivos_faltantes"], [self.iqy.name])
+        self.assertIsNone(r["direccion"])
+        self.assertIsNone(r["tabla"])
+        self.assertTrue(any("no existe" in a for a in r["avisos"]))
+
+    def test_sin_internet_y_sin_copia_falta_la_copia_no_el_iqy(self):
+        self.escribir_iqy()
+        with mock.patch.object(series_inegi, "pedir_tabla", side_effect=SIN_INTERNET):
+            r = series_inegi.obtener_serie(self.iqy)
+        self.assertEqual(r["estado"], series_inegi.ESTADO_SIN_DATOS)
+        self.assertEqual(r["archivos_faltantes"], ["S1_S2_pib_trimestral_prueba_AAAA-MM-DD.csv"])
+        self.assertTrue(any("no hay copia anterior" in a for a in r["avisos"]))
+
+    def test_sin_internet_con_copia_no_falta_nada(self):
+        self.escribir_iqy()
+        series_inegi.guardar_copia(series_inegi.leer_tabla(respuesta(TRES)), self.iqy,
+                                   "2026-10-30")
+        with mock.patch.object(series_inegi, "pedir_tabla", side_effect=SIN_INTERNET):
+            r = series_inegi.obtener_serie(self.iqy)
+        self.assertEqual(r["estado"], series_inegi.ESTADO_COPIA_ANTERIOR)
+        self.assertEqual(r["fecha_datos"], "2026-10-30")
+        self.assertEqual(r["archivos_faltantes"], [])
+
+    def test_copia_que_no_se_lee_no_es_faltante(self):
+        self.escribir_iqy()
+        (self.carpeta / "S1_S2_pib_trimestral_prueba_2026-10-30.csv").write_text(
+            "", encoding="utf-8")
+        with mock.patch.object(series_inegi, "pedir_tabla", side_effect=SIN_INTERNET):
+            r = series_inegi.obtener_serie(self.iqy)
+        self.assertEqual(r["estado"], series_inegi.ESTADO_SIN_DATOS)
+        self.assertEqual(r["archivos_faltantes"], [])
+        self.assertTrue(any("no se pudo leer" in a for a in r["avisos"]))
+
+    def test_cada_faltante_cae_en_su_seccion_de_instrucciones(self):
+        """Lee el INSTRUCCIONES.md real: la copia que falta cae en la sección de las copias
+        CSV y un IQY común en la de su herramienta."""
+        titulo, lineas = consola.instrucciones_insumo(
+            "S1_S2_pib_trimestral_prueba_AAAA-MM-DD.csv", INSTRUCCIONES)
+        self.assertIn("Copias CSV", titulo)
+        self.assertTrue(lineas)
+        titulo, _lineas = consola.instrucciones_insumo("S9_inpc_general_y_calzado.iqy",
+                                                       INSTRUCCIONES)
+        self.assertIn("INPC", titulo)
+
+    def test_sin_seccion_la_tarjeta_lo_dice_y_no_inventa_pasos(self):
+        md = self.carpeta / "INSTRUCCIONES.md"
+        md.write_text("# Prueba\n\n## PIB\n\nArchivo: S1_S2_pib_trimestral*.iqy\nQué es: algo.\n",
+                      encoding="utf-8")
+        salida = io.StringIO()
+        with contextlib.redirect_stdout(salida):
+            encontro = consola.tarjeta_insumo("S3_vab_anual_ramas_corrientes.iqy", md,
+                                              self.carpeta)
+        self.assertFalse(encontro)
+        self.assertIn("No hay instrucciones para este archivo", salida.getvalue())
 
 
 if __name__ == "__main__":

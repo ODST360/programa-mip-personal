@@ -18,6 +18,10 @@ Acepta uno o varios IQY o carpetas (de una carpeta toma todos sus .iqy). Con --c
 copia CSV del día se guarda en esa carpeta en lugar de junto al IQY, y la última copia se
 busca también ahí: sirve para probar sin escribir nada en datos/. Necesita internet para
 traer datos nuevos; sin internet usa la última copia y lo dice.
+
+Si falta un archivo (un IQY que no existe, o la copia CSV cuando el INEGI no responde y no
+hay ninguna), muestra la tarjeta de instrucciones de datos/series/comunes/INSTRUCCIONES.md
+para cada nombre de `archivos_faltantes` (consola.tarjeta_insumo, tarea 9.48 e).
 """
 import argparse
 import sys
@@ -25,17 +29,23 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "motores"))
+sys.path.insert(0, str(RAIZ))
 import series_inegi  # noqa: E402  (núcleo del EQUIPO EXCEL)
+import consola as con  # noqa: E402  (compartido: solo presenta mensajes)
+
+INSTRUCCIONES = RAIZ / "datos" / "series" / "comunes" / "INSTRUCCIONES.md"
 
 
 def iqys(rutas):
-    """Los IQY de la lista: archivos .iqy tal cual y, de cada carpeta, sus .iqy en orden."""
+    """Los IQY de la lista: archivos .iqy tal cual y, de cada carpeta, sus .iqy en orden.
+    Un .iqy que no existe también pasa, para que el núcleo lo dé como faltante y se vea su
+    tarjeta de instrucciones."""
     salida = []
     for r in rutas:
         p = Path(r)
         if p.is_dir():
             salida.extend(sorted(p.glob("*.iqy")))
-        elif p.suffix.lower() == ".iqy" and p.is_file():
+        elif p.suffix.lower() == ".iqy":
             salida.append(p)
         else:
             print(f"AVISO: {r} no es un IQY ni una carpeta; se omite.")
@@ -80,9 +90,13 @@ def main():
         raise SystemExit("No se encontró ningún IQY.")
     for ruta in lista:
         try:
-            mostrar(series_inegi.obtener_serie(ruta, args.copias))
+            resultado = series_inegi.obtener_serie(ruta, args.copias)
         except ValueError as e:                      # el archivo no es un IQY del Banco
             print(f"\n=== {ruta.name}\n  ERROR: {e}")
+            continue
+        mostrar(resultado)
+        for nombre in resultado["archivos_faltantes"]:
+            con.tarjeta_insumo(nombre, INSTRUCCIONES, ruta.parent)
 
 
 if __name__ == "__main__":
