@@ -1,0 +1,173 @@
+# -*- coding: utf-8 -*-
+"""Pruebas de los PNG de la familia mensual (motores/graficas_series.py; paso 2 del plan del
+2 nov 2026, EQUIPO EXCEL).
+
+1. Con el libro de series de las seis industrias con resultados (escrito con
+   motores/excel_series.py en una carpeta temporal, sin internet), el Word encuentra los seis
+   PNG con `imagen_series` de word/series.py; S6 está "Sin datos" y no se dibuja.
+2. Calzado contra la maqueta VF, cada página con su fecha de corte. Las gráficas de la VF son
+   imágenes sin etiquetas de valor: de ellas se transcribieron (y se comprobaron a la vista,
+   2 nov 2026) las series de la leyenda, en su orden, y el primer mes del eje. Las cifras
+   salen del TEXTO de cada página, que es el último punto de la gráfica (pp. 92 a 95) o su
+   variación anual (pp. 5 y 76); la prueba comprueba con pdftotext que cada cifra está
+   escrita en su página. Las diferencias conocidas se listan con su motivo: si aparece una
+   nueva, o una conocida deja de serlo, la prueba falla.
+   Diferencias de rótulo que no se prueban (aspecto): la VF llama "INPC" al "Índice general",
+   "Calzado y otros tipos de calzado" al genérico "38 Calzado", "INPP" al "INPP con Petróleo y
+   con Servicios", y escribe "33162" (p. 95) y "31621" (p. 94) por 3162.
+
+    python -m unittest pruebas.test_graficas_series
+"""
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "motores"))
+sys.path.insert(0, str(RAIZ))
+import catalogo_industrias as catalogo  # noqa: E402
+import excel_series as es  # noqa: E402
+import graficas_series as gs  # noqa: E402
+import series_mensuales as sm  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
+from word.series import IMAGENES_SERIES, imagen_series  # noqa: E402
+
+INDUSTRIAS = ("Automotriz", "Calzado", "Cemento", "Cerveza", "Chocolate", "TextilConfecc")
+PDF_VF = RAIZ / "prompts" / "referencias" / "MaquetaCalzado26_VF.pdf"
+
+# PNG: (página, corte, primer mes del eje, cifra del texto, {serie de la leyenda: cifra}).
+# Series en el orden de la leyenda de la VF; "general" = INPC o INPP general, "generico" =
+# genérico del INPC. Cifra "variacion": variación anual del corte (pp. 5 y 76, cuya gráfica
+# es de índices); "ultimo": último punto dibujado.
+VF = {
+    "s04_emim_volumen.png": (5, "2025/12", "2007/01", "variacion",
+                             {"31-33": 4.3, "3162": -5.8, "316211": -10.3, "316213": 12.6}),
+    "s05_emim_personal.png": (76, "2025/11", "2007/01", "variacion",
+                              {"31-33": -2.5, "3162": -1.5, "316211": -2.5, "316213": 2.0}),
+    "s09_inpc_variacion.png": (92, "2026/02", "2020/01", "ultimo", {"general": 4.0, "generico": 1.7}),
+    "s09_inpc_indice.png": (93, "2026/02", "2020/01", "ultimo", {"general": 144.3, "generico": 125.5}),
+    "s10_inpp_variacion.png": (94, "2026/02", "2020/01", "ultimo",
+                               {"general": 1.1, "3162": 3.0, "316211": 3.3, "316219": 0.3}),
+    "s10_inpp_indice.png": (95, "2026/02", "2020/01", "ultimo",
+                            {"general": 133.6, "3162": 126.0, "316211": 126.3, "316219": 123.1}),
+}
+EMIM = ("la VF no coincide con la variación que publica hoy el tabulado de la EMIM (3162: 0.1 % "
+        "en dic 2025, PLAN W-B); la VF usó otros datos o una versión anterior: tutora")
+DIFERENCIAS_CONOCIDAS = {
+    ("s04_emim_volumen.png", "31-33"): EMIM, ("s04_emim_volumen.png", "3162"): EMIM,
+    ("s04_emim_volumen.png", "316211"): EMIM,
+    ("s05_emim_personal.png", "31-33"): EMIM, ("s05_emim_personal.png", "3162"): EMIM,
+    ("s05_emim_personal.png", "316211"): EMIM, ("s05_emim_personal.png", "316213"): EMIM,
+    ("s09_inpc_indice.png", "generico"): ("la variación 1.7 coincide pero el índice no (125.7 contra "
+                                          "125.5): la VF nombra otro genérico ('Calzado y otros tipos "
+                                          "de calzado'); P-21, tutora"),
+    ("s10_inpp_variacion.png", "general"): "variante del INPP general (prompt 07, hallazgo del 22 oct)",
+    ("s10_inpp_indice.png", "general"): "variante del INPP general (prompt 07, hallazgo del 22 oct)",
+}
+
+
+def clave_serie(png, nombre):
+    """Clave de una serie de la leyenda para compararla con la VF."""
+    plano = sm.sin_acentos(nombre)
+    if plano.startswith(("indice general", "inpp con")):
+        return "general"
+    if png.startswith("s09"):
+        return "generico"
+    return sm.codigo_de(nombre)
+
+
+def texto_vf(pagina):
+    """Texto de una página de la VF con pdftotext, o None si no está disponible."""
+    exe = shutil.which("pdftotext") or next(
+        (str(p) for p in (Path(r"C:\Program Files\Git\mingw64\bin\pdftotext.exe"),) if p.is_file()), None)
+    if exe is None:
+        return None
+    salida = subprocess.run([exe, "-q", "-raw", "-enc", "UTF-8", "-f", str(pagina), "-l", str(pagina),
+                             str(PDF_VF), "-"], capture_output=True, check=True)
+    return " ".join(salida.stdout.decode("utf-8").split())
+
+
+class GraficasDeSeries(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="graficas_series_"))
+        cls.corridas = {}
+        for carpeta in INDUSTRIAS:
+            clave = catalogo.ALIASES.get(carpeta.lower(), carpeta.lower())
+            ruta = es.escribir(sm.series_mensuales(clave, solo_copias=True),
+                               cls.tmp / carpeta / "Series" / es.nombre_archivo(carpeta.lower()))
+            cls.corridas[carpeta] = (ruta, gs.generar_graficas_series(ruta))
+        ruta = cls.corridas["Calzado"][0]
+        cortes = {png: corte for png, (_p, corte, *_r) in VF.items()}
+        cls.vf = gs.generar_graficas_series(ruta, cls.tmp / "vf_corte", cortes=cortes)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_el_word_encuentra_los_png(self):
+        for carpeta in INDUSTRIAS:
+            with self.subTest(industria=carpeta):
+                ruta, (generados, avisos, _d) = self.corridas[carpeta]
+                for clave, png in IMAGENES_SERIES.items():
+                    encontrado = imagen_series(ruta.parent, clave)
+                    if clave == "s06":
+                        self.assertIsNone(encontrado)
+                        self.assertTrue([a for a in avisos if a.startswith(png) and "Sin datos" in a])
+                    else:
+                        self.assertIsNotNone(encontrado, png)
+                        self.assertIn(png, generados)
+
+    def test_marca_y_unidad_no_son_series(self):
+        for carpeta in INDUSTRIAS:
+            _ruta, (_g, _a, datos) = self.corridas[carpeta]
+            for png, d in datos.items():
+                with self.subTest(industria=carpeta, png=png):
+                    self.assertFalse({"Marca", "Unidad", "Periodo"} & set(d["series"]))
+                    self.assertFalse([s for s in d["series"] if s.startswith("Variación")])
+
+    def test_hoja_sin_datos_no_se_dibuja(self):
+        resultado = sm.series_mensuales("calzado", solo_copias=True)
+        resultado["hojas"][sm.HOJA_S9] = {"tabla": None, "fuente": None, "motivo": "prueba sintética"}
+        ruta = es.escribir(resultado, self.tmp / "sin_s9" / "Series" / es.nombre_archivo("calzado"))
+        generados, avisos, _d = gs.generar_graficas_series(ruta)
+        self.assertNotIn("s09_inpc_variacion.png", generados)
+        self.assertNotIn("s09_inpc_indice.png", generados)
+        self.assertTrue([a for a in avisos if "s09_inpc_indice.png" in a and "prueba sintética" in a])
+        self.assertIn("s10_inpp_indice.png", generados)
+
+    def test_calzado_contra_la_vf_al_corte(self):
+        generados, _avisos, datos = self.vf
+        diferencias = {}
+        wb = load_workbook(self.corridas["Calzado"][0], data_only=True)
+        for png, (pagina, corte, primero, tipo, esperadas) in VF.items():
+            with self.subTest(png=png, pagina=pagina):
+                self.assertIn(png, generados)
+                d = datos[png]
+                claves = [clave_serie(png, n) for n in d["series"]]
+                self.assertEqual(claves, list(esperadas))             # leyenda y su orden
+                self.assertEqual((d["primer"], d["ultimo"]), (primero, corte))
+                texto = texto_vf(pagina)
+                if tipo == "variacion":
+                    periodos, series = gs.leer_hoja(wb[d["hoja"]], "series")
+                    programa = {clave_serie(png, n): sm.variacion_anual(dict(zip(periodos, v)), corte)[0]
+                                for n, v in series}
+                else:
+                    programa = {clave_serie(png, n): sm.redondear(v) for n, v in d["ultimos"].items()}
+                for clave, vf in esperadas.items():
+                    if texto is not None:                       # la cifra está escrita en su página
+                        self.assertRegex(texto, rf"(?<![\d.]){re.escape(f'{abs(vf):.1f}')}(?!\d)",
+                                         f"p. {pagina}: no aparece {vf}")
+                    if programa[clave] != vf:
+                        diferencias[(png, clave)] = (vf, programa[clave])
+        self.assertEqual(set(diferencias), set(DIFERENCIAS_CONOCIDAS),
+                         f"diferencias contra la VF distintas de las conocidas: {diferencias}")
+
+
+if __name__ == "__main__":
+    unittest.main()
