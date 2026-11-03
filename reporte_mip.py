@@ -193,7 +193,7 @@ except ImportError:
 #   word/censos.py    capítulo de Censos Económicos (prompt 05)
 #   word/clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
 #   word/inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
-#   word/series.py    páginas de series del INEGI: EMIM, INPC e INPP (W-C y W-E, 1 nov 2026)
+#   word/series.py    páginas de series del INEGI: PIB, EMIM, INPC e INPP (W-C y W-E, 1-2 nov 2026)
 # Se importan con * para que todo siga disponible como reporte_mip.<nombre>
 # (exportar_csv.py usa estos lectores a través de este archivo).
 try:
@@ -681,7 +681,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     if ok_i:
         incluidas.append("Importancia de las clases")
 
-    # 0b. Series del INEGI, bloque de producción (maqueta p. 5; W-C, 1 nov 2026): lee
+    # 0b. Series del INEGI, bloque de producción (maqueta pp. 4 a 6; W-C, 1-2 nov 2026): lee
     # resultados/<Industria>/Series/Series_*_Resultados.xlsx (paso 1b). Si no existe, el
     # capítulo se omite y se avisa en consola: el paso 1b todavía no corre en esta copia.
     se = capitulo_series_produccion(doc, xls, industria, IND, carpeta_series_arg)
@@ -1150,10 +1150,10 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         con.nota("Fuera por ahora (decisión del 29 sep 2026): "
                  + "; ".join(SECCIONES_CE_FUERA) + ".")
     # Páginas de series del INEGI: de dónde salió cada cifra y qué quedó pendiente
-    con.paso("Páginas de series del INEGI (EMIM, INPC, INPP):")
+    con.paso("Páginas de series del INEGI (PIB, EMIM, INPC, INPP):")
     if se["excel"] is None:
         con.nota("SIN EXCEL DE SERIES: no hay resultados/<Industria>/Series/Series_*_Resultados.xlsx "
-                 "(el paso 1b aún no corre en esta copia); las páginas 5, 76 y 91 a 95 se omiten.")
+                 "(el paso 1b aún no corre en esta copia); las páginas 4 a 6, 76 y 91 a 95 se omiten.")
     else:
         con.nota(f"Datos leídos de: {se['excel'].resolve()}")
         con.nota("Páginas: " + "; ".join(se["incluidas"] + se2["incluidas"]) + ".")
