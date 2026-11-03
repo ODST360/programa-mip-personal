@@ -13,8 +13,9 @@ Dos pasos, sin configuración:
     python3 exportar_csv.py  (opcional) CSV para la maqueta: tablas del Word y hojas del Excel
 
 Paso 1b en construcción (acuerdo del 22 oct 2026, PLAN_EQUIPO.md sección 6.3):
-`python3 series_inegi.py`, series del INEGI (PIB trimestral SCNM, EMIM, INPC, INPP) por
-industria, leídas por IQY sin token desde `datos/series/`, con copia CSV fechada y Excel
+`python3 ejecutar_series.py` (nombre decidido el 3 nov 2026; no `series_inegi.py`, que al
+importar chocaría con `motores/series_inegi.py`), series del INEGI (PIB trimestral SCNM,
+EMIM, INPC, INPP) por industria, leídas por IQY sin token desde `datos/series/`, con copia CSV fechada y Excel
 `Series_<Industria>_Resultados.xlsx` que el Word lee como tercer insumo. Su contrato será
 `prompts/07_Series_INEGI.md` (por escribir) y la sección 5.7 del plan. Base: la maqueta
 final `prompts/referencias/MaquetaCalzado26_VF.pdf` y `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`.
@@ -62,6 +63,14 @@ cuenta: son decisiones de las personas.
   INPP) en `motores/series_mensuales.py` con acuerdo previo y revisión de Alejandro. Las
   series se obtienen por IQY, sin token; nunca claves ni direcciones escritas en el código.
 - `main` recibe cambios por Pull Request desde ramas cortas.
+- Acuerdo del 3 nov 2026 (PLAN_EQUIPO.md, sección 3 y bitácora): Lázaro (EQUIPO WORD) escribe,
+  en dos archivos del EQUIPO EXCEL y con revisión de Alejandro en el PR, las gráficas
+  `s01_pib_trimestral.png` y `s02_participacion.png` en `motores/graficas_series.py` y las
+  oraciones por unidad de Censos (E20) en `motores/generar_indicadores_SELECTOR.py`. Mientras
+  esos PR estén abiertos, el EQUIPO EXCEL no edita esos dos archivos sin avisar antes; lo demás
+  de ellos sigue siendo suyo. Cada PR lo aprueba el otro equipo antes de fusionarse; en los PR
+  apilados, se borra la rama del PR fusionado (o se cambia la base a `main`) antes de fusionar
+  el siguiente.
 
 ## Reglas de desarrollo
 
