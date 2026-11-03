@@ -44,6 +44,7 @@ from openpyxl import load_workbook  # noqa: E402
 from word.series import IMAGENES_SERIES, imagen_series  # noqa: E402
 
 INDUSTRIAS = ("Automotriz", "Calzado", "Cemento", "Cerveza", "Chocolate", "TextilConfecc")
+DIBUJA = {g[0] for g in gs.GRAFICAS}     # los PNG que dibuja hoy graficas_series.py
 PDF_VF = RAIZ / "prompts" / "referencias" / "MaquetaCalzado26_VF.pdf"
 
 # PNG: (página, corte, primer mes del eje, cifra del texto, {serie de la leyenda: cifra}).
@@ -131,6 +132,8 @@ class GraficasDeSeries(unittest.TestCase):
             with self.subTest(industria=carpeta):
                 ruta, (generados, avisos, _d) = self.corridas[carpeta]
                 for clave, png in IMAGENES_SERIES.items():
+                    if png not in DIBUJA:     # el Word ya espera S3, S7 y S8; sus PNG llegan con series_scnm
+                        continue
                     encontrado = imagen_series(ruta.parent, clave)
                     sin_datos = [a for a in avisos if a.startswith(png) and "Sin datos" in a]
                     if clave == "s06" or sin_datos:
