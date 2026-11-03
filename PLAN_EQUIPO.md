@@ -282,6 +282,17 @@ no cambian ninguna hoja que lean las gráficas, `verificar_ce` ni el Word.
   cifras de un decimal), función `_clase_que_destaca` del motor. El Word escribe "por los
   porcentajes más altos" si el criterio empieza con "los tres" y "por su producción
   bruta" en otro caso; sin el nombre o sin los tres %, deja [PENDIENTE].
+  Propuesta por unidad (PR #89 del EQUIPO EXCEL, 2 nov 2026; formato adoptado por el EQUIPO
+  WORD el mismo día): con dos o más unidades, DEBAJO de la nota de la hoja, cuatro rótulos por
+  unidad con su código entre paréntesis para no pisar los de la industria: "Unidad (<código>)"
+  ("la clase 316214 Fabricación de calzado de hule"), "Tamaños que concentran (<código>)"
+  ("medianas; grandes"), "Concentra también el personal ocupado (<código>)" ("sí" o "no")
+  y "Tamaños sin unidades económicas (<código>)" ("grandes" o "ninguno"). Los lee
+  `word/censos.py` para las oraciones por unidad de la maqueta VF p. 47 y los títulos de las
+  gráficas `ce01_tamano_<código>.png` de las pp. 48 y 49 (prompt 05, "Sección 1 por clase").
+  La regla (60 % acumulado de producción bruta; personal si esos tamaños reúnen 50 %) es
+  hipótesis por confirmar con la tutora (9.43). Las demás secciones por clase usarán el mismo
+  formato "<rótulo> (<código>)".
 - `Importancia_clases` (la exporta `exportar_csv.py`; el Word no la usa): solo si hay más de
   una unidad. Fila 1 título general ("Importancia de las clases/ramas/subsectores que componen
   la industria"), fila 2 denominación del agregado, fila 3 encabezados `Clase` (o `Rama`,
@@ -931,6 +942,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-11-01 | WORD   | IQY común del INPC rebajado con los genéricos del campo `inpc` (PR #82 de Alejandro): `datos/series/comunes/S9_inpc_general_y_genericos_industrias.iqy` (15 series: general, 38 Calzado y 133 a 137, 206, 108, 24, 55, 210, 240, 74, 105; 1970/01 a 2026/09) con copia del 1 nov; sustituye a `S9_inpc_general_y_calzado`. Los 14 nombres coinciden exactos con el catálogo; `series_mensuales.py` ya da el genérico de 9 industrias (automotriz −0.4 %, cerveza 2.5 %, chocolate 8.9 %, farmacéutica 4.6 %, hule 0.4 %, juguetes 2.2 %, restaurantes 7.0 %, tequila −1.5 %, calzado 1.9 % en sep 2026). Falta "39 Limpieza de vestido y mantenimiento" (lavanderías): la selección preparada en el navegador no la encontró con ese nombre; comprobar el nombre exacto en el árbol del INPC y volver a bajar. Química y textil esperan a la tutora (P-21). Rama `word-series-mensuales`, que ya trae `main` con #81 y #82. |
 | 2026-11-01 | WORD   | W-C y W-E, parte mensual (rama `word-series-paginas`): `word_series.py` (páginas 5, 76, 91 a 95) enganchado en `reporte_mip.py` después de "Importancia de las clases" (p. 5) y después de Censos (76, 91 a 95); lee `resultados/<Industria>/Series/Series_*_Resultados.xlsx` o la carpeta de `--series`; sin Excel omite y avisa. `pruebas/escribir_excel_series_provisional.py` vuelca `series_mensuales.py` a `resultados/<Industria>/Series/` (la ruta del definitivo; Validacion dice que es provisional) con la forma de 5.7, así `python3 reporte_mip.py` incluye las páginas antes del escritor del EQUIPO EXCEL. Prompt 03 v2.12. Las seis gráficas de series quedan [PENDIENTE] hasta `graficas_series.py` (EQUIPO EXCEL). |
 | 2026-11-01 | WORD   | Raíz limpia (rama `word-carpeta-word`, pedido de Lázaro): los seis `word_*.py` pasan a la carpeta `word/` (`lectores`, `formato`, `censos`, `clases`, `inicio`, `series`) como espejo de `motores/`; solo cambian las importaciones y dos rutas relativas (consola y motores, un nivel arriba). `empaquetar.py` (COMPARTIDO) lleva `word` en CARPETAS y ya no lista los módulos sueltos. El Excel de la tutora `Todos los indices EMIM.xlsx` pasa de la raíz a `prompts/referencias/` (conserva las variaciones anuales publicadas, que el tabulado común no trae). Regla de la raíz en la sección 3. Los seis Word salen idénticos. |
+| 2026-11-02 | WORD   | Sección 1 de Censos por clase (rama `word-censos-tamano-clases`, sobre `main` con los PR #89 a #91): `word/censos.py` escribe, después de la oración de la industria, una oración por unidad con la propuesta por unidad de la hoja `Oraciones` (rótulos "<rótulo> (<código>)", formato adoptado por el EQUIPO WORD; contrato en 5.6) y, en página nueva después de la gráfica de la industria, una gráfica `ce01_tamano_<código>.png` por unidad con el título de la maqueta (VF pp. 47 a 49). Prompt 05 v0.8, sección "Sección 1 por clase". Comprobado con las seis industrias (paso 1 de nuevo, paso 2 sin Excel de series): Calzado da las oraciones de 316211 a 316214 idénticas a la maqueta y los cinco títulos de las pp. 48 y 49 (316219 nombra el personal y la maqueta no: es la regla de la etapa 1, 9.43); Automotriz con ramas, TextilConfecc con subsectores ("del subsector"), Cemento y Chocolate con clases; Cerveza sin cambio. Pedido al EQUIPO EXCEL: quitar de la nota de la hoja `Oraciones` "el Word todavía no la lee". |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 

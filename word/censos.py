@@ -60,6 +60,12 @@ from word.formato import _borde_celda, _margenes_celda, _sombrear_celda
 FUENTE_CE = "Fuente: INEGI. Censos Económicos (CE), 2024."
 ANCHO_GRAFICA_CE = 6.0     # pulgadas: gráficas de barras de los indicadores CE
 ANCHO_TABLA_CE = 7.5       # pulgadas: tablas 06 y 07, al ancho de texto (19.05 cm)
+# Gráficas por unidad (maqueta VF pp. 48 y 49): más chicas que la de la industria, para que
+# quepan hasta tres por página con su título y su fuente, como en la maqueta.
+ANCHO_GRAFICA_UNIDAD_CE = 4.2
+# PNG de tamaño por unidad que deja el EQUIPO EXCEL junto a los de la industria
+# (motores/graficas_ce.py, NOMBRE_01_UNIDAD; PR #89, 2 nov 2026).
+PNG_TAMANO_UNIDAD = "ce01_tamano_{codigo}.png"
 
 # Nombre fijo del PNG que deja el EQUIPO EXCEL en Indicadores_CE/graficas/
 # (prompt 05, "Lo que el Word necesita del Excel de Censos", punto 1).
@@ -452,6 +458,55 @@ def oraciones_ce(carpeta):
     return None, f"{x.name}, hoja Oraciones: no tiene encabezados Rótulo y Valor"
 
 
+# Propuesta por unidad de la hoja Oraciones del Excel 01 (maqueta VF p. 47; PR #89 del EQUIPO
+# EXCEL, 2 nov 2026; PLAN_EQUIPO.md 5.6). Va debajo de la nota de la hoja, cuatro rótulos por
+# unidad con su código entre paréntesis para no pisar los de la industria: "Unidad (<código>)"
+# (nivel, código y nombre con artículo), "Tamaños que concentran (<código>)" ("medianas;
+# grandes"), "Concentra también el personal ocupado (<código>)" ("sí" o "no") y "Tamaños sin
+# unidades económicas (<código>)" ("grandes" o "ninguno"). La regla que elige los tamaños es
+# de la etapa 1 (hipótesis por confirmar con la tutora, 9.43); aquí solo se redacta.
+R_U_UNIDAD = "Unidad"
+R_U_TAMANOS = "Tamaños que concentran"
+R_U_CON_PERSONAL = "Concentra también el personal ocupado"
+R_U_SIN_UE = "Tamaños sin unidades económicas"
+PATRON_R_UNIDAD = re.compile(r"^Unidad \((\d{2,6})\)$")
+# "Esta clase de actividad no tiene unidades económicas grandes" (maqueta VF p. 47), según el
+# artículo y el nivel con que empieza el valor de "Unidad (<código>)".
+ESTA_UNIDAD = {"la clase": "Esta clase de actividad", "la rama": "Esta rama de actividad",
+               "la subrama": "Esta subrama de actividad", "el subsector": "Este subsector de actividad",
+               "el sector": "Este sector de actividad"}
+
+
+def unidades_oraciones_ce(oraciones):
+    """[código] de las unidades que traen el rótulo «Unidad (<código>)» en la hoja Oraciones,
+    en el orden de la hoja (el de los bloques del Excel 01)."""
+    return [m.group(1) for m in (PATRON_R_UNIDAD.match(r) for r in (oraciones or {})) if m]
+
+
+def tamanos_prosa(valor, conjuncion="y"):
+    """'medianas; grandes' → 'medianas y grandes' (o 'medianas ni grandes' con "ni"). Solo
+    une los tamaños en el orden en que vienen."""
+    partes = [t.strip() for t in str(valor).split(";") if t.strip()]
+    if len(partes) < 2:
+        return "".join(partes)
+    return ", ".join(partes[:-1]) + f" {conjuncion} " + partes[-1]
+
+
+def oracion_tamano_unidad(unidad, tamanos, con_personal, sin_ue):
+    """Oración por unidad de la maqueta VF p. 47 con los cuatro valores de la etapa 1; None si
+    "Concentra también el personal ocupado" no es "sí" ni "no" (va [PENDIENTE])."""
+    sujeto = {"sí": "la producción bruta y el personal ocupado se concentran",
+              "no": "la producción bruta se concentra"}.get(str(con_personal).strip().lower())
+    if sujeto is None or not str(tamanos).strip():
+        return None
+    texto = f"En {unidad}, {sujeto} principalmente en las unidades económicas {tamanos_prosa(tamanos)}."
+    if str(sin_ue).strip().lower() != "ninguno":
+        esta = next((v for k, v in ESTA_UNIDAD.items() if str(unidad).startswith(k + " ")),
+                    "Esta unidad de actividad")
+        texto += f" {esta} no tiene unidades económicas {tamanos_prosa(sin_ue, 'ni')}."
+    return texto
+
+
 def estratos_prosa(valor):
     """'De 251 y más; De 51 a 250' → 'grandes (de 251 y más personas) y medianas
     (de 51 a 250 personas)'. Solo une textos en el orden en que vienen."""
@@ -480,8 +535,9 @@ def oracion_tendencia(valor, sujeto):
 
 
 def imagen_ce(clave, carpeta):
-    """Ruta del PNG del EQUIPO EXCEL para el capítulo de Censos, o None."""
-    png = carpeta / "graficas" / IMAGENES_CE[clave]
+    """Ruta del PNG del EQUIPO EXCEL para el capítulo de Censos, o None. `clave` es la de
+    IMAGENES_CE o, para los PNG por unidad, el nombre del archivo."""
+    png = carpeta / "graficas" / IMAGENES_CE.get(clave, clave)
     if png.exists() and png.stat().st_size > 1000:
         return png
     return None
@@ -598,8 +654,9 @@ def capitulo_censos(doc, xls, industria, IND):
     def grafica_ce(clave, ancho, nota=None):
         ruta = imagen_ce(clave, carpeta)
         if ruta is None:
-            info["faltan_png"].append(IMAGENES_CE[clave])
-            marcador(f"falta graficas/{IMAGENES_CE[clave]} junto a los Excel CE")
+            nombre = IMAGENES_CE.get(clave, clave)
+            info["faltan_png"].append(nombre)
+            marcador(f"falta graficas/{nombre} junto a los Excel CE")
             return
         foto(doc.add_paragraph(), ruta, ancho)
         if nota:
@@ -634,10 +691,36 @@ def capitulo_censos(doc, xls, industria, IND):
                        f"en las unidades económicas {estratos_prosa(v)}."),
             "oración sobre en qué tamaños se concentran la producción bruta y el "
             "personal ocupado")
+    # Una oración por unidad (maqueta VF p. 47): la propuesta por unidad de la hoja
+    # Oraciones. Una industria de una sola unidad (Cerveza) no la trae y no lleva nada.
+    unidades = unidades_oraciones_ce(oraciones)
+    for cod in unidades:
+        antes = info["oraciones"]
+        oracion((f"{R_U_UNIDAD} ({cod})", f"{R_U_TAMANOS} ({cod})", f"{R_U_CON_PERSONAL} ({cod})",
+                 f"{R_U_SIN_UE} ({cod})"),
+                oracion_tamano_unidad,
+                f"oración sobre en qué tamaños se concentra la producción bruta de la unidad {cod}")
+        info["clases"] += info["oraciones"] - antes
     titulo_grafica(doc, *titulo_grafica_ce("01", IND))
     grafica_ce("tamano", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Tamaño según el personal ocupado")
     salto_pagina(doc)
+    # Una gráfica por unidad (maqueta VF pp. 48 y 49): el PNG ce01_tamano_<código>.png del
+    # EQUIPO EXCEL, con el título de la maqueta armado con el valor de "Unidad (<código>)".
+    if unidades:
+        for cod in unidades:
+            unidad = str(oraciones[f"{R_U_UNIDAD} ({cod})"])
+            de_unidad = "del " + unidad[3:] if unidad.startswith("el ") else "de " + unidad
+            titulo_grafica(doc, f"Unidades económicas {de_unidad}, por estrato de personal", "(Porcentaje)")
+            grafica_ce(PNG_TAMANO_UNIDAD.format(codigo=cod), ANCHO_GRAFICA_UNIDAD_CE)
+        info["incluidas"].append(f"Tamaño por unidad ({len(unidades)})")
+        salto_pagina(doc)
+    elif list((carpeta / "graficas").glob(PNG_TAMANO_UNIDAD.format(codigo="*"))):
+        # Hay PNG por unidad pero la hoja Oraciones no trae la propuesta: Excel 01 anterior
+        # al 2 nov 2026. Sin el nombre de cada unidad no se arma el título; se avisa.
+        marcador("la hoja Oraciones del Excel 01 no trae la propuesta por unidad (Excel anterior "
+                 "al 2 nov 2026): faltan las oraciones y las gráficas de tamaño por clase; corre "
+                 "de nuevo el paso 1")
 
     # 2. Tecnología digital (indicador 02, hoja Hoja1). Oración: tendencia de
     # la hoja Oraciones (E11).
