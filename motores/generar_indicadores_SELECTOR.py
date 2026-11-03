@@ -874,16 +874,17 @@ def _por_estrato_dict(rows, fn):
     return {e: (_num(fn(idx[e])) if e in idx else None) for e in STRATA}
 
 
-def _tendencia(valores):
+def _tendencia(valores, estratos=STRATA):
     """Compara cada estrato con el anterior (orden de STRATA, de menor a mayor tamaño):
     'creciente' si ninguno baja; 'decreciente' si ninguno sube; 'creciente con
     excepción de <estrato>' si baja exactamente uno; 'sin tendencia' en otro caso.
-    None si falta algún estrato o alguno no tiene universo."""
-    v = [valores[e] for e in STRATA]
-    if any(x is None for x in v):
+    None si falta algún estrato o alguno no tiene universo. `estratos`: los que se
+    comparan (por unidad, solo los que tienen unidades económicas, E20)."""
+    v = [valores[e] for e in estratos]
+    if len(v) < 2 or any(x is None for x in v):
         return None
-    bajan = [STRATA[i] for i in range(1, len(v)) if v[i] < v[i - 1]]
-    suben = [STRATA[i] for i in range(1, len(v)) if v[i] > v[i - 1]]
+    bajan = [estratos[i] for i in range(1, len(v)) if v[i] < v[i - 1]]
+    suben = [estratos[i] for i in range(1, len(v)) if v[i] > v[i - 1]]
     if not bajan:
         return "creciente"
     if not suben:
@@ -945,9 +946,52 @@ def _concentracion_tamanos(rows):
     return "; ".join(elegidos), con_po, "; ".join(sin_ue) or "ninguno"
 
 
+def _estratos_con_unidades(rows):
+    """Estratos del bloque cuyas unidades económicas ABSOLUTAS son mayores que 0, en el orden
+    de STRATA. Rasgo "estratos sin unidades" (tutora, 3 nov 2026): un estrato sin unidades
+    no tiene universo, así que por unidad las comparaciones se hacen sin él y no rompen la
+    oración (316214 y 316219 no tienen grandes; la VF compara los demás)."""
+    idx = {norm(r["estrato"]): r for r in rows[1:]}
+    return [e for e in STRATA if e in idx and isinstance(idx[e]["ue"], (int, float)) and idx[e]["ue"] > 0]
+
+
+def _filas_comparativas_unidad(rows, cod):
+    """E20 (acuerdo del 3 nov 2026; las escribe el EQUIPO WORD con revisión del EQUIPO
+    EXCEL): los ocho campos comparativos de la industria (secciones 2, 3, 4, 6, 7, 10 y
+    11) para UNA unidad, con las MISMAS reglas y las mismas cifras de las hojas finales,
+    sobre el bloque de la unidad y sin sus estratos sin unidades económicas. Rótulo = el de
+    la industria con el código entre paréntesis. Fase 1: las variantes de la maqueta VF por
+    clase ("sobresale el estrato…", "excepto en el de…") no se escriben todavía: quedan como
+    hipótesis para la tutora."""
+    total = rows[0]
+    estratos = _estratos_con_unidades(rows)
+    tic = _por_estrato_dict(rows, lambda r: pct_value(r["digital_si"], r["ue"]))
+    fin = _por_estrato_dict(rows, lambda r: pct_value(r["fin_si"], r["ue"]))
+    disc = _por_estrato_dict(rows, lambda r: pct_value(r["disc_si_ue"], r["disc_total_ue"]))
+    mas, mas_pct = _mas_utilizada(total)
+    regla = "la misma de la industria, sobre el bloque de la unidad y sin sus estratos sin unidades económicas"
+    return [
+        ("2, por unidad", f"{R_TEND_TIC} ({cod})", _tendencia(tic, estratos), regla,
+         "02, Hoja1 (columna Sí del bloque de la unidad)"),
+        ("3, por unidad", f"{R_TIC_MAS} ({cod})", mas, regla, "06, Tablas (bloque de la unidad)"),
+        ("3, por unidad", f"{R_TIC_MAS_PCT} ({cod})", mas_pct, regla, "06, Tablas (bloque de la unidad)"),
+        ("4, por unidad", f"{R_VENTAS} ({cod})", _destacan_ventas(rows), regla,
+         "03, Hoja1 (columna % del bloque de la unidad)"),
+        ("6, por unidad", f"{R_TEND_FIN} ({cod})", _tendencia(fin, estratos), regla,
+         "04, Hoja1 (columna Sí del bloque de la unidad)"),
+        ("7, por unidad", f"{R_FUENTES} ({cod})", _fuentes_principales(total), regla,
+         "07, Tablas (bloque de la unidad)"),
+        ("10, por unidad", f"{R_SEXO} ({cod})", _menor_mujeres(rows, estratos), regla,
+         "10, Final (bloque de la unidad)"),
+        ("11, por unidad", f"{R_TEND_DISC} ({cod})", _tendencia(disc, estratos), regla,
+         "11, Final (columna 'Si contrataron…' del bloque de la unidad)"),
+    ]
+
+
 def _filas_por_unidad(blocks):
     """Filas de la propuesta por unidad (bloques 2 a n; nada con una sola unidad), con el
-    mismo formato que las de hoja_oraciones: (sección, rótulo, valor, regla, origen)."""
+    mismo formato que las de hoja_oraciones: (sección, rótulo, valor, regla, origen). Por
+    cada unidad, primero los cuatro de la sección 1 y después los ocho comparativos (E20)."""
     filas = []
     for b in blocks[1:] if len(blocks) > 1 else []:
         m = _RE_UNIDAD.match(norm(b["title"]))
@@ -970,6 +1014,7 @@ def _filas_por_unidad(blocks):
              "tamaños cuyos estratos tienen 0 unidades económicas absolutas; 'ninguno' si no hay",
              "01, BaseCalcEstratos (Total de Unidades económicas del bloque)"),
         ]
+        filas += _filas_comparativas_unidad(b["rows"], cod)
     return filas
 
 
@@ -1018,15 +1063,16 @@ def _fuentes_principales(total):
     return "; ".join(elegidas) if elegidas else "ninguna"
 
 
-def _menor_mujeres(rows):
+def _menor_mujeres(rows, estratos=STRATA):
     """Sección 10. Estratos del 10 (Final) donde el % de mujeres es menor que el de
-    hombres: 'todos', 'ninguno' o la lista. None si falta un estrato o su universo."""
+    hombres: 'todos', 'ninguno' o la lista. None si falta un estrato o su universo.
+    `estratos`: los que se comparan (por unidad, solo los que tienen unidades, E20)."""
     m = _por_estrato_dict(rows, lambda r: pct_value(r["mujeres"], r["personal"]))
     h = _por_estrato_dict(rows, lambda r: pct_value(r["hombres"], r["personal"]))
-    if any(m[e] is None or h[e] is None for e in STRATA):
+    if not estratos or any(m[e] is None or h[e] is None for e in estratos):
         return None
-    menores = [e for e in STRATA if m[e] < h[e]]
-    if len(menores) == len(STRATA):
+    menores = [e for e in estratos if m[e] < h[e]]
+    if len(menores) == len(estratos):
         return "todos"
     return "; ".join(menores) if menores else "ninguno"
 
@@ -1172,8 +1218,9 @@ def hoja_oraciones(wb, blocks):
     por_unidad = _filas_por_unidad(blocks)
     if por_unidad:
         inicio = len(filas) + 7
-        style_cell(ws.cell(inicio, 1, "Propuesta por unidad (piloto VF de Calzado, p. 47, 2 nov "
-                   "2026): hipótesis por confirmar con la tutora; el Word todavía no la lee."),
+        style_cell(ws.cell(inicio, 1, "Propuesta por unidad (VF de Calzado, pp. 47 a 88; sección 1 del "
+                   "2 nov y comparativas E20 del 3 nov 2026): hipótesis por confirmar con la tutora; "
+                   "la lee el Word (prompt 05, \"Secciones por clase\")."),
                    bold=True, border=False)
         for i, fila in enumerate(por_unidad, inicio + 1):
             escribir(i, *fila)

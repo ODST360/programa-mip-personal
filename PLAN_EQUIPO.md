@@ -291,8 +291,15 @@ no cambian ninguna hoja que lean las gráficas, `verificar_ce` ni el Word.
   `word/censos.py` para las oraciones por unidad de la maqueta VF p. 47 y los títulos de las
   gráficas `ce01_tamano_<código>.png` de las pp. 48 y 49 (prompt 05, "Sección 1 por clase").
   La regla (60 % acumulado de producción bruta; personal si esos tamaños reúnen 50 %) es
-  hipótesis por confirmar con la tutora (9.43). Las demás secciones por clase usarán el mismo
-  formato "<rótulo> (<código>)".
+  hipótesis por confirmar con la tutora (9.43). Desde el 3 nov 2026 (E20), también los ocho
+  rótulos comparativos de la industria por unidad, con el mismo formato: "Tendencia uso de
+  tecnología por tamaño (<código>)", "Tecnología más utilizada (<código>)", "Tecnología más
+  utilizada, porcentaje (<código>)", "Estratos con más ventas por internet (<código>)",
+  "Tendencia financiamiento por tamaño (<código>)", "Fuentes principales de financiamiento
+  (<código>)", "Estratos con menor participación de mujeres que de hombres (<código>)" y
+  "Tendencia discapacidad por tamaño (<código>)". Mismas reglas y valores posibles que los de la
+  industria, sobre el bloque de la unidad y sin sus estratos con 0 unidades económicas absolutas
+  (`_filas_comparativas_unidad`, `_estratos_con_unidades`); los lee `word/censos.py`.
 - `Importancia_clases` (la exporta `exportar_csv.py`; el Word no la usa): solo si hay más de
   una unidad. Fila 1 título general ("Importancia de las clases/ramas/subsectores que componen
   la industria"), fila 2 denominación del agregado, fila 3 encabezados `Clase` (o `Rama`,
@@ -675,9 +682,11 @@ Lázaro (EQUIPO WORD):
   propuesta por unidad de la sección 1 en `Oraciones` ("<rótulo> (<código>)", 5.6). SECCIÓN 1
   POR CLASE HECHA en el Word (rama `word-censos-tamano-clases`, VF pp. 47 a 49), y también las
   galerías por unidad de las secciones 2 a 7, 10 y 11 (VF pp. 50 a 88; prompt 05, "Secciones
-  por clase"). FALTAN, del EQUIPO EXCEL, las oraciones comparativas por unidad de las
-  secciones 2, 3, 4, 6, 7, 10 y 11 con el mismo formato "<rótulo> (<código>)" (hoy un
-  [PENDIENTE] por sección).
+  por clase"). 2026-11-03: E20 HECHA, fase 1 (rama `word-e20-oraciones-unidad`; acuerdo del 3
+  nov: la escribe el EQUIPO WORD con revisión del EQUIPO EXCEL): oraciones comparativas por unidad
+  de las secciones 2, 3, 4, 6, 7, 10 y 11, con las reglas de la industria; contra la VF de
+  Calzado, 29 de 31 iguales. FALTA la fase 2: las variantes de la VF por clase ("sobresale el
+  estrato…", "excepto en el de…"), como hipótesis para la tutora.
   Texto original: Word por clase en cadenas de valor y Censos, con los bloques que ya existen
   en los Excel (puede empezar sin esperar nada).
 - W-E (M). HECHA la parte mensual el 1 nov 2026 (rama `word-series-paginas`): `word_series.py`
@@ -954,6 +963,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-11-01 | WORD   | Raíz limpia (rama `word-carpeta-word`, pedido de Lázaro): los seis `word_*.py` pasan a la carpeta `word/` (`lectores`, `formato`, `censos`, `clases`, `inicio`, `series`) como espejo de `motores/`; solo cambian las importaciones y dos rutas relativas (consola y motores, un nivel arriba). `empaquetar.py` (COMPARTIDO) lleva `word` en CARPETAS y ya no lista los módulos sueltos. El Excel de la tutora `Todos los indices EMIM.xlsx` pasa de la raíz a `prompts/referencias/` (conserva las variaciones anuales publicadas, que el tabulado común no trae). Regla de la raíz en la sección 3. Los seis Word salen idénticos. |
 | 2026-11-02 | WORD   | Sección 1 de Censos por clase (rama `word-censos-tamano-clases`, sobre `main` con los PR #89 a #91): `word/censos.py` escribe, después de la oración de la industria, una oración por unidad con la propuesta por unidad de la hoja `Oraciones` (rótulos "<rótulo> (<código>)", formato adoptado por el EQUIPO WORD; contrato en 5.6) y, en página nueva después de la gráfica de la industria, una gráfica `ce01_tamano_<código>.png` por unidad con el título de la maqueta (VF pp. 47 a 49). Prompt 05 v0.8, sección "Sección 1 por clase". Comprobado con las seis industrias (paso 1 de nuevo, paso 2 sin Excel de series): Calzado da las oraciones de 316211 a 316214 idénticas a la maqueta y los cinco títulos de las pp. 48 y 49 (316219 nombra el personal y la maqueta no: es la regla de la etapa 1, 9.43); Automotriz con ramas, TextilConfecc con subsectores ("del subsector"), Cemento y Chocolate con clases; Cerveza sin cambio. Mismo día, galerías por unidad de las secciones 2 a 7, 10 y 11 (VF pp. 50 a 88): gráficas a 4.2" y tablas 06 y 07 una por página, título de la industria con la unidad; en Calzado entran las 40 imágenes por unidad; un [PENDIENTE] por sección para sus oraciones comparativas por unidad (E20). Pedidos al EQUIPO EXCEL: quitar de la nota de la hoja `Oraciones` "el Word todavía no la lee" y escribir las oraciones por unidad de esas secciones con el mismo formato. |
 | 2026-11-03 | AMBOS  | DECISIÓN: el programa del paso 1b se llama `ejecutar_series.py` (propuesta de Alejandro, aceptada por Lázaro). No `series_inegi.py`: `ejecutar.py` y los módulos de `motores/` agregan esa carpeta a la ruta de búsqueda de Python y un archivo del mismo nombre en la raíz podría importarse en lugar del núcleo `motores/series_inegi.py`. Cambiados `CLAUDE.md` (COMPARTIDO), la regla de la raíz (sección 3) y 9.50 (g); el prompt 07 lo registra el EQUIPO EXCEL con su rama `alejandro/ejecutar-series`. |
+| 2026-11-03 | WORD   | E20, fase 1 (rama `word-e20-oraciones-unidad`, sobre `word-censos-tamano-clases`; acuerdo del 3 nov, revisión de Alejandro en el PR): `motores/generar_indicadores_SELECTOR.py` (archivo del EQUIPO EXCEL) escribe en la hoja `Oraciones`, por unidad, los ocho rótulos comparativos de la industria con su código (5.6), con las mismas reglas sobre el bloque de la unidad y sin sus estratos sin unidades económicas (`_tendencia` y `_menor_mujeres` reciben los estratos que se comparan; los de la industria no cambian); `word/censos.py` los redacta con la plantilla de la industria ("En la clase …, …") y quita los 7 [PENDIENTE] por sección. Prueba nueva `pruebas/prueba_ce_oraciones_unidad_vf.py` con `pruebas/vf_calzado_oraciones_unidad.csv` (40 oraciones de la VF, pp. 50 a 86): 29 de 31 comparables iguales, 2 diferencias conocidas y 9 variantes para la tutora; `prueba_ce_tamano_vf.py` (102) y `prueba_ce_por_clase_vf.py` (231) siguen en 0 diferencias. Seis industrias sin errores y sin ningún [PENDIENTE] en Censos; Cerveza sin cambio. Prompt 05 v0.9. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
