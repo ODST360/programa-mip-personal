@@ -1,6 +1,6 @@
 | **Etapa**       | 1b: series del INEGI por industria (SCNM, EMIM, INPC, INPP)              |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales. 0.4, 30 oct 2026 (EQUIPO EXCEL): hallazgo de la fila vacía |
+| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales. 0.4, 30 oct 2026 (EQUIPO EXCEL): hallazgo de la fila vacía. 0.5, 1 nov 2026 (EQUIPO EXCEL): archivos faltantes y tarjeta de instrucciones (9.48 e) |
 | **Programa**    | `series_inegi.py` + `motores/series_inegi.py` (núcleo) + `motores/series_scnm.py` + `motores/series_mensuales.py` + `motores/graficas_series.py`. Ninguno existe todavía |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3). La familia mensual la escribe el EQUIPO WORD con acuerdo previo y revisión del EQUIPO EXCEL en el PR |
 
@@ -139,6 +139,10 @@ responsable antes de fijar el aspecto (9.45).
 4. Guarda la tabla como CSV con fecha y escribe en Validacion lo que recibió.
 5. Si la dirección cambia de forma o la tabla no trae los encabezados esperados, no
    adivina: avisa, usa la copia anterior y marca la serie como "no actualizada".
+6. Si falta el IQY, o el INEGI no responde y no hay copia, no se detiene ni inventa: la
+   serie queda "sin datos" y el nombre va en `archivos_faltantes` (el del IQY, o
+   `<nombre del IQY>_AAAA-MM-DD.csv` si lo que falta es la copia). El núcleo no imprime;
+   la tarjeta la muestra quien llama (1 nov 2026, 9.48 e).
 
 Formato FIJADO el 22 oct 2026 con el primer IQY real (`datos/series/calzado/
 S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las series
@@ -195,6 +199,10 @@ S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las
 - Portada "PASO 1b", barra por industria y resumen con `consola.py`, como los otros pasos.
 - Por industria: series actualizadas, series con copia anterior, series omitidas y por
   qué, último periodo de cada una.
+- Archivo que falta: por cada nombre de `archivos_faltantes`, la tarjeta
+  `consola.tarjeta_insumo` con su sección de `datos/series/comunes/INSTRUCCIONES.md`; sin
+  sección, la tarjeta pide agregarla y no inventa pasos. Hoy la muestra
+  `pruebas/prueba_series_inegi.py`; el `series_inegi.py` de la raíz hará lo mismo.
 - Verificación antes de escribir el Excel: cada serie tiene periodos consecutivos sin
   huecos; la variación anual recalculada desde la hoja coincide con Oraciones (tolerancia
   0.1); el ranking suma 100.0 ± 0.1; las clases recibidas son subconjunto de las pedidas.
