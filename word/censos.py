@@ -992,6 +992,9 @@ def capitulo_censos(doc, xls, industria, IND):
     for c in CONDICIONES_INFORMAL:
         vineta(doc, c)
     info["incluidas"].append("Personal informal según sexo")
+    # Cierra la última página del capítulo como las demás: sin esto, la página que
+    # sigue (series, p. 76, o Clasificadores, p. 97) quedaba pegada (2 nov 2026).
+    salto_pagina(doc)
     if motivo_agr:
         info["pendientes"].append(f"agregado de la industria: {motivo_agr}")
     return info
