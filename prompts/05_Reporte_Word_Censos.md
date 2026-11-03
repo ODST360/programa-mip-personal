@@ -1,6 +1,6 @@
 | **Etapa**       | Etapa 3, segundo capítulo del Word: Censos Económicos                    |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.8, 2 de noviembre de 2026: sección 1 por clase según la maqueta VF (pp. 47 a 49): una oración por unidad con la propuesta por unidad de la hoja `Oraciones` (rótulos con el código entre paréntesis, PR #89 del EQUIPO EXCEL) y una gráfica `ce01_tamano_<código>.png` por unidad; ver "Sección 1 por clase". 0.7, 23 de octubre de 2026, completada el 27 (0.7: la regla de ventas por internet de la hoja `Oraciones` pasa al promedio simple de los estratos, C7a del 22 oct 2026, PR #64, y `FACTOR_VENTAS` desaparece; oraciones por clase de lectura directa en las secciones 5, 8 y 12 según la maqueta VF de Calzado, tarea W-D Censos; ver "Oraciones por clase"). 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
+| **Versión**     | 0.8, 2 de noviembre de 2026: secciones por clase según la maqueta VF (pp. 47 a 88): en la sección 1, una oración por unidad con la propuesta por unidad de la hoja `Oraciones` (rótulos con el código entre paréntesis, PR #89 del EQUIPO EXCEL); en las secciones 1 a 7, 10 y 11, la galería de gráficas o tablas por unidad (PR #89 a #91) y, mientras la etapa 1 no escriba sus oraciones comparativas por unidad, un solo [PENDIENTE] por sección; ver "Secciones por clase". 0.7, 23 de octubre de 2026, completada el 27 (0.7: la regla de ventas por internet de la hoja `Oraciones` pasa al promedio simple de los estratos, C7a del 22 oct 2026, PR #64, y `FACTOR_VENTAS` desaparece; oraciones por clase de lectura directa en las secciones 5, 8 y 12 según la maqueta VF de Calzado, tarea W-D Censos; ver "Oraciones por clase"). 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
 | **Programa**    | Función `capitulo_censos`, desde el 22 oct 2026 en el módulo `word/censos.py` (hasta el 1 nov 2026, `word_censos.py` en la raíz) que importa `reporte_mip.py` (tarea W-A; antes estaba dentro de `reporte_mip.py`; 29 sep 2026, rama `word-censos-capitulo`): el capítulo va en el mismo Word por industria, después de las ocho secciones de MIP (decisión C-3) |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -133,7 +133,9 @@ cual (un decimal). Comprobado el 23 oct 2026 con las seis industrias; Calzado re
 maqueta: 43.9 (316211, p. 62); 87.1 y 82.6 … 92.1 (p. 74); 31.4 y 22.2 … 42.9 (p. 89). La
 sección 9 (personal por sexo) no lleva oración por clase porque la maqueta tampoco (p. 77).
 
-## Sección 1 por clase (maqueta VF pp. 47 a 49; 2 nov 2026)
+## Secciones por clase (maqueta VF pp. 47 a 88; 2 nov 2026)
+
+### Sección 1: oración y gráfica por unidad (pp. 47 a 49)
 
 Primera sección por clase con oración COMPARATIVA: la comparación la hace la etapa 1 y el Word
 solo redacta. Desde el PR #89 (EQUIPO EXCEL, 2 nov 2026) la hoja `Oraciones` del Excel 01 trae,
@@ -167,6 +169,36 @@ maqueta no nombra el personal y la regla sí. Comprobado el 2 nov 2026 con las s
 Calzado da las oraciones de 316211 a 316214 idénticas a la maqueta y los cinco títulos de las pp.
 48 y 49; Automotriz (ramas), Cemento, Chocolate y TextilConfecc (subsectores) con su nivel;
 Cerveza sin cambio.
+
+### Galerías por unidad de las demás secciones (pp. 50 a 88)
+
+Mismo patrón en cada sección: después de la gráfica (o tabla) de la industria, en página nueva,
+una por unidad en el orden de la hoja `Oraciones`, con el título de la industria cambiando
+`<industria>` por el valor de `Unidad (<código>)` ("en la clase …", "de la clase …", "del
+subsector …"), sus mismas unidades de medida, su nota si la lleva y la fuente. El PNG es el de la
+industria con `_<código>` (`motores/graficas_ce.py`, PR #89 a #91). Gráficas a 4.2 pulgadas
+(hasta tres por página); tablas al ancho de la de la industria, una por página.
+
+| Sección | Maqueta VF | PNG por unidad | Oraciones por unidad |
+|---|---|---|---|
+| 1 Tamaño | 47 a 49 | `ce01_tamano_<código>.png` | Sí (propuesta por unidad, arriba) |
+| 2 Tecnología digital | 50 a 52 | `ce02_tecnologia_<código>.png` | [PENDIENTE] (E20) |
+| 3 Tipo de tecnología | 54 a 58 | `ce06_tipos_tecnologia_<código>.png` (tabla) | [PENDIENTE] (E20) |
+| 4 Ventas por internet | 60 y 61 | `ce03_ventas_internet_<código>.png` | [PENDIENTE] (E20) |
+| 5 Ingresos por internet | 62 a 64 | `ce08_ingresos_internet_<código>.png` | Sí, de lectura (W-D, 23 oct) |
+| 6 Financiamiento | 65 a 67 | `ce04_financiamiento_<código>.png` | [PENDIENTE] (E20) |
+| 7 Fuentes de financiamiento | 69 a 73 | `ce07_fuentes_financiamiento_<código>.png` (tabla) | [PENDIENTE] (E20) |
+| 10 Personal por sexo y estrato | 83 a 85 | `ce10_sexo_estrato_<código>.png` | [PENDIENTE] (E20) |
+| 11 Discapacidad | 86 a 88 | `ce11_discapacidad_<código>.png` | [PENDIENTE] (E20) |
+
+Las oraciones por unidad de las secciones 2, 3, 4, 6, 7, 10 y 11 son COMPARATIVAS (tendencia,
+mayor, principales): las decide la etapa 1, no el Word. Mientras la hoja `Oraciones` no traiga
+sus rótulos por unidad, cada sección lleva un solo [PENDIENTE] que lo dice. Las 8 y 12 ya traen
+sus oraciones de lectura por unidad y no llevan galería, porque la maqueta tampoco. Comprobado el 2
+nov 2026 con las seis industrias: en Calzado las 40 imágenes por unidad entran (ninguna falta) y,
+a la vista, la tabla de fuentes de financiamiento de 316219 trae las cifras de la p. 73. Los
+títulos de la maqueta tienen variantes ("de la clase 316211 -", "Fuentes de financiamiento la
+clase"); el Word usa siempre el título de la industria con la unidad.
 
 # Lo que el Word necesita del Excel de Censos (propuesta de contrato, C-6)
 

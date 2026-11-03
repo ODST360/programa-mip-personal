@@ -60,12 +60,10 @@ from word.formato import _borde_celda, _margenes_celda, _sombrear_celda
 FUENTE_CE = "Fuente: INEGI. Censos Económicos (CE), 2024."
 ANCHO_GRAFICA_CE = 6.0     # pulgadas: gráficas de barras de los indicadores CE
 ANCHO_TABLA_CE = 7.5       # pulgadas: tablas 06 y 07, al ancho de texto (19.05 cm)
-# Gráficas por unidad (maqueta VF pp. 48 y 49): más chicas que la de la industria, para que
-# quepan hasta tres por página con su título y su fuente, como en la maqueta.
+# Gráficas por unidad (maqueta VF pp. 48 a 88): más chicas que la de la industria, para que
+# quepan hasta tres por página con su título y su fuente. Las tablas por unidad (06 y 07)
+# van al ancho de la de la industria, una por página, como en la maqueta.
 ANCHO_GRAFICA_UNIDAD_CE = 4.2
-# PNG de tamaño por unidad que deja el EQUIPO EXCEL junto a los de la industria
-# (motores/graficas_ce.py, NOMBRE_01_UNIDAD; PR #89, 2 nov 2026).
-PNG_TAMANO_UNIDAD = "ce01_tamano_{codigo}.png"
 
 # Nombre fijo del PNG que deja el EQUIPO EXCEL en Indicadores_CE/graficas/
 # (prompt 05, "Lo que el Word necesita del Excel de Censos", punto 1).
@@ -171,6 +169,23 @@ def titulo_grafica_ce(num, IND):
     """(título, unidades) de la gráfica del indicador `num` con el nombre editorial."""
     titulo, unidades = TITULOS_GRAFICA_CE[num]
     return titulo.replace("{IND}", IND), unidades
+
+
+def titulo_grafica_unidad_ce(num, unidad):
+    """(título, unidades) de la gráfica por unidad del indicador `num`: el de la industria con
+    la unidad en su lugar, como en la maqueta VF ("en la clase 316211 …"); "del subsector …"
+    cuando la unidad empieza con "el"."""
+    titulo, unidades = TITULOS_GRAFICA_CE[num]
+    if unidad.startswith("el "):
+        titulo = titulo.replace("de {IND}", "del " + unidad[3:])
+    return titulo.replace("{IND}", unidad), unidades
+
+
+def png_unidad_ce(clave, codigo):
+    """Nombre del PNG por unidad que deja el EQUIPO EXCEL junto al de la industria: el mismo
+    con "_<código>" (motores/graficas_ce.py, PR #89 a #91 del 2 nov 2026):
+    ce02_tecnologia_316211.png, ce07_fuentes_financiamiento_316211.png, etc."""
+    return IMAGENES_CE[clave].replace(".png", f"_{codigo}.png")
 
 
 def carpeta_censos(xls, industria):
@@ -676,6 +691,34 @@ def capitulo_censos(doc, xls, industria, IND):
     oraciones, motivo_or = oraciones_ce(carpeta)
     if oraciones is not None:
         info["leidos"].append("01 (Oraciones)")
+    # Unidades de la propuesta por unidad (hoja Oraciones del Excel 01): con ellas se arman las
+    # oraciones y las galerías por unidad de la maqueta VF (pp. 47 a 88). Una industria de una
+    # sola unidad (Cerveza) no la trae y no lleva nada por unidad.
+    unidades = unidades_oraciones_ce(oraciones)
+    nombre_unidad = {cod: str(oraciones.get(f"{R_U_UNIDAD} ({cod})") or f"la unidad {cod}")
+                     for cod in unidades}
+    nivel = nombre_unidad[unidades[0]].split(" ")[1] if unidades else ""
+
+    def galeria_unidades(num, clave, ancho, que, nota=None, una_por_pagina=False):
+        """Una gráfica (o tabla) por unidad, en página nueva después de la de la industria:
+        el PNG por unidad del EQUIPO EXCEL con el título de la industria armado con la
+        unidad. Las tablas van una por página (maqueta VF pp. 54 a 58 y 69 a 73)."""
+        if not unidades:
+            return
+        salto_pagina(doc)
+        for cod in unidades:
+            titulo_grafica(doc, *titulo_grafica_unidad_ce(num, nombre_unidad[cod]))
+            grafica_ce(png_unidad_ce(clave, cod), ancho, nota)
+            if una_por_pagina:
+                salto_pagina(doc)
+        info["incluidas"].append(f"{que} por {nivel} ({len(unidades)})")
+
+    def pendiente_oraciones_unidad(que):
+        """Un solo [PENDIENTE] por sección para sus oraciones comparativas por unidad, que la
+        etapa 1 todavía no escribe (E20): la comparación no se hace aquí (PLAN 5.4)."""
+        if unidades:
+            marcador(f"oraciones por {nivel} sobre {que}: la hoja Oraciones del Excel 01 todavía "
+                     "no las trae (E20, EQUIPO EXCEL)")
 
     # 1. Tamaño según el personal ocupado. Tabla de rangos: texto fijo (C-10).
     # Oración: hoja Oraciones, "Estratos que concentran producción y personal"
@@ -691,9 +734,7 @@ def capitulo_censos(doc, xls, industria, IND):
                        f"en las unidades económicas {estratos_prosa(v)}."),
             "oración sobre en qué tamaños se concentran la producción bruta y el "
             "personal ocupado")
-    # Una oración por unidad (maqueta VF p. 47): la propuesta por unidad de la hoja
-    # Oraciones. Una industria de una sola unidad (Cerveza) no la trae y no lleva nada.
-    unidades = unidades_oraciones_ce(oraciones)
+    # Una oración por unidad (maqueta VF p. 47): la propuesta por unidad de la hoja Oraciones.
     for cod in unidades:
         antes = info["oraciones"]
         oracion((f"{R_U_UNIDAD} ({cod})", f"{R_U_TAMANOS} ({cod})", f"{R_U_CON_PERSONAL} ({cod})",
@@ -704,33 +745,27 @@ def capitulo_censos(doc, xls, industria, IND):
     titulo_grafica(doc, *titulo_grafica_ce("01", IND))
     grafica_ce("tamano", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Tamaño según el personal ocupado")
-    salto_pagina(doc)
-    # Una gráfica por unidad (maqueta VF pp. 48 y 49): el PNG ce01_tamano_<código>.png del
-    # EQUIPO EXCEL, con el título de la maqueta armado con el valor de "Unidad (<código>)".
-    if unidades:
-        for cod in unidades:
-            unidad = str(oraciones[f"{R_U_UNIDAD} ({cod})"])
-            de_unidad = "del " + unidad[3:] if unidad.startswith("el ") else "de " + unidad
-            titulo_grafica(doc, f"Unidades económicas {de_unidad}, por estrato de personal", "(Porcentaje)")
-            grafica_ce(PNG_TAMANO_UNIDAD.format(codigo=cod), ANCHO_GRAFICA_UNIDAD_CE)
-        info["incluidas"].append(f"Tamaño por unidad ({len(unidades)})")
-        salto_pagina(doc)
-    elif list((carpeta / "graficas").glob(PNG_TAMANO_UNIDAD.format(codigo="*"))):
+    if not unidades and list((carpeta / "graficas").glob(png_unidad_ce("tamano", "*"))):
         # Hay PNG por unidad pero la hoja Oraciones no trae la propuesta: Excel 01 anterior
-        # al 2 nov 2026. Sin el nombre de cada unidad no se arma el título; se avisa.
+        # al 2 nov 2026. Sin el nombre de cada unidad no se arman los títulos; se avisa.
         marcador("la hoja Oraciones del Excel 01 no trae la propuesta por unidad (Excel anterior "
-                 "al 2 nov 2026): faltan las oraciones y las gráficas de tamaño por clase; corre "
-                 "de nuevo el paso 1")
+                 "al 2 nov 2026): faltan las oraciones y las gráficas por clase; corre de nuevo "
+                 "el paso 1")
+    # Una gráfica por unidad (maqueta VF pp. 48 y 49): ce01_tamano_<código>.png.
+    galeria_unidades("01", "tamano", ANCHO_GRAFICA_UNIDAD_CE, "Tamaño")
+    salto_pagina(doc)
 
     # 2. Tecnología digital (indicador 02, hoja Hoja1). Oración: tendencia de
-    # la hoja Oraciones (E11).
+    # la hoja Oraciones (E11). Por unidad (maqueta VF pp. 50 a 52): gráficas.
     encabezado_ce(doc, "¿Quiénes utilizaron algún tipo de tecnología digital?")
     oracion(R_TEND_TIC, lambda v: oracion_tendencia(v, "el uso de tecnologías digitales"),
             "oración sobre cómo cambia el uso de tecnología digital según el "
             "tamaño de las unidades económicas")
+    pendiente_oraciones_unidad("el uso de tecnología digital")
     titulo_grafica(doc, *titulo_grafica_ce("02", IND))
     grafica_ce("tecnologia", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Uso de tecnología digital")
+    galeria_unidades("02", "tecnologia", ANCHO_GRAFICA_UNIDAD_CE, "Uso de tecnología digital")
     salto_pagina(doc)
 
     # 3. Tipo de tecnología (indicador 06, hoja Tablas). La base son las
@@ -743,9 +778,13 @@ def capitulo_censos(doc, xls, industria, IND):
             "oración con la tecnología más utilizada",
             "En la tabla siguiente se observa el grado de utilización tecnológica "
             "según el tamaño del establecimiento.")
+    pendiente_oraciones_unidad("la tecnología más utilizada")
     titulo_grafica(doc, *titulo_grafica_ce("06", IND))
     grafica_ce("tipos_tecnologia", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Tipo de tecnología digital")
+    # Por unidad (maqueta VF pp. 54 a 58): una tabla por página.
+    galeria_unidades("06", "tipos_tecnologia", ANCHO_TABLA_CE, "Tipo de tecnología digital",
+                     NOTA_MULTIPLE, una_por_pagina=True)
     salto_pagina(doc)
 
     # 4. Ventas por internet (indicador 03, hoja Hoja1). Oración: estratos que
@@ -758,9 +797,12 @@ def capitulo_censos(doc, xls, industria, IND):
                        "realizaron más ventas por internet."),
             "oración sobre qué tamaños de unidades económicas realizaron más "
             "ventas por internet")
+    pendiente_oraciones_unidad("las ventas por internet")
     titulo_grafica(doc, *titulo_grafica_ce("03", IND))
     grafica_ce("ventas", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ventas por internet")
+    # Por unidad (maqueta VF pp. 60 y 61): gráficas.
+    galeria_unidades("03", "ventas", ANCHO_GRAFICA_UNIDAD_CE, "Ventas por internet")
     salto_pagina(doc)
 
     # 5. Ingresos de las unidades que venden por internet (indicador 08, hoja
@@ -790,6 +832,8 @@ def capitulo_censos(doc, xls, industria, IND):
     titulo_grafica(doc, *titulo_grafica_ce("08", IND))
     grafica_ce("ingresos_internet", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ingresos de las unidades que venden por internet")
+    # Por unidad (maqueta VF pp. 62 a 64): gráficas; sus oraciones ya salen arriba (lectura).
+    galeria_unidades("08", "ingresos_internet", ANCHO_GRAFICA_UNIDAD_CE, "Ingresos por internet")
     salto_pagina(doc)
 
     # 6. Financiamiento (indicador 04, hoja Hoja1). Oración: tendencia (E11).
@@ -799,9 +843,12 @@ def capitulo_censos(doc, xls, industria, IND):
                                            "obtuvieron financiamiento"),
             "oración sobre cómo cambia la obtención de financiamiento según el "
             "tamaño de las unidades económicas")
+    pendiente_oraciones_unidad("la obtención de financiamiento")
     titulo_grafica(doc, *titulo_grafica_ce("04", IND))
     grafica_ce("financiamiento", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Financiamiento")
+    # Por unidad (maqueta VF pp. 65 a 67): gráficas.
+    galeria_unidades("04", "financiamiento", ANCHO_GRAFICA_UNIDAD_CE, "Financiamiento")
     salto_pagina(doc)
 
     # 7. Fuentes de financiamiento (indicador 07, hoja Tablas). Base: las que
@@ -820,9 +867,13 @@ def capitulo_censos(doc, xls, industria, IND):
 
     oracion(R_FUENTES, oracion_fuentes,
             "oración con las principales fuentes de financiamiento")
+    pendiente_oraciones_unidad("la fuente principal de financiamiento")
     titulo_grafica(doc, *titulo_grafica_ce("07", IND))
     grafica_ce("fuentes_financiamiento", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Fuentes de financiamiento")
+    # Por unidad (maqueta VF pp. 69 a 73): una tabla por página.
+    galeria_unidades("07", "fuentes_financiamiento", ANCHO_TABLA_CE, "Fuentes de financiamiento",
+                     NOTA_MULTIPLE, una_por_pagina=True)
     salto_pagina(doc)
 
     # 8. Informalidad de las unidades (indicador 05, hoja Tabla). Sin cifra en
@@ -889,9 +940,12 @@ def capitulo_censos(doc, xls, industria, IND):
 
     oracion(R_SEXO, oracion_sexo,
             "oración que compara la participación de mujeres y hombres en los estratos")
+    pendiente_oraciones_unidad("la participación de mujeres y hombres en los estratos")
     titulo_grafica(doc, *titulo_grafica_ce("10", IND))
     grafica_ce("sexo_estrato", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado por estratos, según sexo")
+    # Por unidad (maqueta VF pp. 83 a 85): gráficas.
+    galeria_unidades("10", "sexo_estrato", ANCHO_GRAFICA_UNIDAD_CE, "Personal por sexo y estrato")
     salto_pagina(doc)
 
     # 11. Discapacidad (indicador 11, hoja Final). Oración: tendencia (E11).
@@ -902,9 +956,12 @@ def capitulo_censos(doc, xls, industria, IND):
                                            "contrataron personal con discapacidad"),
             "oración sobre cómo cambia la contratación de personal con "
             "discapacidad según el tamaño de las unidades económicas")
+    pendiente_oraciones_unidad("la contratación de personal con discapacidad")
     titulo_grafica(doc, *titulo_grafica_ce("11", IND))
     grafica_ce("discapacidad", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Contratación de personal con discapacidad")
+    # Por unidad (maqueta VF pp. 86 a 88): gráficas.
+    galeria_unidades("11", "discapacidad", ANCHO_GRAFICA_UNIDAD_CE, "Discapacidad")
     salto_pagina(doc)
 
     # 12. Personal informal según sexo (indicador 12, hoja Final, renglón
