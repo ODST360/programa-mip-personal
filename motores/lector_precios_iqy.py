@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """
-LECTOR DE IQY DE LA HERRAMIENTA DE ÍNDICES DE PRECIOS DEL INEGI (borrador, exploración)
-=====================================================================================
-28 oct 2026, EQUIPO WORD. Acuerdo del 27 oct (PLAN 6.3): es una PROPUESTA para la vía de
-importación; no está conectado a ejecutar.py, reporte_mip.py ni a motores/. Cuando el
-equipo decida la vía, el EQUIPO EXCEL lo mueve al núcleo (`motores/series_inegi.py`) o lo
-descarta. Solo librería estándar. Formato de la respuesta: `pruebas/prueba_iqy_precios.py`
-y la sección 6 de `documentos/Exploracion_fuentes_series_2026-10-28.md`.
+LECTOR DE IQY DE LA HERRAMIENTA DE ÍNDICES DE PRECIOS DEL INEGI
+================================================================
+28 oct 2026, EQUIPO WORD, como exploración en `pruebas/`; el 30 oct 2026 pasó a `motores/`
+porque la familia mensual (`motores/series_mensuales.py`, tarea W-B) lo necesita para el
+INPC por genérico (S9) y el INPP por rama y clase (S10), fuentes decididas el 29 oct (PLAN
+6.3, vía híbrida). Solo librería estándar. Formato de la respuesta:
+`pruebas/prueba_iqy_precios.py` y la sección 6 de
+`documentos/Exploracion_fuentes_series_2026-10-28.md`. Lo revisa el EQUIPO EXCEL como dueño
+de `motores/`; si prefiere fundirlo con el núcleo, la salida ya es la misma.
 
 QUÉ HACE
     Lee un IQY generado por inegi.org.mx/app/indicesdeprecios (INPC por genérico, INPP por

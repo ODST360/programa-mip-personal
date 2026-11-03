@@ -3,7 +3,7 @@
 """
 prueba_iqy_precios.py — Prueba local (28 oct 2026, EQUIPO WORD): lee uno o varios IQY de la
 herramienta de ÍNDICES DE PRECIOS del INEGI (INPC por genérico, INPP por rama y clase) con
-`pruebas/lector_precios_iqy.py`, sin token, e imprime lo que irá a la hoja Validacion con la
+`motores/lector_precios_iqy.py`, sin token, e imprime lo que irá a la hoja Validacion con la
 misma forma que `pruebas/prueba_series_inegi.py` del EQUIPO EXCEL. Exploración de fuentes
 (PLAN 6.3, acuerdo del 27 oct); no forma parte del programa. Solo librería estándar.
 
@@ -25,7 +25,7 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "motores"))
 import lector_precios_iqy as lector  # noqa: E402
 
 
