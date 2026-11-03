@@ -13,8 +13,9 @@ Dos pasos, sin configuración:
     python3 exportar_csv.py  (opcional) CSV para la maqueta: tablas del Word y hojas del Excel
 
 Paso 1b en construcción (acuerdo del 22 oct 2026, PLAN_EQUIPO.md sección 6.3):
-`python3 series_inegi.py`, series del INEGI (PIB trimestral SCNM, EMIM, INPC, INPP) por
-industria, leídas por IQY sin token desde `datos/series/`, con copia CSV fechada y Excel
+`python3 ejecutar_series.py` (nombre decidido el 3 nov 2026; no `series_inegi.py`, que al
+importar chocaría con `motores/series_inegi.py`), series del INEGI (PIB trimestral SCNM,
+EMIM, INPC, INPP) por industria, leídas por IQY sin token desde `datos/series/`, con copia CSV fechada y Excel
 `Series_<Industria>_Resultados.xlsx` que el Word lee como tercer insumo. Su contrato será
 `prompts/07_Series_INEGI.md` (por escribir) y la sección 5.7 del plan. Base: la maqueta
 final `prompts/referencias/MaquetaCalzado26_VF.pdf` y `documentos/Maqueta_Calzado_y_plan_2026-10-22.md`.
