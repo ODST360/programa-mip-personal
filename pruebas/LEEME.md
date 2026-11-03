@@ -23,6 +23,8 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 | `nombres_por_clave.py` | Alejandro Acosta | 2026-10-25 | Pedir al Banco de Indicadores el nombre de cada clave de serie de los IQY, una clave por consulta, para armar `datos/series/claves_series.xlsx` (tarea S-A, PLAN 6.3) |
 | `prueba_series_inegi.py` | Alejandro Acosta | 2026-10-25 | Probar el núcleo `motores/series_inegi.py` (tarea S-B, PLAN 6.3) con uno o varios IQY: imprime lo que irá a la hoja Validacion de cada serie (estado, copia, periodos con su marca, series contra claves distintas, columnas quitadas, avisos) |
 | `test_series_inegi.py` | Alejandro Acosta | 2026-10-30 | Pruebas técnicas (unittest) del núcleo `motores/series_inegi.py`: qué filas de la respuesta llegan a la tabla de datos (tablas anidadas; la fila espaciadora de la maquetación del INEGI no entra), cómo se avisan las que no son periodos (posición y periodos vecinos; "vacía" o "sin periodo"), que un periodo sin valor se conserva y que una tabla sin periodos se rechaza; además lee, sin escribir, las copias CSV del Banco de `datos/series/calzado/` |
+| `test_excel_series.py` | Alejandro Acosta | 2026-11-02 | Pruebas (unittest) del contrato del Excel de series desde el lado del Word: escribe con `motores/excel_series.py` el libro de las seis industrias con resultados en una carpeta temporal (familia mensual, sin internet, desde las copias de `datos/series/comunes/`) y lo lee solo con los lectores de `word/series.py`. Comprueba: cada rótulo de Oraciones con su valor y su `Origen`; las hojas "Sin datos:" con su motivo; las cifras; los nombres de clase; Cerveza con una sola clase; y las tres industrias sin código rector |
+| `test_graficas_series.py` | Alejandro Acosta | 2026-11-02 | Pruebas (unittest) de los PNG de la familia mensual (`motores/graficas_series.py`): que el Word los encuentre en las seis industrias (S6, "Sin datos", no se dibuja) y Calzado contra la maqueta VF al corte de cada página. Compara la leyenda y su orden, la ventana de periodos y las cifras del texto, comprobadas con pdftotext. Las diferencias conocidas van con su motivo (EMIM de la VF distinta de la publicada, genérico del INPC, variante del INPP general) |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
 `PLAN_EQUIPO.md` (qué sectores forman cada agregado de Comparativos). El 24 de
@@ -58,6 +60,8 @@ en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí tambi
 
     python3 -m unittest pruebas.test_series_inegi
     python3 -m unittest pruebas.test_series_mensuales
+    python3 -m unittest pruebas.test_excel_series
+    python3 -m unittest pruebas.test_graficas_series
 
 En Windows: python -m unittest pruebas.test_series_inegi
 
