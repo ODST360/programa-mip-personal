@@ -82,6 +82,16 @@ cuenta: son decisiones de las personas.
 - Nunca inventar, estimar ni rellenar cifras. Si falta un dato, se omite y se avisa
   en consola y en el documento; el Word usa marcadores resaltados solo en los casos
   que define el prompt 03.
+- Reglas por rasgo (aprobadas por la tutora el 3 nov 2026): un caso nuevo de una industria
+  se resuelve como un RASGO que se detecta en los datos o se declara en el catálogo
+  (`motores/catalogo_industrias.py`), nunca con una condición con el nombre de la industria,
+  para que otra industria con el mismo rasgo lo reutilice. Ejemplos: una sola clase (no hay
+  páginas por clase), estratos sin unidades económicas (se omiten), clase que una fuente no
+  publica (se explica en una nota).
+- Participaciones y pesos (cálculos verticales; tutora, 3 nov 2026): siempre a precios
+  corrientes y valor agregado contra valor agregado (la industria entre manufacturas o
+  entre el total de las actividades). Nunca dividir entre el PIB total a precios de mercado,
+  que incluye los impuestos a los productos netos de subsidios.
 - Mensajes, errores y comentarios en español, pensados para quien no programa.
 - Nada de `TODO`, `pass`, pseudocódigo ni funciones vacías en el código entregado.
 - Sin dependencias nuevas fuera de `requirements.txt` (openpyxl, python-docx,
