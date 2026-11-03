@@ -1720,12 +1720,16 @@ def procesar_industria(blocks, industry, short):
         png_ok, png_avisos, _ = graficas_ce.generar_graficas_ce(output_files)
         # ce13 (importancia de las clases, C-A2) solo existe con dos o más bloques, la misma
         # condición con la que hoja_importancia_clases escribe su hoja en el Excel 01. Con
-        # dos o más bloques hay además un ce01_tamano_<código>.png por unidad (bloques 2 a n).
+        # dos o más bloques hay además, por unidad (bloques 2 a n), un ce01_tamano_<código>.png
+        # uno por cada gráfica de columnas de graficas_ce.POR_UNIDAD y uno por cada tabla de
+        # graficas_ce.TABLAS_POR_UNIDAD.
+        por_unidad = 1 + len(graficas_ce.POR_UNIDAD) + len(graficas_ce.TABLAS_POR_UNIDAD)
         esperadas = len(graficas_ce.NOMBRES) - (0 if len(blocks) > 1 else 1) \
-            + (len(blocks) - 1 if len(blocks) > 1 else 0)
+            + ((len(blocks) - 1) * por_unidad if len(blocks) > 1 else 0)
         print(f"[CE PNG] {short}: {len(png_ok)} de {esperadas} gráficas en graficas/")
         for m in png_avisos:
             print(f"    AVISO PNG: {m}")
+        verif["png"] = png_avisos                       # ejecutar.py los lleva al RESUMEN (⚠)
     create_validation_docx(report, verif=verif)
     return output_files, None, verif
 
