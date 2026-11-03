@@ -188,22 +188,24 @@ except ImportError:
     print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
     sys.exit(1)
 # Los módulos del Word (EQUIPO WORD; separados el 22 oct 2026, tarea W-A):
-#   word_lectores.py  lectores del Excel MIP, nombres y textos fijos
-#   word_formato.py   estilo del Word, imágenes y mapa de encadenamientos
-#   word_censos.py    capítulo de Censos Económicos (prompt 05)
-#   word_clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
-#   word_inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
+#   word/lectores.py  lectores del Excel MIP, nombres y textos fijos
+#   word/formato.py   estilo del Word, imágenes y mapa de encadenamientos
+#   word/censos.py    capítulo de Censos Económicos (prompt 05)
+#   word/clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
+#   word/inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
+#   word/series.py    páginas de series del INEGI: EMIM, INPC e INPP (W-C y W-E, 1 nov 2026)
 # Se importan con * para que todo siga disponible como reporte_mip.<nombre>
 # (exportar_csv.py usa estos lectores a través de este archivo).
 try:
-    from word_lectores import *   # noqa: F401,F403
-    from word_lectores import _celda_txt  # lo usa exportar_csv.py
-    from word_formato import *    # noqa: F401,F403
-    from word_censos import *     # noqa: F401,F403
-    from word_clases import *     # noqa: F401,F403  (páginas por clase, W-D)
-    from word_inicio import *     # noqa: F401,F403  (delimitación, importancia, clasificadores, W-F)
+    from word.lectores import *   # noqa: F401,F403
+    from word.lectores import _celda_txt  # lo usa exportar_csv.py
+    from word.formato import *    # noqa: F401,F403
+    from word.censos import *     # noqa: F401,F403
+    from word.clases import *     # noqa: F401,F403  (páginas por clase, W-D)
+    from word.inicio import *     # noqa: F401,F403  (delimitación, importancia, clasificadores, W-F)
+    from word.series import *     # noqa: F401,F403  (páginas de series del INEGI, W-C y W-E)
 except ImportError as e:
-    print(f"ERROR: falta un módulo del Word junto a reporte_mip.py ({e}).")
+    print(f"ERROR: falta un módulo del Word en la carpeta word/ junto a reporte_mip.py ({e}).")
     print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
     sys.exit(1)
 
@@ -395,6 +397,9 @@ def main():
                     help="Excel de resultados MIP (si se omite, muestra un menú)")
     ap.add_argument("--industria", help="Nombre para el archivo de salida")
     ap.add_argument("--outdir", default=None, help="Directorio de salida")
+    ap.add_argument("--series", default=None,
+                    help="Carpeta con el Excel Series_<Industria>_Resultados.xlsx (si se omite, "
+                         "se busca resultados/<Industria>/Series/); sirve para probar un Excel provisional")
     args = ap.parse_args()
 
     con.portada("REPORTE WORD POR INDUSTRIA — Encadenamientos productivos y Censos",
@@ -427,7 +432,7 @@ def main():
         t0 = con.nivel(i, len(excels), f"{etiqueta}  ({xls.name})")
         generados.append(generar_reporte(xls, outdir,
                                          args.industria if len(excels) == 1 else None,
-                                         marcador=marcador))
+                                         marcador=marcador, carpeta_series_arg=args.series))
         con.fin_nivel(t0)
     # las imágenes ya quedaron incrustadas en los Word: el temporal sobra
     shutil.rmtree(outdir / "_charts_tmp", ignore_errors=True)
@@ -436,7 +441,7 @@ def main():
     return 0
 
 
-def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
+def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_series_arg=None):
     """Genera el Word de UN Excel MIP y devuelve la ruta del .docx. Si se pasa
     `marcador` (lista), le agrega (industria, estado, detalle) para el resumen
     final de la consola: 'ok', 'aviso' si quedó algún [PENDIENTE] o
@@ -533,7 +538,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     res["comparativos"] = comp
 
     # ---- Bloques por clase (tarea W-D, 22 oct 2026; decisión 3 del 3 oct):
-    # solo si la industria tiene dos o más unidades SCIAN. Los lee word_clases
+    # solo si la industria tiene dos o más unidades SCIAN. Los lee word/clases.py
     # de los mismos bloques por unidad que la etapa 1 ya escribe en InsTot,
     # Origen, Demandas y Clientes (prompt 01); el Word no calcula nada con ellos.
     uc = unidades_clases(wb)
@@ -659,7 +664,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     # "Delimitación" (p. 2) e "Importancia de las clases" (p. 3), antes del
     # capítulo de cadenas de valor. Leen Validacion e InsTot del Excel MIP y la
     # hoja Importancia_clases del Excel 01 de Censos; lo que falta se omite y
-    # se avisa (word_inicio.py). "Clasificadores" (p. 97) va al final.
+    # se avisa (word/inicio.py). "Clasificadores" (p. 97) va al final.
     carpeta_ce_inicio = carpeta_censos(xls, industria)
     avisos_inicio = []
     ok_d, av = pagina_delimitacion(doc, wb, IND, IND_C)
@@ -671,6 +676,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     pendientes += pend_i
     if ok_i:
         incluidas.append("Importancia de las clases")
+
+    # 0b. Series del INEGI, bloque de producción (maqueta p. 5; W-C, 1 nov 2026): lee
+    # resultados/<Industria>/Series/Series_*_Resultados.xlsx (paso 1b). Si no existe, el
+    # capítulo se omite y se avisa en consola: el paso 1b todavía no corre en esta copia.
+    se = capitulo_series_produccion(doc, xls, industria, IND, carpeta_series_arg)
+    if se["excel"] is not None:
+        incluidas += [f"Series: {s_}" for s_ in se["incluidas"]]
 
     # 1. Encadenamientos productivos + mapa de encadenamientos
     encabezado(doc, "Encadenamientos productivos y generación de valor")
@@ -1025,8 +1037,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
     avisos_redibujo += png_temporales_ce(carpeta_censos(xls, industria))
     ce = capitulo_censos(doc, xls, industria, IND)
 
+    # Series del INEGI, personal y precios (maqueta pp. 76, 91 a 95; W-E, 1 nov 2026).
+    se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg)
+    if se2["excel"] is not None:
+        incluidas += [f"Series: {s_}" for s_ in se2["incluidas"]]
+
     # Cierre: "Clasificadores" (maqueta, p. 97), tabla Nivel / Código / Nombre
-    # con el rector y las unidades de InsTot (word_inicio.py).
+    # con el rector y las unidades de InsTot (word/inicio.py).
     ok_c, av = pagina_clasificadores(doc, wb, IND, IND_C)
     avisos_inicio += av
     if ok_c:
@@ -1126,6 +1143,25 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None):
             problemas.append(f"{ce['comparativas']} oraciones sin valor (E11)")
         con.nota("Fuera por ahora (decisión del 29 sep 2026): "
                  + "; ".join(SECCIONES_CE_FUERA) + ".")
+    # Páginas de series del INEGI: de dónde salió cada cifra y qué quedó pendiente
+    con.paso("Páginas de series del INEGI (EMIM, INPC, INPP):")
+    if se["excel"] is None:
+        con.nota("SIN EXCEL DE SERIES: no hay resultados/<Industria>/Series/Series_*_Resultados.xlsx "
+                 "(el paso 1b aún no corre en esta copia); las páginas 5, 76 y 91 a 95 se omiten.")
+    else:
+        con.nota(f"Datos leídos de: {se['excel'].resolve()}")
+        con.nota("Páginas: " + "; ".join(se["incluidas"] + se2["incluidas"]) + ".")
+        con.nota(f"Cifras leídas de la hoja Oraciones: {se['oraciones'] + se2['oraciones']}; "
+                 f"rótulos sin valor (van con [PENDIENTE] o nota): {se['sin_valor'] + se2['sin_valor']}.")
+        faltan_s = se["faltan_png"] + se2["faltan_png"]
+        if faltan_s:
+            con.aviso(f"Gráficas NO insertadas ({len(faltan_s)}; faltan en Series/graficas/, las dibuja "
+                      "graficas_series.py del EQUIPO EXCEL): " + ", ".join(faltan_s))
+            problemas.append(f"{len(faltan_s)} PNG de series")
+        otros_s = [p_ for p_ in se["pendientes"] + se2["pendientes"] if not p_.startswith("falta Series/graficas/")]
+        if otros_s:
+            con.aviso("PENDIENTES de series: " + " | ".join(otros_s))
+            problemas.append(f"{len(otros_s)} pendiente(s) de series")
     otros_ce = [p for p in ce["pendientes"] if not p.startswith("falta graficas/")]
     if otros_ce:
         con.aviso("PENDIENTES de Censos: " + " | ".join(otros_ce))

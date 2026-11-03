@@ -489,6 +489,8 @@ def tabla_indice(tabulado, indice, codigos):
                           evidencia); fecha_datos: la fecha de esa consulta
         observaciones, primer_periodo, ultimo_periodo, series, notas, columnas_quitadas,
         claves_esperadas (códigos encontrados), tabla y avisos, como en el núcleo.
+        archivos_faltantes siempre vacía: el tabulado ya se leyó, así que aquí no falta
+                          ningún archivo (en el núcleo, el IQY o su copia CSV; 9.48 e).
     Las series van en el orden de `codigos`. Los códigos que el tabulado no publica para
     ese índice se avisan y no se estiman."""
     archivo = tabulado["archivo"]
@@ -500,7 +502,7 @@ def tabla_indice(tabulado, indice, codigos):
                  "fecha_datos": tabulado["descarga"][:10] if tabulado["descarga"] else None,
                  "observaciones": 0, "primer_periodo": None, "ultimo_periodo": None,
                  "series": [], "notas": [], "columnas_quitadas": [], "claves_esperadas": None,
-                 "tabla": None, "avisos": avisos}
+                 "tabla": None, "avisos": avisos, "archivos_faltantes": []}
     nombre = buscar_indice(tabulado, indice)
     if nombre is None:
         avisos.append(f"{archivo}: el tabulado no trae el índice «{indice}»; trae "

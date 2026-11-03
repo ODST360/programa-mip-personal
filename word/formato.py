@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-word_formato.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
+word/formato.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
 estilo del documento, párrafos, recuadros, imágenes y el mapa de
 encadenamientos que dibuja el Word.
 
@@ -22,8 +22,8 @@ import shutil
 import sys
 from pathlib import Path
 
-# Mensajes de consola (consola.py, archivo COMPARTIDO en la raíz).
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# Mensajes de consola (consola.py, archivo COMPARTIDO en la raíz, un nivel arriba de word/).
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import consola as con  # noqa: E402
 
 import matplotlib
@@ -42,7 +42,7 @@ from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
 # Constantes, utilidades y lectores del Excel MIP (mismo paquete del Word).
-from word_lectores import *  # noqa: F401,F403,E402
+from word.lectores import *  # noqa: F401,F403,E402
 
 def elegir_fuente():
     nombres = {f.name for f in font_manager.fontManager.ttflist}
@@ -574,7 +574,7 @@ def _motores_png():
     """Los módulos de dibujo de motores/ (EQUIPO EXCEL): graficas_png,
     comparativos y graficas_ce. Se importan solo cuando hacen falta y desde
     la carpeta del programa. Devuelve (módulos o None, motivo)."""
-    carpeta = Path(__file__).resolve().parent / "motores"
+    carpeta = Path(__file__).resolve().parent.parent / "motores"   # raíz del programa
     if not carpeta.is_dir():
         return None, "no está la carpeta motores/ junto a reporte_mip.py"
     if str(carpeta) not in sys.path:

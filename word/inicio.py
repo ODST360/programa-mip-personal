@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-word_inicio.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
+word/inicio.py — Módulo del Word (EQUIPO WORD, PLAN_EQUIPO.md sección 3):
 páginas de apertura y cierre del documento según la maqueta final de Calzado
 (prompts/referencias/MaquetaCalzado26_VF.pdf): "Delimitación" (página 2),
 "Importancia de las clases" (página 3) y "Clasificadores" (página 97).
@@ -30,11 +30,11 @@ from pathlib import Path
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
-from word_lectores import *                      # noqa: F401,F403
-from word_lectores import _celda_txt
-from word_formato import *                       # noqa: F401,F403
-from word_censos import *                        # noqa: F401,F403
-from word_clases import tabla_word, nivel_unidad, ENCABEZADO_INSUMOS
+from word.lectores import *                      # noqa: F401,F403
+from word.lectores import _celda_txt
+from word.formato import *                       # noqa: F401,F403
+from word.censos import *                        # noqa: F401,F403
+from word.clases import tabla_word, nivel_unidad, ENCABEZADO_INSUMOS
 
 # Textos fijos de la maqueta (página 2 y 3). Se copian idénticos para todas las
 # industrias; solo cambia el nombre editorial y la lista de unidades.
