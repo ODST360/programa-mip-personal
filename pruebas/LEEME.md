@@ -16,7 +16,8 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 |---|---|---|---|
 | `recorte_por_catalogo.py` | Lázaro Jiménez | 2026-10-29 | Probar la regla de escala (archivos comunes en `datos/series/comunes/`, recorte por industria con `catalogo_industrias.py`): para cada industria dice qué series del PIB, la EMIM, el INPC y el INPP encuentra y cuáles no se publican; desde el 30 oct, si falta un archivo común muestra la tarjeta de instrucciones (`consola.tarjeta_insumo` con `datos/series/comunes/INSTRUCCIONES.md`) |
 | `test_series_mensuales.py` | Lázaro Jiménez | 2026-10-30 | Pruebas técnicas (unittest) de `motores/series_mensuales.py` (W-B): variación anual del último periodo, deflactación mensual y anual, nombre del periodo, código de la industria según el catálogo, campo `inpc`, recorte de tablas; con tablas sintéticas, sin internet ni datos/ |
-| `escribir_excel_series_provisional.py` | Lázaro Jiménez | 2026-11-01 | Volcar `motores/series_mensuales.py` a un Excel `Series_<Industria>_Resultados.xlsx` PROVISIONAL con la forma de PLAN 5.7 en `resultados/<Industria>/Series/` (la ruta del definitivo), para que `reporte_mip.py` incluya las páginas de series antes de que exista el escritor del EQUIPO EXCEL; su Validacion dice que es provisional |
+| `test_series_pib.py` | Lázaro Jiménez | 2026-11-02 | Pruebas técnicas (unittest) de `motores/series_pib.py` (W-I, S1 y S2): nombre SCIAN de los totales del Banco, código exacto sin sustituir por el nivel superior, recorte de los trimestres iniciales sin dato, variación anual del último trimestre, participación con cuatro decimales en la hoja y un decimal en la oración, industrias no manufactureras o sin rector, archivos que faltan y lectura de copias; con tablas sintéticas, sin internet ni datos/ |
+| `escribir_excel_series_provisional.py` | Lázaro Jiménez | 2026-11-01 | Volcar `motores/series_pib.py` (desde el 2 nov) y `motores/series_mensuales.py` a un Excel `Series_<Industria>_Resultados.xlsx` PROVISIONAL con la forma de PLAN 5.7 en `resultados/<Industria>/Series/` (la ruta del definitivo), para que `reporte_mip.py` incluya las páginas de series antes de que exista el escritor del EQUIPO EXCEL; su Validacion dice que es provisional |
 | `prueba_series_mensuales.py` | Lázaro Jiménez | 2026-10-30 | Correr la familia mensual para una o varias industrias e imprimir hojas, Oraciones con su origen, Validacion y avisos; `--solo-copias` para no consultar al INEGI, `--copias CARPETA` para no escribir en datos/ |
 | `prueba_iqy_precios.py` | Lázaro Jiménez | 2026-10-28 | Correr `motores/lector_precios_iqy.py` (antes aquí, movido el 30 oct) con uno o varios IQY e imprimir lo que irá a Validacion, como `prueba_series_inegi.py`; `--copias` para no escribir en datos/ |
 | `prueba_bloque_a.py` | Alejandro Acosta | 2026-09-17 | Comprobar el bloque A de Comparativos contra la maqueta y la regla de celda vacía |
@@ -58,6 +59,7 @@ en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí tambi
 
     python3 -m unittest pruebas.test_series_inegi
     python3 -m unittest pruebas.test_series_mensuales
+    python3 -m unittest pruebas.test_series_pib
 
 En Windows: python -m unittest pruebas.test_series_inegi
 
