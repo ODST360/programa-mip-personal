@@ -3,8 +3,10 @@
 2 nov 2026, EQUIPO EXCEL).
 
 1. Con el libro de series de las seis industrias con resultados (escrito con
-   motores/excel_series.py en una carpeta temporal, sin internet), el Word encuentra los seis
-   PNG con `imagen_series` de word/series.py; S6 está "Sin datos" y no se dibuja.
+   motores/excel_series.py en una carpeta temporal, sin internet, con la familia mensual y el
+   PIB trimestral juntos como en ejecutar_series.py), el Word encuentra los PNG con
+   `imagen_series` de word/series.py; una hoja "Sin datos" (S6 siempre; S1 y S2 en las
+   industrias sin serie propia o sin código rector, 9.42 y 9.49) no se dibuja y se avisa.
 2. Calzado contra la maqueta VF, cada página con su fecha de corte. Las gráficas de la VF son
    imágenes sin etiquetas de valor: de ellas se transcribieron (y se comprobaron a la vista,
    2 nov 2026) las series de la leyenda, en su orden, y el primer mes del eje. Las cifras
@@ -15,6 +17,9 @@
    Diferencias de rótulo que no se prueban (aspecto): la VF llama "INPC" al "Índice general",
    "Calzado y otros tipos de calzado" al genérico "38 Calzado", "INPP" al "INPP con Petróleo y
    con Servicios", y escribe "33162" (p. 95) y "31621" (p. 94) por 3162.
+3. Desde el 3 nov 2026 (acuerdo: s01 y s02 los escribe el EQUIPO WORD con revisión del EQUIPO
+   EXCEL), también el PIB trimestral (p. 4, variación del 4T 2025 en el texto) y la
+   participación en las manufacturas (p. 6, último punto: 0.3).
 
     python -m unittest pruebas.test_graficas_series
 """
@@ -33,6 +38,8 @@ import catalogo_industrias as catalogo  # noqa: E402
 import excel_series as es  # noqa: E402
 import graficas_series as gs  # noqa: E402
 import series_mensuales as sm  # noqa: E402
+import series_pib as sp  # noqa: E402
+import ejecutar_series as ej  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 from word.series import IMAGENES_SERIES, imagen_series  # noqa: E402
 
@@ -44,6 +51,8 @@ PDF_VF = RAIZ / "prompts" / "referencias" / "MaquetaCalzado26_VF.pdf"
 # genérico del INPC. Cifra "variacion": variación anual del corte (pp. 5 y 76, cuya gráfica
 # es de índices); "ultimo": último punto dibujado.
 VF = {
+    "s01_pib_trimestral.png": (4, "2025/04", "1993/01", "variacion", {"3162": -6.0}),
+    "s02_participacion.png": (6, "2025/04", "1993/01", "ultimo", {"participacion": 0.3}),
     "s04_emim_volumen.png": (5, "2025/12", "2007/01", "variacion",
                              {"31-33": 4.3, "3162": -5.8, "316211": -10.3, "316213": 12.6}),
     "s05_emim_personal.png": (76, "2025/11", "2007/01", "variacion",
@@ -65,6 +74,9 @@ DIFERENCIAS_CONOCIDAS = {
     ("s09_inpc_indice.png", "generico"): ("la variación 1.7 coincide pero el índice no (125.7 contra "
                                           "125.5): la VF nombra otro genérico ('Calzado y otros tipos "
                                           "de calzado'); P-21, tutora"),
+    ("s01_pib_trimestral.png", "3162"): ("revisión del INEGI: la VF tomó la primera estimación del 4T "
+                                         "2025 (feb 2026); hoy el Banco publica el dato revisado, ya sin "
+                                         "marca, y la variación da -6.2 en lugar de -6.0"),
     ("s10_inpp_variacion.png", "general"): "variante del INPP general (prompt 07, hallazgo del 22 oct)",
     ("s10_inpp_indice.png", "general"): "variante del INPP general (prompt 07, hallazgo del 22 oct)",
 }
@@ -77,6 +89,8 @@ def clave_serie(png, nombre):
         return "general"
     if png.startswith("s09"):
         return "generico"
+    if png.startswith("s02"):
+        return "participacion"
     return sm.codigo_de(nombre)
 
 
@@ -99,8 +113,10 @@ class GraficasDeSeries(unittest.TestCase):
         cls.corridas = {}
         for carpeta in INDUSTRIAS:
             clave = catalogo.ALIASES.get(carpeta.lower(), carpeta.lower())
-            ruta = es.escribir(sm.series_mensuales(clave, solo_copias=True),
-                               cls.tmp / carpeta / "Series" / es.nombre_archivo(carpeta.lower()))
+            resultado = ej.juntar([sm.series_mensuales(clave, solo_copias=True),
+                                   sp.series_pib(clave, solo_copias=True)],
+                                  ["motores/series_mensuales.py", "motores/series_pib.py"])
+            ruta = es.escribir(resultado, cls.tmp / carpeta / "Series" / es.nombre_archivo(carpeta.lower()))
             cls.corridas[carpeta] = (ruta, gs.generar_graficas_series(ruta))
         ruta = cls.corridas["Calzado"][0]
         cortes = {png: corte for png, (_p, corte, *_r) in VF.items()}
@@ -116,9 +132,10 @@ class GraficasDeSeries(unittest.TestCase):
                 ruta, (generados, avisos, _d) = self.corridas[carpeta]
                 for clave, png in IMAGENES_SERIES.items():
                     encontrado = imagen_series(ruta.parent, clave)
-                    if clave == "s06":
+                    sin_datos = [a for a in avisos if a.startswith(png) and "Sin datos" in a]
+                    if clave == "s06" or sin_datos:
                         self.assertIsNone(encontrado)
-                        self.assertTrue([a for a in avisos if a.startswith(png) and "Sin datos" in a])
+                        self.assertTrue(sin_datos, png)
                     else:
                         self.assertIsNotNone(encontrado, png)
                         self.assertIn(png, generados)
