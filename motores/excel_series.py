@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ESCRITOR DEL EXCEL DE SERIES DEL INEGI (paso 1b, familia mensual; EQUIPO EXCEL)
+ESCRITOR DEL EXCEL DE SERIES DEL INEGI (paso 1b; EQUIPO EXCEL; hoy, familia mensual)
 ==============================================================================
 Contrato: PLAN_EQUIPO.md 5.7 (parte mensual) y prompts/07_Series_INEGI.md, "Especificación
 del Excel de series"; plan de trabajo del 2 nov 2026, paso 1.
@@ -54,6 +54,12 @@ from openpyxl.utils import get_column_letter
 import series_mensuales as sm
 
 HOJAS_MENSUALES = (sm.HOJA_S4, sm.HOJA_S5, sm.HOJA_S6, sm.HOJA_S9, sm.HOJA_S10)
+# Orden de las hojas en el libro (prompt 07, "Especificación del Excel de series"). Las de la
+# familia mensual se escriben siempre (sin datos, con su motivo); las demás, solo si la
+# familia que las produce ya está conectada (ejecutar_series.py, FAMILIAS).
+ORDEN_HOJAS = ("S1_PIB_trimestral", "S2_PIB_manufacturas", "S3_Ranking_ramas", sm.HOJA_S4,
+               sm.HOJA_S5, sm.HOJA_S6, "S7_Puestos", "S8_Remuneraciones_anuales", sm.HOJA_S9,
+               sm.HOJA_S10)
 HOJAS_SIN_CODIGO_SCIAN = (sm.HOJA_S9,)       # genéricos del INPC: número del INEGI, no SCIAN
 HOJAS_CON_VARIACION = (sm.HOJA_S9, sm.HOJA_S10)   # gráficas de variación, pp. 92 y 94
 PREFIJO_VARIACION = "Variación anual (%): "
@@ -166,10 +172,11 @@ def _hoja_oraciones(wb, oraciones):
 
 def _hoja_validacion(wb, resultado, generado):
     ws = wb.create_sheet(HOJA_VALIDACION)
-    ws.cell(1, 1, f"Excel de series del INEGI, familia mensual: {resultado['nombre_editorial']}").font = NEGRITA
+    ws.cell(1, 1, f"Excel de series del INEGI: {resultado['nombre_editorial']}").font = NEGRITA
     clases = ", ".join(resultado["clases"]) or "ninguna"
+    familias = "; ".join(resultado.get("familias") or ["motores/series_mensuales.py"])
     ws.cell(2, 1, f"Generado el {generado:%Y-%m-%d %H:%M} con motores/excel_series.py a partir de "
-                  f"motores/series_mensuales.py. Industria del catálogo: {resultado['industria']}; "
+                  f"{familias}. Industria del catálogo: {resultado['industria']}; "
                   f"código de la industria: {resultado['codigo_industria'] or 'sin código rector'}; "
                   f"clases: {clases}.")
     fila = 4
@@ -208,13 +215,17 @@ def _hoja_validacion(wb, resultado, generado):
 
 def escribir(resultado, ruta):
     """Escribe el libro de series en `ruta` (crea su carpeta) a partir del diccionario de
-    `series_mensuales.series_mensuales`. Devuelve la ruta. Las hojas que la etapa no trae
-    se escriben como "Sin datos: …" con el motivo."""
+    `series_mensuales.series_mensuales`, o del que junta varias familias (ejecutar_series.py:
+    mismas llaves, con sus hojas, oraciones y Validacion sumadas). Devuelve la ruta. Las
+    hojas se escriben en el orden de ORDEN_HOJAS; las que la etapa no trae, como
+    "Sin datos: …" con el motivo."""
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     wb = Workbook()
     wb.remove(wb.active)
-    for hoja in HOJAS_MENSUALES:
+    hojas = [h for h in ORDEN_HOJAS if h in HOJAS_MENSUALES or h in resultado["hojas"]]
+    hojas += [h for h in resultado["hojas"] if h not in hojas]     # una hoja nueva, al final
+    for hoja in hojas:
         _hoja_serie(wb, hoja, resultado["hojas"].get(hoja))
     _hoja_oraciones(wb, resultado["oraciones"])
     _hoja_validacion(wb, resultado, datetime.now())
