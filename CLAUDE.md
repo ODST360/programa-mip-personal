@@ -68,9 +68,13 @@ cuenta: son decisiones de las personas.
   `s01_pib_trimestral.png` y `s02_participacion.png` en `motores/graficas_series.py` y las
   oraciones por unidad de Censos (E20) en `motores/generar_indicadores_SELECTOR.py`. Mientras
   esos PR estén abiertos, el EQUIPO EXCEL no edita esos dos archivos sin avisar antes; lo demás
-  de ellos sigue siendo suyo. Cada PR lo aprueba el otro equipo antes de fusionarse; en los PR
-  apilados, se borra la rama del PR fusionado (o se cambia la base a `main`) antes de fusionar
-  el siguiente.
+  de ellos sigue siendo suyo.
+- Regla de fusión (acuerdo Lázaro–Alejandro del 3 nov 2026): un PR que solo toca archivos del
+  equipo que lo abre, más archivos compartidos (bitácora, `CLAUDE.md`, `LEEME.txt`…), lo
+  fusiona su dueño y le avisa al otro; un PR que toca archivos del otro equipo (por ejemplo,
+  `motores/` o `datos/` desde el EQUIPO WORD) necesita la aprobación ("Approve") del otro antes
+  de fusionarse. Siempre "Create a merge commit"; en los PR apilados se borra la rama del PR
+  fusionado (o se cambia la base a `main`) antes de fusionar el siguiente.
 
 ## Reglas de desarrollo
 
