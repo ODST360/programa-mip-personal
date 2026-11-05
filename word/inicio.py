@@ -28,7 +28,8 @@ clases (PNG de la etapa 1). Todo texto fijo se copia de la maqueta.
 import re
 from pathlib import Path
 
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
+from docx.shared import Cm, Pt
 
 from word.lectores import *                      # noqa: F401,F403
 from word.lectores import _celda_txt
@@ -250,6 +251,35 @@ def pagina_importancia_clases(doc, carpeta_ce, IND, IND_C):
 # ----------------------------------------------------------------------
 # Página 97: Clasificadores
 # ----------------------------------------------------------------------
+# Páginas que la maqueta VF deja sin resolver (decisión del EQUIPO WORD, 5 nov 2026): la p. 20
+# solo trae el título y "DENUE" resaltado (la fuente prevista) y la p. 96 solo la lista de lo
+# que llevaría. Se copian tal como vienen, en su lugar, para que el documento siga el orden de
+# la maqueta; no llevan ninguna cifra y quedan para después, cuando se defina su contenido.
+TITULO_P20 = "Unidades económicas en los estados"
+NOTA_P20 = "DENUE"
+TITULO_P96 = "Comercio exterior"
+LINEAS_P96 = ("Gráfica exportaciones.", "Gráficas importaciones.",
+              "Gráficas saldo de la balanza comercial.", "Países a los que se exporta.",
+              "Países de los que se importa.")
+
+
+def pagina_sin_resolver_vf(doc, titulo, lineas=(), resaltado=None, pagina=""):
+    """Página de la maqueta VF que no tiene datos ni gráfica (pp. 20 y 96): el título, el texto
+    resaltado en amarillo como en la maqueta (`resaltado`) y las líneas con sangría, tal cual.
+    Cierra la página. Devuelve el aviso para la consola."""
+    encabezado(doc, titulo)
+    if resaltado:
+        r = parrafo(doc, "", align=WD_ALIGN_PARAGRAPH.LEFT).add_run(resaltado)
+        r.font.name, r.font.size = "Arial", Pt(12)
+        r.font.highlight_color = WD_COLOR_INDEX.YELLOW
+    for linea in lineas:
+        p = parrafo(doc, linea, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=0)
+        p.paragraph_format.left_indent = Cm(1.25)
+    salto_pagina(doc)
+    return (f"«{titulo}» ({pagina}): copiada de la maqueta tal como viene, sin datos (la maqueta "
+            "no la tiene resuelta; queda para después)")
+
+
 def pagina_clasificadores(doc, wb, IND, IND_C):
     """Párrafo con la lista de unidades y tabla Nivel / Código / Nombre según el
     SCIAN. La columna "Descripción" de la maqueta no está en ninguna base del
