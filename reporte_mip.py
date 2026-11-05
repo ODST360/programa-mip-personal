@@ -1153,7 +1153,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     con.paso("Páginas de series del INEGI (PIB, EMIM, INPC, INPP):")
     if se["excel"] is None:
         con.nota("SIN EXCEL DE SERIES: no hay resultados/<Industria>/Series/Series_*_Resultados.xlsx "
-                 "(el paso 1b aún no corre en esta copia); las páginas 4 a 6, 76 y 91 a 95 se omiten.")
+                 "(el paso 1b aún no corre en esta copia); las páginas 4 a 7, 75, 76 y 90 a 95 se omiten.")
     else:
         con.nota(f"Datos leídos de: {se['excel'].resolve()}")
         con.nota("Páginas: " + "; ".join(se["incluidas"] + se2["incluidas"]) + ".")

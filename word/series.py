@@ -9,15 +9,19 @@ del paso 1b (prompt 07; `motores/series_pib.py` y `motores/series_mensuales.py`)
     4   Producción: PIB trimestral a precios de 2018 (hoja S1_PIB_trimestral)
     5   Producción: volumen físico EMIM (hoja S4_EMIM_volumen)
     6   Participación del PIB en las manufacturas, a precios corrientes (S2_PIB_manufacturas)
+    7   Importancia en las manufacturas: lugar entre las ramas (S3_Ranking_ramas)
+    75  Puestos de trabajo, SCNM (S7_Puestos)
     76  Personal ocupado EMIM (S5_EMIM_personal)
+    90  Remuneración media mensual por año, SCNM, a pesos de 2018 (S8_Remuneraciones_anuales)
     91  Remuneraciones medias EMIM (S6_EMIM_remuneraciones; hoy sin datos: fórmula pendiente)
     92  INPC: variación del genérico y del general (S9_INPC)
     93  INPC: índices (S9_INPC)
     94  INPP: variación general, industria y clases (S10_INPP)
     95  INPP: índices (S10_INPP)
 
-Las páginas 7, 75 y 90 (S3, S7 y S8, familia SCNM del EQUIPO EXCEL) las agregará este mismo
-módulo cuando existan sus hojas y el contrato 5.7 quede confirmado.
+Las páginas 7, 75 y 90 (S3, S7 y S8, familia SCNM del EQUIPO EXCEL, `motores/series_scnm.py`)
+están programadas desde el 3 nov 2026 con los rótulos del prompt 03; mientras el Excel de
+series no traiga sus hojas, cada una lleva [PENDIENTE] con el motivo.
 
 REGLA (CLAUDE.md, PLAN 5.4): el Word NO calcula. Cada cifra de las oraciones se lee de la
 hoja `Oraciones` del Excel de series por su rótulo exacto (prompt 03 v2.11, capítulo de
@@ -48,15 +52,19 @@ from word.formato import (parrafo, encabezado, titulo_grafica, foto, pendiente, 
                           WD_ALIGN_PARAGRAPH)
 
 # Hojas y PNG (prompt 07, "Especificación del Excel de series" y "Gráficas").
-HOJA_S1, HOJA_S2 = "S1_PIB_trimestral", "S2_PIB_manufacturas"
+HOJA_S1, HOJA_S2, HOJA_S3 = "S1_PIB_trimestral", "S2_PIB_manufacturas", "S3_Ranking_ramas"
 HOJA_S4, HOJA_S5, HOJA_S6, HOJA_S9, HOJA_S10 = ("S4_EMIM_volumen", "S5_EMIM_personal",
                                                 "S6_EMIM_remuneraciones", "S9_INPC", "S10_INPP")
+HOJA_S7, HOJA_S8 = "S7_Puestos", "S8_Remuneraciones_anuales"
 IMAGENES_SERIES = {
     "s01": "s01_pib_trimestral.png",
     "s02": "s02_participacion.png",
+    "s03": "s03_ranking.png",
     "s04": "s04_emim_volumen.png",
     "s05": "s05_emim_personal.png",
     "s06": "s06_emim_remuneraciones.png",
+    "s07": "s07_puestos.png",
+    "s08": "s08_remuneraciones_anuales.png",
     "s09v": "s09_inpc_variacion.png",
     "s09i": "s09_inpc_indice.png",
     "s10v": "s10_inpp_variacion.png",
@@ -71,6 +79,13 @@ FUENTE_INPC = ("Fuente: INEGI. Índice Nacional de Precios al Consumidor. Base s
 FUENTE_INPP = "Fuente: INEGI. Índice Nacional de Precios Productor (INPP). {base}."
 FUENTE_S6 = ("Fuente: INEGI. Encuesta Mensual de la Industria Manufacturera (EMIM), serie 2018. "
              "Índice Nacional de Precios al Consumidor, base segunda quincena de julio de 2018.")
+FUENTE_S8 = ("Fuente: INEGI. Sistema de Cuentas Nacionales de México (SCNM), base 2018. Índice Nacional de "
+             "Precios al Consumidor. Base segunda quincena de julio de 2018.")
+# Nota fija de la maqueta VF (p. 7) bajo el ranking: el denominador es el valor agregado a
+# precios básicos, no el PIB a precios de mercado (regla de la tutora del 3 nov 2026).
+NOTA_RANKING = ("Nota: El PIB total que se utiliza para compararlo con el PIB de las actividades está "
+                "medido a precios básicos, ya que no incluye impuestos ni subsidios. También se le conoce "
+                "como Valor Agregado a precios básicos.")
 
 PATRON_ENCABEZADO = re.compile(r"^\s*(\d{2}-\d{2}|\d{2,6})\s*-\s*(.+?)\s*$")
 PATRON_CLASE_ROTULO = re.compile(r", clase (\d{2,6})$")
@@ -166,6 +181,19 @@ def subtitulo(doc, texto):
     q = parrafo(doc, texto, 12, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, space_after=8)
     q.paragraph_format.keep_with_next = True
     return q
+
+
+def miles(v):
+    """101521 → "101,521" (puestos y pesos de las pp. 75 y 90, como la maqueta). Solo da
+    formato: un valor con decimales los conserva como vienen de la etapa 1, a uno."""
+    if isinstance(v, (int, float)) and float(v).is_integer():
+        return f"{int(v):,}"
+    return f"{v:,.1f}" if isinstance(v, (int, float)) else str(v)
+
+
+def mayuscula(texto):
+    """"la industria del calzado" → "La industria del calzado" (inicio de oración)."""
+    return texto[:1].upper() + texto[1:]
 
 
 def pct(v):
@@ -364,11 +392,87 @@ def _pagina_participacion(p):
     return True
 
 
+def _pagina_ranking(p):
+    """Página 7: lugar de la industria entre las ramas manufactureras por su participación
+    en el valor agregado del año (hoja S3; el ranking y la participación los calcula la
+    etapa 1b con valor agregado a precios corrientes, prompt 07). Tabla PNG de la maqueta."""
+    doc, IND = p.doc, p.IND
+    motivo = hoja_sin_datos(p.wb, HOJA_S3)
+    if motivo:
+        p.marcar(f"Ranking de las ramas manufactureras: {motivo}")
+        return False
+    subtitulo(doc, f"Importancia de {IND} en las Industrias manufactureras")
+    anio, _ = p.valor("Año del ranking")
+    part, motivo_part = p.valor("Participación en manufacturas, año del ranking")
+    lugar, _ = p.valor("Lugar en el ranking")
+    ramas, _ = p.valor("Número de ramas")
+    if None in (anio, part, lugar, ramas):
+        p.marcar(f"Ranking de las ramas manufactureras: {motivo_part if part is None else 'la hoja Oraciones no trae el año, el lugar o el número de ramas'}")
+    else:
+        parrafo(doc, f"{mayuscula(IND)} contribuyó con {pct(part)} del PIB de las manufacturas en {anio}, "
+                     f"posicionándose en el lugar {miles(lugar)} entre las {miles(ramas)} ramas que conforman "
+                     "las industrias manufactureras, según el SCIAN.")
+    titulo_grafica(doc, f"Importancia del PIB de {IND} en las Industrias manufactureras"
+                        + (f", {anio}" if anio is not None else ""),
+                   "Participación porcentual con respecto al PIB de las manufacturas")
+    p.grafica("s03", FUENTE_SCNM, NOTA_RANKING)
+    p.info["incluidas"].append("Ranking de las ramas")
+    salto_pagina(doc)
+    return True
+
+
+def _pagina_puestos(p):
+    """Página 75: puestos de trabajo de la industria en el último año y su variación anual
+    (hoja S7, SCNM; puestos remunerados dependientes y no dependientes, prompt 07)."""
+    doc, IND = p.doc, p.IND
+    motivo = hoja_sin_datos(p.wb, HOJA_S7)
+    if motivo:
+        p.marcar(f"Puestos de trabajo: {motivo}")
+        return False
+    anio, _ = p.valor("Año puestos")
+    puestos, motivo_p = p.valor("Puestos de trabajo, último año")
+    var, motivo_v = p.valor("Variación anual puestos")
+    if anio is None or puestos is None or var is None:
+        p.marcar(f"Puestos de trabajo: {motivo_p if puestos is None else motivo_v if var is None else 'sin año en la hoja Oraciones'}")
+    else:
+        parrafo(doc, f"En {anio}, se registraron {miles(puestos)} puestos de trabajo en {IND}, lo que representó "
+                     f"la variación de {pct(var)} respecto al año inmediato anterior.")
+    titulo_grafica(doc, f"Puestos de trabajo de {IND}", "Número de puestos")
+    p.grafica("s07", FUENTE_SCNM)
+    p.info["incluidas"].append("Puestos de trabajo")
+    salto_pagina(doc)
+    return True
+
+
+def _pagina_remuneraciones_anuales(p):
+    """Página 90: remuneración media mensual por puesto en el último año, a pesos de 2018, y
+    su variación anual (hoja S8, SCNM deflactado con el INPC anual; lo calcula la etapa 1b)."""
+    doc, IND = p.doc, p.IND
+    motivo = hoja_sin_datos(p.wb, HOJA_S8)
+    if motivo:
+        p.marcar(f"Remuneraciones anuales: {motivo}")
+        return False
+    anio, _ = p.valor("Año remuneraciones")
+    rem, motivo_r = p.valor("Remuneración media mensual, último año")
+    var, motivo_v = p.valor("Variación anual remuneración media")
+    if anio is None or rem is None or var is None:
+        p.marcar(f"Remuneraciones anuales: {motivo_r if rem is None else motivo_v if var is None else 'sin año en la hoja Oraciones'}")
+    else:
+        parrafo(doc, "Las remuneraciones en promedio (por cada persona ocupada) y medidas a pesos constantes "
+                     f"(eliminando el componente de la inflación) en {IND} en {anio} fueron {miles(rem)} pesos "
+                     f"mensuales, este valor representó una variación de {pct(var)} respecto al año inmediato "
+                     "anterior.")
+    titulo_grafica(doc, f"Promedio de las remuneraciones mensuales por año, de {IND}", "Pesos a precios de 2018")
+    p.grafica("s08", FUENTE_S8)
+    p.info["incluidas"].append("Remuneraciones anuales")
+    salto_pagina(doc)
+    return True
+
+
 def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
-    """Páginas 4, 5 y 6 de la maqueta (PIB trimestral, volumen físico EMIM y participación
-    en las manufacturas). Van después de "Importancia de las clases" y antes de cadenas de
-    valor. La página 7 (ranking de las ramas, S3 del EQUIPO EXCEL) se agregará después de
-    la 6 cuando exista su hoja."""
+    """Páginas 4, 5, 6 y 7 de la maqueta (PIB trimestral, volumen físico EMIM, participación
+    en las manufacturas y ranking de las ramas). Van después de "Importancia de las clases" y
+    antes de cadenas de valor."""
     carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
     if wb is None:
         return info
@@ -396,13 +500,14 @@ def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
                  "Índice de volumen físico de producción, base 2018 = 100", "s04", redactar,
                  "Producción (volumen físico EMIM)")
     _pagina_participacion(p)
+    _pagina_ranking(p)
     return info
 
 
 def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=None):
-    """Páginas 76 y 91 a 95 de la maqueta: personal ocupado EMIM, remuneraciones EMIM, INPC
-    e INPP. Van después del capítulo de Censos y antes de "Clasificadores". Las páginas 75 y
-    90 (puestos y remuneraciones anuales del SCNM) se agregarán con las hojas S7 y S8."""
+    """Páginas 75, 76 y 90 a 95 de la maqueta: puestos de trabajo (SCNM), personal ocupado
+    EMIM, remuneraciones anuales (SCNM) y medias (EMIM), INPC e INPP. Van después del
+    capítulo de Censos y antes de "Clasificadores"."""
     carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
     if wb is None:
         return info
@@ -422,18 +527,20 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
             texto += f" Las industrias manufactureras mostraron una variación de {f1(man)} por ciento."
         return texto
 
-    # Encabezado como la maqueta (p. 75, "Personal ocupado"); la página 75 (puestos, hoja
-    # S7) irá entre el encabezado y esta cuando exista la hoja. Subtítulo de la p. 76.
+    # Encabezado como la maqueta (p. 75, "Personal ocupado"), la página 75 (puestos, hoja S7)
+    # y, en página nueva, el subtítulo de la p. 76.
     encabezado(doc, "Personal ocupado")
+    _pagina_puestos(p)
     subtitulo(doc, "Evolución del número de personas ocupadas")
     _pagina_emim(p, HOJA_S5, "Variación anual personal EMIM", f"Personal ocupado en {IND}",
                  "Índice base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
 
     # 91. Remuneraciones medias EMIM: hoy la etapa 1 la deja sin datos (fórmula pendiente).
     motivo = hoja_sin_datos(wb, HOJA_S6)
-    # Encabezado como la maqueta (p. 90, "Remuneraciones"); la página 90 (hoja S8) irá
-    # entre el encabezado y esta cuando exista la hoja.
+    # Encabezado como la maqueta (p. 90, "Remuneraciones"), la página 90 (hoja S8) y, en
+    # página nueva, la 91.
     encabezado(doc, "Remuneraciones")
+    _pagina_remuneraciones_anuales(p)
     titulo_grafica(doc, "Remuneraciones medias mensuales", "Pesos a precios de 2018")
     if motivo:
         p.marcar(f"Remuneraciones medias EMIM: {motivo}")
