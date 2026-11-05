@@ -1,5 +1,3 @@
-Hola mundo
-
 =======================================================================
   CENSOS ECONOMICOS + MATRIZ INSUMO-PRODUCTO (MIP) — INEGI
   Guia rapida de uso (LEEME PRIMERO)
@@ -28,9 +26,21 @@ industria:
      con los datos, una grafica por seccion, fuente y notas al pie.
      Ese programa NO calcula nada: solo recolecta y da formato.
 
-No hay que programar ni configurar nada. El flujo son dos pasos:
-  Paso 1:  python3 ejecutar.py      (calculos + graficas en Excel)
-  Paso 2:  python3 reporte_mip.py   (reporte Word por industria)
+  4) Desde nov 2026, las series del INEGI de cada industria (paso 1b:
+     indices de la EMIM, INPC e INPP; el PIB trimestral y las series
+     anuales del SCNM se van sumando), en un tercer Excel que el Word
+     tambien lee. Es opcional: sin el, el Word sale igual, sin las
+     paginas de series.
+
+  5) Opcional: los CSV de las tablas del Word y de las hojas de los
+     Excel, para quien arma la maqueta (exportar_csv.py).
+
+No hay que programar ni configurar nada. El flujo son dos pasos, con
+uno intermedio opcional:
+  Paso 1:   python3 ejecutar.py          (calculos + graficas en Excel)
+  Paso 1b:  python3 ejecutar_series.py   (series del INEGI; opcional)
+  Paso 2:   python3 reporte_mip.py       (reporte Word por industria)
+  Aparte:   python3 exportar_csv.py      (CSV para la maqueta; opcional)
 Cada uno muestra un menu; con puro Enter se toman las opciones
 recomendadas. La consola va avisando que industria se esta procesando,
 marca con un simbolo lo que salio bien (OK), lo que conviene saber (!!)
@@ -61,6 +71,10 @@ REQUISITOS (se hace UNA sola vez)
                             por industria (hay dos bases: 6 + 6)
        Parametros*.xlsx     Que unidades SCIAN forman cada industria
                             MIP (Parametros_Industrias, 15 industrias)
+       series/              Solo para el paso 1b: consultas IQY del
+                            INEGI (sin registro ni clave) y su copia
+                            CSV fechada; series/comunes/ trae ademas
+                            los tabulados de la EMIM
      Si falta alguno, el programa lo avisa y se detiene; no inventa
      resultados.
 
@@ -87,6 +101,26 @@ COMO SE EJECUTA — PASO 1 (calculos + graficas en Excel)
   MIP18Completa.xlsx (9 MB): es normal que parezca detenido un momento
   mientras dice "cargando matrices nivel ...".
 
+COMO SE EJECUTA — PASO 1b (series del INEGI, opcional)
+------------------------------------------------------
+  Despues del paso 1 (necesita las carpetas Indicadores_CE/ que este
+  deja), escribir:
+       python3 ejecutar_series.py
+
+  Procesa todas las industrias que ya tienen resultados del paso 1 y
+  deja, por industria, resultados/<Industria>/Series/ con el Excel
+  Series_<industria>_Resultados.xlsx y sus graficas. La hoja Validacion
+  de ese Excel dice de que archivo y de que fecha sale cada serie.
+
+  Por omision NO se conecta al INEGI: usa las copias que ya vienen en
+  datos/series/. Para traer datos nuevos (necesita internet):
+       python3 ejecutar_series.py --actualizar
+  Las copias nuevas quedan en resultados/series_descargas/<fecha>/;
+  datos/ nunca se toca.
+
+  Si en datos/series/comunes/ hay dos copias del mismo archivo, el
+  programa se detiene y pide dejar solo la vigente (no adivina).
+
 COMO SE EJECUTA — PASO 2 (reporte Word por industria)
 -----------------------------------------------------
   Con los Excel MIP ya generados por el paso 1, escribir:
@@ -97,6 +131,10 @@ COMO SE EJECUTA — PASO 2 (reporte Word por industria)
   quedan en resultados/Reportes_Word/. Tambien acepta una ruta
   directa:
        python3 reporte_mip.py resultados/MIP_por_industria/cerveza/MIP_cerveza_Resultados.xlsx
+
+  Si existe el Excel de series del paso 1b, el Word agrega sus paginas
+  (produccion, personal ocupado, remuneraciones y precios); si no,
+  avisa en consola y esas paginas se omiten.
 
   El Word toma del Excel MIP dos cosas mas, ambas opcionales mientras
   el lado Excel las prepara (el reparto esta en PLAN_EQUIPO.md):
@@ -121,6 +159,18 @@ COMO SE EJECUTA — PASO 2 (reporte Word por industria)
   Al final imprime que nombre uso para la industria, que PNG faltaron
   y que paginas quedaron pendientes.
 
+COMO SE EJECUTA — CSV PARA LA MAQUETA (opcional)
+------------------------------------------------
+  Con los Excel del paso 1 ya generados, escribir:
+       python3 exportar_csv.py
+  Pregunta de que industria (Enter = TODAS) y deja en
+  resultados/<Industria>/CSV/ dos carpetas: maqueta/ (las tablas del
+  Word, una por grafica y con su mismo titulo) y hojas_excel/ (cada
+  hoja de tabla de los Excel completa), mas origen_csv.txt, que dice de
+  que Excel, hoja y filas salio cada CSV. No calcula nada: copia lo que
+  ya esta en los Excel. Tambien acepta una carpeta de industria:
+       python3 exportar_csv.py resultados/Calzado
+
 QUE PRODUCE Y DONDE QUEDA
 -------------------------
   Todo se escribe en resultados/, una carpeta por industria:
@@ -132,7 +182,11 @@ QUE PRODUCE Y DONDE QUEDA
         MIP/              MIP_<industria>_Resultados.xlsx (6 hojas de
                           datos + 3 graficas) + carpeta graficas/
                           (8 PNG para el Word)
-        CSV/              si ya se corrio exportar_csv.py
+        Series/           si ya se corrio el paso 1b:
+                          Series_<industria>_Resultados.xlsx + carpeta
+                          graficas/ (PNG para el Word)
+        CSV/              si ya se corrio exportar_csv.py: maqueta/,
+                          hojas_excel/ y origen_csv.txt
         PAQUETE_<Industria>_CE_y_MIP.zip   <- esto es lo que se entrega
                           (o PAQUETE_..._solo_CE.zip si la MIP quedo
                           pendiente para esa industria). Desde el 20 oct
@@ -145,6 +199,8 @@ QUE PRODUCE Y DONDE QUEDA
                           graficas/, y ZIP_FINAL_MIP_TODAS_LAS_
                           INDUSTRIAS.zip cuando se corren TODAS
       Reportes_Word/      los reportes Word del paso 2 (reporte_mip.py)
+      series_descargas/   solo con ejecutar_series.py --actualizar: una
+                          carpeta por corrida con las copias nuevas
       registro.txt (solo de la ultima corrida; la anterior queda en registro_anterior.txt)        bitacora: todo lo impreso, con fecha
 
   Volver a correr el programa SOBRESCRIBE los resultados de esa
@@ -214,8 +270,10 @@ ANTES DE ENTREGAR RESULTADOS A LA RESPONSABLE DEL PROYECTO
 
   Para entregar el PROGRAMA (no los resultados), correr
        python3 empaquetar.py
-  que arma Programa-INEGI.zip con el codigo, la documentacion y los
-  Excel de datos/, e imprime su firma SHA-256. Antes de escribir nada
+  que arma Programa-INEGI.zip con el codigo (los cuatro programas:
+  ejecutar.py, ejecutar_series.py, reporte_mip.py y exportar_csv.py),
+  la documentacion y los Excel de datos/ (con datos/series/), e
+  imprime su firma SHA-256. Antes de escribir nada
   revisa que esten los Excel de entrada; si falta alguno, no genera el
   ZIP y dice cual falta.
   Una base que este en datos/en_espera/ (suspendida hasta que llegue
@@ -241,5 +299,5 @@ DOCUMENTACION COMPLETA
      archivos del otro lado.
 
 =======================================================================
-  Proyecto academico supervisado. Ultima revision: agosto de 2026.
+  Proyecto academico supervisado. Ultima revision: noviembre de 2026.
 =======================================================================

@@ -14,14 +14,19 @@ Word con las gráficas de cadenas de valor.
 
 ```
 python3 -m pip install -r requirements.txt   # una sola vez
-python3 ejecutar.py      # paso 1: cálculos + gráficas en el Excel MIP
-python3 reporte_mip.py   # paso 2: reporte Word por industria
+python3 ejecutar.py          # paso 1: cálculos + gráficas en el Excel MIP
+python3 ejecutar_series.py   # paso 1b (opcional): series del INEGI por industria
+python3 reporte_mip.py       # paso 2: reporte Word por industria
+python3 exportar_csv.py      # aparte (opcional): CSV para la maqueta
 ```
 
 Eso es todo. Los archivos de `datos/` se detectan solos, cada paso pregunta qué
 generar y de qué industria (con puro Enter se toman las opciones recomendadas) y
 todo queda en `resultados/`. El paso 2 no calcula nada: recolecta lo que ya está
-en los Excel del paso 1 y le da formato de reporte.
+en los Excel del paso 1 (y del 1b, si se corrió) y le da formato de reporte. El
+paso 1b usa por omisión las copias de `datos/series/`; con `--actualizar` consulta
+al INEGI por IQY, sin registro ni clave, y deja las copias nuevas en
+`resultados/series_descargas/`.
 
 ## Estructura de la carpeta
 
@@ -29,10 +34,12 @@ en los Excel del paso 1 y le da formato de reporte.
 |---|---|
 | `LEEME.txt` | Guía rápida en texto plano para quien abre la carpeta por primera vez (léelo primero) |
 | `ejecutar.py` | Paso 1, el punto de entrada de los cálculos. Menú: 1) Indicadores CE, 2) MIP por industria, 3) Paquete CE + MIP |
+| `ejecutar_series.py` | Paso 1b (nov 2026): series del INEGI por industria (hoy EMIM, INPC e INPP; PIB trimestral y SCNM en camino). Escribe `resultados/<Industria>/Series/Series_<industria>_Resultados.xlsx` y sus PNG, que el Word lee como tercer insumo. Contrato: `prompts/07_Series_INEGI.md` y PLAN_EQUIPO.md 5.7 |
 | `reporte_mip.py` | Paso 2: arma el reporte Word por industria a partir de los Excel MIP del paso 1. Solo recolecta y da formato |
 | `word/` (`lectores.py`, `formato.py`, `censos.py`, `clases.py`, `inicio.py`, `series.py`) | Módulos del paso 2 (22 oct 2026): lectores del Excel MIP y textos, estilo e imágenes del Word, capítulo de Censos, páginas por clase de cadenas de valor, páginas de delimitación, importancia de las clases y clasificadores. `reporte_mip.py` los importa; no se corren solos |
+| `exportar_csv.py` | Opcional: CSV de las tablas del Word (`CSV/maqueta/`) y de las hojas de los Excel (`CSV/hojas_excel/`), con `origen_csv.txt`. Reutiliza los lectores del Word y no calcula nada. Contrato: `prompts/06_Exportacion_CSV.md` |
 | `requirements.txt` | Las tres librerías necesarias (`openpyxl`, `python-docx`, `matplotlib`) |
-| `datos/` | Excel de entrada: `VariablesCE*.xlsx`, `MIP18Completa.xlsx`, `Parametros*.xlsx`. Solo se leen |
+| `datos/` | Excel de entrada: `VariablesCE*.xlsx`, `MIP18Completa.xlsx`, `Parametros*.xlsx`; y `datos/series/`, consultas IQY y copias CSV fechadas del paso 1b. Solo se leen |
 | `resultados/` | Todo lo que genera el programa (una carpeta por industria + ZIP) |
 | `resultados/registro.txt` | Bitácora: guarda lo impreso en cada corrida, con fecha y archivos usados |
 | `motores/generar_indicadores_SELECTOR.py` | Motor de los 12 indicadores CE (biblioteca; la llama `ejecutar.py`) |
@@ -45,14 +52,17 @@ en los Excel del paso 1 y le da formato de reporte.
 | `prompts/04_Auditoria.md` | Prompt para auditar de forma independiente los resultados (contrato de auditoría); al ejecutarlo se genera `resultados/AUDITORIA.md`, que no viene en la entrega porque depende de la corrida |
 | `documentos/Manual_de_Uso_y_Replicacion.docx` | Referencia completa de uso, metodología y replicación |
 
-Ninguno de los motores se ejecuta por su cuenta: el único punto de entrada es
-`ejecutar.py`.
+Ninguno de los motores se ejecuta por su cuenta: los puntos de entrada son
+`ejecutar.py` y `ejecutar_series.py`.
 
 ## Qué se entrega
 
 La entrega es la **carpeta completa** (o su ZIP), con `datos/` incluida, para
 que quien la reciba solo tenga que instalar las tres librerías y correr
-`python3 ejecutar.py` (y `python3 reporte_mip.py` si quiere el Word). En git no se versionan ni los Excel (`*.xlsx`) ni
+`python3 ejecutar.py` (y `python3 reporte_mip.py` si quiere el Word).
+`python3 empaquetar.py` arma ese ZIP (`Programa-INEGI.zip`) con una lista blanca:
+los cuatro programas de la raíz, `datos/`, `motores/`, `word/`, `prompts/` y
+`documentos/`. En git no se versionan ni los Excel (`*.xlsx`) ni
 `resultados/`: el repositorio guarda el código, la documentación, los prompts y
 los dictámenes de auditoría.
 
