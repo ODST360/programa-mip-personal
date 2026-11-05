@@ -44,9 +44,38 @@ Cómo se descarga:
      nombre que indica el patrón de arriba.
 Cada cuánto: una sola vez. El programa trae las cifras nuevas solo al correr.
   El INEGI publica el PIB trimestral unos 55 días después de cerrar el trimestre.
-Qué hace el programa con él: variación anual del PIB de la industria,
-  participación en manufacturas y lugar entre las ramas (páginas 4 a 7 de la
-  maqueta; prompt 03, capítulo de producción).
+Qué hace el programa con él: PIB trimestral de la industria y su variación
+  anual (página 4 de la maqueta; motores/series_pib.py). La participación en
+  las manufacturas sale del archivo de abajo, a precios corrientes.
+
+## PIB trimestral a precios corrientes (Banco de Indicadores)
+
+Archivo: S2_pib_trimestral_corrientes_*.iqy
+Qué es: las mismas 117 series del archivo anterior (total nacional, sector 23
+  con sus subsectores, 31-33 con sus 21 subsectores y 86 ramas, y los
+  subsectores 484, 492, 722 y 812), pero a precios corrientes, en millones de
+  pesos. Se agregó el 2 nov 2026 porque la participación de la industria en
+  las manufacturas de la maqueta (página 6) se mide a precios corrientes: así
+  reproduce su gráfica trimestre por trimestre; a precios de 2018 no.
+Herramienta: Banco de Indicadores del INEGI (inegi.org.mx, menú Datos, Banco
+  de Indicadores).
+Cómo se descarga:
+  1) En el Banco de Indicadores entra al tema Cuentas nacionales, Producto
+     interno bruto trimestral, base 2018, Valores a precios corrientes, cifras
+     originales, por actividad económica.
+  2) Marca las mismas series que en el archivo de precios de 2018: el total
+     nacional, el sector 23 con sus subsectores, el sector 31-33 con todos sus
+     subsectores y ramas, y los subsectores 484, 492, 722 y 812.
+  3) En el periodo pide desde el primer año disponible hasta el último.
+  4) Exportar, formato IQY. Guarda el archivo aquí con el nombre que indica el
+     patrón de arriba.
+  El archivo del 2 nov 2026 se armó con las claves del de precios de 2018 más
+  736 (733671 → 734407, 31-33 734428, 3162 734455); se comprobó serie por serie
+  que el Banco devuelve la misma actividad a precios corrientes.
+Cada cuánto: una sola vez. El programa trae las cifras nuevas solo al correr.
+Qué hace el programa con él: participación del PIB de la industria en el de
+  las manufacturas, trimestre por trimestre (página 6 de la maqueta;
+  motores/series_pib.py).
 
 ## INPC general y por genérico (herramienta de índices de precios)
 

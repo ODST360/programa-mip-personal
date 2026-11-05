@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """
-word/series.py — Páginas del Word que leen el Excel de series del INEGI (familia mensual)
-=========================================================================================
-Módulo del EQUIPO WORD (tareas W-C y W-E, 1 nov 2026). Lo importa `reporte_mip.py`.
-Escribe las páginas de la maqueta VF de Calzado que se alimentan de la familia mensual
-del paso 1b (prompt 07; `motores/series_mensuales.py`):
+word/series.py — Páginas del Word que leen el Excel de series del INEGI
+=======================================================================
+Módulo del EQUIPO WORD (tareas W-C y W-E, 1 nov 2026; PIB trimestral el 2 nov 2026). Lo
+importa `reporte_mip.py`. Escribe las páginas de la maqueta VF de Calzado que se alimentan
+del paso 1b (prompt 07; `motores/series_pib.py` y `motores/series_mensuales.py`):
 
+    4   Producción: PIB trimestral a precios de 2018 (hoja S1_PIB_trimestral)
     5   Producción: volumen físico EMIM (hoja S4_EMIM_volumen)
+    6   Participación del PIB en las manufacturas, a precios corrientes (S2_PIB_manufacturas)
     76  Personal ocupado EMIM (S5_EMIM_personal)
     91  Remuneraciones medias EMIM (S6_EMIM_remuneraciones; hoy sin datos: fórmula pendiente)
     92  INPC: variación del genérico y del general (S9_INPC)
@@ -14,17 +16,20 @@ del paso 1b (prompt 07; `motores/series_mensuales.py`):
     94  INPP: variación general, industria y clases (S10_INPP)
     95  INPP: índices (S10_INPP)
 
-Las páginas de la familia SCNM (4, 6, 7, 75, 90) las agregará este mismo módulo cuando el
-EQUIPO EXCEL entregue sus hojas (S1, S2, S3, S7, S8) y el contrato 5.7 quede confirmado.
+Las páginas 7, 75 y 90 (S3, S7 y S8, familia SCNM del EQUIPO EXCEL) las agregará este mismo
+módulo cuando existan sus hojas y el contrato 5.7 quede confirmado.
 
 REGLA (CLAUDE.md, PLAN 5.4): el Word NO calcula. Cada cifra de las oraciones se lee de la
 hoja `Oraciones` del Excel de series por su rótulo exacto (prompt 03 v2.11, capítulo de
 producción, personal, remuneraciones y precios; PLAN 5.7). El nombre del periodo ("agosto de
 2026") y el nombre del genérico también vienen escritos ahí. Los nombres de las clases se
-leen de los encabezados de la hoja de la serie (`<código> - <nombre>`). Las clases que una
-fuente no publica no se nombran ni se grafican; van en una nota al pie de la gráfica. Si una
-hoja no trae datos o un rótulo no trae valor, la página lleva [PENDIENTE] con el motivo que
-la etapa 1 escribió en la columna Origen; nunca se inventa ni se rellena.
+leen de los encabezados de la hoja de la serie (`<código> - <nombre>`). Las clases que la
+etapa 1 marca con el valor "No se publica" (la fuente no publica su serie) no se nombran ni
+se grafican; van en una nota al pie de la gráfica. Si una hoja no trae datos o un rótulo no
+trae valor, la página lleva [PENDIENTE] con el motivo que la etapa 1 escribió en la columna
+Origen; nunca se inventa ni se rellena, y un valor vacío nunca se lee como "no se publica"
+(B1, revisión de Alejandro del 1 nov 2026: una clase publicada sin dato en el último mes
+habría recibido esa nota).
 
 Las gráficas son los PNG de `Series/graficas/` con los nombres fijos del prompt 07
 (`motores/graficas_series.py`, EQUIPO EXCEL); mientras no existan, la página lleva
@@ -43,9 +48,12 @@ from word.formato import (parrafo, encabezado, titulo_grafica, foto, pendiente, 
                           WD_ALIGN_PARAGRAPH)
 
 # Hojas y PNG (prompt 07, "Especificación del Excel de series" y "Gráficas").
+HOJA_S1, HOJA_S2 = "S1_PIB_trimestral", "S2_PIB_manufacturas"
 HOJA_S4, HOJA_S5, HOJA_S6, HOJA_S9, HOJA_S10 = ("S4_EMIM_volumen", "S5_EMIM_personal",
                                                 "S6_EMIM_remuneraciones", "S9_INPC", "S10_INPP")
 IMAGENES_SERIES = {
+    "s01": "s01_pib_trimestral.png",
+    "s02": "s02_participacion.png",
     "s04": "s04_emim_volumen.png",
     "s05": "s05_emim_personal.png",
     "s06": "s06_emim_remuneraciones.png",
@@ -56,6 +64,7 @@ IMAGENES_SERIES = {
 }
 ANCHO_GRAFICA_SERIES = 6.5    # pulgadas: líneas de la maqueta, al ancho de texto menos margen
 
+FUENTE_SCNM = "Fuente: INEGI. Sistema de Cuentas Nacionales de México (SCNM), base 2018."
 FUENTE_EMIM = "Fuente: INEGI. Encuesta Mensual de la Industria Manufacturera (EMIM). Base 2018 = 100."
 FUENTE_INPC = ("Fuente: INEGI. Índice Nacional de Precios al Consumidor. Base segunda quincena de "
                "julio de 2018.")
@@ -65,6 +74,13 @@ FUENTE_S6 = ("Fuente: INEGI. Encuesta Mensual de la Industria Manufacturera (EMI
 
 PATRON_ENCABEZADO = re.compile(r"^\s*(\d{2}-\d{2}|\d{2,6})\s*-\s*(.+?)\s*$")
 PATRON_CLASE_ROTULO = re.compile(r", clase (\d{2,6})$")
+# Valor que la etapa 1 escribe en Oraciones cuando la fuente no publica la serie de un código
+# (motores/series_mensuales.py, NO_SE_PUBLICA; PLAN 5.7).
+NO_SE_PUBLICA = "No se publica"
+
+
+def es_no_publicada(valor):
+    return isinstance(valor, str) and valor.strip().lower() == NO_SE_PUBLICA.lower()
 
 
 # ----------------------------------------------------------------------- lectura
@@ -180,10 +196,11 @@ def tramo_clases(items, plantilla, cierre="por ciento"):
 
 
 def clases_con_valor(oraciones, rotulo_base, nombres):
-    """[(código, nombre, valor)] de los rótulos "<rotulo_base>, clase <código>" con valor,
-    en el orden de la hoja Oraciones, y [códigos] de los que quedaron sin valor."""
-    con_valor, sin_valor = [], []
-    for rotulo, (valor, _origen) in oraciones.items():
+    """Los rótulos "<rotulo_base>, clase <código>" de la hoja Oraciones, en su orden, en tres
+    listas: [(código, nombre, valor)] con valor; [códigos] que la etapa 1 marcó "No se
+    publica"; y [(código, motivo)] sin valor por otra causa, con el motivo de Origen."""
+    con_valor, no_publicadas, sin_dato = [], [], []
+    for rotulo, (valor, origen) in oraciones.items():
         if not rotulo.startswith(rotulo_base + ", clase "):
             continue
         m = PATRON_CLASE_ROTULO.search(rotulo)
@@ -192,9 +209,11 @@ def clases_con_valor(oraciones, rotulo_base, nombres):
         codigo = m.group(1)
         if es_num(valor):
             con_valor.append((codigo, nombres.get(codigo, ""), valor))
+        elif es_no_publicada(valor):
+            no_publicadas.append(codigo)
         else:
-            sin_valor.append(codigo)
-    return con_valor, sin_valor
+            sin_dato.append((codigo, origen or f"la hoja Oraciones no trae valor en «{rotulo}»"))
+    return con_valor, no_publicadas, sin_dato
 
 
 # ----------------------------------------------------------------------- capítulos
@@ -235,11 +254,20 @@ class _Paginas:
         if rotulo not in self.oraciones:
             return None, f"la hoja Oraciones no trae el rótulo «{rotulo}»"
         v, origen = self.oraciones[rotulo]
-        if v is None:
+        if v is None or es_no_publicada(v):
             self.info["sin_valor"] += 1
             return None, origen or f"la hoja Oraciones no trae valor en «{rotulo}»"
         self.info["oraciones"] += 1
         return v, origen
+
+    def no_se_publica(self, rotulo):
+        """True solo si la etapa 1 escribió "No se publica" en el rótulo (B1)."""
+        return rotulo in self.oraciones and es_no_publicada(self.oraciones[rotulo][0])
+
+    def marcar_sin_dato(self, nombre_pagina, sin_dato):
+        """[PENDIENTE] por cada clase sin valor que no sea "No se publica", con su motivo."""
+        for codigo, motivo in sin_dato:
+            self.marcar(f"{nombre_pagina}: la clase {codigo} no tiene valor ({motivo})")
 
     def grafica(self, clave, fuente_texto, nota=""):
         ruta = imagen_series(self.carpeta, clave)
@@ -274,13 +302,14 @@ def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, no
     ind, motivo_ind = p.valor(f"{rotulo_base}, industria")
     man, _ = p.valor(f"{rotulo_base}, manufacturas")
     nombres = nombres_clases(p.wb, hoja)
-    clases, no_publicadas = clases_con_valor(p.oraciones, rotulo_base, nombres)
+    clases, no_publicadas, sin_dato = clases_con_valor(p.oraciones, rotulo_base, nombres)
     if periodo is None or (ind is None and not clases):
         p.marcar(f"{nombre_pagina}: {motivo_ind if ind is None else 'sin periodo en la hoja Oraciones'}")
     else:
         parrafo(doc, redactar(periodo, ind, clases, man))
         if ind is None:
             nota_pie(doc, f"Nota: {motivo_ind}.")
+    p.marcar_sin_dato(nombre_pagina, sin_dato)
     titulo_grafica(doc, titulo, unidades)
     p.grafica(clave_png, FUENTE_EMIM, p.nota_no_publicadas(no_publicadas, "la EMIM"))
     p.info["incluidas"].append(nombre_pagina)
@@ -288,17 +317,66 @@ def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, no
     return True
 
 
+def _pagina_pib(p):
+    """Página 4: variación anual del PIB de la industria en el último trimestre (hoja S1,
+    precios de 2018). La unidad de la gráfica es la de la serie, leída de Oraciones."""
+    doc, IND = p.doc, p.IND
+    motivo = hoja_sin_datos(p.wb, HOJA_S1)
+    if motivo:
+        p.marcar(f"PIB trimestral: {motivo}")
+        return False
+    subtitulo(doc, "Producto Interno Bruto")
+    periodo, _ = p.valor("Periodo PIB")
+    var, motivo_var = p.valor("Variación anual PIB, último trimestre")
+    unidad, _ = p.valor("Unidad PIB")
+    if periodo is None or var is None:
+        p.marcar(f"PIB trimestral: {motivo_var if var is None else 'sin periodo en la hoja Oraciones'}")
+    else:
+        parrafo(doc, f"El PIB de {IND} registró una variación de {pct(var)} en el {periodo} respecto al mismo "
+                     "trimestre del año anterior.")
+    titulo_grafica(doc, f"Evolución del PIB de {IND}", unidad or "")
+    p.grafica("s01", FUENTE_SCNM)
+    p.info["incluidas"].append("PIB trimestral")
+    salto_pagina(doc)
+    return True
+
+
+def _pagina_participacion(p):
+    """Página 6: participación del PIB de la industria en el de las manufacturas en el
+    último trimestre (hoja S2, precios corrientes; la calcula la etapa 1b)."""
+    doc, IND = p.doc, p.IND
+    motivo = hoja_sin_datos(p.wb, HOJA_S2)
+    if motivo:
+        p.marcar(f"Participación en manufacturas: {motivo}")
+        return False
+    subtitulo(doc, f"Participación de {IND} en las manufacturas")
+    periodo, _ = p.valor("Periodo participación")
+    part, motivo_part = p.valor("Participación en manufacturas, último trimestre")
+    if periodo is None or part is None:
+        p.marcar(f"Participación en manufacturas: {motivo_part if part is None else 'sin periodo en la hoja Oraciones'}")
+    else:
+        parrafo(doc, f"En el {periodo}, el PIB de {IND} representó {pct(part)} del PIB de las Industrias "
+                     "manufactureras.")
+    titulo_grafica(doc, f"Participación del PIB de {IND} en el PIB de las manufacturas", "Porcentaje")
+    p.grafica("s02", FUENTE_SCNM)
+    p.info["incluidas"].append("Participación en manufacturas")
+    salto_pagina(doc)
+    return True
+
+
 def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
-    """Página 5 de la maqueta (volumen físico EMIM). Va después de "Importancia de las
-    clases" y antes de cadenas de valor. Las páginas 4, 6 y 7 (PIB trimestral y ranking,
-    familia SCNM) se agregarán aquí cuando el EQUIPO EXCEL entregue sus hojas."""
+    """Páginas 4, 5 y 6 de la maqueta (PIB trimestral, volumen físico EMIM y participación
+    en las manufacturas). Van después de "Importancia de las clases" y antes de cadenas de
+    valor. La página 7 (ranking de las ramas, S3 del EQUIPO EXCEL) se agregará después de
+    la 6 cuando exista su hoja."""
     carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
     if wb is None:
         return info
     p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
-    # Encabezado del capítulo como la maqueta (p. 4, "Producción"). La página 4 (PIB
-    # trimestral, hoja S1) irá entre este encabezado y la página 5 cuando exista la hoja.
+    # Encabezado del capítulo como la maqueta (p. 4, "Producción"), seguido del subtítulo y
+    # la página del PIB trimestral.
     encabezado(doc, "Producción")
+    _pagina_pib(p)
 
     def redactar(periodo, ind, clases, man):
         tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} de {t}")
@@ -317,6 +395,7 @@ def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
     _pagina_emim(p, HOJA_S4, "Variación anual volumen EMIM", f"Producción de {IND}",
                  "Índice de volumen físico de producción, base 2018 = 100", "s04", redactar,
                  "Producción (volumen físico EMIM)")
+    _pagina_participacion(p)
     return info
 
 
@@ -362,7 +441,8 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
         nombres = nombres_clases(wb, HOJA_S6)
         periodo, _ = p.valor("Periodo EMIM")
         ind, motivo_ind = p.valor("Variación anual remuneraciones EMIM, industria")
-        clases, no_pub = clases_con_valor(oraciones, "Variación anual remuneraciones EMIM", nombres)
+        clases, no_pub, sin_dato = clases_con_valor(oraciones, "Variación anual remuneraciones EMIM", nombres)
+        p.marcar_sin_dato("Remuneraciones medias EMIM", sin_dato)
         if periodo is None or (ind is None and not clases):
             p.marcar(f"Remuneraciones medias EMIM: {motivo_ind}")
         else:
@@ -432,23 +512,29 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
     fuente_inpp = FUENTE_INPP.format(base=base or "base según el INEGI")
     var_gral, _ = p.valor("Variación anual INPP, general")
     var_ind, motivo_ind = p.valor("Variación anual INPP, industria")
-    clases, no_pub = clases_con_valor(oraciones, "Variación anual INPP", nombres)
+    clases, no_pub, sin_dato = clases_con_valor(oraciones, "Variación anual INPP", nombres)
     if periodo is None or var_gral is None:
         p.marcar("Precios productor: la hoja Oraciones no trae el periodo o la variación del INPP general")
     else:
         tramo = tramo_clases(clases, lambda c, n, t: f"para la clase {c} {n} fue {t}")
         texto = f"En {periodo} con respecto al mismo mes del año anterior, "
+        cierre = f". Por su parte la variación del INPP fue de {f1(var_gral)} por ciento."
         if var_ind is not None:
             texto += f"la variación de los precios para {IND} fue de {pct(var_ind) if tramo else f1(var_ind) + ' por ciento'}"
             texto += f", {tramo}" if tramo else ""
         elif tramo:
             texto += f"la variación de los precios {tramo}"
-        else:
+        elif p.no_se_publica("Variación anual INPP, industria"):
             texto += "la variación de los precios de la industria no se publica"
-        texto += f". Por su parte la variación del INPP fue de {f1(var_gral)} por ciento."
-        parrafo(doc, texto)
+        else:
+            # Sin valor por otra causa (sin rector, sin dato en el periodo): no se dice "no se
+            # publica" (B1); la oración solo da el INPP general y la nota lleva el motivo.
+            texto += f"la variación del INPP fue de {f1(var_gral)} por ciento"
+            cierre = "."
+        parrafo(doc, texto + cierre)
         if var_ind is None:
             nota_pie(doc, f"Nota: {motivo_ind}.")
+    p.marcar_sin_dato("Precios productor", sin_dato)
     titulo_grafica(doc, f"Variaciones porcentuales del INPP y de las clases de {IND}",
                    "Variación porcentual respecto al año anterior")
     p.grafica("s10v", fuente_inpp, p.nota_no_publicadas(no_pub, "el INPP"))

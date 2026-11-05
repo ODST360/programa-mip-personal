@@ -5,9 +5,10 @@ escribir_excel_series_provisional.py — Excel de series PROVISIONAL para probar
 (EQUIPO WORD, 1 nov 2026). NO forma parte del programa: el Excel definitivo
 `Series_<Industria>_Resultados.xlsx` lo escribe `series_inegi.py` del EQUIPO EXCEL cuando
 reescriba su rama. Este script solo vuelca lo que devuelve `motores/series_mensuales.py`
-con la forma propuesta en PLAN_EQUIPO.md 5.7, para que `reporte_mip.py --series` pueda
-armar las páginas 5, 76 y 91 a 95 antes de que exista el definitivo. Las hojas de la
-familia SCNM (S1, S2, S3, S7, S8) no van: no son de este equipo.
+y `motores/series_pib.py` (S1 y S2, PIB trimestral; reparto del 2 nov 2026) con la forma
+propuesta en PLAN_EQUIPO.md 5.7, para que `reporte_mip.py --series` pueda armar las páginas
+4, 5, 6, 76 y 91 a 95 antes de que exista el definitivo. S3, S7 y S8 no van: son del EQUIPO
+EXCEL.
 
 Escribe en resultados/<Industria>/Series/Series_<Industria>_Resultados.xlsx, junto a la carpeta
 MIP/ de cada industria que ya tenga resultados (la misma ruta que usará el Excel definitivo,
@@ -32,13 +33,14 @@ sys.path.insert(0, str(RAIZ))
 import catalogo_industrias as catalogo  # noqa: E402
 import consola as con  # noqa: E402
 import series_mensuales as sm  # noqa: E402
+import series_pib as sp  # noqa: E402
 
 RESULTADOS = RAIZ / "resultados"
-ORDEN_HOJAS = (sm.HOJA_S4, sm.HOJA_S5, sm.HOJA_S6, sm.HOJA_S9, sm.HOJA_S10)
+ORDEN_HOJAS = (sp.HOJA_S1, sp.HOJA_S2, sm.HOJA_S4, sm.HOJA_S5, sm.HOJA_S6, sm.HOJA_S9, sm.HOJA_S10)
 AVISO_PROVISIONAL = ("ARCHIVO PROVISIONAL DE PRUEBA del EQUIPO WORD "
                      "(pruebas/escribir_excel_series_provisional.py): el Excel de series "
-                     "definitivo lo escribe series_inegi.py del EQUIPO EXCEL. Solo hojas de la "
-                     "familia mensual.")
+                     "definitivo lo escribe series_inegi.py del EQUIPO EXCEL. Solo hojas S1 y S2 "
+                     "(PIB trimestral) y de la familia mensual.")
 
 
 def encabezado_columna(serie):
@@ -72,6 +74,11 @@ def industrias_con_resultados():
 
 def escribir(carpeta_industria, clave, solo_copias):
     r = sm.series_mensuales(clave, solo_copias=solo_copias)
+    pib = sp.series_pib(clave, solo_copias=solo_copias)
+    r["hojas"].update(pib["hojas"])
+    r["oraciones"] = pib["oraciones"] + r["oraciones"]
+    r["validacion"] = pib["validacion"] + r["validacion"]
+    r["avisos"] = pib["avisos"] + r["avisos"]
     carpeta = carpeta_industria / "Series"
     carpeta.mkdir(parents=True, exist_ok=True)
     ruta = carpeta / f"Series_{carpeta_industria.name.lower()}_Resultados.xlsx"
@@ -97,7 +104,7 @@ def escribir(carpeta_industria, clave, solo_copias):
 
     ws = wb.create_sheet("Validacion")
     ws.append([AVISO_PROVISIONAL])
-    ws.append([f"Generado el {datetime.now():%Y-%m-%d %H:%M} con motores/series_mensuales.py; industria "
+    ws.append([f"Generado el {datetime.now():%Y-%m-%d %H:%M} con motores/series_pib.py y series_mensuales.py; industria "
                f"{clave} ({r['nombre_editorial']}); código industria {r['codigo_industria']}; clases {r['clases']}"])
     ws.append([])
     campos = ["hoja", "archivo", "direccion", "estado", "descarga", "copia", "fecha_datos", "observaciones",
@@ -130,8 +137,10 @@ def main():
         con.aviso("Carpetas de resultados/ que el catálogo no reconoce (se omiten): " + ", ".join(sin_clave))
     for carpeta, clave in pares:
         ruta, r = escribir(carpeta, clave, solo_copias)
-        con_valor = sum(1 for o in r["oraciones"] if o["valor"] is not None)
-        con.ok(f"{carpeta.name}: {ruta.relative_to(RAIZ)} ({con_valor} de {len(r['oraciones'])} rótulos con valor)")
+        con_valor = sum(1 for o in r["oraciones"] if o["valor"] not in (None, sm.NO_SE_PUBLICA))
+        no_pub = sum(1 for o in r["oraciones"] if o["valor"] == sm.NO_SE_PUBLICA)
+        con.ok(f"{carpeta.name}: {ruta.relative_to(RAIZ)} ({con_valor} de {len(r['oraciones'])} rótulos con valor"
+               + (f"; {no_pub} «{sm.NO_SE_PUBLICA}»" if no_pub else "") + ")")
     con.nota("Excel PROVISIONALES (lo dice su hoja Validacion): el definitivo lo escribe series_inegi.py "
              "del EQUIPO EXCEL en la misma ruta. Ahora 'python3 reporte_mip.py' incluye las páginas de series.",
              sangria=3)

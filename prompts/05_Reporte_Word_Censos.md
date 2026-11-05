@@ -1,6 +1,6 @@
 | **Etapa**       | Etapa 3, segundo capítulo del Word: Censos Económicos                    |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.8, 2 de noviembre de 2026: la gráfica de ventas por internet de la industria (fila 4) lleva la barra Total, como la maqueta VF p. 59. 0.7, 23 de octubre de 2026, completada el 27 (0.7: la regla de ventas por internet de la hoja `Oraciones` pasa al promedio simple de los estratos, C7a del 22 oct 2026, PR #64, y `FACTOR_VENTAS` desaparece; oraciones por clase de lectura directa en las secciones 5, 8 y 12 según la maqueta VF de Calzado, tarea W-D Censos; ver "Oraciones por clase"). 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
+| **Versión**     | 0.8, 2 de noviembre de 2026: secciones por clase según la maqueta VF (pp. 47 a 88): en la sección 1, una oración por unidad con la propuesta por unidad de la hoja `Oraciones` (rótulos con el código entre paréntesis, PR #89 del EQUIPO EXCEL); en las secciones 1 a 7, 10 y 11, la galería de gráficas o tablas por unidad (PR #89 a #91) y, mientras la etapa 1 no escriba sus oraciones comparativas por unidad, un solo [PENDIENTE] por sección; ver "Secciones por clase". También el 2 de noviembre: la gráfica de ventas por internet de la industria (fila 4) lleva la barra Total, como la maqueta VF p. 59 (commit de Alejandro y rama `ce-total-p59-solo`). 0.7, 23 de octubre de 2026, completada el 27 (0.7: la regla de ventas por internet de la hoja `Oraciones` pasa al promedio simple de los estratos, C7a del 22 oct 2026, PR #64, y `FACTOR_VENTAS` desaparece; oraciones por clase de lectura directa en las secciones 5, 8 y 12 según la maqueta VF de Calzado, tarea W-D Censos; ver "Oraciones por clase"). 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
 | **Programa**    | Función `capitulo_censos`, desde el 22 oct 2026 en el módulo `word/censos.py` (hasta el 1 nov 2026, `word_censos.py` en la raíz) que importa `reporte_mip.py` (tarea W-A; antes estaba dentro de `reporte_mip.py`; 29 sep 2026, rama `word-censos-capitulo`): el capítulo va en el mismo Word por industria, después de las ocho secciones de MIP (decisión C-3) |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -94,7 +94,7 @@ o el valor faltan, el Word escribe un marcador [PENDIENTE] y lo avisa en consola
 | # | Encabezado de la maqueta | Oración de la maqueta (cemento) | Tipo | Gráfica o tabla (indicador, hoja, PNG) |
 |---|---|---|---|---|
 | 0 | Número de unidades económicas | "creció de 4,847 en 2003, a 7,568 en 2025" | PENDIENTE, NO ahora | Serie de cinco Censos más el DENUE; no está en los Excel. La sección se omite y la consola lo avisa. |
-| 1 | Tamaño según el personal ocupado | (a) Tabla de rangos: Micro hasta 10 personas, Pequeñas de 11 a 50, Medianas de 51 a 250, Grandes de 251 y más; nota "Acuerdo por el que se establece la estratificación de las micro, pequeñas y medianas empresas. Publicado por la Secretaría de Economía en el Diario Oficial de la Federación."; fuente "Secretaría de Economía. Diario Oficial de la Federación el 30 de junio de 2009." (b) "la producción bruta y el personal ocupado se concentran principalmente en las unidades económicas pequeñas, medianas y grandes" | (a) Texto fijo (ver C-10). (b) Comparativa, leída de la hoja Oraciones (E11) | Columnas agrupadas, tres series (unidades económicas, personal ocupado, producción bruta) sobre los seis estratos agrupados en cuatro tamaños, sin Total. "Unidades económicas de `<industria>`, por estrato de personal" / "(Porcentaje)". 01, `TablasCon100`. `ce01_tamano.png` |
+| 1 | Tamaño según el personal ocupado | (a) Tabla de rangos: Micro hasta 10 personas, Pequeñas de 11 a 50, Medianas de 51 a 250, Grandes de 251 y más; nota "Acuerdo por el que se establece la estratificación de las micro, pequeñas y medianas empresas. Publicado por la Secretaría de Economía en el Diario Oficial de la Federación."; fuente "Secretaría de Economía. Diario Oficial de la Federación el 30 de junio de 2009." (b) "la producción bruta y el personal ocupado se concentran principalmente en las unidades económicas pequeñas, medianas y grandes" | (a) Texto fijo (ver C-10). (b) Comparativa, leída de la hoja Oraciones (E11) | Columnas agrupadas, tres series (unidades económicas, personal ocupado, producción bruta) sobre los seis estratos agrupados en cuatro tamaños, sin Total. "Unidades económicas de `<industria>`, por estrato de personal" / "(Porcentaje)". 01, `TablasCon100`. `ce01_tamano.png`. Desde el 2 nov 2026, además, una oración y una gráfica por unidad (ver "Sección 1 por clase") |
 | 2 | ¿Quiénes utilizaron algún tipo de tecnología digital? | "conforme aumenta el tamaño de las unidades económicas se incrementa el uso de tecnologías digitales" | Comparativa, leída de la hoja Oraciones (E11) | Columnas, "Total de la actividad" y seis estratos. "Establecimientos que utilizaron algún tipo de tecnología digital en `<industria>`, por estrato de personal" / "(Porcentajes respecto al total de cada estrato)". 02, `Hoja1`. `ce02_tecnologia.png`. No se genera para las industrias en espera (9.13) |
 | 3 | Tipo de tecnología digital utilizada | "la tecnología más utilizada fueron los buscadores con el 88.5 por ciento. En la tabla siguiente se observa el grado de utilización tecnológica según el tamaño del establecimiento." | Comparativa, leída de la hoja Oraciones (E11): elegir la más usada. La segunda oración es texto fijo | Tabla: tipos de tecnología por Total de la actividad y seis estratos, en el orden del Excel; nota "Los porcentajes no suman cien debido a respuestas múltiples.". "Tipo de tecnología digital utilizada en `<industria>`, por estrato de personal" / "(Porcentajes respecto a las unidades económicas que utilizaron tecnología digital en cada estrato)", no el de la maqueta (advertencia 4). 06, `Tablas`, primer bloque. `ce06_tipos_tecnologia.png` |
 | 4 | ¿Quiénes realizaron ventas por internet? | "las unidades económicas pequeñas, medianas y grandes fueron las que realizaron más ventas por internet" | Comparativa, leída de la hoja Oraciones (E11) | Columnas, Total y seis estratos, como la maqueta VF de Calzado (p. 59, Total 3.9; desde el 2 nov 2026, rama de Alejandro `alejandro/ce-total-p59`: hasta entonces iba sin Total, como la maqueta anterior). "Establecimientos que realizaron ventas por internet de `<industria>`, por estrato de personal" / "(Porcentajes respecto al total de cada estrato)". 03, `Hoja1`. `ce03_ventas_internet.png` |
@@ -132,6 +132,73 @@ Con una sola unidad (Cerveza) solo va la oración de la industria. Las cifras se
 cual (un decimal). Comprobado el 23 oct 2026 con las seis industrias; Calzado reproduce la
 maqueta: 43.9 (316211, p. 62); 87.1 y 82.6 … 92.1 (p. 74); 31.4 y 22.2 … 42.9 (p. 89). La
 sección 9 (personal por sexo) no lleva oración por clase porque la maqueta tampoco (p. 77).
+
+## Secciones por clase (maqueta VF pp. 47 a 88; 2 nov 2026)
+
+### Sección 1: oración y gráfica por unidad (pp. 47 a 49)
+
+Primera sección por clase con oración COMPARATIVA: la comparación la hace la etapa 1 y el Word
+solo redacta. Desde el PR #89 (EQUIPO EXCEL, 2 nov 2026) la hoja `Oraciones` del Excel 01 trae,
+debajo de la nota, la "Propuesta por unidad": cuatro rótulos por unidad con el código entre
+paréntesis, para que no pisen los de la industria al leer la hoja como {rótulo: valor}
+(formato adoptado por el EQUIPO WORD el 2 nov 2026; contrato en PLAN 5.6).
+
+| Rótulo | Valor (Calzado, 316214) | Qué hace el Word |
+|---|---|---|
+| `Unidad (<código>)` | "la clase 316214 Fabricación de calzado de hule" | Sujeto de la oración y del título de la gráfica, tal cual ("del" si empieza con "el") |
+| `Tamaños que concentran (<código>)` | "medianas" (varios: "medianas; grandes") | Se unen con comas e "y" |
+| `Concentra también el personal ocupado (<código>)` | "sí" o "no" | "la producción bruta y el personal ocupado se concentran" o "la producción bruta se concentra"; otro valor: [PENDIENTE] |
+| `Tamaños sin unidades económicas (<código>)` | "grandes" o "ninguno" | Si no es "ninguno", agrega "Esta clase de actividad no tiene unidades económicas <tamaños>." ("rama", "subsector" según la unidad; varios se unen con "ni") |
+
+Oración (p. 47), después de la de la industria y antes de su gráfica: "En <Unidad>, <sujeto>
+principalmente en las unidades económicas <tamaños>." Gráficas (pp. 48 y 49), en página nueva
+después de la de la industria, una por unidad en el orden de la hoja: título "Unidades económicas
+de <Unidad>, por estrato de personal" / "(Porcentaje)", el PNG `ce01_tamano_<código>.png` que el
+EQUIPO EXCEL deja en `Indicadores_CE/graficas/` (4.2 pulgadas, hasta tres por página) y la fuente.
+Si falta un PNG, [PENDIENTE] con su nombre. Si la hoja no trae la propuesta pero sí hay PNG por
+unidad (Excel 01 anterior al 2 nov 2026), [PENDIENTE] que pide correr de nuevo el paso 1. Con
+una sola unidad (Cerveza) no se agrega nada.
+
+Origen de las cifras: el PNG por unidad dibuja el bloque de la unidad de `TablasCon100` del Excel
+01 (unidades económicas, personal ocupado y producción bruta de cada estrato entre el total del
+bloque); la etapa 1 omite un estrato cuyas unidades económicas absolutas son 0 (316214 y 316219 sin
+"De 251 y más", como la maqueta). La regla de los tamaños que concentran (60 % acumulado de la
+producción bruta; el personal se nombra si esos tamaños reúnen 50 %) es HIPÓTESIS del EQUIPO EXCEL
+por confirmar con la tutora (9.43): reproduce cinco de las seis oraciones de la p. 47; en 316219 la
+maqueta no nombra el personal y la regla sí. Comprobado el 2 nov 2026 con las seis industrias:
+Calzado da las oraciones de 316211 a 316214 idénticas a la maqueta y los cinco títulos de las pp.
+48 y 49; Automotriz (ramas), Cemento, Chocolate y TextilConfecc (subsectores) con su nivel;
+Cerveza sin cambio.
+
+### Galerías por unidad de las demás secciones (pp. 50 a 88)
+
+Mismo patrón en cada sección: después de la gráfica (o tabla) de la industria, en página nueva,
+una por unidad en el orden de la hoja `Oraciones`, con el título de la industria cambiando
+`<industria>` por el valor de `Unidad (<código>)` ("en la clase …", "de la clase …", "del
+subsector …"), sus mismas unidades de medida, su nota si la lleva y la fuente. El PNG es el de la
+industria con `_<código>` (`motores/graficas_ce.py`, PR #89 a #91). Gráficas a 4.2 pulgadas
+(hasta tres por página); tablas al ancho de la de la industria, una por página.
+
+| Sección | Maqueta VF | PNG por unidad | Oraciones por unidad |
+|---|---|---|---|
+| 1 Tamaño | 47 a 49 | `ce01_tamano_<código>.png` | Sí (propuesta por unidad, arriba) |
+| 2 Tecnología digital | 50 a 52 | `ce02_tecnologia_<código>.png` | [PENDIENTE] (E20) |
+| 3 Tipo de tecnología | 54 a 58 | `ce06_tipos_tecnologia_<código>.png` (tabla) | [PENDIENTE] (E20) |
+| 4 Ventas por internet | 60 y 61 | `ce03_ventas_internet_<código>.png` | [PENDIENTE] (E20) |
+| 5 Ingresos por internet | 62 a 64 | `ce08_ingresos_internet_<código>.png` | Sí, de lectura (W-D, 23 oct) |
+| 6 Financiamiento | 65 a 67 | `ce04_financiamiento_<código>.png` | [PENDIENTE] (E20) |
+| 7 Fuentes de financiamiento | 69 a 73 | `ce07_fuentes_financiamiento_<código>.png` (tabla) | [PENDIENTE] (E20) |
+| 10 Personal por sexo y estrato | 83 a 85 | `ce10_sexo_estrato_<código>.png` | [PENDIENTE] (E20) |
+| 11 Discapacidad | 86 a 88 | `ce11_discapacidad_<código>.png` | [PENDIENTE] (E20) |
+
+Las oraciones por unidad de las secciones 2, 3, 4, 6, 7, 10 y 11 son COMPARATIVAS (tendencia,
+mayor, principales): las decide la etapa 1, no el Word. Mientras la hoja `Oraciones` no traiga
+sus rótulos por unidad, cada sección lleva un solo [PENDIENTE] que lo dice. Las 8 y 12 ya traen
+sus oraciones de lectura por unidad y no llevan galería, porque la maqueta tampoco. Comprobado el 2
+nov 2026 con las seis industrias: en Calzado las 40 imágenes por unidad entran (ninguna falta) y,
+a la vista, la tabla de fuentes de financiamiento de 316219 trae las cifras de la p. 73. Los
+títulos de la maqueta tienen variantes ("de la clase 316211 -", "Fuentes de financiamiento la
+clase"); el Word usa siempre el título de la industria con la unidad.
 
 # Lo que el Word necesita del Excel de Censos (propuesta de contrato, C-6)
 
