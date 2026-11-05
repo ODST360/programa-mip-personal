@@ -19,7 +19,8 @@ QUÉ HACE
       - las filas de la hoja `Oraciones` (sección, rótulo, valor, regla, origen), con los
         rótulos EXACTOS que espera el Word (prompt 03 v2.11, capítulo de producción,
         personal, remuneraciones y precios); `valor` None = no se pudo calcular y el origen
-        dice por qué (el Word deja [PENDIENTE] con ese motivo);
+        dice por qué (el Word deja [PENDIENTE] con ese motivo); `valor` "No se publica" =
+        la fuente no publica la serie de ese código (el Word lo dice en una nota; B1);
       - las filas de la hoja `Validacion` por hoja: archivo, dirección o libro, estado,
         fecha de los datos, copia, observaciones, periodos, unidad y base, códigos pedidos,
         recibidos y no publicados, más las series omitidas con su causa;
@@ -62,8 +63,8 @@ QUÉ SERIE ES "LA INDUSTRIA" Y CUÁLES SON "LAS CLASES"
     química, chocolate, juguetes; pendiente 9.42) no hay serie "industria": su rótulo queda
     vacío con el motivo y se reportan los códigos uno por uno. Clases = los demás códigos
     del catálogo. Manufacturas = "31-33". Lo que una fuente no publica se lista como "no
-    publicado" y no se estima (en Calzado la EMIM no trae 316212, 316214 ni 316219; el INPP
-    no trae 316212, 316213 ni 316214).
+    publicado", no se estima y su rótulo lleva el valor "No se publica" (en Calzado la EMIM
+    no trae 316212, 316214 ni 316219; el INPP no trae 316212, 316213 ni 316214).
 
 CÓDIGO NUEVO SIN ORIGEN NO SE DA POR TERMINADO: el origen de cada cifra queda en la fila
 de Oraciones (serie, periodos, archivo) y en Validacion; el detalle de las fuentes está en
@@ -71,6 +72,7 @@ de Oraciones (serie, periodos, archivo) y en Validacion; el detalle de las fuent
 """
 import re
 import unicodedata
+from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
@@ -112,9 +114,16 @@ REGLA_PERIODO = "último periodo publicado de la serie, aunque traiga marca p1 o
 REGLA_TEXTO = "texto tomado del catálogo de industrias o de la unidad de la serie; no se calcula"
 MOTIVO_S6 = ("la fórmula de la remuneración media a pesos de 2018 de la página 91 no se ha "
              "reproducido (documento de exploración, sección 10); pendiente con la tutora (S-3, S-9)")
+# Valor de Oraciones cuando la FUENTE no publica la serie de un código (B1, revisión de
+# Alejandro del 1 nov 2026; PLAN 5.7). Es el único caso en que el Word escribe "no se
+# publica". Un valor vacío significa "no se pudo calcular" (por ejemplo, sin dato en el
+# último periodo) y el Word deja [PENDIENTE] con el motivo de Origen; antes los dos casos
+# quedaban vacíos y el Word no podía distinguirlos.
+NO_SE_PUBLICA = "No se publica"
 
 PATRON_CODIGO = re.compile(r"^(\d{2}-\d{2}|\d{2,6})\b")
 PATRON_PERIODO = re.compile(r"^(\d{4})(?:/(\d{2}))?$")
+PATRON_FECHA = re.compile(r"\d{4}-\d{2}-\d{2}")
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
          "septiembre", "octubre", "noviembre", "diciembre")
 TRIMESTRES = ("primer", "segundo", "tercer", "cuarto")
@@ -280,9 +289,29 @@ def genericos_inpc(entrada):
 
 
 # ------------------------------------------------------------------- recorte de tablas
-def ultimo_archivo(patron, carpeta):
-    archivos = sorted(Path(carpeta).glob(patron))
-    return archivos[-1] if archivos else None
+def ultimo_archivo(patron, carpeta, avisos=None):
+    """El archivo más reciente que cumple el patrón, o None. Más reciente = la última fecha
+    AAAA-MM-DD del nombre (la de la descarga, como en `EMIM_indices_2007_2026-10-29.xlsx`) o,
+    si el nombre no la trae (los IQY), la fecha de modificación. Si hay varios, agrega a
+    `avisos` cuál se usa (B3, revisión de Alejandro del 1 nov 2026: el orden alfabético podía
+    tomar uno viejo sin decirlo)."""
+    archivos = list(Path(carpeta).glob(patron))
+    if not archivos:
+        return None
+
+    def fecha(ruta):
+        en_nombre = PATRON_FECHA.findall(ruta.name)
+        modificado = ruta.stat().st_mtime
+        return (en_nombre[-1] if en_nombre else date.fromtimestamp(modificado).isoformat(), modificado)
+
+    archivos.sort(key=fecha)
+    elegido = archivos[-1]
+    if len(archivos) > 1 and avisos is not None:
+        otros = ", ".join(a.name for a in archivos[:-1])
+        avisos.append(f"hay {len(archivos)} archivos {patron} en {carpeta}: se usa {elegido.name}, el de "
+                      f"fecha más reciente, y no se leen {otros}; si no es el correcto, deja solo uno "
+                      "(INSTRUCCIONES.md)")
+    return elegido
 
 
 def buscar_serie(tabla, codigo=None, nombre=None):
@@ -351,9 +380,13 @@ def hoja_emim(tabulado, indice, hoja, rotulo_base, seccion, industria, clases, m
     if tabla is None:
         for c in pedidos:
             no_publicados.append(c)
-        oraciones.append(_oracion(seccion, "Periodo EMIM", None, REGLA_PERIODO,
-                                  f"{hoja}: el tabulado {archivo} no trae el índice «{indice}» "
-                                  "para ningún código pedido"))
+        # Todos los rótulos de la hoja, vacíos y con el motivo real (B2): si faltaran, el Word
+        # daría un motivo genérico ("no trae el rótulo") en lugar de este.
+        motivo = f"{hoja}: el tabulado {archivo} no trae el índice «{indice}» para ningún código pedido"
+        oraciones.append(_oracion(seccion, "Periodo EMIM", None, REGLA_PERIODO, motivo))
+        for r in ([f"{rotulo_base}, manufacturas", f"{rotulo_base}, industria"]
+                  + [f"{rotulo_base}, clase {c}" for c in clases]):
+            oraciones.append(_oracion(seccion, r, None, REGLA_VARIACION, motivo))
         return tabla, oraciones, _fila_validacion(hoja, fuente, None, pedidos, [], no_publicados,
                                                   base="Índice base 2018 = 100"), avisos
     recibidos = [codigo_de(s["nombre"]) for s in tabla["series"]]
@@ -370,7 +403,7 @@ def hoja_emim(tabulado, indice, hoja, rotulo_base, seccion, industria, clases, m
             oraciones.append(_oracion(seccion, rotulo, None, REGLA_VARIACION, f"{hoja}: {motivo_fijo}"))
             return
         if s is None:
-            oraciones.append(_oracion(seccion, rotulo, None, REGLA_VARIACION,
+            oraciones.append(_oracion(seccion, rotulo, NO_SE_PUBLICA, REGLA_VARIACION,
                                       f"{hoja}: la EMIM no publica el código {codigo}; no se estima"))
             return
         valor, motivo = variacion_anual(valores_por_periodo(tabla, s["columna"]), periodo)
@@ -418,11 +451,18 @@ def hoja_inpc(fuente, genericos, motivo_gen, archivo):
     tabla_completa = fuente["tabla"]
     oraciones = []
     pedidos = [NOMBRE_INPC_GENERAL] + [g["nombre"] for g in genericos]
+
+    def sin_datos(motivo, no_publicados):
+        # Todos los rótulos de la hoja, vacíos y con el motivo real (B2).
+        vacias = [_oracion(seccion, r, None, REGLA_INDICE, f"{hoja}: {motivo}")
+                  for r in ("Periodo INPC", "Variación anual INPC general", "Índice INPC general, último mes",
+                            "Variación anual INPC genérico", "Índice INPC genérico, último mes",
+                            "Nombre del genérico")]
+        return None, vacias, _fila_validacion(hoja, fuente, None, pedidos, [], no_publicados), avisos, motivo
+
     if tabla_completa is None:
-        for r in ("Periodo INPC", "Variación anual INPC general", "Índice INPC general, último mes",
-                  "Variación anual INPC genérico", "Índice INPC genérico, último mes", "Nombre del genérico"):
-            oraciones.append(_oracion(seccion, r, None, REGLA_INDICE, f"{hoja}: sin datos ({archivo})"))
-        return None, oraciones, _fila_validacion(hoja, fuente, None, pedidos, [], pedidos), avisos
+        return sin_datos(f"sin datos en {archivo}" + (f" ({fuente['avisos'][0]})" if fuente["avisos"] else ""),
+                         pedidos)
     general = buscar_serie(tabla_completa, nombre=NOMBRE_INPC_GENERAL)
     encontrados = [s for s in [general] if s]
     nombres_gen, no_publicados = [], []
@@ -440,8 +480,8 @@ def hoja_inpc(fuente, genericos, motivo_gen, archivo):
             nombres_gen.append(s["nombre"])
     tabla = recortar(tabla_completa, encontrados) if encontrados else None
     if tabla is None:
-        fila = _fila_validacion(hoja, fuente, None, pedidos, [], no_publicados)
-        return None, oraciones, fila, avisos
+        return sin_datos(f"{archivo} no trae ninguna de las series pedidas ({', '.join(no_publicados)}); "
+                         "hay que volver a bajarlo (INSTRUCCIONES.md)", no_publicados)
     periodo, marca = ultimo_periodo(tabla)
     frecuencia = tabla["series"][0]["frecuencia"] or "Mensual"
     base = tabla["series"][0]["unidad"]
@@ -481,7 +521,7 @@ def hoja_inpc(fuente, genericos, motivo_gen, archivo):
         oraciones.append(_oracion(seccion, "Nombre del genérico", None, REGLA_TEXTO, f"{hoja}: {motivo}"))
     fila = _fila_validacion(hoja, fuente, tabla, pedidos, [s["nombre"] for s in tabla["series"]],
                             no_publicados, base=base)
-    return tabla, oraciones, fila, avisos
+    return tabla, oraciones, fila, avisos, ""
 
 
 def hoja_inpp(fuente, industria, clases, motivo_ind, archivo):
@@ -491,10 +531,18 @@ def hoja_inpp(fuente, industria, clases, motivo_ind, archivo):
     tabla_completa = fuente["tabla"]
     oraciones = []
     pedidos = [NOMBRE_INPP_GENERAL] + ([industria] if industria else []) + list(clases)
+
+    def sin_datos(motivo, no_publicados):
+        # Todos los rótulos de la hoja, vacíos y con el motivo real (B2).
+        rotulos = (["Periodo INPP", "Base INPP", "Variación anual INPP, general", "Índice INPP general, último mes",
+                    "Variación anual INPP, industria", "Índice INPP industria"]
+                   + [r for c in clases for r in (f"Variación anual INPP, clase {c}", f"Índice INPP clase {c}")])
+        vacias = [_oracion(seccion, r, None, REGLA_INDICE, f"{hoja}: {motivo}") for r in rotulos]
+        return None, vacias, _fila_validacion(hoja, fuente, None, pedidos, [], no_publicados), avisos, motivo
+
     if tabla_completa is None:
-        for r in ("Periodo INPP", "Base INPP", "Variación anual INPP, general", "Índice INPP general, último mes"):
-            oraciones.append(_oracion(seccion, r, None, REGLA_INDICE, f"{hoja}: sin datos ({archivo})"))
-        return None, oraciones, _fila_validacion(hoja, fuente, None, pedidos, [], pedidos), avisos
+        return sin_datos(f"sin datos en {archivo}" + (f" ({fuente['avisos'][0]})" if fuente["avisos"] else ""),
+                         pedidos)
     general = buscar_serie(tabla_completa, nombre=NOMBRE_INPP_GENERAL)
     encontrados, recibidos, no_publicados = [], [], []
     if general is None:
@@ -512,7 +560,8 @@ def hoja_inpp(fuente, industria, clases, motivo_ind, archivo):
         recibidos.append(c)
     tabla = recortar(tabla_completa, encontrados) if encontrados else None
     if tabla is None:
-        return None, oraciones, _fila_validacion(hoja, fuente, None, pedidos, [], no_publicados), avisos
+        return sin_datos(f"{archivo} no trae ninguna de las series pedidas ({', '.join(no_publicados)})",
+                         no_publicados)
     periodo, marca = ultimo_periodo(tabla)
     frecuencia = tabla["series"][0]["frecuencia"] or "Mensual"
     base = tabla["series"][0]["unidad"]
@@ -521,10 +570,13 @@ def hoja_inpp(fuente, industria, clases, motivo_ind, archivo):
     oraciones.append(_oracion(seccion, "Base INPP", base, REGLA_TEXTO,
                               f"{hoja}: unidad de la serie tal como la publica el INEGI; {archivo}"))
 
-    def agregar(rotulo_var, rotulo_ind, s, motivo_fijo=""):
+    def agregar(rotulo_var, rotulo_ind, s, motivo_fijo="", no_publica=False):
+        # no_publica: el INPP no trae la serie de ese código (B1); sin serie por otra causa
+        # (sin rector, el IQY no trae el general) el valor queda vacío.
         if s is None:
             for r in (rotulo_var, rotulo_ind):
-                oraciones.append(_oracion(seccion, r, None, REGLA_VARIACION, f"{hoja}: {motivo_fijo}"))
+                oraciones.append(_oracion(seccion, r, NO_SE_PUBLICA if no_publica else None,
+                                          REGLA_VARIACION, f"{hoja}: {motivo_fijo}"))
             return
         valores = valores_por_periodo(tabla, s["columna"])
         valor, motivo = variacion_anual(valores, periodo)
@@ -542,14 +594,15 @@ def hoja_inpp(fuente, industria, clases, motivo_ind, archivo):
         agregar("Variación anual INPP, industria", "Índice INPP industria", None, motivo_ind)
     else:
         agregar("Variación anual INPP, industria", "Índice INPP industria",
-                buscar_serie(tabla, codigo=industria), f"el INPP no publica el código {industria}; no se estima")
+                buscar_serie(tabla, codigo=industria), f"el INPP no publica el código {industria}; no se estima",
+                no_publica=True)
     for c in clases:
         agregar(f"Variación anual INPP, clase {c}", f"Índice INPP clase {c}", buscar_serie(tabla, codigo=c),
-                f"el INPP no publica la clase {c}; no se estima")
+                f"el INPP no publica la clase {c}; no se estima", no_publica=True)
     if no_publicados:
         avisos.append(f"{hoja}: el INPP no publica {no_publicados}; se omiten y van a Validacion")
     fila = _fila_validacion(hoja, fuente, tabla, pedidos, recibidos, no_publicados, base=base)
-    return tabla, oraciones, fila, avisos
+    return tabla, oraciones, fila, avisos, ""
 
 
 # ------------------------------------------------------------------- entrada principal
@@ -582,7 +635,7 @@ def series_mensuales(clave_industria, carpeta_comunes=None, carpeta_copias=None,
 
     # S4 y S5: tabulado de la EMIM (solo manufacturas).
     es_manufactura = any(c.startswith(("31", "32", "33")) for c in ([industria] if industria else []) + clases)
-    ruta_emim = ultimo_archivo(PATRON_EMIM_INDICES, comunes)
+    ruta_emim = ultimo_archivo(PATRON_EMIM_INDICES, comunes, salida["avisos"])
     if not es_manufactura:
         motivo = "la EMIM cubre solo la industria manufacturera (31-33); esta industria no está en ella"
         for hoja in (HOJA_S4, HOJA_S5):
@@ -616,7 +669,7 @@ def series_mensuales(clave_industria, carpeta_comunes=None, carpeta_copias=None,
     salida["avisos"].append(f"{HOJA_S6}: {MOTIVO_S6}")
 
     # S9: INPC general y genérico.
-    ruta_inpc = ultimo_archivo(PATRON_INPC, comunes)
+    ruta_inpc = ultimo_archivo(PATRON_INPC, comunes, salida["avisos"])
     if ruta_inpc is None:
         motivo = f"falta {PATRON_INPC} en {comunes}"
         salida["archivos_faltantes"].append(PATRON_INPC)
@@ -624,14 +677,14 @@ def series_mensuales(clave_industria, carpeta_comunes=None, carpeta_copias=None,
         salida["avisos"].append(f"{motivo}; cómo se descarga: {INSTRUCCIONES}")
     else:
         fuente = _fuente_precios(ruta_inpc, carpeta_copias, solo_copias)
-        tabla, oraciones, fila, avisos = hoja_inpc(fuente, genericos, motivo_gen, ruta_inpc.name)
-        salida["hojas"][HOJA_S9] = {"tabla": tabla, "fuente": fila, "motivo": "" if tabla else "sin datos"}
+        tabla, oraciones, fila, avisos, motivo = hoja_inpc(fuente, genericos, motivo_gen, ruta_inpc.name)
+        salida["hojas"][HOJA_S9] = {"tabla": tabla, "fuente": fila, "motivo": motivo}
         salida["oraciones"].extend(oraciones)
         salida["validacion"].append(fila)
         salida["avisos"].extend(avisos)
 
     # S10: INPP general, industria y clases.
-    ruta_inpp = ultimo_archivo(PATRON_INPP, comunes)
+    ruta_inpp = ultimo_archivo(PATRON_INPP, comunes, salida["avisos"])
     if ruta_inpp is None:
         motivo = f"falta {PATRON_INPP} en {comunes}"
         salida["archivos_faltantes"].append(PATRON_INPP)
@@ -639,8 +692,8 @@ def series_mensuales(clave_industria, carpeta_comunes=None, carpeta_copias=None,
         salida["avisos"].append(f"{motivo}; cómo se descarga: {INSTRUCCIONES}")
     else:
         fuente = _fuente_precios(ruta_inpp, carpeta_copias, solo_copias)
-        tabla, oraciones, fila, avisos = hoja_inpp(fuente, industria, clases, motivo_ind, ruta_inpp.name)
-        salida["hojas"][HOJA_S10] = {"tabla": tabla, "fuente": fila, "motivo": "" if tabla else "sin datos"}
+        tabla, oraciones, fila, avisos, motivo = hoja_inpp(fuente, industria, clases, motivo_ind, ruta_inpp.name)
+        salida["hojas"][HOJA_S10] = {"tabla": tabla, "fuente": fila, "motivo": motivo}
         salida["oraciones"].extend(oraciones)
         salida["validacion"].append(fila)
         salida["avisos"].extend(avisos)
