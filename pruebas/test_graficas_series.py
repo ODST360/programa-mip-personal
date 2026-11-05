@@ -5,8 +5,9 @@
 1. Con el libro de series de las seis industrias con resultados (escrito con
    motores/excel_series.py en una carpeta temporal, sin internet, con la familia mensual y el
    PIB trimestral juntos como en ejecutar_series.py), el Word encuentra los PNG con
-   `imagen_series` de word/series.py; una hoja "Sin datos" (S6 siempre; S1 y S2 en las
-   industrias sin serie propia o sin código rector, 9.42 y 9.49) no se dibuja y se avisa.
+   `imagen_series` de word/series.py. Una hoja "Sin datos" no se dibuja y se avisa, y solo se
+   acepta si su motivo es legítimo (MOTIVOS_VALIDOS: S6 por la fórmula pendiente; S1, S2, S4 o
+   S5 en industrias sin serie propia, sin código rector o no manufactureras, 9.42 y 9.49).
 2. Calzado contra la maqueta VF, cada página con su fecha de corte. Las gráficas de la VF son
    imágenes sin etiquetas de valor: de ellas se transcribieron (y se comprobaron a la vista,
    2 nov 2026) las series de la leyenda, en su orden, y el primer mes del eje. Las cifras
@@ -45,6 +46,12 @@ from word.series import IMAGENES_SERIES, imagen_series  # noqa: E402
 
 INDUSTRIAS = ("Automotriz", "Calzado", "Cemento", "Cerveza", "Chocolate", "TextilConfecc")
 DIBUJA = {g[0] for g in gs.GRAFICAS}     # los PNG que dibuja hoy graficas_series.py
+# Motivos por los que una hoja queda "Sin datos" de forma LEGÍTIMA: un rasgo de la industria (el
+# INEGI no publica su código, no tiene código rector, no es manufacturera) o una decisión pendiente
+# (la fórmula de la p. 91). Con ellos no se espera PNG; con cualquier otro motivo (falta un
+# archivo, el IQY no trae una serie, hoja vacía) la prueba falla (Alejandro, 4 nov 2026).
+MOTIVOS_VALIDOS = re.compile(r"no publica el código|ningún código rector|no es manufacturera|"
+                             r"la EMIM cubre solo la industria manufacturera|fórmula de la remuneración media")
 PDF_VF = RAIZ / "prompts" / "referencias" / "MaquetaCalzado26_VF.pdf"
 
 # PNG: (página, corte, primer mes del eje, cifra del texto, {serie de la leyenda: cifra}).
@@ -136,9 +143,9 @@ class GraficasDeSeries(unittest.TestCase):
                         continue
                     encontrado = imagen_series(ruta.parent, clave)
                     sin_datos = [a for a in avisos if a.startswith(png) and "Sin datos" in a]
-                    if clave == "s06" or sin_datos:
+                    if sin_datos:
+                        self.assertRegex(sin_datos[0], MOTIVOS_VALIDOS, f"{png}: hoja sin datos con un motivo no válido")
                         self.assertIsNone(encontrado)
-                        self.assertTrue(sin_datos, png)
                     else:
                         self.assertIsNotNone(encontrado, png)
                         self.assertIn(png, generados)
