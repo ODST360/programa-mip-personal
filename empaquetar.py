@@ -59,7 +59,11 @@ ARCHIVOS_RAIZ = [
     "LEEME.txt",
     "README.md",
     "ejecutar.py",
+    # paso 1b (series del INEGI, nov 2026): lee datos/series/, que ya viaja con datos/
+    "ejecutar_series.py",
     "reporte_mip.py",
+    # opcional: CSV para la maqueta (prompt 06, 15 oct 2026; PLAN_EQUIPO.md 9.39)
+    "exportar_csv.py",
     "consola.py",            # mensajes de consola de los dos pasos (compartido)
     "requirements.txt",
     # este mismo programa viaja en el ZIP: quien reciba la carpeta puede
