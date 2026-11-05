@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """
-word/series.py — Páginas del Word que leen el Excel de series del INEGI (familia mensual)
-=========================================================================================
-Módulo del EQUIPO WORD (tareas W-C y W-E, 1 nov 2026). Lo importa `reporte_mip.py`.
-Escribe las páginas de la maqueta VF de Calzado que se alimentan de la familia mensual
-del paso 1b (prompt 07; `motores/series_mensuales.py`):
+word/series.py — Páginas del Word que leen el Excel de series del INEGI
+=======================================================================
+Módulo del EQUIPO WORD (tareas W-C y W-E, 1 nov 2026; PIB trimestral el 2 nov 2026). Lo
+importa `reporte_mip.py`. Escribe las páginas de la maqueta VF de Calzado que se alimentan
+del paso 1b (prompt 07; `motores/series_pib.py` y `motores/series_mensuales.py`):
 
+    4   Producción: PIB trimestral a precios de 2018 (hoja S1_PIB_trimestral)
     5   Producción: volumen físico EMIM (hoja S4_EMIM_volumen)
+    6   Participación del PIB en las manufacturas, a precios corrientes (S2_PIB_manufacturas)
     76  Personal ocupado EMIM (S5_EMIM_personal)
     91  Remuneraciones medias EMIM (S6_EMIM_remuneraciones; hoy sin datos: fórmula pendiente)
     92  INPC: variación del genérico y del general (S9_INPC)
@@ -14,8 +16,8 @@ del paso 1b (prompt 07; `motores/series_mensuales.py`):
     94  INPP: variación general, industria y clases (S10_INPP)
     95  INPP: índices (S10_INPP)
 
-Las páginas de la familia SCNM (4, 6, 7, 75, 90) las agregará este mismo módulo cuando el
-EQUIPO EXCEL entregue sus hojas (S1, S2, S3, S7, S8) y el contrato 5.7 quede confirmado.
+Las páginas 7, 75 y 90 (S3, S7 y S8, familia SCNM del EQUIPO EXCEL) las agregará este mismo
+módulo cuando existan sus hojas y el contrato 5.7 quede confirmado.
 
 REGLA (CLAUDE.md, PLAN 5.4): el Word NO calcula. Cada cifra de las oraciones se lee de la
 hoja `Oraciones` del Excel de series por su rótulo exacto (prompt 03 v2.11, capítulo de
@@ -43,9 +45,12 @@ from word.formato import (parrafo, encabezado, titulo_grafica, foto, pendiente, 
                           WD_ALIGN_PARAGRAPH)
 
 # Hojas y PNG (prompt 07, "Especificación del Excel de series" y "Gráficas").
+HOJA_S1, HOJA_S2 = "S1_PIB_trimestral", "S2_PIB_manufacturas"
 HOJA_S4, HOJA_S5, HOJA_S6, HOJA_S9, HOJA_S10 = ("S4_EMIM_volumen", "S5_EMIM_personal",
                                                 "S6_EMIM_remuneraciones", "S9_INPC", "S10_INPP")
 IMAGENES_SERIES = {
+    "s01": "s01_pib_trimestral.png",
+    "s02": "s02_participacion.png",
     "s04": "s04_emim_volumen.png",
     "s05": "s05_emim_personal.png",
     "s06": "s06_emim_remuneraciones.png",
@@ -56,6 +61,7 @@ IMAGENES_SERIES = {
 }
 ANCHO_GRAFICA_SERIES = 6.5    # pulgadas: líneas de la maqueta, al ancho de texto menos margen
 
+FUENTE_SCNM = "Fuente: INEGI. Sistema de Cuentas Nacionales de México (SCNM), base 2018."
 FUENTE_EMIM = "Fuente: INEGI. Encuesta Mensual de la Industria Manufacturera (EMIM). Base 2018 = 100."
 FUENTE_INPC = ("Fuente: INEGI. Índice Nacional de Precios al Consumidor. Base segunda quincena de "
                "julio de 2018.")
@@ -288,17 +294,66 @@ def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, no
     return True
 
 
+def _pagina_pib(p):
+    """Página 4: variación anual del PIB de la industria en el último trimestre (hoja S1,
+    precios de 2018). La unidad de la gráfica es la de la serie, leída de Oraciones."""
+    doc, IND = p.doc, p.IND
+    motivo = hoja_sin_datos(p.wb, HOJA_S1)
+    if motivo:
+        p.marcar(f"PIB trimestral: {motivo}")
+        return False
+    subtitulo(doc, "Producto Interno Bruto")
+    periodo, _ = p.valor("Periodo PIB")
+    var, motivo_var = p.valor("Variación anual PIB, último trimestre")
+    unidad, _ = p.valor("Unidad PIB")
+    if periodo is None or var is None:
+        p.marcar(f"PIB trimestral: {motivo_var if var is None else 'sin periodo en la hoja Oraciones'}")
+    else:
+        parrafo(doc, f"El PIB de {IND} registró una variación de {pct(var)} en el {periodo} respecto al mismo "
+                     "trimestre del año anterior.")
+    titulo_grafica(doc, f"Evolución del PIB de {IND}", unidad or "")
+    p.grafica("s01", FUENTE_SCNM)
+    p.info["incluidas"].append("PIB trimestral")
+    salto_pagina(doc)
+    return True
+
+
+def _pagina_participacion(p):
+    """Página 6: participación del PIB de la industria en el de las manufacturas en el
+    último trimestre (hoja S2, precios corrientes; la calcula la etapa 1b)."""
+    doc, IND = p.doc, p.IND
+    motivo = hoja_sin_datos(p.wb, HOJA_S2)
+    if motivo:
+        p.marcar(f"Participación en manufacturas: {motivo}")
+        return False
+    subtitulo(doc, f"Participación de {IND} en las manufacturas")
+    periodo, _ = p.valor("Periodo participación")
+    part, motivo_part = p.valor("Participación en manufacturas, último trimestre")
+    if periodo is None or part is None:
+        p.marcar(f"Participación en manufacturas: {motivo_part if part is None else 'sin periodo en la hoja Oraciones'}")
+    else:
+        parrafo(doc, f"En el {periodo}, el PIB de {IND} representó {pct(part)} del PIB de las Industrias "
+                     "manufactureras.")
+    titulo_grafica(doc, f"Participación del PIB de {IND} en el PIB de las manufacturas", "Porcentaje")
+    p.grafica("s02", FUENTE_SCNM)
+    p.info["incluidas"].append("Participación en manufacturas")
+    salto_pagina(doc)
+    return True
+
+
 def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
-    """Página 5 de la maqueta (volumen físico EMIM). Va después de "Importancia de las
-    clases" y antes de cadenas de valor. Las páginas 4, 6 y 7 (PIB trimestral y ranking,
-    familia SCNM) se agregarán aquí cuando el EQUIPO EXCEL entregue sus hojas."""
+    """Páginas 4, 5 y 6 de la maqueta (PIB trimestral, volumen físico EMIM y participación
+    en las manufacturas). Van después de "Importancia de las clases" y antes de cadenas de
+    valor. La página 7 (ranking de las ramas, S3 del EQUIPO EXCEL) se agregará después de
+    la 6 cuando exista su hoja."""
     carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
     if wb is None:
         return info
     p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
-    # Encabezado del capítulo como la maqueta (p. 4, "Producción"). La página 4 (PIB
-    # trimestral, hoja S1) irá entre este encabezado y la página 5 cuando exista la hoja.
+    # Encabezado del capítulo como la maqueta (p. 4, "Producción"), seguido del subtítulo y
+    # la página del PIB trimestral.
     encabezado(doc, "Producción")
+    _pagina_pib(p)
 
     def redactar(periodo, ind, clases, man):
         tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} de {t}")
@@ -317,6 +372,7 @@ def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
     _pagina_emim(p, HOJA_S4, "Variación anual volumen EMIM", f"Producción de {IND}",
                  "Índice de volumen físico de producción, base 2018 = 100", "s04", redactar,
                  "Producción (volumen físico EMIM)")
+    _pagina_participacion(p)
     return info
 
 
