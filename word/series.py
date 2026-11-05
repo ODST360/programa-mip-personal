@@ -277,6 +277,15 @@ class _Paginas:
         self.info["pendientes"].append(motivo)
         pendiente(self.doc, motivo)
 
+    def pagina_pendiente(self, motivo):
+        """Página sin su hoja: el [PENDIENTE] con el motivo y se cierra la página, para que la
+        siguiente empiece en página nueva como en la maqueta (5 nov 2026; antes lo que seguía
+        quedaba pegado, p. ej. el capítulo de cadenas de valor bajo el [PENDIENTE] de la p. 7).
+        Devuelve False, como las páginas que no se escriben."""
+        self.marcar(motivo)
+        salto_pagina(self.doc)
+        return False
+
     def valor(self, rotulo):
         """(valor, origen) del rótulo; (None, motivo) si no está o está vacío."""
         if rotulo not in self.oraciones:
@@ -324,8 +333,7 @@ def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, no
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, hoja)
     if motivo:
-        p.marcar(f"{nombre_pagina}: sin datos de la EMIM ({motivo})")
-        return False
+        return p.pagina_pendiente(f"{nombre_pagina}: sin datos de la EMIM ({motivo})")
     periodo, _ = p.valor("Periodo EMIM")
     ind, motivo_ind = p.valor(f"{rotulo_base}, industria")
     man, _ = p.valor(f"{rotulo_base}, manufacturas")
@@ -351,8 +359,7 @@ def _pagina_pib(p):
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, HOJA_S1)
     if motivo:
-        p.marcar(f"PIB trimestral: {motivo}")
-        return False
+        return p.pagina_pendiente(f"PIB trimestral: {motivo}")
     subtitulo(doc, "Producto Interno Bruto")
     periodo, _ = p.valor("Periodo PIB")
     var, motivo_var = p.valor("Variación anual PIB, último trimestre")
@@ -375,8 +382,7 @@ def _pagina_participacion(p):
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, HOJA_S2)
     if motivo:
-        p.marcar(f"Participación en manufacturas: {motivo}")
-        return False
+        return p.pagina_pendiente(f"Participación en manufacturas: {motivo}")
     subtitulo(doc, f"Participación de {IND} en las manufacturas")
     periodo, _ = p.valor("Periodo participación")
     part, motivo_part = p.valor("Participación en manufacturas, último trimestre")
@@ -399,8 +405,7 @@ def _pagina_ranking(p):
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, HOJA_S3)
     if motivo:
-        p.marcar(f"Ranking de las ramas manufactureras: {motivo}")
-        return False
+        return p.pagina_pendiente(f"Ranking de las ramas manufactureras: {motivo}")
     subtitulo(doc, f"Importancia de {IND} en las Industrias manufactureras")
     anio, _ = p.valor("Año del ranking")
     part, motivo_part = p.valor("Participación en manufacturas, año del ranking")
@@ -427,8 +432,7 @@ def _pagina_puestos(p):
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, HOJA_S7)
     if motivo:
-        p.marcar(f"Puestos de trabajo: {motivo}")
-        return False
+        return p.pagina_pendiente(f"Puestos de trabajo: {motivo}")
     anio, _ = p.valor("Año puestos")
     puestos, motivo_p = p.valor("Puestos de trabajo, último año")
     var, motivo_v = p.valor("Variación anual puestos")
@@ -450,8 +454,7 @@ def _pagina_remuneraciones_anuales(p):
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, HOJA_S8)
     if motivo:
-        p.marcar(f"Remuneraciones anuales: {motivo}")
-        return False
+        return p.pagina_pendiente(f"Remuneraciones anuales: {motivo}")
     anio, _ = p.valor("Año remuneraciones")
     rem, motivo_r = p.valor("Remuneración media mensual, último año")
     var, motivo_v = p.valor("Variación anual remuneración media")

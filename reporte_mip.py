@@ -688,6 +688,12 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     if se["excel"] is not None:
         incluidas += [f"Series: {s_}" for s_ in se["incluidas"]]
 
+    # 0c. Maqueta p. 20, "Unidades económicas en los estados" (DENUE): la maqueta solo trae el
+    # título y la fuente resaltada; se copia tal cual (5 nov 2026, word/inicio.py). Las pp. 8 a
+    # 19 de los estados esperan las bases del SAIC (PLAN_EQUIPO.md 9.51 g) y no se escriben.
+    avisos_inicio.append(pagina_sin_resolver_vf(doc, TITULO_P20, resaltado=NOTA_P20, pagina="p. 20"))
+    incluidas.append("Unidades económicas en los estados (sin datos, como la maqueta)")
+
     # 1. Encadenamientos productivos + mapa de encadenamientos
     encabezado(doc, "Encadenamientos productivos y generación de valor")
     if res.get("rector"):
@@ -1047,6 +1053,11 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg)
     if se2["excel"] is not None:
         incluidas += [f"Series: {s_}" for s_ in se2["incluidas"]]
+
+    # Maqueta p. 96, "Comercio exterior": la maqueta solo trae la lista de gráficas que llevaría;
+    # se copia tal cual (5 nov 2026, word/inicio.py). Sin fuente definida todavía.
+    avisos_inicio.append(pagina_sin_resolver_vf(doc, TITULO_P96, LINEAS_P96, pagina="p. 96"))
+    incluidas.append("Comercio exterior (sin datos, como la maqueta)")
 
     # Cierre: "Clasificadores" (maqueta, p. 97), tabla Nivel / Código / Nombre
     # con el rector y las unidades de InsTot (word/inicio.py).
