@@ -60,7 +60,9 @@ cuenta: son decisiones de las personas.
   sección 6.1 (tareas E1 a E6 y W1 a W5); empieza por ahí.
 - Acuerdo del 22 oct 2026 (sección 6.3 del plan): las series del INEGI se reparten por
   fuente, Alejandro el núcleo y la familia SCNM, Lázaro la familia mensual (EMIM, INPC,
-  INPP) en `motores/series_mensuales.py` con acuerdo previo y revisión de Alejandro. Las
+  INPP) en `motores/series_mensuales.py` con acuerdo previo y revisión de Alejandro. Desde
+  el 2 nov 2026 Lázaro también tiene S1 y S2 (PIB trimestral) en `motores/series_pib.py`,
+  en las mismas condiciones; a Alejandro le quedan S3, S7 y S8. Las
   series se obtienen por IQY, sin token; nunca claves ni direcciones escritas en el código.
 - `main` recibe cambios por Pull Request desde ramas cortas.
 - Acuerdo del 3 nov 2026 (PLAN_EQUIPO.md, sección 3 y bitácora): Lázaro (EQUIPO WORD) escribe,
