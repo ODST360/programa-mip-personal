@@ -48,6 +48,7 @@ no lo hace por su cuenta.
 | `LEEME.txt`, `README.md`, `requirements.txt`, `empaquetar.py`  | COMPARTIDOS: se editan al final y avisando |
 | `consola.py` (mensajes de terminal de los dos pasos; solo presentación) | COMPARTIDO: lo creó el EQUIPO WORD el 12 oct 2026 (W10); cada equipo conecta su programa; cambios al módulo avisando |
 | `exportar_csv.py` y `prompts/06_Exportacion_CSV.md` (CSV de las tablas de los Excel, pedido de la tutora del 15 oct 2026) | EQUIPO WORD lo creó y lo mantiene; solo LEE los Excel de los dos equipos. Si el EQUIPO EXCEL cambia nombres de hojas finales o campos solo-Word, se avisa aquí para actualizar sus listas |
+| `armar_variables_ce.py` (base de variables requeridas de una industria nueva a partir del libro del EQUIPO EXCEL; sección 6.4, 10 nov 2026) | EQUIPO WORD lo creó y lo mantiene | Solo lee: el insumo, una base vigente de `datos/` (encabezados) y, del motor de Censos, el mapa de columnas `C`, `STRATA`, `COLUMNAS_LEIDAS`, `fila_encabezados` y `validar_estructura`. Si el EQUIPO EXCEL cambia esos nombres, avisa |
 | `motores/graficas_series.py`, gráficas `s01_pib_trimestral.png` y `s02_participacion.png` (VF pp. 4 y 6; acuerdo del 3 nov 2026) | Las escribe el EQUIPO WORD en ese archivo del EQUIPO EXCEL, con revisión de Alejandro en el PR; mientras el PR esté abierto, el EQUIPO EXCEL no edita el archivo sin avisar. El resto del archivo sigue siendo del EQUIPO EXCEL |
 | `motores/generar_indicadores_SELECTOR.py`, oraciones por unidad de Censos (E20; acuerdo del 3 nov 2026) | Las escribe el EQUIPO WORD en ese archivo del EQUIPO EXCEL, con las reglas de la industria y el formato "<rótulo> (<código>)" (5.6) y con revisión de Alejandro en el PR; mismas condiciones que la fila anterior (como E11 y E13) |
 | `series_inegi.py`, `motores/series_inegi.py`, `motores/series_scnm.py`, `motores/graficas_series.py`, `datos/series/` y `prompts/07_Series_INEGI.md` (paso 1b, series del INEGI por IQY; 6.3) | EQUIPO EXCEL. El borrador del prompt 07 lo escribe el EQUIPO WORD |
@@ -800,6 +801,72 @@ de personal ocupado. Si los tabulados elegidos no traen el desglose por tamaño,
 los totales: buscar tabulados "por tamaño de la unidad económica" de la rama 3231 y sus clases.
 Una variable que no esté en las bases se omite y se avisa (no se rellena ni se estima).
 
+Avance del 10 nov 2026. El EQUIPO EXCEL revisó los 96 tabulados (`inventario_excels.xlsx`: 4
+útiles por clase, 55 parciales, 37 no aplican; base principal el 37, informalidad el 31) y
+entregó el primer libro (`IndustriaGrafica_3231_avance_09nov.xlsx`): unidades, personal,
+producción, remuneraciones, mujeres y hombres por rama, tres clases y los seis estratos, con
+fórmulas (`Valores_Absolutos`) sobre la copia del tabulado 37 (`Fuente_37`). El riesgo de los
+estratos queda resuelto para esas variables; los temas de discapacidad, tecnología, ventas por
+internet y financiamiento solo existen a nivel rama.
+
+`armar_variables_ce.py` (EQUIPO WORD) ya arma la base con ese libro. Contrato del insumo:
+- Hoja `Valores_Absolutos` (o la que se indique con `--hoja-insumo`), con una fila de
+  encabezados que tenga `Código` y `Estrato`; `Código` = "Rama 3231", "Clase 323111"; `Estrato` =
+  "Total de la actividad" o uno de los seis del motor. Las columnas se reconocen por su
+  ENCABEZADO, no por su posición: el EQUIPO EXCEL puede agregar o mover columnas.
+- Encabezado de cada variable: el texto de la base (fila 3 de la hoja de Calzado) o una de las
+  equivalencias declaradas en el programa (`EQUIVALENCIAS`: "Unidades económicas", "Personal
+  ocupado", "Producción bruta total (mdp)", "Remuneraciones (mdp)"). Los que se repiten en la
+  base ("Total", "Sí", "No", "Unidades económicas") van con su sección delante:
+  "<sección de la fila 2> > <encabezado>", por ejemplo "Obtuvieron financiamiento > Sí". Un
+  encabezado que no se reconoce no se usa y se avisa.
+- Una celda que no es número ("No disponible") es dato faltante, no cero. Estrato sin ninguna
+  cifra: su renglón no se escribe (el motor lo trata como estrato que la base no trae y deja
+  vacías sus celdas). Las columnas `Desde`, `Hasta` y `Disponible` son anotaciones.
+- Salida en `resultados/Variables_CE_armadas/`: la base (una hoja) y un libro `_origen` con el
+  archivo, hoja, celda y fórmula del insumo de cada celda. Copiar la base a `datos/` lo hace
+  una persona.
+
+Documentos del EQUIPO EXCEL (10 nov 2026), en `documentos/industria_grafica/`:
+`Bases_CE2024_industria_grafica.pdf` (informe de la revisión, 7 páginas; versionado),
+`inventario_excels.xlsx` (una fila por tabulado; hoja "Vista rápida") y
+`IndustriaGrafica_3231_avance_09nov.xlsx` (el insumo de `armar_variables_ce.py`). Los dos Excel
+no se versionan (`.gitignore` ignora los `.xlsx` de las subcarpetas); Alejandro conserva los
+originales y el programa que los genera (`analizar_bases_ce.py`, en su carpeta local).
+
+Lo que dice el informe y cambia el alcance (por decidir con la tutora):
+- Tabulados útiles por clase: 37 (base principal: clase × 12 estratos), 31 (informalidad por
+  clase, pero con 4 estratos), 38 (por edad de la unidad, no por sexo) y 47 (producción bruta y
+  componentes, sin estratos).
+- Discapacidad (22), tecnología digital (80), ventas por internet (25) y financiamiento (18)
+  existen SOLO para la rama 3231 y con 4 estratos ("0 a 10", "11 a 50", "51 a 250", "251 y
+  más"). "Hasta 2", "3 a 5" y "6 a 10" solo existen por separado en el 37. Los datos de Calzado
+  en 6 estratos y por clase venían de otra fuente que no cubre la industria gráfica.
+- Regla del EQUIPO EXCEL, que el equipo adopta (CLAUDE.md: nunca estimar): no se reparten
+  valores de la rama entre las clases ni se separa "0 a 10" en tres; tampoco se reconstruye un
+  dato suprimido restando totales menos parciales. Celda vacía o "No disponible" = dato
+  suprimido por el INEGI, no cero. Los universos parciales (solo establecimientos grandes, o
+  pequeños y medianos) no se suman ni se comparan con los totales.
+- Consecuencia para los 12 indicadores: 01, 09 y 10 salen completos (rama y clases, 6 estratos).
+  02, 03, 04, 06, 07, 08 y 11 solo para la rama y con "0 a 10" en lugar de los tres estratos
+  micro: el motor hoy solo acepta los 6 estratos de `STRATA` (cambio del EQUIPO EXCEL si se
+  decide incluirlos). 05 y 12 (informalidad): el motor cuenta como informales solo las unidades
+  de hasta 5 personas (definición censal, C-8); con "0 a 10" no se puede aplicar.
+- Hallazgos en las fuentes: el 96 (`turnce24_07`) de la carpeta compartida estaba dañado y se
+  sustituyó por la copia oficial del INEGI (avisar a quien administra la carpeta); en 58 y 59
+  (compras y ventas en el exterior) cuatro columnas traen cifras idénticas también en la
+  publicación del INEGI (consultado con la tutora); el 36 (`GENNCE24_01`) no está en la carpeta
+  de la tutora (que confirme si lo excluyó); en la base de Cemento, "Emisión de títulos de
+  deuda" dice 0 donde el INEGI publica 1 (coincide con el aviso de `verificar_ce`: "el agregado
+  dice 0 y la suma de los demás bloques da 1"; revisar la hoja de Cemento, EQUIPO EXCEL).
+
+Probado el 10 nov en una copia aparte del programa (sin tocar `datos/`): `ejecutar.py` acepta
+la base (encabezados OK, 4 bloques, 12 Excel, 0 errores). Son correctos el 01 (63 porcentajes
+iguales a la hoja `Porcentajes` del EQUIPO EXCEL), el 09 y el 10. NO se pueden entregar todavía
+el 02 al 08, el 11 y el 12: el motor lee una celda vacía como 0 y, mientras el insumo no traiga
+esas variables, publica 0.0 % en todo.
+
+
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
 Decisión (2026-09-08): el texto se arma SOLO con los datos del Excel MIP; no hay
@@ -937,7 +1004,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [ ] 9.49 PIB TRIMESTRAL DE LAS INDUSTRIAS SIN SERIE PROPIA (EQUIPO WORD, 2026-11-02; decide el equipo, y la tutora si hace falta). El PIB trimestral del INEGI llega a rama (4 dígitos) en las manufacturas y a subsector en los servicios. Sin serie propia quedan, con [PENDIENTE] y su motivo en las páginas 4 y 6: Cerveza, Tequila y Mezcal (clases 312120, 312144 y 312145; el nivel que las contiene es 3121 Industria de las bebidas), Lavanderías (8122; 812 Servicios personales) y Autotransporte (4841; 484 Autotransporte de carga). Sin participación en las manufacturas (página 6), por no ser manufactureras: Construcción, Restaurantes y Mensajería (sí tienen página 4). Las que no tienen rector (Automotriz, Textil, Chocolate, Juguetes, Química) esperan a 9.42. Opciones: (a) dejarlas así; (b) usar el nivel publicado que las contiene con una nota en el Word ("el INEGI publica el PIB trimestral hasta la rama 3121, que incluye además…"), que cambia el sujeto de la oración; (c) para las no manufactureras, medir la participación contra el PIB nacional o su sector. No se programa ninguna hasta que se decida: usar el nivel superior atribuiría a la industria el PIB de otras actividades.
 - [ ] 9.50 PEDIDOS AL EQUIPO EXCEL DEL 2 NOV 2026 (EQUIPO WORD; para la reunión del 3 nov). (a) Revisar y fusionar el PR de `word-correcciones-zip-revision` (mismas correcciones del #94, que se revirtió por entrar sin revisión) antes de regenerar el ZIP de la tutora. (b) Correr `pruebas/prueba_ce_tablas_por_clase_vf.py` (necesita `pdftotext`; en la Mac no está): el #91 entró a `main` con las pruebas de tamaño (102 cifras) y por clase (231) en 0 diferencias, falta esa. (c) p. 59: el commit de la barra Total ya está revisado en `ce-total-p59-solo` con la fila 4 del prompt 05; si se acepta, se fusiona esa rama y se cierra el #92 como reemplazado (y entonces se borra `alejandro/ce-tablas-por-clase`, su base). (d) E20: oraciones comparativas por unidad de las secciones 2, 3, 4, 6, 7, 10 y 11 del capítulo de Censos (maqueta VF pp. 50, 54 a 58, 59, 65, 69 a 73, 82 y 86) en la hoja `Oraciones`, con el formato "<rótulo> (<código>)" de la propuesta por unidad (5.6); el Word ya trae las galerías y deja un [PENDIENTE] por sección mientras falten. (e) Quitar de la nota de la hoja `Oraciones` "el Word todavía no la lee". (f) Series: que `motores/excel_series.py` escriba también las hojas S1 y S2 (`series_pib.series_pib`) y `motores/graficas_series.py` dibuje `s01_pib_trimestral.png` y `s02_participacion.png`; hoy `pruebas/test_graficas_series.py` falla seis veces con S1 y S2 en el Word. Con eso se retira `pruebas/escribir_excel_series_provisional.py`. (g) El programa de la raíz para las series, `ejecutar_series.py` (nombre DECIDIDO el 3 nov 2026; rama `alejandro/ejecutar-series`, por revisar): sin él, el ZIP no trae páginas de series; falta conectar ahí S1 y S2 (`series_pib`) cuando entre `word-series-pib`. (h) Acordar la aprobación cruzada de los PR (y, si se quiere, proteger `main` en GitHub).
 - [ ] 9.51 DECISIONES DE LA TUTORA, REUNIÓN DEL 3 NOV 2026 (reporte de la reunión; lo marcado "no verificado" salió de una transcripción y se confirma antes de programarlo). APROBADO: (a) las reglas por rasgo como criterio general, con el principio de que un caso nuevo es un rasgo nuevo y nunca una condición con nombre de industria (`CLAUDE.md`, "Reglas de desarrollo"; comprobado el 3 nov: el código no tiene ninguna); rasgos presentados: una sola clase (Cerveza, sin páginas por clase), nivel subsector (Automotriz y Textil), estratos sin unidades económicas (Calzado), clase no publicada (se muestra con su explicación); (b) los datos faltantes: se usa lo disponible, se pone una nota y el programa sigue y avisa; denominador cero: `0`, `ND` o `–` según el caso; (c) la vía híbrida de las fuentes de series, sin objeciones. DECIDIDO: (d) en estructura y redacción manda la maqueta final, SALVO la sección de la matriz (cadenas de valor de la MIP), que tiene su propia maqueta, ya probada, que la tutora dice haber enviado: LOCALIZARLA (¿es `prompts/referencias/ModeloMaqueta_2.docx`?) o pedírsela, y no cambiar esa sección mientras tanto; (e) información confidencial: no aplica, el equipo no ha trabajado con información confidencial; (f) participación y pesos (p. 6 y cálculos verticales): a precios corrientes y valor agregado contra valor agregado, nunca contra el PIB total a precios de mercado (cierra D-5 de 9.45; `motores/series_pib.py` ya divide la industria entre "Total sector 31-33" y no entre "Producto Interno Bruto"). PENDIENTE: (g) reformular la pregunta de las bases históricas del SAIC (la tutora no la entendió). REFORMULADA el 3 nov (EQUIPO WORD), para la próxima reunión: "Para las páginas de los estados (VF pp. 8 a 20) y de la evolución de las unidades económicas y del personal por sexo (pp. 44 a 46 y 78 a 81), la maqueta usa datos de los Censos por entidad e históricos (2004 a 2024) y del DENUE 2025, que no están en las bases que tenemos. ¿Los descargamos nosotros de la consulta pública del SAIC o usted nos pasa esas bases?" Son 17 de las 25 páginas de la VF que el Word aún no tiene; las otras ocho: p. 7 (S3), 75 (S7), 90 (S8), 91 (S6, fórmula) y 96 (comercio exterior, fuente); (h) entregar el DOCUMENTO COMPLETO, condición para pasar a la siguiente etapa; (i) el INPC no se publica por clase sino por producto o grupo: queda pendiente; (j) investigar cómo se usa la MIP para simular choques de demanda (Leontief) y de oferta (Ghosh, con sus críticas de plausibilidad); (k) revisar el dashboard y el motor de impactos que mostró la tutora (contexto, no tarea del programa). PEDIDO al EQUIPO EXCEL: revisar con el criterio (f) el ranking de la p. 7 (S3). SIN RESPUESTA en la reunión, siguen abiertas: las cifras EMIM de las pp. 5 y 76, la regla de tamaños de 316219 (9.43), 9.49, 9.42, la fórmula de S6 y la base del INPP. No verificado: la tutora llamó "FF" a la maqueta de Calzado (casi seguro "VF", `MaquetaCalzado26_VF.pdf`).
-- [ ] 9.52 INDUSTRIA GRÁFICA 3231 (sección 6.4, 5 nov 2026): (a) EXCEL: elegir los tabulados de la carpeta de la tutora y confirmar que traen los seis estratos por unidad; (b) EXCEL: 3231 en Parametros y en el catálogo; (c) TUTORA: lista de variables en amarillo; (d) WORD: `armar_variables_ce.py` con hoja de origen; (e) AMBOS: correr `ejecutar.py` con 3231 y mandar a la tutora los Excel conforme salgan.
+- [ ] 9.52 INDUSTRIA GRÁFICA 3231 (sección 6.4, 5 nov 2026): (a) EXCEL: elegir los tabulados de la carpeta de la tutora y confirmar que traen los seis estratos por unidad; (b) EXCEL: 3231 en Parametros y en el catálogo; (c) TUTORA: lista de variables en amarillo; (d) WORD: `armar_variables_ce.py` con hoja de origen; (e) AMBOS: correr `ejecutar.py` con 3231 y mandar a la tutora los Excel conforme salgan. 10 nov 2026: (a) hecho para las seis variables del tabulado 37; (d) hecho (`armar_variables_ce.py`, contrato en 6.4). PEDIDOS al EQUIPO EXCEL: (f) en el motor, que un TEMA que la base no trae para una unidad (columnas vacías: las clases no tienen discapacidad, tecnología, ventas por internet ni financiamiento) se omita con su aviso en lugar de leerse como 0 y publicarse como 0.0 % (rasgo: unidad sin datos de un tema); (g) dar de alta la industria con la clave `Grafica` (o decir cuál, para pasarla en `--hoja`); (h) las gráficas por unidad fallan con `KeyError` cuando a la unidad le faltan estratos (323120): solo avisa, pero el mensaje no es para quien no programa. PREGUNTAS PARA LA TUTORA (informe del EQUIPO EXCEL, 10 nov): (i) ¿acepta tecnología, ventas por internet, financiamiento y discapacidad solo para la rama 3231 y con 4 estratos ("0 a 10" en lugar de los tres micro)?; (j) informalidad: con "0 a 10" no se puede aplicar la definición de hasta 5 personas, ¿se deja fuera o se usa otro corte? Según la respuesta, el EQUIPO EXCEL decide si el motor acepta el estrato "0 a 10".
 
 ## 10. Bitácora de cambios al acuerdo
 
@@ -1053,6 +1120,8 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-11-02 | AMBOS  | Barra Total en `ce03_ventas_internet.png` (rama `ce-total-p59-solo`: el commit de Alejandro de `alejandro/ce-total-p59`, aplicado solo sobre `main`, y la fila 4 del prompt 05, v0.8, del EQUIPO WORD): `motores/graficas_ce.py` dibuja el Total de la industria, como la maqueta VF p. 59 (Calzado 3.9 y los seis estratos; el prompt 05 decía "sin Total", que era la maqueta anterior). `pruebas/prueba_ce_industria_vf.py` compara las 7 barras con la VF (transcritas en `pruebas/vf_calzado_industria_ce03.csv`): 0 diferencias. En las seis industrias solo cambia ese PNG; los demás salen idénticos byte a byte. El Word no cambia de código: inserta el PNG tal cual. |
 | 2026-11-05 | WORD   | Páginas 20 y 96 de la maqueta VF (rama `word-paginas-20-96`): la maqueta las deja sin datos (p. 20: título "Unidades económicas en los estados" y "DENUE" resaltado; p. 96: "Comercio exterior" con la lista de gráficas que llevaría) y el EQUIPO WORD decidió copiarlas tal como vienen, en su lugar y cada una en su página, y dejar su contenido para después (`word/inicio.py`, `pagina_sin_resolver_vf`; prompt 03 v2.18). Sale de las preguntas a la tutora la de la fuente de comercio exterior. Además, `word/series.py`: una página de series sin su hoja (S1 a S8) cierra su página después del [PENDIENTE] (`pagina_pendiente`); antes el capítulo de cadenas de valor quedaba pegado bajo el [PENDIENTE] de la p. 7 y la p. 76 bajo el de la p. 75. Seis industrias sin errores, con y sin Excel de series; solo cambian esas dos páginas y los saltos; pruebas de series sin fallas. |
 | 2026-11-05 | AMBOS  | Reunión con la tutora y acuerdo Lázaro–Alejandro: la maqueta final queda en pausa y se integra la industria gráfica (rama 3231) al programa; sección 6.4 y pendiente 9.52. Alejandro explora y elige los tabulados de los Censos 2024 de la carpeta de la tutora y agrega 3231 a Parametros y al catálogo; Lázaro arma el Excel con formato de variables requeridas (`armar_variables_ce.py`, por escribir). Riesgo: el archivo grande no trae los estratos por tamaño. `CLAUDE.md` (COMPARTIDO): prioridad actual. |
+| 2026-11-10 | WORD   | `armar_variables_ce.py` (rama `word-armar-variables-ce`; sección 6.4 y 9.52): arma la base de variables requeridas de una industria nueva con el libro del EQUIPO EXCEL (`Valores_Absolutos`), copiando los encabezados de una base vigente y cada cifra tal cual, con libro de origen (celda y fórmula del insumo) y relectura de las 150 cifras. "No disponible" no es cero: el renglón de un estrato sin ninguna cifra no se escribe (clase 323120, tres estratos agrupados por confidencialidad). Probado con `ejecutar.py` en una copia aparte: 12 Excel, 0 errores; válidos 01, 09 y 10 (01 idéntico a la hoja `Porcentajes` de Alejandro); el resto espera las variables que faltan y el pedido (f) de 9.52 (celda vacía leída como 0). Sección 3: archivo nuevo del EQUIPO WORD. |
+| 2026-11-10 | AMBOS  | Informe del EQUIPO EXCEL sobre las bases de la industria gráfica (`documentos/industria_grafica/`: PDF versionado; inventario y avance en Excel, locales): sección 6.4 con lo que cambia el alcance (temas solo a nivel rama y con 4 estratos; informalidad por clase con 4 estratos; nunca repartir ni separar estratos), los hallazgos en las fuentes (96 dañado, 58 y 59, el 36, Cemento) y dos preguntas para la tutora en 9.52 (i) y (j). |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
