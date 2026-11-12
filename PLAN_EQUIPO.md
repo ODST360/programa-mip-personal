@@ -900,7 +900,11 @@ Acuerdo sobre el insumo (12 nov 2026, pregunta de Alejandro): en el libro del EQ
 a 10", "Solo a nivel rama", "No disponible"), no con la celda vacía. El programa lo reconoce, deja
 la celda vacía en la base y anota el motivo en el libro de origen; una celda vacía no dice por qué
 falta y no se distingue de un hueco por error. Los ceros reales (informalidad en 11 o más, tamaño
-sin unidades) van como 0 NUMÉRICO. El texto no debe llegar al motor: una base con texto en
+sin unidades) van como 0 NUMÉRICO. Temas que solo existen para la rama: así como vienen en
+`Plantilla_3231` (texto "Solo a nivel rama" en las celdas de las clases y "Solo en 0 a 10" en las
+micro de la rama) y con el renglón extra "0 a 10" por unidad, con esa etiqueta en la columna de
+Estrato: el programa lo reconoce, no lo copia mientras el motor no tenga ese estrato y lo anota;
+si la tutora acepta "0 a 10" (9.52 i), ese renglón es el que se leería. El texto no debe llegar al motor: una base con texto en
 columnas de números lo detiene (`TypeError`, probado con `VariablesCE_3231_motor.xlsx` el 12
 nov); la base que entra a `ejecutar.py` la arma `armar_variables_ce.py`, sin textos. La prueba de
 Alejandro con la misma base sin textos (`..._motor_sin_texto.xlsx`) dio los mismos 12 Excel que la
