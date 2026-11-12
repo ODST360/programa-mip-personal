@@ -12,12 +12,20 @@ AY). Una industria que no viene en esas bases (la tutora pidió la gráfica, ram
 2026) no se puede calcular. Este programa toma el libro que el EQUIPO EXCEL arma con los
 tabulados públicos de los Censos Económicos 2024 y lo acomoda en ese formato, sin calcular nada.
 
-INSUMO. Un libro de Excel con una hoja de valores absolutos (por omisión "Valores_Absolutos"):
-    Código | Estrato | <una columna por variable> …
-`Código` es la unidad ("Rama 3231", "Clase 323111"); `Estrato` es "Total de la actividad" o uno
-de los seis estratos del motor. Cada cifra es una suma, con fórmula a la vista, de los renglones
-del tabulado del INEGI copiados en otra hoja del mismo libro (los 12 estratos del INEGI agrupados
-en los 6 de la base): esa agregación la hace y la documenta el EQUIPO EXCEL en su libro.
+INSUMO. Un libro de Excel del EQUIPO EXCEL con UNA de estas dos hojas (se reconoce sola):
+  a) Hoja con formato de plantilla (por omisión "Plantilla_3231", 12 nov 2026): el mismo acomodo
+     que la hoja de Calzado de la base (fila de encabezados con "Denominación" y "Estrato",
+     secciones combinadas arriba). Cada columna se reconoce por su encabezado y su sección, igual
+     que en la base, no por su letra. Los textos "Solo en 0 a 10", "Solo a nivel rama" y "No
+     disponible" son datos que no existen o no se publican, no ceros. Los renglones que no son
+     uno de los estratos del motor (el renglón extra "0 a 10 (Hasta 2 + 3 a 5 + 6 a 10)") y las
+     columnas de control ("Fila en…", "Comprobación…") no se copian y se anotan.
+  b) Hoja de valores (formato del 9 nov 2026, "Valores_Absolutos"):
+         Código | Estrato | <una columna por variable> …
+     `Código` es la unidad ("Rama 3231"); `Estrato`, "Total de la actividad" o uno de los seis.
+En los dos casos cada cifra es una fórmula a la vista sobre los renglones del tabulado del INEGI
+copiados en otra hoja del mismo libro: la agregación de los estratos del INEGI en los de la base
+la hace y la documenta el EQUIPO EXCEL en su libro.
 
 QUÉ HACE (solo acomoda; no suma, no reparte, no estima, no redondea):
     1. Copia los encabezados (filas 1 a 3) de una base vigente de datos/ (solo lectura): así el
@@ -46,6 +54,7 @@ El libro de origen no se copia: una hoja sin encabezados en una base hace avisar
 USO, desde la raíz del proyecto (en Windows se escribe python):
     python3 armar_variables_ce.py <insumo.xlsx> --industria "Industria gráfica" --hoja Grafica
     python3 armar_variables_ce.py <insumo.xlsx> --industria "…" --hoja … --hoja-insumo Valores_Absolutos
+Sin `--hoja-insumo` busca "Plantilla_3231" y, si no está, "Valores_Absolutos".
 `--industria` es el título de la hoja (celda B1, como "Industria del calzado") y `--hoja` el
 nombre de la pestaña, que el paso 1 usa como nombre de la industria: debe ser la clave con que
 el EQUIPO EXCEL la dé de alta en el catálogo (motores/catalogo_industrias.py).
@@ -83,7 +92,8 @@ import generar_indicadores_SELECTOR as ce  # noqa: E402
 
 DATOS = AQUI / "datos"
 SALIDA = AQUI / "resultados" / "Variables_CE_armadas"
-HOJA_INSUMO = "Valores_Absolutos"
+# Hojas que se buscan, en este orden, si no se indica otra con --hoja-insumo.
+HOJAS_INSUMO = ("Plantilla_3231", "Valores_Absolutos")
 TOTAL = "Total de la actividad"
 
 # ENCABEZADOS DEL INSUMO QUE SE ACEPTAN, además del texto exacto de la base. Llave: el
@@ -100,6 +110,9 @@ EQUIVALENCIAS = {
 # Columnas del insumo que son anotaciones del EQUIPO EXCEL sobre el renglón (de qué estratos
 # del INEGI sale y si está disponible), no variables: se leen para el libro de origen.
 ANOTACIONES = ("desde", "hasta", "disponible")
+# En la hoja con formato de plantilla, columnas de control del EQUIPO EXCEL (fila de origen de
+# cada renglón y comprobaciones): empiezan con estos textos y no son variables.
+PREFIJOS_CONTROL = ("fila en", "comprobacion")
 
 
 def sin_acentos(texto):
@@ -153,6 +166,16 @@ def columnas_plantilla(ws, fila):
     return claves
 
 
+def clave_por_columna(claves):
+    """{columna: clave} con UNA clave por columna: la que lleva sección si existe (es la que
+    distingue "Obtuvieron financiamiento > Sí" de "Tecnología > Sí"), si no la sencilla."""
+    por_col = {}
+    for k, c in claves.items():
+        if c not in por_col or (" > " in k and " > " not in por_col[c]):
+            por_col[c] = k
+    return por_col
+
+
 # ------------------------------------------------------------------ insumo
 def hoja_por_nombre(wb, nombre):
     """La hoja cuyo nombre coincide sin importar acentos, mayúsculas ni guiones bajos."""
@@ -201,29 +224,54 @@ def denominaciones(wb, hoja_valores, codigos):
 
 
 def leer_insumo(ruta, nombre_hoja):
-    """Lee la hoja de valores. Devuelve un diccionario con las unidades en orden, sus renglones
-    y, por celda, el valor (ya calculado) y la fórmula tal como está escrita en el libro."""
+    """Lee la hoja del insumo (formato de plantilla o de valores; ver el encabezado del
+    programa). Devuelve un diccionario con las unidades en orden, sus renglones y, por celda,
+    el valor (ya calculado) y la fórmula tal como está escrita en el libro."""
     wb_v = load_workbook(ruta, data_only=True)      # valores que Excel dejó calculados
     wb_f = load_workbook(ruta, data_only=False)     # fórmulas, para el libro de origen
-    ws_v, ws_f = hoja_por_nombre(wb_v, nombre_hoja), hoja_por_nombre(wb_f, nombre_hoja)
+    nombres = (nombre_hoja,) if nombre_hoja else HOJAS_INSUMO
+    ws_v = next((hoja_por_nombre(wb_v, n) for n in nombres if hoja_por_nombre(wb_v, n)), None)
     if ws_v is None:
-        return None, (f"el insumo no tiene la hoja «{nombre_hoja}». Hojas que trae: "
+        return None, (f"el insumo no tiene la hoja «{'» ni «'.join(nombres)}». Hojas que trae: "
                       + ", ".join(wb_v.sheetnames))
-    fila_h, cols, c_cod, c_est = encabezados_insumo(ws_v)
-    if fila_h is None:
-        return None, (f"la hoja «{ws_v.title}» no tiene una fila de encabezados con "
-                      "«Código» y «Estrato» entre las 10 primeras")
+    ws_f = wb_f[ws_v.title]
     estratos_validos = {sin_acentos(e): e for e in [TOTAL] + ce.STRATA}
-    variables = {h: c for h, c in cols.items() if c not in (c_cod, c_est) and h not in ANOTACIONES}
-    anot = {h: c for h, c in cols.items() if h in ANOTACIONES}
-    unidades, renglones, ignorados, sin_calcular = [], {}, [], []
+    anot, control = {}, []
+    fila_p = ce.fila_encabezados(ws_v)
+    if fila_p is not None:
+        # a) Formato de plantilla: la unidad es la Denominación del renglón "Total de la
+        # actividad" ("Rama 3231 Impresión…" → código "Rama 3231"); los estratos cuelgan de ella.
+        formato, fila_h = "plantilla", fila_p
+        c_den, c_est = ce.C["denom"], ce.C["estrato"]
+        variables = {}
+        for c, k in clave_por_columna(columnas_plantilla(ws_v, fila_p)).items():
+            if k.split(" > ")[-1].startswith(PREFIJOS_CONTROL):
+                control.append(ce.norm(ws_v.cell(fila_p, c).value))
+            else:
+                variables[k] = c
+    else:
+        fila_h, cols, c_cod, c_est = encabezados_insumo(ws_v)
+        if fila_h is None:
+            return None, (f"la hoja «{ws_v.title}» no tiene encabezados de plantilla («Denominación» "
+                          "y «Estrato») ni de valores («Código» y «Estrato») entre las 10 primeras filas")
+        formato = "valores"
+        variables = {h: c for h, c in cols.items() if c not in (c_cod, c_est) and h not in ANOTACIONES}
+        anot = {h: c for h, c in cols.items() if h in ANOTACIONES}
+    unidades, renglones, ignorados, sin_calcular, denoms = [], {}, [], [], {}
+    cod = None
     for r in range(fila_h + 1, ws_v.max_row + 1):
-        cod = ce.norm(ws_v.cell(r, c_cod).value)
-        est = estratos_validos.get(sin_acentos(ws_v.cell(r, c_est).value))
+        est_txt = ce.norm(ws_v.cell(r, c_est).value)
+        est = estratos_validos.get(sin_acentos(est_txt))
+        if formato == "plantilla":
+            den = ce.norm(ws_v.cell(r, c_den).value)
+            if den and est == TOTAL:
+                cod = " ".join(den.split()[:2])       # "Rama 3231", "Clase 323111"
+                denoms[cod] = den
+        else:
+            cod = ce.norm(ws_v.cell(r, c_cod).value)
         if not cod or est is None:
-            texto = ce.norm(ws_v.cell(r, c_est).value)
-            if texto:      # renglones de comprobación del EQUIPO EXCEL: no son datos
-                ignorados.append((r, cod, texto))
+            if est_txt:    # renglones de comprobación o el extra "0 a 10": no son estratos del motor
+                ignorados.append((r, cod, est_txt))
             continue
         if cod not in renglones:
             unidades.append(cod)
@@ -242,9 +290,11 @@ def leer_insumo(ruta, nombre_hoja):
                       f"{', '.join(sin_calcular[:4])}). Ábrelo en Excel, guárdalo y vuelve a correr")
     if not unidades:
         return None, f"la hoja «{ws_v.title}» no tiene ningún renglón de «{TOTAL}» ni de estrato"
-    return {"hoja": ws_v.title, "unidades": unidades, "renglones": renglones,
-            "variables": variables, "ignorados": ignorados,
-            "denominaciones": denominaciones(wb_v, ws_v, unidades)}, None
+    if formato == "valores":
+        denoms = denominaciones(wb_v, ws_v, unidades)
+    return {"hoja": ws_v.title, "formato": formato, "unidades": unidades, "renglones": renglones,
+            "variables": variables, "ignorados": ignorados, "control": control,
+            "denominaciones": denoms}, None
 
 
 # ------------------------------------------------------------------ armado
@@ -274,7 +324,7 @@ def armar(insumo, ruta_insumo, ws_p, fila_p, titulo, nombre_hoja):
     claves = columnas_plantilla(ws_p, fila_p)
     destino_de, no_reconocidos = {}, []
     for h in insumo["variables"]:
-        clave = EQUIVALENCIAS.get(h, h)
+        clave = h if insumo["formato"] == "plantilla" else EQUIVALENCIAS.get(h, h)
         if clave in claves:
             destino_de[h] = claves[clave]
         else:
@@ -351,7 +401,8 @@ def armar(insumo, ruta_insumo, ws_p, fila_p, titulo, nombre_hoja):
                "sin_denominacion": sin_denominacion, "sin_estrato": sin_estrato,
                "sin_renglon": sin_renglon,
                "columnas": {h: get_column_letter(c) for h, c in destino_de.items()},
-               "ignorados": insumo["ignorados"], "insumo": ruta_insumo.name}
+               "ignorados": insumo["ignorados"], "insumo": ruta_insumo.name,
+               "hoja": insumo["hoja"], "formato": insumo["formato"], "control": insumo["control"]}
     return wb, origen, resumen
 
 
@@ -385,6 +436,8 @@ def libro_origen(origen, resumen, ruta_base, ruta_insumo, plantilla_txt):
                                                       sorted(resumen["columnas"].items(), key=lambda p: p[1])),
         "Columnas que el motor lee y el insumo NO trae (vacías en toda la hoja): "
         + ("; ".join(f"{letra} {nombre}" for letra, nombre in resumen["sin_variable"]) or "ninguna"),
+        f"Hoja leída del insumo: «{resumen['hoja']}» (formato de {resumen['formato']}). Columnas de "
+        "control del insumo que no se copian: " + (", ".join(f"«{c}»" for c in resumen["control"]) or "ninguna"),
         "Encabezados del insumo que no se reconocieron y no se usaron: "
         + (", ".join(f"«{h}»" for h in resumen["no_reconocidos"]) or "ninguno"),
         "Renglones del insumo que no son datos y no se copiaron: "
@@ -429,7 +482,8 @@ def main(argv=None):
     ap.add_argument("insumo", help="Libro de Excel del EQUIPO EXCEL con la hoja de valores absolutos")
     ap.add_argument("--industria", required=True, help='Título de la industria (celda B1), p. ej. "Industria gráfica"')
     ap.add_argument("--hoja", required=True, help="Nombre de la pestaña = nombre de la industria en el paso 1")
-    ap.add_argument("--hoja-insumo", default=HOJA_INSUMO, help=f"Hoja de valores del insumo (por omisión {HOJA_INSUMO})")
+    ap.add_argument("--hoja-insumo", default=None,
+                    help=f"Hoja del insumo (por omisión, la primera que exista de: {', '.join(HOJAS_INSUMO)})")
     args = ap.parse_args(argv)
 
     con.portada("ARMAR LA BASE DE VARIABLES REQUERIDAS DE UNA INDUSTRIA")
@@ -450,6 +504,7 @@ def main(argv=None):
     if problema:
         con.error(f"No se pudo leer el insumo: {problema}.")
         return 1
+    con.nota(f"Hoja leída: «{insumo['hoja']}» (formato de {insumo['formato']}).")
     try:
         wb, origen, res = armar(insumo, ruta_insumo, ws_p, fila_p, args.industria, args.hoja)
     except ValueError as e:
@@ -501,6 +556,9 @@ def main(argv=None):
         con.aviso("Encabezados del insumo que no se reconocieron y NO se usaron (no se adivina a qué "
                   "variable corresponden):")
         con.lista([f"«{h}»" for h in res["no_reconocidos"]])
+    if res["ignorados"]:
+        con.nota("Renglones del insumo que no son estratos del motor y no se copian: "
+                 + "; ".join(sorted({t for _r, _c, t in res["ignorados"]})))
     if res["sin_denominacion"]:
         con.aviso("Sin denominación completa en el insumo (van solo con su código): "
                   + ", ".join(res["sin_denominacion"]))
