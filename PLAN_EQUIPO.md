@@ -830,7 +830,8 @@ internet y financiamiento solo existen a nivel rama.
 Documentos del EQUIPO EXCEL (10 nov 2026), en `documentos/industria_grafica/`:
 `Bases_CE2024_industria_grafica.pdf` (informe de la revisión, 7 páginas; versionado),
 `inventario_excels.xlsx` (una fila por tabulado; hoja "Vista rápida") y
-`IndustriaGrafica_3231_avance_09nov.xlsx` (el insumo de `armar_variables_ce.py`). Los dos Excel
+`IndustriaGrafica_3231_avance_09nov.xlsx` (el primer insumo de `armar_variables_ce.py`; el 12 nov
+se borró de la carpeta porque lo reemplaza `IndustriaGrafica_3231_etapa2_final.xlsx`). Los Excel
 no se versionan (`.gitignore` ignora los `.xlsx` de las subcarpetas); Alejandro conserva los
 originales y el programa que los genera (`analizar_bases_ce.py`, en su carpeta local).
 
