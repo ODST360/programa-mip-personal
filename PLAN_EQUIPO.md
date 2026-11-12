@@ -881,16 +881,19 @@ copia los números (354), deja vacías las celdas con texto y anota su motivo, n
 "0 a 10" (el motor no tiene ese estrato) ni las columnas de control, y no escribe el renglón de un
 estrato sin ninguna cifra. Las 48 columnas que lee el motor coinciden una por una con la plantilla.
 
-Resultado con `ejecutar.py` (copia aparte, 12 nov): 12 Excel, 0 errores. CORRECTOS: 01, 09 y 10
-(rama y clases); en 02, 03, 04, 06, 07, 08 y 11, la rama en "Total de la actividad" y en 11 a 50,
-51 a 250 y 251 y más (iguales al documento de hallazgos: tecnología 65.4, 81.4, 90.5, 97.0;
-ventas por internet 15.3, 28.4, 32.3, 26.9; financiamiento 12.3, 25.8, 38.0, 32.8; discapacidad
-1.9, 4.8, 10.6, 13.4); en 12, el renglón "Total de la actividad". FALSOS (0.0 donde no hay dato,
-porque el motor lee la celda vacía como 0): los estratos micro de la rama en 02, 03, 04, 06 y 07;
-las tres clases en todos los temas solo de rama; el 05 completo (la rama sale 0 y es 38.0 % de las
-UE) y los renglones "Hasta 2" y "3 a 5" del 12. No se entregan hasta resolver 9.52 (f) y (i)/(j).
-Mientras tanto, para la tutora: los Excel 01, 09 y 10 del programa y, para los temas, las hojas
-`Porcentajes_*` del libro del EQUIPO EXCEL, que ya traen el estrato "0 a 10".
+Resultado con `ejecutar.py` (copia aparte, 12 nov): 12 Excel, 0 errores. Comprobado con una
+prueba de marcador: cada celda vacía de la base se llenó con 777777 y se volvió a correr; una cifra
+que cambia depende de un dato que no existe. SIN CEROS FALSOS (7): 01, 09 y 10 (rama y clases) y
+06, 07, 08 y 11 (solo rama; las micro quedan en blanco porque el motor divide entre cero o no
+publica el estrato, y las clases no aparecen). Los ceros del 07 son reales (p. ej., ninguna
+unidad de 251 o más usó gobierno). Coinciden con el documento de hallazgos (tecnología 65.4,
+81.4, 90.5, 97.0; ventas por internet 15.3, 28.4, 32.3, 26.9; financiamiento 12.3, 25.8, 38.0,
+32.8; discapacidad 1.9, 4.8, 10.6, 13.4). CON CEROS FALSOS (5), porque el motor lee la celda
+vacía como 0: 02, 03 y 04 (estratos micro de la rama y las tres clases completas, total
+incluido), 05 (todo: la rama sale 0 y es 38.0 % de las UE) y 12 ("Hasta 2", "3 a 5" y "Hasta 5
+(suma)" en rama y clases; el total sí es correcto). Esos 5 no se entregan hasta resolver 9.52 (f)
+y (i)/(j). Para la tutora: los 7 Excel válidos (con la nota de que las micro solo existen juntas
+como "0 a 10") y, para los demás temas, las hojas `Porcentajes_*` del libro del EQUIPO EXCEL.
 
 
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
@@ -1151,7 +1154,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-11-10 | AMBOS  | Informe del EQUIPO EXCEL sobre las bases de la industria gráfica (`documentos/industria_grafica/`: PDF versionado; inventario y avance en Excel, locales): sección 6.4 con lo que cambia el alcance (temas solo a nivel rama y con 4 estratos; informalidad por clase con 4 estratos; nunca repartir ni separar estratos), los hallazgos en las fuentes (96 dañado, 58 y 59, el 36, Cemento) y dos preguntas para la tutora en 9.52 (i) y (j). |
 | 2026-11-10 | AMBOS  | Fin del stand-by de la base de 6 industrias (9.13 y 9.12 cerrados): la tutora entregó `VariablesCE_Requeridas_6_Industrias_VALORES_10nov26.xlsx`, ya en `datos/` (la de `en_espera/` se borró); solo cambia la columna U de tecnología digital y Sí + No = total de UE en todas las filas. Corrida de las 13 industrias y 10 Word sin errores. Pedido nuevo al EQUIPO EXCEL: alias de Juguete en el catálogo (9.53). Cada integrante copia la base nueva a su `datos/` (no está en git) y borra su copia vieja. |
 | 2026-11-10 | AMBOS  | Base de 6 industrias: la tutora indicó que la versión buena es `VariablesCE_Requeridas_6_Industrias_VALORES_10nov26.xlsx` (la misma que la LIMPIO, con valores en lugar de fórmulas; cifras idénticas). Ya está en `datos/` y la LIMPIO se borró; 13 industrias y 10 Word sin errores. Cada integrante deja en su `datos/` solo la de VALORES: con las dos, el paso 1 se detiene por hojas repetidas. 9.13 y la fila anterior corregidas con el nombre nuevo. |
-| 2026-11-12 | WORD   | Versión final de la industria gráfica del EQUIPO EXCEL (`IndustriaGrafica_3231_etapa2_final.xlsx` y `Hallazgos_Industria_Grafica_3231.docx`, en `documentos/industria_grafica/`). `armar_variables_ce.py` lee su hoja `Plantilla_3231` (formato de la hoja de Calzado) además del formato de valores: 354 cifras, las 48 columnas que lee el motor reconocidas por encabezado y sección. Con `ejecutar.py`: correctos 01, 09, 10 y la rama en los temas (Total y estratos de 11 o más); 0.0 falsos donde el motor lee vacío como 0 (micro de la rama, clases en temas de rama, el 05). Detalle en 6.4; depende de 9.52 (f), (i) y (j). |
+| 2026-11-12 | WORD   | Versión final de la industria gráfica del EQUIPO EXCEL (`IndustriaGrafica_3231_etapa2_final.xlsx` y `Hallazgos_Industria_Grafica_3231.docx`, en `documentos/industria_grafica/`). `armar_variables_ce.py` lee su hoja `Plantilla_3231` (formato de la hoja de Calzado) además del formato de valores: 354 cifras, las 48 columnas que lee el motor reconocidas por encabezado y sección. Con `ejecutar.py` (prueba de marcador): sin ceros falsos 01, 06, 07, 08, 09, 10 y 11; con ceros falsos 02, 03, 04, 05 y 12, donde el motor lee vacío como 0. Detalle en 6.4; depende de 9.52 (f), (i) y (j). |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
