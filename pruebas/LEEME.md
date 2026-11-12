@@ -28,6 +28,7 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 | `test_excel_series.py` | Alejandro Acosta | 2026-11-02 | Pruebas (unittest) del contrato del Excel de series desde el lado del Word: escribe con `motores/excel_series.py` el libro de las seis industrias con resultados en una carpeta temporal (familia mensual, sin internet, desde las copias de `datos/series/comunes/`) y lo lee solo con los lectores de `word/series.py`. Comprueba: cada rótulo de Oraciones con su valor y su `Origen`; las hojas "Sin datos:" con su motivo; las cifras; los nombres de clase; Cerveza con una sola clase; y las tres industrias sin código rector |
 | `test_graficas_series.py` | Alejandro Acosta | 2026-11-02 | Pruebas (unittest) de los PNG de la familia mensual (`motores/graficas_series.py`): que el Word los encuentre en las seis industrias (S6, "Sin datos", no se dibuja) y Calzado contra la maqueta VF al corte de cada página. Compara la leyenda y su orden, la ventana de periodos y las cifras del texto, comprobadas con pdftotext. Las diferencias conocidas van con su motivo (EMIM de la VF distinta de la publicada, genérico del INPC, variante del INPP general) |
 | `test_ejecutar_series.py` | Alejandro Acosta | 2026-11-02 | Pruebas (unittest) de `ejecutar_series.py` (paso 1b, primera versión con la familia mensual), sin internet y en carpetas temporales: qué industrias ofrece el menú; que se detiene si en `datos/series/comunes/` hay dos archivos para el mismo dato (issue #88); que cada corrida con `--actualizar` tiene su propia carpeta de copias; cómo se juntan las familias; y Calzado de punta a punta (libro, 6 PNG, Validacion con archivo y fecha de cada hoja, `datos/` sin cambios) |
+| `test_generar_base_limpia.py` | Alejandro Acosta | 2026-11-12 | Pruebas (unittest) de `generar_base_limpia.py` (PLAN 6.4, reglas a a g, 9.52 l) con un libro sintético (código 9999, cifras inventadas) en una carpeta temporal; los encabezados se leen, sin escribir, de la hoja de Calzado de `datos/`. Comprueba: una hoja con la clave y el título de la plantilla; solo números, sin fórmulas; sin el renglón "0 a 10" ni columnas de control; estratos sin ninguna cifra no escritos; ceros reales como 0; cifras con 17 dígitos; y que se detiene sin dejar archivo con texto desconocido, número como texto, error de Excel, fórmula sin valor calculado, estrato desconocido o repetido, total sin cifras, columna faltante, título o código de otra industria y salida dentro de `datos/` |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
 `PLAN_EQUIPO.md` (qué sectores forman cada agregado de Comparativos). El 24 de
@@ -68,6 +69,7 @@ en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí tambi
     python3 -m unittest pruebas.test_excel_series
     python3 -m unittest pruebas.test_graficas_series
     python3 -m unittest pruebas.test_ejecutar_series
+    python3 -m unittest pruebas.test_generar_base_limpia
 
 En Windows: python -m unittest pruebas.test_series_inegi
 
