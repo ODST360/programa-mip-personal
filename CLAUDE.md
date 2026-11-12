@@ -14,8 +14,11 @@ Dos pasos, sin configuración:
 
 PRIORIDAD ACTUAL (5 nov 2026, PLAN_EQUIPO.md sección 6.4 y 9.52): integrar la industria
 gráfica (SCIAN 3231) con los tabulados de los Censos 2024 de la tutora. Alejandro elige las
-bases y agrega 3231 a Parametros y al catálogo; Lázaro escribe `armar_variables_ce.py` (Excel con
-formato de variables requeridas, con hoja de origen, a `resultados/`). La maqueta final queda en pausa.
+bases y agrega 3231 a Parametros y al catálogo. Acuerdo del 12 nov 2026 (sección 6.4): Alejandro
+ARMA la base limpia de variables requeridas con un programa suyo y Lázaro la REVISA con
+`armar_variables_ce.py`, que pasa a ser `revisar_variables_ce.py` (clasifica cada celda contra el
+libro con texto y da un veredicto; no modifica nada). Ningún programa escribe en `datos/`.
+La maqueta final queda en pausa.
 
 Paso 1b en construcción (acuerdo del 22 oct 2026, PLAN_EQUIPO.md sección 6.3):
 `python3 ejecutar_series.py` (nombre decidido el 3 nov 2026; no `series_inegi.py`, que al
