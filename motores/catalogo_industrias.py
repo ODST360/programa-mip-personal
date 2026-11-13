@@ -99,6 +99,21 @@ CATALOGO = {
         ],
         "inpc": {"nombre": "55 Medicamentos", "tipo": "agrupación"},
     },
+    # Industria gráfica (PLAN_EQUIPO.md 6.4 y 9.52 g, 12 nov 2026). La clave es la pestaña
+    # `Grafica` de la base limpia de Censos (generar_base_limpia.py --industria Grafica). El
+    # rector 3231 y las tres clases están en la MIP 2018 (hojas *Rama y *Clase de
+    # MIP18Completa.xlsx, comprobado el 12 nov 2026).
+    "grafica": {
+        "nombre_editorial": "la industria gráfica",
+        "codigos": [
+            {"codigo": "3231", "rol": "rector"},
+            {"codigo": "323111", "rol": "desglose"},
+            {"codigo": "323119", "rol": "desglose"},
+            {"codigo": "323120", "rol": "desglose"},
+        ],
+        # Sin campo "inpc" por ahora: no se ha revisado en el árbol del INPC qué índice
+        # representa a la impresión (decisión de la tutora, P-21); series_mensuales.py avisa.
+    },
     "hule": {
         "nombre_editorial": "la industria del hule",
         "codigos": [
@@ -218,6 +233,8 @@ CATALOGO = {
 ALIASES = {
     "textilconfecc": "textil_y_confeccion",
     "chocolate": "chocolate_y_confiteria",
+    # 9.53 (10 nov 2026): la pestaña de la base de 6 industrias se llama `Juguete`.
+    "juguete": "juguetes",
 }
 
 
