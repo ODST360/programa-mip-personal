@@ -21,7 +21,8 @@ aparte, sin contar como diferencia:
   - aspecto: el PNG escribe "0.0" o "32.0" donde la VF pone "0" o "32" (misma cifra), o el
     rótulo difiere solo en acentos, mayúsculas o espacios;
   - VF 0 / Excel vacío: la VF pone 0 donde la hoja Tablas está vacía (denominador 0) y el
-    PNG escribe "n.d." (06, 316214, Hasta 2, p. 57); se reporta para decidir en equipo.
+    PNG deja la celda en blanco, con la nota al pie (06, 316214, Hasta 2, p. 57); se
+    reporta para decidir en equipo.
 
 Uso, desde la raíz del repositorio (cmd de Windows):
     python pruebas\\prueba_ce_tablas_por_clase_vf.py
@@ -146,7 +147,7 @@ def main():
                     vf = float(txt)
                     if prog is None and vf == 0:
                         vacios.append(f"p. {pagina} {codigo}, {n_vf}, {col}: VF {txt} / "
-                                      "Excel vacío (PNG n.d.)")
+                                      "Excel vacío (PNG celda en blanco)")
                     elif prog is None or round(vf, 1) != round(prog, 1):
                         problemas.append(f"{n_vf}, {col}: VF {txt} / PNG {prog}")
                     elif "." not in txt:

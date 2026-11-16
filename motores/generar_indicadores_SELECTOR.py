@@ -140,6 +140,12 @@ MARCAS_ESTATUS = {
 }
 MARCA_FALTANTE = MARCAS_ESTATUS["faltante"]
 MARCA_NO_APLICABLE = MARCAS_ESTATUS["no_aplicable"]
+# Notas al pie de los PNG de Censos (graficas_ce.py) con al menos una celda vacía: una
+# gráfica de barras sin barra ni cifra, o una tabla (06, 07) con la celda en blanco. La
+# celda vacía puede ser un faltante o un porcentaje sin universo (denominador 0 en un
+# estrato con unidades); el texto es cierto en ambos casos. La "—" no lleva nota.
+NOTA_FALTANTE_GRAFICA = "Sin barra ni cifra: no se publica cifra para ese estrato."
+NOTA_BLANCO_TABLA = "Celda en blanco: no se publica cifra para ese estrato."
 
 
 # ============================================================
