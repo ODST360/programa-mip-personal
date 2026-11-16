@@ -10,7 +10,9 @@ Guarda lo que el motor ESCRIBIÓ (valor o fórmula), no valores recalculados por
 Clasifica cada diferencia:
   ESPERADO     0 -> vacío o marca          (el cero falso que queremos quitar)
   FÓRMULA      fórmula -> vacío o marca, y al menos una celda que la fórmula lee pasó de
-               0 a vacío o marca           (el indicador quedó bloqueado por su faltante)
+               0 a vacío o marca, directamente o por una cadena de fórmulas que pasaron
+               a vacío o marca (hasta 3 niveles; p. ej. un % que lee una suma "Hasta 5")
+                                           (el indicador quedó bloqueado por su faltante)
   INFORMATIVO  la celda de la izquierda dice exactamente "Fecha de generación" en las dos
                fotos y los dos valores son fecha/hora (la hora de la corrida; no es cifra)
   REVISAR      número != 0 -> vacío/marca  (indicador bloqueado por un faltante: confirmar que su insumo falta)
@@ -121,14 +123,24 @@ def referencias(formula, hoja_propia):
     return refs
 
 
-def entradas_cero_a_vacio(formula, hoja, libro_antes, libro_despues):
-    """Celdas que lee la fórmula y que pasaron de 0 a vacío o marca."""
+MAX_NIVELES_CADENA = 3
+
+
+def entradas_cero_a_vacio(formula, hoja, libro_antes, libro_despues, prof=0):
+    """Celdas que lee la fórmula y que pasaron de 0 a vacío o marca, o que son a su vez una
+    fórmula que pasó a vacío o marca por una entrada así (cadena, hasta MAX_NIVELES_CADENA
+    niveles; p. ej. =ROUND(E6/D6*100,1) lee E6 = =SUM(E4:E5), y E4 y E5 eran 0)."""
     vistas = []
     for h, c in referencias(formula, hoja):
         a = libro_antes.get(h, {}).get(c)
         d = libro_despues.get(h, {}).get(c)
+        nombre = c if h == hoja else f"{h}!{c}"
         if es_num(a) and a == 0 and es_vacio_o_marca(d):
-            vistas.append(c if h == hoja else f"{h}!{c}")
+            vistas.append(nombre)
+        elif prof + 1 < MAX_NIVELES_CADENA and es_formula(a) and es_vacio_o_marca(d):
+            sub = entradas_cero_a_vacio(a, h, libro_antes, libro_despues, prof + 1)
+            if sub:
+                vistas.append(f"{nombre} [{a} <- {', '.join(sub)}]")
     return vistas
 
 
