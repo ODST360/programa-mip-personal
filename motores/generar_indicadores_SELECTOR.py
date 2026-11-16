@@ -128,7 +128,8 @@ STRATA = ["Hasta 2", "3 a 5", "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 
 # Hoy el motor solo reconoce "faltante" (celda vacía en la base): la base no trae la causa
 # (generar_base_limpia.py, regla b), así que "n.d." y "n.p." no se escriben todavía; se
 # escribirán cuando la causa viaje en la base (rama aparte, acordada con el EQUIPO WORD).
-# El estrato sin unidades económicas ("no_aplicable") sigue publicándose vacío (set_val).
+# "no_aplicable" lo llevan los porcentajes de un estrato sin unidades económicas en las
+# hojas finales (pct_estrato).
 # ============================================================
 MARCAS_ESTATUS = {
     "cero_real": 0,           # el INEGI publica 0: se publica 0
@@ -138,6 +139,7 @@ MARCAS_ESTATUS = {
     "faltante": None,         # vacío sin explicación: no se publica y bloquea el indicador
 }
 MARCA_FALTANTE = MARCAS_ESTATUS["faltante"]
+MARCA_NO_APLICABLE = MARCAS_ESTATUS["no_aplicable"]
 
 
 # ============================================================
@@ -313,6 +315,18 @@ def pct_value(num, den):
         return "#DIV/0!"
     return _round_excel(num, den)
 
+def pct_estrato(rec, num, den):
+    """Porcentaje de un renglón de estrato en una hoja FINAL. Rasgo "estrato sin unidades
+    económicas" (tutora, 3 nov 2026; marca aprobada en la nota del PR #118, pregunta 3): si
+    las UE absolutas del renglón son 0 (cero real publicado por el INEGI), el porcentaje no
+    tiene universo y lleva MARCA_NO_APLICABLE. Razón económica: no es 0 % (nadie dejó de
+    vender ni de usar tecnología) ni un dato que falte; el estrato no existe en la unidad.
+    Si UE falta (None) o es mayor que 0, pct_value. No se usa en el 01: ahí el % es la
+    participación del estrato en el total, y 0 UE da un 0.0 % real."""
+    if rec["ue"] == 0:
+        return MARCA_NO_APLICABLE
+    return pct_value(num, den)
+
 # Columnas de las hojas "Tablas" del 06 y del 07, en el orden de sus encabezados.
 COLUMNAS_TABLAS = ["Total de la actividad"] + STRATA
 
@@ -341,12 +355,12 @@ def suma_o_faltante(valores):
     return None if any(v is None for v in valores) else sum(valores)
 
 def set_val(cell, val, numfmt=PCT_FMT):
-    # Hojas FINALES: un porcentaje sin universo (denominador 0, p. ej. un estrato
-    # sin unidades económicas) queda como celda VACÍA, no como el error #DIV/0!.
-    # Celda vacía = "no aplica" (no es 0 %): mismo criterio que el Excel MIP
-    # (PLAN_EQUIPO 5.2) y lo que pide el Word (prompt 05, 9.25 d); el PNG lo
-    # muestra como "n.d.". Las hojas de CÁLCULO conservan su fórmula ROUND(...),
-    # que sí muestra #DIV/0! para que se vea la división (ver formula_pct).
+    # Hojas FINALES: un porcentaje sin universo (denominador 0) en un estrato CON
+    # unidades económicas queda como celda VACÍA, no como el error #DIV/0! (no es 0 %;
+    # mismo criterio que el Excel MIP, PLAN_EQUIPO 5.2, y el Word, prompt 05, 9.25 d).
+    # El estrato SIN unidades llega ya con MARCA_NO_APLICABLE (pct_estrato) y se
+    # escribe tal cual. Las hojas de CÁLCULO conservan su fórmula ROUND(...), que sí
+    # muestra #DIV/0! para que se vea la división (ver formula_pct).
     if val == "#DIV/0!":
         cell.value = None
     else:
@@ -543,7 +557,7 @@ def make_indicator(blocks, filename, title_text, value_key, den_key, pct_header)
             g = "" if rec["estrato"] == "Total de la actividad" else (rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"] else "")
             estr = "Total" if rec["estrato"] == "Total de la actividad" else rec["estrato"]
             style_cell(final.cell(row, 1, g)); style_cell(final.cell(row, 2, estr))
-            set_val(final.cell(row, 3), pct_value(rec[value_key], rec[den_key])); style_cell(final.cell(row, 3), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            set_val(final.cell(row, 3), pct_estrato(rec, rec[value_key], rec[den_key])); style_cell(final.cell(row, 3), align=ALIGN_RIGHT, numfmt=PCT_FMT)
             row += 1
         row += 2
     finish_workbook(wb); wb.save(filename); return filename
@@ -601,7 +615,7 @@ def make_cuales_tics(blocks, short):
         title(tab, 2, start, b["title"], start + 7); headers(tab, 3, ["Tipo de TIC´s", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
         for off, h in enumerate(["", ""] + STRATA):
             if h: style_cell(tab.cell(4, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
-        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_value(rec["tech"][i], rec["digital_si"]))
+        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_estrato(rec, rec["tech"][i], rec["digital_si"]))
                 for i, name in enumerate(TECH_NAMES)}
         order = sorted(TECH_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), TECH_NAMES.index(nm)))
         for r, name in enumerate(order, 5):
@@ -629,7 +643,7 @@ def make_fuentes_financiamiento(blocks, short):
         title(tab, 3, start, b["title"], start + 7); headers(tab, 4, ["Fuentes", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
         for off, h in enumerate(["", ""] + STRATA):
             if h: style_cell(tab.cell(5, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
-        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_value(rec["sources"][i], rec["fin_si"]))
+        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_estrato(rec, rec["sources"][i], rec["fin_si"]))
                 for i, name in enumerate(SOURCE_NAMES)}
         order = sorted(SOURCE_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), SOURCE_NAMES.index(nm)))
         for r, name in enumerate(order, 6):
@@ -657,7 +671,7 @@ def make_ingresos_internet(blocks, short):
             else:
                 if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"]: style_cell(tab.cell(r, 4, rec["grupo"]))
                 style_cell(tab.cell(r, 5, norm(rec["estrato"])))
-            set_val(tab.cell(r, 6), pct_value(rec["ing_si"], rec["ing_total"])); style_cell(tab.cell(r, 6), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            set_val(tab.cell(r, 6), pct_estrato(rec, rec["ing_si"], rec["ing_total"])); style_cell(tab.cell(r, 6), align=ALIGN_RIGHT, numfmt=PCT_FMT)
     finish_workbook(wb); wb.save(filename); return filename
 
 def make_por_sexo(blocks, short):
@@ -709,7 +723,7 @@ def make_po_sexo_estratos(blocks, short):
         title(final, row, 1, b["title"], 5); row += 1; style_cell(final.cell(row, 1, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); row += 1; headers(final, row, ["Grupos", "Estrato", "Mujeres", "Hombres"]); row += 1
         for rec in b["rows"]:
             g = "" if rec["estrato"] == "Total de la actividad" else (rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"] else "")
-            style_cell(final.cell(row, 1, g)); style_cell(final.cell(row, 2, rec["estrato"])); set_val(final.cell(row, 3), pct_value(rec["mujeres"], rec["personal"])); style_cell(final.cell(row, 3), align=ALIGN_RIGHT, numfmt=PCT_FMT); set_val(final.cell(row, 4), pct_value(rec["hombres"], rec["personal"])); style_cell(final.cell(row, 4), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
+            style_cell(final.cell(row, 1, g)); style_cell(final.cell(row, 2, rec["estrato"])); set_val(final.cell(row, 3), pct_estrato(rec, rec["mujeres"], rec["personal"])); style_cell(final.cell(row, 3), align=ALIGN_RIGHT, numfmt=PCT_FMT); set_val(final.cell(row, 4), pct_estrato(rec, rec["hombres"], rec["personal"])); style_cell(final.cell(row, 4), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
         row += 1
     finish_workbook(wb); wb.save(filename); return filename
 
@@ -736,7 +750,7 @@ def make_discapacidad(blocks, short):
             if rec is b["rows"][0]: style_cell(final.cell(row, 1, b["title"])); style_cell(final.cell(row, 3, "Total de la actividad"))
             else:
                 g = rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"] else ""; style_cell(final.cell(row, 2, g)); style_cell(final.cell(row, 3, rec["estrato"]))
-            set_val(final.cell(row, 4), pct_value(rec["disc_si_ue"], rec["disc_total_ue"])); style_cell(final.cell(row, 4), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
+            set_val(final.cell(row, 4), pct_estrato(rec, rec["disc_si_ue"], rec["disc_total_ue"])); style_cell(final.cell(row, 4), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
         row += 1
     finish_workbook(wb); wb.save(filename); return filename
 
@@ -835,9 +849,9 @@ def make_informales_sexo(blocks, short):
         for i, (e, rec) in enumerate(filas):
             if i == 0: style_cell(final.cell(row, 1, b["title"]))
             style_cell(final.cell(row, 2, e))
-            vals = [pct_value(rec["inf_muj"], rec["inf_pers"]), pct_value(rec["inf_hom"], rec["inf_pers"]),
-                    pct_value(rec["inf_muj"], rec["mujeres"]), pct_value(rec["inf_hom"], rec["hombres"]),
-                    pct_value(rec["inf_pers"], rec["personal"])]
+            vals = [pct_estrato(rec, rec["inf_muj"], rec["inf_pers"]), pct_estrato(rec, rec["inf_hom"], rec["inf_pers"]),
+                    pct_estrato(rec, rec["inf_muj"], rec["mujeres"]), pct_estrato(rec, rec["inf_hom"], rec["hombres"]),
+                    pct_estrato(rec, rec["inf_pers"], rec["personal"])]
             for c, v in enumerate(vals, 3):
                 set_val(final.cell(row, c), v); style_cell(final.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
             row += 1
