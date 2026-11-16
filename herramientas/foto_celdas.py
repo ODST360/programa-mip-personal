@@ -32,8 +32,12 @@ from pathlib import Path
 import openpyxl
 from openpyxl.utils import column_index_from_string, get_column_letter
 
-# Textos que cuentan como "marca" de faltante. Ajustar aquí si la tutora define otras.
-MARCAS = {"n.d.", "n.p.", "-", "–", "—", "nd", "np", "n.d", "n.p", ""}
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "motores"))
+from generar_indicadores_SELECTOR import MARCAS_ESTATUS  # noqa: E402
+
+# Textos que cuentan como "marca" de un dato sin cifra: los del motor (única definición,
+# MARCAS_ESTATUS) más la celda con texto vacío. El faltante (None) es la celda vacía.
+MARCAS = {v for v in MARCAS_ESTATUS.values() if isinstance(v, str)} | {""}
 
 # Etiqueta (celda de la izquierda) de la hora de la corrida en la hoja Validacion del Excel MIP.
 ETIQUETA_FECHA = "Fecha de generación"

@@ -119,6 +119,26 @@ EQUIVALENCIAS_ENCABEZADOS = {
 
 STRATA = ["Hasta 2", "3 a 5", "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 y más"]
 
+# ============================================================
+# 1a. MARCA DE CADA ESTATUS DE UN DATO
+# Aprobadas por la tutora: nota del PR #118, pregunta 3 (PLAN_EQUIPO, 9.52 k y bitácora
+# del 15 nov 2026). ÚNICO lugar donde se definen; herramientas/foto_celdas.py las importa.
+# Razón económica: un 0 publicado afirma que el INEGI midió cero. Un dato que no existe no
+# es cero, y publicarlo como 0.0 % cambia la lectura del indicador (el "cero falso").
+# Hoy el motor solo reconoce "faltante" (celda vacía en la base): la base no trae la causa
+# (generar_base_limpia.py, regla b), así que "n.d." y "n.p." no se escriben todavía; se
+# escribirán cuando la causa viaje en la base (rama aparte, acordada con el EQUIPO WORD).
+# El estrato sin unidades económicas ("no_aplicable") sigue publicándose vacío (set_val).
+# ============================================================
+MARCAS_ESTATUS = {
+    "cero_real": 0,           # el INEGI publica 0: se publica 0
+    "confidencial": "n.d.",   # no disponible por confidencialidad (LSNIEG, arts. 37 y 38)
+    "solo_agregado": "n.p.",  # el INEGI no lo publica a ese nivel (solo rama o solo "0 a 10")
+    "no_aplicable": "—",      # estrato sin unidades económicas (raya, U+2014)
+    "faltante": None,         # vacío sin explicación: no se publica y bloquea el indicador
+}
+MARCA_FALTANTE = MARCAS_ESTATUS["faltante"]
+
 
 # ============================================================
 # 1b. VALIDACIÓN DE ESTRUCTURA DEL ARCHIVO BASE
@@ -283,11 +303,15 @@ def pct_value(num, den):
     =ROUND(num/den*100,1) de las hojas de cálculo (formula_pct): mitad hacia
     arriba, como Excel (_round_excel). Es la regla que publica la maqueta VF de
     Calzado (19 oct 2026): sus 4 cifras en las que round() de Python daba 0.1
-    menos salen con esta regla (PLAN_EQUIPO 9.29). Denominador 0 o vacío:
-    "#DIV/0!", que set_val deja como celda vacía."""
-    if den in (None, 0):
+    menos salen con esta regla (PLAN_EQUIPO 9.29).
+    Falta el numerador o el denominador en la base (None): MARCA_FALTANTE; el
+    indicador queda bloqueado y no se publica como 0.0 % (cero falso).
+    Denominador 0 (sin universo): "#DIV/0!", que set_val deja como celda vacía."""
+    if num is None or den is None:
+        return MARCA_FALTANTE
+    if den == 0:
         return "#DIV/0!"
-    return _round_excel(num or 0, den)
+    return _round_excel(num, den)
 
 # Columnas de las hojas "Tablas" del 06 y del 07, en el orden de sus encabezados.
 COLUMNAS_TABLAS = ["Total de la actividad"] + STRATA
@@ -302,6 +326,19 @@ def por_estrato(rows, fn):
 def formula_pct(num_ref, den_ref):
     # No usar IFERROR/SI.ERROR. Si el denominador es cero, Excel mostrará #DIV/0!.
     return f"=ROUND({num_ref}/{den_ref}*100,1)"
+
+def formula_o_faltante(formula, *insumos):
+    """La fórmula de una hoja de CÁLCULO, o MARCA_FALTANTE en su lugar si falta alguno de
+    los insumos de la base que lee: Excel tomaría la celda vacía como 0 y mostraría un
+    0 % (o una suma) que la base no publica."""
+    return MARCA_FALTANTE if any(v is None for v in insumos) else formula
+
+def suma_o_faltante(valores):
+    """Suma de cifras de la base; si falta alguna (None), la suma también falta: no se
+    completa con 0. Cifra DERIVADA: la usan el "Hasta 5" del 05 y del 12 y sumar_bloques
+    (industria integrada)."""
+    valores = list(valores)
+    return None if any(v is None for v in valores) else sum(valores)
 
 def set_val(cell, val, numfmt=PCT_FMT):
     # Hojas FINALES: un porcentaje sin universo (denominador 0, p. ej. un estrato
@@ -391,9 +428,10 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
             if current:
                 blocks.append(current)
             d = norm(denom)
-            # "vacios" y "no_reconocidos": metadatos para verificar_ce (CE7). Las
-            # cifras no cambian: una celda vacía se sigue leyendo como 0 (abajo), pero
-            # queda registrada para avisarlo. Los generadores no leen estas llaves.
+            # "vacios" y "no_reconocidos": metadatos para verificar_ce (CE7). Una celda
+            # vacía se lee como None (MARCA_FALTANTE), NUNCA como 0: el cero real llega
+            # como 0 numérico. Queda registrada para avisarlo. Los generadores no leen
+            # estas llaves.
             current = {"denom_source": d, "title": d, "rows": [], "hoja": ws.title,
                        "vacios": [], "no_reconocidos": []}
             e = "Total de la actividad"
@@ -410,26 +448,26 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
 
         rec = {
             "estrato": e, "grupo": group_for(e),
-            "ue": ws.cell(r, C["ue"]).value or 0,
-            "personal": ws.cell(r, C["personal"]).value or 0,
-            "prod": ws.cell(r, C["prod"]).value or 0,
-            "inf_ue": ws.cell(r, C["inf_ue"]).value or 0,
-            "inf_pers": ws.cell(r, C["inf_pers"]).value or 0,
-            "inf_muj": ws.cell(r, C["inf_muj"]).value or 0,
-            "inf_hom": ws.cell(r, C["inf_hom"]).value or 0,
-            "mujeres": ws.cell(r, C["mujeres"]).value or 0,
-            "hombres": ws.cell(r, C["hombres"]).value or 0,
-            "disc_total_ue": ws.cell(r, C["disc_total_ue"]).value or 0,
-            "disc_si_ue": ws.cell(r, C["disc_si_ue"]).value or 0,
-            "digital_si": ws.cell(r, C["digital_si"]).value or 0,
-            "digital_no": ws.cell(r, C["digital_no"]).value or 0,
-            "tech": [ws.cell(r, col).value or 0 for col, _ in TECH_COLS],
-            "internet_si_ue": ws.cell(r, C["internet_si_ue"]).value or 0,
-            "ing_total": ws.cell(r, C["ing_total"]).value or 0,
-            "ing_no": ws.cell(r, C["ing_no"]).value or 0,
-            "ing_si": ws.cell(r, C["ing_si"]).value or 0,
-            "fin_si": ws.cell(r, C["fin_si"]).value or 0,
-            "sources": [ws.cell(r, col).value or 0 for col, _ in SOURCE_COLS],
+            "ue": ws.cell(r, C["ue"]).value,
+            "personal": ws.cell(r, C["personal"]).value,
+            "prod": ws.cell(r, C["prod"]).value,
+            "inf_ue": ws.cell(r, C["inf_ue"]).value,
+            "inf_pers": ws.cell(r, C["inf_pers"]).value,
+            "inf_muj": ws.cell(r, C["inf_muj"]).value,
+            "inf_hom": ws.cell(r, C["inf_hom"]).value,
+            "mujeres": ws.cell(r, C["mujeres"]).value,
+            "hombres": ws.cell(r, C["hombres"]).value,
+            "disc_total_ue": ws.cell(r, C["disc_total_ue"]).value,
+            "disc_si_ue": ws.cell(r, C["disc_si_ue"]).value,
+            "digital_si": ws.cell(r, C["digital_si"]).value,
+            "digital_no": ws.cell(r, C["digital_no"]).value,
+            "tech": [ws.cell(r, col).value for col, _ in TECH_COLS],
+            "internet_si_ue": ws.cell(r, C["internet_si_ue"]).value,
+            "ing_total": ws.cell(r, C["ing_total"]).value,
+            "ing_no": ws.cell(r, C["ing_no"]).value,
+            "ing_si": ws.cell(r, C["ing_si"]).value,
+            "fin_si": ws.cell(r, C["fin_si"]).value,
+            "sources": [ws.cell(r, col).value for col, _ in SOURCE_COLS],
         }
         current["rows"].append(rec)
 
@@ -470,9 +508,10 @@ def make_estratos(blocks, industry, short):
             vals = [rec["grupo"], norm(rec["estrato"]), rec["ue"], rec["personal"], rec["prod"]]
             for col, val in enumerate(vals, 1):
                 style_cell(wbc.cell(row, col, val), align=ALIGN_RIGHT if col >= 3 else ALIGN_LEFT, numfmt=NUM_DEC_FMT if col == 5 else (NUM_FMT if col >= 3 else None))
-            wbc.cell(row, 6).value = formula_pct(f"C{row}", f"$C${total_row}")
-            wbc.cell(row, 7).value = formula_pct(f"D{row}", f"$D${total_row}")
-            wbc.cell(row, 8).value = formula_pct(f"E{row}", f"$E${total_row}")
+            tot = b["rows"][0]
+            wbc.cell(row, 6).value = formula_o_faltante(formula_pct(f"C{row}", f"$C${total_row}"), rec["ue"], tot["ue"])
+            wbc.cell(row, 7).value = formula_o_faltante(formula_pct(f"D{row}", f"$D${total_row}"), rec["personal"], tot["personal"])
+            wbc.cell(row, 8).value = formula_o_faltante(formula_pct(f"E{row}", f"$E${total_row}"), rec["prod"], tot["prod"])
             for c in [6, 7, 8]: style_cell(wbc.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
             row += 1
         row += 2
@@ -493,7 +532,7 @@ def make_indicator(blocks, filename, title_text, value_key, den_key, pct_header)
         for rec in b["rows"]:
             vals = ["" if rec["estrato"] == "Total de la actividad" else rec["grupo"], "Total" if rec["estrato"] == "Total de la actividad" else rec["estrato"], rec[den_key], rec[value_key]]
             for c, val in enumerate(vals, 1): style_cell(calc.cell(row, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
-            calc.cell(row, 5).value = formula_pct(f"D{row}", f"C{row}"); style_cell(calc.cell(row, 5), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            calc.cell(row, 5).value = formula_o_faltante(formula_pct(f"D{row}", f"C{row}"), rec[value_key], rec[den_key]); style_cell(calc.cell(row, 5), align=ALIGN_RIGHT, numfmt=PCT_FMT)
             row += 1
         row += 2
     row = 1; title(final, row, 1, title_text, 4); row += 1
@@ -528,10 +567,14 @@ def make_ue_informales(blocks, short):
         for rec in micros:
             style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(bc.cell(row, 5, rec["inf_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); row += 1
         style_cell(bc.cell(row, 3, "Hasta 5"), bold=True, fill=FILL_TOTAL)
+        # "Hasta 5" = Hasta 2 + 3 a 5 (cifra DERIVADA). Si falta un sumando, falta la suma.
+        ue_h5 = suma_o_faltante(r["ue"] for r in micros); inf_h5 = suma_o_faltante(r["inf_ue"] for r in micros)
         if micros:
-            bc.cell(row, 4).value = f"=SUM(D{start+1}:D{start+len(micros)})"; bc.cell(row, 5).value = f"=SUM(E{start+1}:E{start+len(micros)})"; bc.cell(row, 6).value = formula_pct(f"E{row}", f"D{row}")
+            bc.cell(row, 4).value = formula_o_faltante(f"=SUM(D{start+1}:D{start+len(micros)})", ue_h5)
+            bc.cell(row, 5).value = formula_o_faltante(f"=SUM(E{start+1}:E{start+len(micros)})", inf_h5)
+            bc.cell(row, 6).value = formula_o_faltante(formula_pct(f"E{row}", f"D{row}"), ue_h5, inf_h5)
         for c in [4, 5, 6]: style_cell(bc.cell(row, c), bold=True, fill=FILL_TOTAL, align=ALIGN_RIGHT, numfmt=PCT_FMT if c == 6 else NUM_FMT)
-        summary.append((b["title"], pct_value(sum(r["inf_ue"] for r in micros), sum(r["ue"] for r in micros))))
+        summary.append((b["title"], pct_value(inf_h5, ue_h5)))
         row += 2
     headers(tab, 1, ["Denominación", "%"])
     for r, (den, val) in enumerate(summary, 2): style_cell(tab.cell(r, 1, den)); set_val(tab.cell(r, 2), val); style_cell(tab.cell(r, 2), align=ALIGN_RIGHT, numfmt=PCT_FMT)
@@ -549,8 +592,10 @@ def make_cuales_tics(blocks, short):
             rb = row_b + 2 + i; rc = row_c + 2 + i
             for c, val in enumerate([rec["estrato"], rec["ue"], rec["digital_si"], rec["digital_no"]] + rec["tech"], 2): style_cell(base.cell(rb, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
             for c, val in enumerate([rec["estrato"], rec["ue"], rec["digital_si"]] + rec["tech"], 2): style_cell(calc.cell(rc, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
-            calc.cell(rc, 14).value = formula_pct(f"D{rc}", f"$D{rc}"); style_cell(calc.cell(rc, 14), align=ALIGN_RIGHT, numfmt=PCT_FMT)
-            for fc, ac in enumerate(range(5, 14), 15): calc.cell(rc, fc).value = formula_pct(f"{get_column_letter(ac)}{rc}", f"$D{rc}"); style_cell(calc.cell(rc, fc), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            calc.cell(rc, 14).value = formula_o_faltante(formula_pct(f"D{rc}", f"$D{rc}"), rec["digital_si"]); style_cell(calc.cell(rc, 14), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            for i, ac in enumerate(range(5, 14)):
+                fc = 15 + i                     # columna del % de la tecnología i (insumo: columna ac)
+                calc.cell(rc, fc).value = formula_o_faltante(formula_pct(f"{get_column_letter(ac)}{rc}", f"$D{rc}"), rec["tech"][i], rec["digital_si"]); style_cell(calc.cell(rc, fc), align=ALIGN_RIGHT, numfmt=PCT_FMT)
         row_b += 10; row_c += 10
     for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
         title(tab, 2, start, b["title"], start + 7); headers(tab, 3, ["Tipo de TIC´s", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
@@ -576,7 +621,7 @@ def make_fuentes_financiamiento(blocks, short):
             if rec is b["rows"][0]: style_cell(bc.cell(row, 2, b["title"]))
             style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["fin_si"]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
             for c, val in enumerate(rec["sources"], 5): style_cell(bc.cell(row, c, val), align=ALIGN_RIGHT, numfmt=NUM_FMT)
-            for ac, pc in zip(range(5, 18), range(18, 31)): bc.cell(row, pc).value = formula_pct(f"{get_column_letter(ac)}{row}", f"$D{row}"); style_cell(bc.cell(row, pc), align=ALIGN_RIGHT, numfmt=PCT_FMT)
+            for i, (ac, pc) in enumerate(zip(range(5, 18), range(18, 31))): bc.cell(row, pc).value = formula_o_faltante(formula_pct(f"{get_column_letter(ac)}{row}", f"$D{row}"), rec["sources"][i], rec["fin_si"]); style_cell(bc.cell(row, pc), align=ALIGN_RIGHT, numfmt=PCT_FMT)
             row += 1
         row += 1
     title(tab, 1, 2, f"Fuente de financiamiento de las unidades económicas en {short}, según estrato", 12); style_cell(tab.cell(2, 2, "(Porcentaje)"), border=False)
@@ -602,7 +647,7 @@ def make_ingresos_internet(blocks, short):
         for rec in b["rows"]:
             if rec is b["rows"][0]: style_cell(bc.cell(row, 2, b["denom_source"]))
             style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["ing_total"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT); style_cell(bc.cell(row, 5, rec["ing_no"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT); style_cell(bc.cell(row, 6, rec["ing_si"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT)
-            bc.cell(row, 7).value = formula_pct(f"F{row}", f"D{row}"); style_cell(bc.cell(row, 7), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
+            bc.cell(row, 7).value = formula_o_faltante(formula_pct(f"F{row}", f"D{row}"), rec["ing_si"], rec["ing_total"]); style_cell(bc.cell(row, 7), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
         row += 1
     for b, start in zip(blocks, [2 + i * 10 for i in range(len(blocks))]):
         title(tab, start, 4, b["denom_source"], 6); headers(tab, start + 1, ["Grupos", "Estrato", "%"], 4)
@@ -624,11 +669,12 @@ def make_por_sexo(blocks, short):
         base_rows.append([etiqueta, rec["personal"], rec["hombres"], rec["mujeres"]])
         nivel = "Agregado" if i == 0 else ""
         records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"]), nivel])
-    records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: _round_excel(x[2], x[1]) if x[1] else -1, reverse=True)
+    records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: _round_excel(x[2], x[1]) if x[1] and x[2] is not None else -1, reverse=True)
     headers(base, 1, ["Actividad económica", "Personal ocupado", "Hombres", "Mujeres", "Hombres", "Mujeres"])
     for r, rowdata in enumerate(base_rows, 2):
         for c, val in enumerate(rowdata, 1): style_cell(base.cell(r, c, val), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=None if c == 1 else NUM_FMT)
-        base.cell(r, 5).value = formula_pct(f"C{r}", f"B{r}"); base.cell(r, 6).value = formula_pct(f"D{r}", f"B{r}")
+        _, pers_r, hom_r, muj_r = rowdata
+        base.cell(r, 5).value = formula_o_faltante(formula_pct(f"C{r}", f"B{r}"), hom_r, pers_r); base.cell(r, 6).value = formula_o_faltante(formula_pct(f"D{r}", f"B{r}"), muj_r, pers_r)
         for c in [5, 6]: style_cell(base.cell(r, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
     headers(tab, 1, ["Actividad económica", "Hombres", "Mujeres", "Nivel"])
     for r, rowdata in enumerate(records, 2):
@@ -654,7 +700,7 @@ def make_po_sexo_estratos(blocks, short):
         for rec in b["rows"]:
             style_cell(calc.cell(row, 1, rec["estrato"]));
             for c, key in zip([2, 3, 4], ["personal", "mujeres", "hombres"]): style_cell(calc.cell(row, c, rec[key]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
-            calc.cell(row, 5).value = formula_pct(f"C{row}", f"B{row}"); calc.cell(row, 6).value = formula_pct(f"D{row}", f"B{row}")
+            calc.cell(row, 5).value = formula_o_faltante(formula_pct(f"C{row}", f"B{row}"), rec["mujeres"], rec["personal"]); calc.cell(row, 6).value = formula_o_faltante(formula_pct(f"D{row}", f"B{row}"), rec["hombres"], rec["personal"])
             for c in [5, 6]: style_cell(calc.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
             row += 1
         row += 1
@@ -680,7 +726,7 @@ def make_discapacidad(blocks, short):
         for rec in b["rows"]:
             if rec is b["rows"][0]: style_cell(calc.cell(row, 1, b["title"]))
             style_cell(calc.cell(row, 2, rec["estrato"])); style_cell(calc.cell(row, 3, rec["disc_total_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(calc.cell(row, 4, rec["disc_si_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
-            calc.cell(row, 5).value = formula_pct(f"C{row}", f"C{row}"); calc.cell(row, 6).value = formula_pct(f"D{row}", f"C{row}")
+            calc.cell(row, 5).value = formula_o_faltante(formula_pct(f"C{row}", f"C{row}"), rec["disc_total_ue"]); calc.cell(row, 6).value = formula_o_faltante(formula_pct(f"D{row}", f"C{row}"), rec["disc_si_ue"], rec["disc_total_ue"])
             for c in [5, 6]: style_cell(calc.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
             row += 1
     style_cell(final.cell(1, 1, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); row = 2
@@ -713,6 +759,18 @@ def make_informales_sexo(blocks, short):
     """
     filename = f"12_Informales_por_sexo_{short}.xlsx"
     wb = Workbook(); base = wb.active; base.title = "Base"; calc = wb.create_sheet("Calc"); final = wb.create_sheet("Final")
+
+    CAMPOS_INFORMALES = ("personal", "mujeres", "hombres", "inf_pers", "inf_muj", "inf_hom")
+
+    def escribir_pcts_informales(ws_calc, fila, v):
+        """Las cinco fórmulas de % de un renglón de Calc (columnas I a M), o la marca del
+        faltante en las que lean un insumo que la base no trae. `v`: cifras del renglón."""
+        for c, (num, den, k_num, k_den) in enumerate((("G", "F", "inf_muj", "inf_pers"),
+                                                      ("H", "F", "inf_hom", "inf_pers"),
+                                                      ("G", "D", "inf_muj", "mujeres"),
+                                                      ("H", "E", "inf_hom", "hombres"),
+                                                      ("F", "C", "inf_pers", "personal")), 9):
+            ws_calc.cell(fila, c).value = formula_o_faltante(formula_pct(f"{num}{fila}", f"{den}{fila}"), v[k_num], v[k_den])
 
     def filas_bloque(b):
         idx = {norm(rec["estrato"]): rec for rec in b["rows"]}
@@ -749,25 +807,20 @@ def make_informales_sexo(blocks, short):
             style_cell(calc.cell(row, 2, e))
             for c, k in ((3, "personal"), (4, "mujeres"), (5, "hombres"), (6, "inf_pers"), (7, "inf_muj"), (8, "inf_hom")):
                 style_cell(calc.cell(row, c, rec[k]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
-            calc.cell(row, 9).value = formula_pct(f"G{row}", f"F{row}")
-            calc.cell(row, 10).value = formula_pct(f"H{row}", f"F{row}")
-            calc.cell(row, 11).value = formula_pct(f"G{row}", f"D{row}")
-            calc.cell(row, 12).value = formula_pct(f"H{row}", f"E{row}")
-            calc.cell(row, 13).value = formula_pct(f"F{row}", f"C{row}")
+            escribir_pcts_informales(calc, row, rec)
             for c in range(9, 14): style_cell(calc.cell(row, c), align=ALIGN_RIGHT, numfmt=PCT_FMT)
             if i > 0: estrato_rows.append(row)
             row += 1
         if len(estrato_rows) == 2:
             r1, r2 = estrato_rows
+            # "Hasta 5 (suma)" = Hasta 2 + 3 a 5 (cifra DERIVADA); si falta un sumando, falta la suma.
+            suma = {k: suma_o_faltante(rec[k] for e, rec in filas[1:]) for k in CAMPOS_INFORMALES}
             style_cell(calc.cell(row, 2, "Hasta 5 (suma)"), bold=True)
-            for col_letter, c in (("C", 3), ("D", 4), ("E", 5), ("F", 6), ("G", 7), ("H", 8)):
-                calc.cell(row, c).value = f"={col_letter}{r1}+{col_letter}{r2}"
+            for col_letter, c, k in (("C", 3, "personal"), ("D", 4, "mujeres"), ("E", 5, "hombres"),
+                                     ("F", 6, "inf_pers"), ("G", 7, "inf_muj"), ("H", 8, "inf_hom")):
+                calc.cell(row, c).value = formula_o_faltante(f"={col_letter}{r1}+{col_letter}{r2}", suma[k])
                 style_cell(calc.cell(row, c), bold=True, align=ALIGN_RIGHT, numfmt=NUM_FMT)
-            calc.cell(row, 9).value = formula_pct(f"G{row}", f"F{row}")
-            calc.cell(row, 10).value = formula_pct(f"H{row}", f"F{row}")
-            calc.cell(row, 11).value = formula_pct(f"G{row}", f"D{row}")
-            calc.cell(row, 12).value = formula_pct(f"H{row}", f"E{row}")
-            calc.cell(row, 13).value = formula_pct(f"F{row}", f"C{row}")
+            escribir_pcts_informales(calc, row, suma)
             for c in range(9, 14): style_cell(calc.cell(row, c), bold=True, align=ALIGN_RIGHT, numfmt=PCT_FMT)
             row += 1
         row += 1
@@ -778,7 +831,7 @@ def make_informales_sexo(blocks, short):
                              "% Hombres\n(del personal informal)", "Tasa informalidad\nMujeres",
                              "Tasa informalidad\nHombres", "Tasa informalidad\nTotal"]); row += 1
         filas = filas_bloque(b)
-        agg = {k: sum(rec[k] for e, rec in filas[1:]) for k in ("personal", "mujeres", "hombres", "inf_pers", "inf_muj", "inf_hom")}
+        agg = {k: suma_o_faltante(rec[k] for e, rec in filas[1:]) for k in CAMPOS_INFORMALES}
         for i, (e, rec) in enumerate(filas):
             if i == 0: style_cell(final.cell(row, 1, b["title"]))
             style_cell(final.cell(row, 2, e))
@@ -996,8 +1049,14 @@ def _destacan_ventas(rows):
     supera; el promedio simple compara cada estrato contra el estrato típico. Con la
     rama 3162 de la maqueta VF de Calzado (p. 59) el promedio es 14.15 y quedan De 51
     a 250 (24.2) y De 251 y más (43.4), las medianas y grandes que cita la maqueta.
-    Los % son los mismos de la hoja final (pct_value, un decimal)."""
+    Los % son los mismos de la hoja final (pct_value, un decimal).
+    Un faltante en la base (internet_si_ue o ue vacíos en un estrato con renglón) impide
+    decidir y devuelve None: el promedio se calcularía sobre menos estratos y la oración
+    no lo diría. Un estrato sin universo (denominador 0) sí se excluye, como antes."""
     pct = _por_estrato_dict(rows, lambda r: pct_value(r["internet_si_ue"], r["ue"]))
+    idx = {norm(r["estrato"]): r for r in rows}
+    if any(idx[e]["internet_si_ue"] is None or idx[e]["ue"] is None for e in STRATA if e in idx):
+        return None
     con_dato = [e for e in STRATA if pct[e] is not None]
     if not con_dato:
         return None
@@ -1418,22 +1477,33 @@ def verificar_ce(blocks, files):
             if e not in nombres:
                 dat(f"Bloque '{b['title']}': la base no trae el estrato '{e}'; sus celdas quedan vacías")
 
-    # --- 2. Celdas vacías de la base que el lector tomó como 0
-    res["controles"].append("Celdas vacías de la base leídas como 0, en las columnas que usa el motor")
+    # --- 2. Celdas vacías de la base: faltantes (no se leen como 0)
+    res["controles"].append("Celdas vacías de la base en las columnas que usa el motor: faltantes que "
+                            "bloquean los porcentajes que las usan (no se leen como 0)")
     for b in blocks:
         for celda, var, estrato in b.get("vacios", []):
-            dat(f"Hoja '{b.get('hoja')}' {celda}: celda vacía leída como 0 ({var}; '{b['title']}', {estrato})")
+            dat(f"Hoja '{b.get('hoja')}' {celda}: celda vacía, sin dato; los porcentajes que la usan "
+                f"no se publican ({var}; '{b['title']}', {estrato})")
 
     # --- 3. Identidades de la base: H + M = Personal; mujeres + hombres informales = personal informal
+    # Con un faltante la identidad no se puede comprobar: se avisa cuál falta, no se salta en silencio.
     res["controles"].append("Base: Hombres + Mujeres = Personal ocupado; Mujeres + Hombres informales = Personal informal")
     sexo_ok = inf_ok = True
     for b in blocks:
         for r in b["rows"]:
-            if not igual(r["hombres"] + r["mujeres"], r["personal"]):
+            faltan = [k for k in ("hombres", "mujeres", "personal") if r[k] is None]
+            if faltan:
+                dat(f"'{b['title']}', {r['estrato']}: identidad no verificable (Hombres + Mujeres = "
+                    f"Personal ocupado): falta {', '.join(faltan)}")
+            elif not igual(r["hombres"] + r["mujeres"], r["personal"]):
                 sexo_ok = False
                 dat(f"'{b['title']}', {r['estrato']}: Hombres + Mujeres = {r['hombres'] + r['mujeres']} "
                     f"y Personal ocupado = {r['personal']}")
-            if not igual(r["inf_muj"] + r["inf_hom"], r["inf_pers"]):
+            faltan = [k for k in ("inf_muj", "inf_hom", "inf_pers") if r[k] is None]
+            if faltan:
+                dat(f"'{b['title']}', {r['estrato']}: identidad no verificable (Mujeres + Hombres "
+                    f"informales = Personal informal): falta {', '.join(faltan)}")
+            elif not igual(r["inf_muj"] + r["inf_hom"], r["inf_pers"]):
                 inf_ok = False
                 dat(f"'{b['title']}', {r['estrato']}: Mujeres + Hombres informales = "
                     f"{r['inf_muj'] + r['inf_hom']} y Personal informal = {r['inf_pers']}")
@@ -1444,11 +1514,18 @@ def verificar_ce(blocks, files):
         res["controles"].append("Bloque 1 (agregado) = suma de los demás bloques, en los 40 campos absolutos y los 7 renglones")
         idx = [{norm(r["estrato"]): r for r in b["rows"]} for b in blocks]
         for e, r1 in idx[0].items():
-            otros = [d[e] for d in idx[1:] if e in d]
-            pares = [(k, r1[k], sum(o[k] for o in otros)) for k in CAMPOS_ABSOLUTOS]
-            pares += [(f"tecnología: {TECH_NAMES[i]}", r1["tech"][i], sum(o["tech"][i] for o in otros)) for i in range(len(TECH_NAMES))]
-            pares += [(f"fuente: {SOURCE_NAMES[i]}", r1["sources"][i], sum(o["sources"][i] for o in otros)) for i in range(len(SOURCE_NAMES))]
-            for campo, agregado, suma in pares:
+            otros = [(blocks[j]["title"], d[e]) for j, d in enumerate(idx) if j > 0 and e in d]
+            pares = [(k, r1[k], [(t, o[k]) for t, o in otros]) for k in CAMPOS_ABSOLUTOS]
+            pares += [(f"tecnología: {TECH_NAMES[i]}", r1["tech"][i], [(t, o["tech"][i]) for t, o in otros]) for i in range(len(TECH_NAMES))]
+            pares += [(f"fuente: {SOURCE_NAMES[i]}", r1["sources"][i], [(t, o["sources"][i]) for t, o in otros]) for i in range(len(SOURCE_NAMES))]
+            # Con un faltante en el agregado o en una parte no se puede comparar: se avisa cuál falta.
+            for campo, agregado, partes in pares:
+                faltan = (["el agregado"] if agregado is None else []) + [t for t, v in partes if v is None]
+                if faltan:
+                    dat(f"'{blocks[0]['title']}', {e}, {campo}: identidad no verificable (agregado = suma "
+                        f"de los demás bloques): falta {'; '.join(faltan)}")
+                    continue
+                suma = sum(v for _, v in partes)
                 if not igual(agregado, suma):
                     dat(f"'{blocks[0]['title']}', {e}, {campo}: el agregado dice {agregado} y la suma de "
                         f"los demás bloques da {suma}. Se publica lo que dice el agregado")
@@ -1481,8 +1558,15 @@ def verificar_ce(blocks, files):
     # --- 7. 01: los 6 estratos de cada columna suman ~100 (bajo cada fila 'Total')
     if "01" in por_num:
         res["controles"].append(f"01: en UE, personal y producción, los 6 estratos suman 100 ± {TOL_01}")
-        base01_ok = all(igual(sum(r[k] for r in b["rows"][1:]), b["rows"][0][k])
-                        for b in blocks for k in ("ue", "personal", "prod"))
+        base01_ok = True
+        for b in blocks:
+            for k in ("ue", "personal", "prod"):
+                faltan = [norm(r["estrato"]) for r in b["rows"] if r[k] is None]
+                if faltan:              # con un faltante no se puede comprobar: se avisa cuál falta
+                    dat(f"01, '{b['title']}', {k}: identidad no verificable (los estratos suman el "
+                        f"Total de la actividad): falta {'; '.join(faltan)}")
+                elif not igual(sum(r[k] for r in b["rows"][1:]), b["rows"][0][k]):
+                    base01_ok = False
         ws = load_workbook(por_num["01"])["TablasCon100"]
         for r in range(1, ws.max_row + 1):
             if ws.cell(r, 1).value != "Total":
@@ -1756,9 +1840,10 @@ def sumar_bloques(bloques_partes, titulo):
         if not partes:
             continue
         rec = {"estrato": e, "grupo": group_for(e)}
+        # Si a una parte le falta la cifra, la suma también falta (no se completa con 0).
         for k in NUM_KEYS:
-            rec[k] = sum(p[k] for p in partes)
-        rec["tech"] = [sum(p["tech"][i] for p in partes) for i in range(len(partes[0]["tech"]))]
-        rec["sources"] = [sum(p["sources"][i] for p in partes) for i in range(len(partes[0]["sources"]))]
+            rec[k] = suma_o_faltante(p[k] for p in partes)
+        rec["tech"] = [suma_o_faltante(p["tech"][i] for p in partes) for i in range(len(partes[0]["tech"]))]
+        rec["sources"] = [suma_o_faltante(p["sources"][i] for p in partes) for i in range(len(partes[0]["sources"]))]
         rows.append(rec)
     return {"denom_source": titulo, "title": titulo, "rows": rows}
