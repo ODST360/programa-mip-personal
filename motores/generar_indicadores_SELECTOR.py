@@ -768,7 +768,11 @@ def make_por_sexo(blocks, short):
         base_rows.append([etiqueta, rec["personal"], rec["hombres"], rec["mujeres"]])
         nivel = "Agregado" if i == 0 else ""
         records.append([etiqueta, pct_value(rec["hombres"], rec["personal"]), pct_value(rec["mujeres"], rec["personal"]), nivel])
-    records.sort(key=lambda x: x[1] if isinstance(x[1], (int, float)) else -1, reverse=True); base_rows.sort(key=lambda x: _round_excel(x[2], x[1]) if x[1] and x[2] is not None else -1, reverse=True)
+    # Orden (acuerdo Lázaro–Alejandro, 17 nov 2026; antes, de mayor a menor participación de
+    # los hombres): primero el agregado de la industria (bloque 1, Nivel "Agregado") y después
+    # las unidades que lo componen en el orden de la base, como en las demás tablas. Razón: el
+    # lector busca la industria arriba y compara cada clase contra ella; ordenado por
+    # participación, el agregado caía en cualquier renglón (segundo en la industria gráfica).
     headers(base, 1, ["Actividad económica", "Personal ocupado", "Hombres", "Mujeres", "Hombres", "Mujeres"])
     for r, rowdata in enumerate(base_rows, 2):
         for c, val in enumerate(rowdata, 1): style_cell(base.cell(r, c, val), align=ALIGN_LEFT if c == 1 else ALIGN_RIGHT, numfmt=None if c == 1 else NUM_FMT)

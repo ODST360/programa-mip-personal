@@ -284,7 +284,7 @@ unidad: primero el agregado de la industria y luego cada rama, clase o subsector
 | 06 | `Tablas` | Bloques lado a lado: tipo de tecnología, `Total de la actividad` y seis estratos; ordenados de mayor a menor | PNG 3 |
 | 07 | `Tablas` | Igual que 06, con las fuentes de financiamiento | PNG 7 |
 | 08 | `Tablas` | `Grupos, Grupos, %`; `Total` y seis estratos | Word: sección 5, fila `Total`. PNG 5 |
-| 09 | `Tablas` | `Actividad económica, Hombres, Mujeres`; un renglón por unidad, ordenados por participación de las mujeres | Word: sección 9. PNG 9 |
+| 09 | `Tablas` | `Actividad económica, Hombres, Mujeres, Nivel`; un renglón por unidad: primero el agregado (Nivel "Agregado") y después las unidades en el orden de la base (desde el 17 nov 2026; antes, ordenados por participación) | Word: sección 9. PNG 9 |
 | 10 | `Final` | `Grupos, Estrato, Mujeres, Hombres`; `Total de la actividad` y seis estratos | PNG 10 |
 | 11 | `Final` | `Denominación, Grupos, Estrato, Si contrataron personal con discapacidad` | PNG 11 |
 | 12 | `Final` | `Denominación, Estrato, % Mujeres (del personal informal), % Hombres (del personal informal)` y tres tasas; filas `Total de la actividad`, `Hasta 2`, `3 a 5`, `Hasta 5 (suma)` | PNG 12 |
@@ -301,8 +301,9 @@ posición fija.
    serie; en el 01, azul, naranja #E97132 y verde #196B24; en las de sexo, mujeres azul
    y hombres naranja; cifra sobre cada barra con un decimal. Si falta un dato, no se genera ese PNG y el Word pone
    "[PENDIENTE: falta graficas/<nombre>.png junto a los Excel CE]", como en MIP.
-2. **Marcar el agregado en el 09.** Hoy la hoja está ordenada por participación y el
-   agregado cae en cualquier renglón (segundo en cemento, tercero en Automotriz). Pedido:
+2. **Marcar el agregado en el 09.** (Desde el 17 nov 2026 el agregado va en el primer
+   renglón y las unidades siguen en el orden de la base.) Antes la hoja estaba ordenada por
+   participación y el agregado caía en cualquier renglón (segundo en cemento, tercero en Automotriz). Pedido:
    una columna `Nivel` con "Agregado" en ese renglón. Mientras no exista, el Word lo
    localiza por el texto exacto del orden 1 de `Rama_y_clases_detectadas` y avisa si no
    lo encuentra.
