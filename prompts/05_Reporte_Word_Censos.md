@@ -378,7 +378,7 @@ Word. Revisado sobre el código y la base el 28 sep 2026.
 | 02 | UE que usaron tecnología digital (T) | Total de UE (D) | Grado de adopción digital |
 | 03 | UE que vendieron por internet (AG) | Total de UE (D; hoy igual a AE, el universo propio de la pregunta) | Acceso al comercio electrónico |
 | 04 | UE que obtuvieron financiamiento (AL) | Total de UE (D) | Acceso al crédito |
-| 05 | UE informales (H), solo estratos Hasta 2 y 3 a 5 | UE de esos dos estratos (D) | Informalidad de las micro de hasta 5 personas |
+| 05 | UE informales (H), solo estratos Hasta 2 y 3 a 5; si el INEGI no publica la informalidad por estrato, la del Total de la actividad (rasgo «informalidad solo en el total», cifra derivada, 17 nov 2026) | UE de esos dos estratos (D) | Informalidad de las micro de hasta 5 personas |
 | 06 | UE por tipo de tecnología (V a AD) | UE que sí usaron tecnología (T) | Qué tecnologías usan las que sí adoptan; respuesta múltiple |
 | 07 | UE por fuente (AM a AY) | UE que sí obtuvieron financiamiento (AL) | Con quién se financian; respuesta múltiple |
 | 08 | Ingresos de las UE que vendieron por internet (AJ) | Ingresos totales (AH) | Peso económico de las unidades que ya venden en línea |
@@ -405,6 +405,16 @@ tabla de arriba. Razón económica: es la cifra que el INEGI sí publica; con el
 reconstruye (0 a 10 + 11 a 50 + 51 a 250 + 251 y más = Total, lo comprueba `verificar_ce`) y
 la comparación por tamaño no pierde a las micro. 01, 05, 09, 10 y 12 no cambian. En la prosa
 el Word lo nombra "micro (de hasta 10 personas)".
+
+Informalidad solo en el total (rasgo «informalidad solo en el total», PLAN_EQUIPO.md 9.52 j;
+tutora, 13 nov 2026; implementado el 17 nov 2026): si Hasta 2 y 3 a 5 no traen ninguna cifra
+de informalidad y el Total de la actividad sí (tabulado 31 de la industria gráfica), los
+informales de "Hasta 5" en el 05 y en el renglón "Hasta 5 (suma)" del 12 son los del Total:
+los Censos solo cuentan como informales a unidades de hasta 5 personas, así que todos los
+informales están ahí. Es una cifra derivada por definición censal (la celda de la hoja de
+cálculo apunta al Total); el denominador sigue siendo Hasta 2 + 3 a 5 (tabulado 37). Se
+avisa en la verificación y en la hoja Fuente. Las demás industrias, con la informalidad por
+estrato, no cambian.
 
 Supuestos del motor que el texto debe respetar o que hay que decidir:
 - Una celda vacía de la base se toma como 0. Casos hoy: Cerveza, columna AF (7 celdas) y

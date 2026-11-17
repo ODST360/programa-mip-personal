@@ -400,6 +400,31 @@ def encabezado_tamanos(estratos):
     return out
 
 
+# Rasgo «informalidad solo en el total» (PLAN_EQUIPO 9.52 j; tutora, 13 nov 2026; acuerdo
+# Lázaro–Alejandro del 17 nov 2026). Los Censos (C-8) solo cuentan como informales a unidades
+# de hasta 5 personas ocupadas. Si el INEGI no publica la informalidad por estrato (tabulado 31
+# de la industria gráfica: solo el total y "0 a 10"), los informales de "Hasta 5" son TODOS los
+# informales de la unidad: se toma la cifra del Total de la actividad (cifra DERIVADA por
+# definición censal, no una suma). El denominador sigue siendo Hasta 2 + 3 a 5 del estrato
+# (tabulado 37). Se detecta en los datos, nunca por el nombre de la industria.
+CAMPOS_INFORMALIDAD = ("inf_ue", "inf_pers", "inf_muj", "inf_hom")
+
+
+def informalidad_solo_en_total(b):
+    """True si el bloque `b` trae la informalidad solo en el total: las cuatro cifras de
+    informalidad del Total de la actividad existen, Hasta 2 y 3 a 5 tienen renglón pero no traen
+    ninguna, y ningún estrato de 6 personas o más trae una cifra distinta de 0 (la definición
+    censal no admite informales ahí). Con las micro separadas (las demás industrias), False."""
+    idx = {norm(r["estrato"]): r for r in b["rows"]}
+    total = b["rows"][0]
+    micros = [idx.get(e) for e in ("Hasta 2", "3 a 5")]
+    if any(m is None for m in micros) or any(total[k] is None for k in CAMPOS_INFORMALIDAD):
+        return False
+    if any(m[k] is not None for m in micros for k in CAMPOS_INFORMALIDAD):
+        return False
+    return all(idx[e][k] in (None, 0) for e in STRATA[2:] if e in idx for k in CAMPOS_INFORMALIDAD)
+
+
 def grupo_final(rec):
     """Tamaño que se escribe junto al estrato en las hojas finales verticales: solo en el
     primer estrato de cada tamaño (Hasta 2 o "0 a 10", De 11 a 50, De 51 a 250, De 251 y más)."""
@@ -663,10 +688,15 @@ def make_ue_informales(blocks, short):
             style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(bc.cell(row, 5, rec["inf_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); row += 1
         style_cell(bc.cell(row, 3, "Hasta 5"), bold=True, fill=FILL_TOTAL)
         # "Hasta 5" = Hasta 2 + 3 a 5 (cifra DERIVADA). Si falta un sumando, falta la suma.
-        ue_h5 = suma_o_faltante(r["ue"] for r in micros); inf_h5 = suma_o_faltante(r["inf_ue"] for r in micros)
+        # Con la informalidad solo en el total, los informales de "Hasta 5" son los del Total
+        # (informalidad_solo_en_total; la celda apunta al renglón del Total).
+        solo_total = informalidad_solo_en_total(b)
+        ue_h5 = suma_o_faltante(r["ue"] for r in micros)
+        inf_h5 = b["rows"][0]["inf_ue"] if solo_total else suma_o_faltante(r["inf_ue"] for r in micros)
         if micros:
             bc.cell(row, 4).value = formula_o_faltante(f"=SUM(D{start+1}:D{start+len(micros)})", ue_h5)
-            bc.cell(row, 5).value = formula_o_faltante(f"=SUM(E{start+1}:E{start+len(micros)})", inf_h5)
+            bc.cell(row, 5).value = (f"=E{start}" if solo_total else
+                                     formula_o_faltante(f"=SUM(E{start+1}:E{start+len(micros)})", inf_h5))
             bc.cell(row, 6).value = formula_o_faltante(formula_pct(f"E{row}", f"D{row}"), ue_h5, inf_h5)
         for c in [4, 5, 6]: style_cell(bc.cell(row, c), bold=True, fill=FILL_TOTAL, align=ALIGN_RIGHT, numfmt=PCT_FMT if c == 6 else NUM_FMT)
         summary.append((b["title"], pct_value(inf_h5, ue_h5)))
@@ -875,6 +905,14 @@ def make_informales_sexo(blocks, short):
                                                       ("F", "C", "inf_pers", "personal")), 9):
             ws_calc.cell(fila, c).value = formula_o_faltante(formula_pct(f"{num}{fila}", f"{den}{fila}"), v[k_num], v[k_den])
 
+    def hasta5_informales(b, filas):
+        """Cifras del renglón "Hasta 5 (suma)": Hasta 2 + 3 a 5; con la informalidad solo en
+        el total, el personal informal (y por sexo) es el del Total de la actividad."""
+        agg = {k: suma_o_faltante(rec[k] for e, rec in filas[1:]) for k in CAMPOS_INFORMALES}
+        if informalidad_solo_en_total(b):
+            agg.update({k: b["rows"][0][k] for k in CAMPOS_INFORMALIDAD if k in agg})
+        return agg
+
     def filas_bloque(b):
         idx = {norm(rec["estrato"]): rec for rec in b["rows"]}
         out = [("Total de la actividad", b["rows"][0])]
@@ -904,7 +942,9 @@ def make_informales_sexo(blocks, short):
                       "Tasa informalidad\nMujeres", "Tasa informalidad\nHombres", "Tasa informalidad\nTotal"]); row = 3
     for b in blocks:
         filas = filas_bloque(b)
+        solo_total = informalidad_solo_en_total(b)
         estrato_rows = []
+        fila_total = row
         for i, (e, rec) in enumerate(filas):
             if i == 0: style_cell(calc.cell(row, 1, b["title"]))
             style_cell(calc.cell(row, 2, e))
@@ -917,11 +957,16 @@ def make_informales_sexo(blocks, short):
         if len(estrato_rows) == 2:
             r1, r2 = estrato_rows
             # "Hasta 5 (suma)" = Hasta 2 + 3 a 5 (cifra DERIVADA); si falta un sumando, falta la suma.
-            suma = {k: suma_o_faltante(rec[k] for e, rec in filas[1:]) for k in CAMPOS_INFORMALES}
+            # Con la informalidad solo en el total, el personal informal de "Hasta 5" es el del
+            # Total (informalidad_solo_en_total): sus celdas apuntan al renglón del Total.
+            suma = hasta5_informales(b, filas)
             style_cell(calc.cell(row, 2, "Hasta 5 (suma)"), bold=True)
             for col_letter, c, k in (("C", 3, "personal"), ("D", 4, "mujeres"), ("E", 5, "hombres"),
                                      ("F", 6, "inf_pers"), ("G", 7, "inf_muj"), ("H", 8, "inf_hom")):
-                calc.cell(row, c).value = formula_o_faltante(f"={col_letter}{r1}+{col_letter}{r2}", suma[k])
+                if solo_total and k in CAMPOS_INFORMALIDAD:
+                    calc.cell(row, c).value = f"={col_letter}{fila_total}"
+                else:
+                    calc.cell(row, c).value = formula_o_faltante(f"={col_letter}{r1}+{col_letter}{r2}", suma[k])
                 style_cell(calc.cell(row, c), bold=True, align=ALIGN_RIGHT, numfmt=NUM_FMT)
             escribir_pcts_informales(calc, row, suma)
             for c in range(9, 14): style_cell(calc.cell(row, c), bold=True, align=ALIGN_RIGHT, numfmt=PCT_FMT)
@@ -934,7 +979,7 @@ def make_informales_sexo(blocks, short):
                              "% Hombres\n(del personal informal)", "Tasa informalidad\nMujeres",
                              "Tasa informalidad\nHombres", "Tasa informalidad\nTotal"]); row += 1
         filas = filas_bloque(b)
-        agg = {k: suma_o_faltante(rec[k] for e, rec in filas[1:]) for k in CAMPOS_INFORMALES}
+        agg = hasta5_informales(b, filas)
         for i, (e, rec) in enumerate(filas):
             if i == 0: style_cell(final.cell(row, 1, b["title"]))
             style_cell(final.cell(row, 2, e))
@@ -1417,7 +1462,8 @@ _RE_REF = re.compile(r"\$?([A-Z]+)\$?(\d+)")
 
 def _valor_celda(ws, ref, prof=0):
     """Valor numérico de una celda de hoja de cálculo. Evalúa las únicas fórmulas
-    auxiliares que escribe el motor (=SUM(X:Y) y =X+Y); None si no es número."""
+    auxiliares que escribe el motor (=SUM(X:Y), =X+Y y =X, esta última en el "Hasta 5" de la
+    informalidad solo en el total); None si no es número."""
     v = ws[ref.replace("$", "")].value
     if isinstance(v, str) and v.startswith("=") and prof < 3:
         m = re.match(r"^=SUM\((\$?[A-Z]+\$?\d+):(\$?[A-Z]+\$?\d+)\)$", v)
@@ -1425,7 +1471,7 @@ def _valor_celda(ws, ref, prof=0):
             (c1, r1), (c2, r2) = _RE_REF.match(m.group(1)).groups(), _RE_REF.match(m.group(2)).groups()
             return sum((_valor_celda(ws, f"{c1}{r}", prof + 1) or 0) for r in range(int(r1), int(r2) + 1))
         partes = v[1:].split("+")
-        if len(partes) > 1 and all(_RE_REF.fullmatch(x) for x in partes):
+        if all(_RE_REF.fullmatch(x) for x in partes):     # =X+Y, o =X (una sola referencia)
             return sum((_valor_celda(ws, x, prof + 1) or 0) for x in partes)
         return None
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
@@ -1677,6 +1723,13 @@ def verificar_ce(blocks, files):
         res["controles"].append("Bloque 1 construido por el programa (industria integrada): no se compara contra sus partes")
 
     # --- 5. Avisos metodológicos fijos
+    for b in blocks:
+        if informalidad_solo_en_total(b):
+            res["metodologicos"].append(
+                f"Indicadores 05 y 12, '{b['title']}': el INEGI no publica la informalidad por estrato; "
+                "como toda unidad informal tiene hasta 5 personas (definición censal), los informales de "
+                "'Hasta 5' son los del Total de la actividad (cifra derivada; tutora, 13 nov 2026). El "
+                "denominador es Hasta 2 + 3 a 5")
     res["metodologicos"].append("Indicadores 05 y 12: 'Hasta 5' = Hasta 2 + 3 a 5. La informalidad se mide "
                                 "solo en las unidades de hasta 5 personas ocupadas, no en toda la industria")
 
@@ -1879,7 +1932,7 @@ FICHAS = {
 INDICADORES_0A10 = ("02", "03", "04", "06", "07", "08", "11")
 
 
-def agregar_hoja_fuente(filename, hoja_base, con_0a10=False):
+def agregar_hoja_fuente(filename, hoja_base, con_0a10=False, con_inf_total=False):
     """Agrega al final del Excel la hoja 'Fuente': fuente, ficha del indicador y cómo
     leerlo. Con `con_0a10` (algún bloque trae el renglón "0 a 10"), los indicadores de
     INDICADORES_0A10 llevan además la nota de ese estrato. Es una hoja nueva: no cambia ninguna hoja final ni de cálculo, que son las
@@ -1894,6 +1947,11 @@ def agregar_hoja_fuente(filename, hoja_base, con_0a10=False):
              (f"Hoja de la base: {hoja_base}", False)]
     if nota:
         filas.append((f"Nota: {nota}", False))
+    if con_inf_total and Path(filename).name[:2] in ("05", "12"):
+        filas.append(("Informalidad solo en el total: si el INEGI no publica la informalidad por "
+                      "estrato, los informales de «Hasta 5» son los del Total de la actividad, porque "
+                      "toda unidad informal tiene hasta 5 personas (definición censal). Es una cifra "
+                      "derivada; el denominador es Hasta 2 + 3 a 5.", False))
     if con_0a10 and Path(filename).name[:2] in INDICADORES_0A10:
         filas.append(("Micros en «0 a 10»: si el INEGI publica este tema solo para las micro juntas "
                       "(de 0 a 10 personas), la tabla trae el estrato «0 a 10» en lugar de Hasta 2, "
@@ -1936,8 +1994,9 @@ def procesar_industria(blocks, industry, short):
     output_files.append(make_informales_sexo(blocks, short))
     hoja_base = ", ".join(sorted({b.get("hoja") for b in blocks if b.get("hoja")})) or "(no registrada)"
     con_0a10 = any(b.get("cero_a_diez") for b in blocks)
+    con_inf_total = any(informalidad_solo_en_total(b) for b in blocks)
     for f in output_files:
-        agregar_hoja_fuente(f, hoja_base, con_0a10)
+        agregar_hoja_fuente(f, hoja_base, con_0a10, con_inf_total)
     report = validate_workbooks(output_files)
     verif = verificar_ce(blocks, output_files)
     print(f"[CE VERIF] {short}: {len(verif['errores'])} errores, {len(verif['datos'])} avisos de datos, "
