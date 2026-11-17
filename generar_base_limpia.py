@@ -440,7 +440,7 @@ def comprobar_titulo(titulo, ref):
     'Denominación'), así que el título de la base no puede repetir el de otra industria."""
     if titulo is None or not str(titulo).strip():
         return ["La plantilla no tiene título en la fila 1 sobre 'Denominación' (p. ej. "
-                "'Industria gráfica (SCIAN 3231)'); el motor lo usa para identificar la industria."]
+                "'Industria gráfica'); el motor lo usa para identificar la industria."]
     otra = ref["titulos"].get(normalizar(titulo))
     if otra:
         return [f"El título de la plantilla, '{titulo}', es el mismo de la pestaña '{otra}' de "
