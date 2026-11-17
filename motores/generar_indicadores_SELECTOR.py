@@ -120,6 +120,25 @@ EQUIVALENCIAS_ENCABEZADOS = {
 STRATA = ["Hasta 2", "3 a 5", "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 y más"]
 
 # ============================================================
+# 1-bis. RASGO «MICRO SOLO EN 0 A 10» (PLAN_EQUIPO 9.52 i; tutora, 13 nov 2026; acuerdo
+# Lázaro–Alejandro del 17 nov 2026)
+# Algunos tabulados de los Censos 2024 (80 tecnología, 25 ventas por internet, 18
+# financiamiento, 22 discapacidad, 31 informalidad) publican las micro JUNTAS, en un solo
+# estrato "0 a 10", y no en Hasta 2, 3 a 5 y De 6 a 10. Cuando la base trae un renglón con
+# el estrato "0 a 10" (generar_base_limpia.py lo copia solo con esas cifras), en cada tema
+# cuyo numerador no tiene cifra en ninguna de las tres micro pero sí en "0 a 10", la tabla
+# presenta "0 a 10" en lugar de las tres micro (filas_tema). Razón económica: es la cifra
+# que el INEGI sí publica; con ella el Total se reconstruye (Total = 0 a 10 + De 11 a 50 +
+# De 51 a 250 + De 251 y más) y la gráfica por tamaño queda completa, en vez de perder a
+# las micro. El renglón no entra a b["rows"]: los temas que sí traen las micro separadas
+# (01, 05, 09, 10, 12) y las industrias sin ese renglón no cambian en nada.
+# ============================================================
+ESTRATO_0A10 = "0 a 10"
+PATRON_0A10 = re.compile(r"^0 a 10\b")
+MICRO = ("Hasta 2", "3 a 5", "De 6 a 10")
+STRATA_0A10 = [ESTRATO_0A10] + STRATA[3:]
+
+# ============================================================
 # 1a. MARCA DE CADA ESTATUS DE UN DATO
 # Aprobadas por la tutora: nota del PR #118, pregunta 3 (PLAN_EQUIPO, 9.52 k y bitácora
 # del 15 nov 2026). ÚNICO lugar donde se definen; herramientas/foto_celdas.py las importa.
@@ -283,7 +302,7 @@ def safe_name(text):
 
 def group_for(estrato):
     e = norm(estrato)
-    if e in ["Hasta 2", "3 a 5", "De 6 a 10"]:
+    if e in ["Hasta 2", "3 a 5", "De 6 a 10", ESTRATO_0A10]:
         return "Micros"
     if e == "De 11 a 50":
         return "Pequeñas"
@@ -301,6 +320,7 @@ def label_fin(estrato):
         "Hasta 2": "Hasta 2 (Micros)",
         "3 a 5": "3 a 5 (Micros)",
         "De 6 a 10": "De 6 a 10 (Micros)",
+        ESTRATO_0A10: "0 a 10 (Micros)",
         "De 11 a 50": "11 a   50 (Pequeñas)",
         "De 51 a 250": "51 a 250  (Medianas)",
         "De 251 y más": "251 y más (Grandes empresas)",
@@ -336,12 +356,54 @@ def pct_estrato(rec, num, den):
 # Columnas de las hojas "Tablas" del 06 y del 07, en el orden de sus encabezados.
 COLUMNAS_TABLAS = ["Total de la actividad"] + STRATA
 
-def por_estrato(rows, fn):
-    """Valores de un bloque en el orden de COLUMNAS_TABLAS, buscando cada estrato
-    por su NOMBRE. Si a un bloque le falta un estrato, su celda queda vacía (None):
-    así ningún valor se recorre a la columna de otro estrato."""
+def por_estrato(rows, fn, columnas=None):
+    """Valores de un bloque en el orden de `columnas` (por omisión COLUMNAS_TABLAS),
+    buscando cada estrato por su NOMBRE. Si a un bloque le falta un estrato, su celda
+    queda vacía (None): así ningún valor se recorre a la columna de otro estrato."""
     idx = {norm(r["estrato"]): r for r in rows}
-    return [fn(idx[e]) if e in idx else None for e in COLUMNAS_TABLAS]
+    return [fn(idx[e]) if e in idx else None for e in (columnas or COLUMNAS_TABLAS)]
+
+
+def filas_tema(b, claves):
+    """Renglones con que se presenta un TEMA del bloque `b` (rasgo «micro solo en 0 a 10»,
+    sección 1-bis). Si el bloque trae el renglón "0 a 10", ninguna de las tres micro tiene
+    cifra en las `claves` del tema (su numerador) y "0 a 10" sí las tiene todas, devuelve
+    Total, "0 a 10" y los estratos de 11 personas o más, en ese orden. En cualquier otro caso
+    devuelve b["rows"] tal cual: así las industrias sin ese renglón no cambian."""
+    filas = b["rows"]
+    c10 = b.get("cero_a_diez")
+    if c10 is None:
+        return filas
+    micros = [r for r in filas if norm(r["estrato"]) in MICRO]
+    if any(r[k] is not None for r in micros for k in claves):
+        return filas
+    if any(c10[k] is None for k in claves):
+        return filas
+    return [filas[0], c10] + [r for r in filas[1:] if norm(r["estrato"]) not in MICRO]
+
+
+def orden_estratos(filas):
+    """Estratos (sin el Total) en el orden de presentación: STRATA_0A10 si las filas traen
+    "0 a 10" (filas_tema), STRATA en otro caso."""
+    return STRATA_0A10 if any(norm(r["estrato"]) == ESTRATO_0A10 for r in filas) else STRATA
+
+
+def encabezado_tamanos(estratos):
+    """Rótulo de tamaño (Micros, Pequeñas…) sobre cada columna de estrato de las tablas del 06
+    y el 07: solo en la primera columna de cada tamaño; las demás, vacías (celdas de la
+    misma fila de encabezado, como en la maqueta)."""
+    out, previo = [], None
+    for e in estratos:
+        g = group_for(e)
+        out.append(g if g != previo else "")
+        previo = g
+    return out
+
+
+def grupo_final(rec):
+    """Tamaño que se escribe junto al estrato en las hojas finales verticales: solo en el
+    primer estrato de cada tamaño (Hasta 2 o "0 a 10", De 11 a 50, De 51 a 250, De 251 y más)."""
+    return rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", ESTRATO_0A10, "De 11 a 50", "De 51 a 250", "De 251 y más"] else ""
 
 def formula_pct(num_ref, den_ref):
     # No usar IFERROR/SI.ERROR. Si el denominador es cero, Excel mostrará #DIV/0!.
@@ -434,6 +496,10 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
     igual Rama, Clase, Subsector y los renglones de 'Suma de...' (el total de la
     industria), sin importar el nivel de agregación. Las filas de estrato
     (Hasta 2, 3 a 5, ... , De 251 y más) se cuelgan del bloque abierto.
+    Un renglón con el estrato "0 a 10" (rasgo «micro solo en 0 a 10», sección 1-bis) se
+    guarda aparte, en b["cero_a_diez"], y NO entra a b["rows"]: solo lo usan los temas
+    que lo piden (filas_tema). Sus celdas vacías no se registran como faltantes: ese
+    renglón solo trae las cifras que el INEGI publica en "0 a 10".
     """
     industry = str(ws.cell(1, 2).value or sheetname or "Industria").strip()
     # Con una sola hoja se respeta INDUSTRIA_CORTA; con varias, manda la pestaña.
@@ -457,14 +523,17 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
             e = "Total de la actividad"
         elif current and estrato is not None and norm(estrato) in STRATA:
             e = norm(estrato)
+        elif current and PATRON_0A10.match(norm(estrato)) and "cero_a_diez" not in current:
+            e = ESTRATO_0A10
         else:
             if current and norm(estrato):
                 current["no_reconocidos"].append(
                     (f"{get_column_letter(C['estrato'])}{r}", str(estrato).strip()))
             continue
-        for nombre, col in COLUMNAS_LEIDAS:
-            if ws.cell(r, col).value is None:
-                current["vacios"].append((f"{get_column_letter(col)}{r}", nombre, e))
+        if e != ESTRATO_0A10:
+            for nombre, col in COLUMNAS_LEIDAS:
+                if ws.cell(r, col).value is None:
+                    current["vacios"].append((f"{get_column_letter(col)}{r}", nombre, e))
 
         rec = {
             "estrato": e, "grupo": group_for(e),
@@ -489,7 +558,10 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
             "fin_si": ws.cell(r, C["fin_si"]).value,
             "sources": [ws.cell(r, col).value for col, _ in SOURCE_COLS],
         }
-        current["rows"].append(rec)
+        if e == ESTRATO_0A10:
+            current["cero_a_diez"] = rec
+        else:
+            current["rows"].append(rec)
 
     if current:
         blocks.append(current)
@@ -544,12 +616,15 @@ def make_estratos(blocks, industry, short):
     finish_workbook(wb); wb.save(filename); return filename
 
 def make_indicator(blocks, filename, title_text, value_key, den_key, pct_header):
+    """02, 03 y 04: un porcentaje por estrato. Los renglones de cada bloque son los de
+    filas_tema con el numerador como clave: "0 a 10" en lugar de las micro si la base solo
+    publica el tema así (sección 1-bis)."""
     wb = Workbook(); calc = wb.active; calc.title = "Calc"; final = wb.create_sheet("Hoja1")
     row = 1
     for b in blocks:
         title(calc, row, 1, b["title"], 5); row += 1
         headers(calc, row, ["Grupos", "Estrato", "Denominador", "Numerador", pct_header]); row += 1
-        for rec in b["rows"]:
+        for rec in filas_tema(b, (value_key,)):
             vals = ["" if rec["estrato"] == "Total de la actividad" else rec["grupo"], "Total" if rec["estrato"] == "Total de la actividad" else rec["estrato"], rec[den_key], rec[value_key]]
             for c, val in enumerate(vals, 1): style_cell(calc.cell(row, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
             calc.cell(row, 5).value = formula_o_faltante(formula_pct(f"D{row}", f"C{row}"), rec[value_key], rec[den_key]); style_cell(calc.cell(row, 5), align=ALIGN_RIGHT, numfmt=PCT_FMT)
@@ -559,8 +634,8 @@ def make_indicator(blocks, filename, title_text, value_key, den_key, pct_header)
     for b in blocks:
         title(final, row, 1, b["title"], 4); row += 1
         headers(final, row, ["Grupos", "Estrato", pct_header]); row += 1
-        for rec in b["rows"]:
-            g = "" if rec["estrato"] == "Total de la actividad" else (rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"] else "")
+        for rec in filas_tema(b, (value_key,)):
+            g = "" if rec["estrato"] == "Total de la actividad" else grupo_final(rec)
             estr = "Total" if rec["estrato"] == "Total de la actividad" else rec["estrato"]
             style_cell(final.cell(row, 1, g)); style_cell(final.cell(row, 2, estr))
             set_val(final.cell(row, 3), pct_estrato(rec, rec[value_key], rec[den_key])); style_cell(final.cell(row, 3), align=ALIGN_RIGHT, numfmt=PCT_FMT)
@@ -608,7 +683,7 @@ def make_cuales_tics(blocks, short):
         title(base, row_b, 2, b["title"], 14); title(calc, row_c, 2, b["title"], 23)
         headers(base, row_b + 1, ["Estrato", "Unidades económicas", "Sí", "No "] + TECH_NAMES, 2)
         headers(calc, row_c + 1, ["Estrato", "Unidades económicas", "Sí"] + TECH_NAMES + ["Sí"] + TECH_NAMES, 2)
-        for i, rec in enumerate(b["rows"]):
+        for i, rec in enumerate(filas_tema(b, ("digital_si",))):
             rb = row_b + 2 + i; rc = row_c + 2 + i
             for c, val in enumerate([rec["estrato"], rec["ue"], rec["digital_si"], rec["digital_no"]] + rec["tech"], 2): style_cell(base.cell(rb, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
             for c, val in enumerate([rec["estrato"], rec["ue"], rec["digital_si"]] + rec["tech"], 2): style_cell(calc.cell(rc, c, val), align=ALIGN_RIGHT if c >= 3 else ALIGN_LEFT, numfmt=NUM_FMT if c >= 3 else None)
@@ -618,10 +693,12 @@ def make_cuales_tics(blocks, short):
                 calc.cell(rc, fc).value = formula_o_faltante(formula_pct(f"{get_column_letter(ac)}{rc}", f"$D{rc}"), rec["tech"][i], rec["digital_si"]); style_cell(calc.cell(rc, fc), align=ALIGN_RIGHT, numfmt=PCT_FMT)
         row_b += 10; row_c += 10
     for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
-        title(tab, 2, start, b["title"], start + 7); headers(tab, 3, ["Tipo de TIC´s", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
-        for off, h in enumerate(["", ""] + STRATA):
+        filas = filas_tema(b, ("digital_si",)); estratos = orden_estratos(filas)
+        title(tab, 2, start, b["title"], start + 1 + len(estratos)); headers(tab, 3, ["Tipo de TIC´s", "Total de la actividad"] + encabezado_tamanos(estratos), start)
+        for off, h in enumerate(["", ""] + estratos):
             if h: style_cell(tab.cell(4, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
-        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_estrato(rec, rec["tech"][i], rec["digital_si"]))
+        vals = {name: por_estrato(filas, lambda rec, i=i: pct_estrato(rec, rec["tech"][i], rec["digital_si"]),
+                                  ["Total de la actividad"] + estratos)
                 for i, name in enumerate(TECH_NAMES)}
         order = sorted(TECH_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), TECH_NAMES.index(nm)))
         for r, name in enumerate(order, 5):
@@ -637,7 +714,7 @@ def make_fuentes_financiamiento(blocks, short):
     headers(bc, 3, ["Denominación", "Estrato", "Sí"] + SOURCE_NAMES + SOURCE_NAMES, 2)
     row = 4
     for b in blocks:
-        for rec in b["rows"]:
+        for rec in filas_tema(b, ("fin_si",)):
             if rec is b["rows"][0]: style_cell(bc.cell(row, 2, b["title"]))
             style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["fin_si"]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
             for c, val in enumerate(rec["sources"], 5): style_cell(bc.cell(row, c, val), align=ALIGN_RIGHT, numfmt=NUM_FMT)
@@ -646,10 +723,12 @@ def make_fuentes_financiamiento(blocks, short):
         row += 1
     title(tab, 1, 2, f"Fuente de financiamiento de las unidades económicas en {short}, según estrato", 12); style_cell(tab.cell(2, 2, "(Porcentaje)"), border=False)
     for b, start in zip(blocks, [2 + i * 9 for i in range(len(blocks))]):
-        title(tab, 3, start, b["title"], start + 7); headers(tab, 4, ["Fuentes", "Total de la actividad", "Micros", "", "", "Pequeñas", "Medianas", "Grandes"], start)
-        for off, h in enumerate(["", ""] + STRATA):
+        filas = filas_tema(b, ("fin_si",)); estratos = orden_estratos(filas)
+        title(tab, 3, start, b["title"], start + 1 + len(estratos)); headers(tab, 4, ["Fuentes", "Total de la actividad"] + encabezado_tamanos(estratos), start)
+        for off, h in enumerate(["", ""] + estratos):
             if h: style_cell(tab.cell(5, start + off, h), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER)
-        vals = {name: por_estrato(b["rows"], lambda rec, i=i: pct_estrato(rec, rec["sources"][i], rec["fin_si"]))
+        vals = {name: por_estrato(filas, lambda rec, i=i: pct_estrato(rec, rec["sources"][i], rec["fin_si"]),
+                                  ["Total de la actividad"] + estratos)
                 for i, name in enumerate(SOURCE_NAMES)}
         order = sorted(SOURCE_NAMES, key=lambda nm: (-(vals[nm][0] if isinstance(vals[nm][0], (int, float)) else -999), SOURCE_NAMES.index(nm)))
         for r, name in enumerate(order, 6):
@@ -664,18 +743,18 @@ def make_ingresos_internet(blocks, short):
     headers(bc, 3, ["Denominación", "Estrato", "Total de los ingresos", "Ingresos de las UE que NO realizaron ventas \npor internet", "Ingresos de las UE que SÍ realizaron ventas\npor internet", "%"], 2)
     row = 4
     for b in blocks:
-        for rec in b["rows"]:
+        for rec in filas_tema(b, ("ing_si",)):
             if rec is b["rows"][0]: style_cell(bc.cell(row, 2, b["denom_source"]))
             style_cell(bc.cell(row, 3, rec["estrato"])); style_cell(bc.cell(row, 4, rec["ing_total"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT); style_cell(bc.cell(row, 5, rec["ing_no"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT); style_cell(bc.cell(row, 6, rec["ing_si"]), align=ALIGN_RIGHT, numfmt=NUM_DEC_FMT)
             bc.cell(row, 7).value = formula_o_faltante(formula_pct(f"F{row}", f"D{row}"), rec["ing_si"], rec["ing_total"]); style_cell(bc.cell(row, 7), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
         row += 1
     for b, start in zip(blocks, [2 + i * 10 for i in range(len(blocks))]):
         title(tab, start, 4, b["denom_source"], 6); headers(tab, start + 1, ["Grupos", "Estrato", "%"], 4)
-        for i, rec in enumerate(b["rows"]):
+        for i, rec in enumerate(filas_tema(b, ("ing_si",))):
             r = start + 2 + i
             if i == 0: style_cell(tab.cell(r, 5, "Total"))
             else:
-                if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"]: style_cell(tab.cell(r, 4, rec["grupo"]))
+                if grupo_final(rec): style_cell(tab.cell(r, 4, rec["grupo"]))
                 style_cell(tab.cell(r, 5, norm(rec["estrato"])))
             set_val(tab.cell(r, 6), pct_estrato(rec, rec["ing_si"], rec["ing_total"])); style_cell(tab.cell(r, 6), align=ALIGN_RIGHT, numfmt=PCT_FMT)
     finish_workbook(wb); wb.save(filename); return filename
@@ -738,12 +817,12 @@ def make_discapacidad(blocks, short):
     wb = Workbook(); base = wb.active; base.title = "Base"; calc = wb.create_sheet("Calc"); final = wb.create_sheet("Final")
     headers(base, 1, ["Denominación", "Estrato", "Total de Unidades económicas", " Si contrataron personal \ncon discapacidad"]); row = 2
     for b in blocks:
-        for rec in b["rows"]:
+        for rec in filas_tema(b, ("disc_si_ue",)):
             if rec is b["rows"][0]: style_cell(base.cell(row, 1, b["title"]))
             style_cell(base.cell(row, 2, rec["estrato"])); style_cell(base.cell(row, 3, rec["disc_total_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(base.cell(row, 4, rec["disc_si_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); row += 1
     style_cell(calc.cell(1, 1, "Abs"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); style_cell(calc.cell(1, 6, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); headers(calc, 2, ["Denominación", "Estrato", "Total", " Si contrataron personal \ncon discapacidad", "Total", " Si contrataron personal \ncon discapacidad"]); row = 3
     for b in blocks:
-        for rec in b["rows"]:
+        for rec in filas_tema(b, ("disc_si_ue",)):
             if rec is b["rows"][0]: style_cell(calc.cell(row, 1, b["title"]))
             style_cell(calc.cell(row, 2, rec["estrato"])); style_cell(calc.cell(row, 3, rec["disc_total_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT); style_cell(calc.cell(row, 4, rec["disc_si_ue"]), align=ALIGN_RIGHT, numfmt=NUM_FMT)
             calc.cell(row, 5).value = formula_o_faltante(formula_pct(f"C{row}", f"C{row}"), rec["disc_total_ue"]); calc.cell(row, 6).value = formula_o_faltante(formula_pct(f"D{row}", f"C{row}"), rec["disc_si_ue"], rec["disc_total_ue"])
@@ -752,10 +831,10 @@ def make_discapacidad(blocks, short):
     style_cell(final.cell(1, 1, "%"), bold=True, fill=FILL_HEADER, align=ALIGN_CENTER); row = 2
     for b in blocks:
         headers(final, row, ["Denominación", "Grupos", "Estrato", " Si contrataron personal \ncon discapacidad"]); row += 1
-        for rec in b["rows"]:
+        for rec in filas_tema(b, ("disc_si_ue",)):
             if rec is b["rows"][0]: style_cell(final.cell(row, 1, b["title"])); style_cell(final.cell(row, 3, "Total de la actividad"))
             else:
-                g = rec["grupo"] if norm(rec["estrato"]) in ["Hasta 2", "De 11 a 50", "De 51 a 250", "De 251 y más"] else ""; style_cell(final.cell(row, 2, g)); style_cell(final.cell(row, 3, rec["estrato"]))
+                g = grupo_final(rec); style_cell(final.cell(row, 2, g)); style_cell(final.cell(row, 3, rec["estrato"]))
             set_val(final.cell(row, 4), pct_estrato(rec, rec["disc_si_ue"], rec["disc_total_ue"])); style_cell(final.cell(row, 4), align=ALIGN_RIGHT, numfmt=PCT_FMT); row += 1
         row += 1
     finish_workbook(wb); wb.save(filename); return filename
@@ -941,22 +1020,25 @@ def _num(v):
 
 
 def _por_estrato_dict(rows, fn):
-    """{estrato: valor numérico o None} para los seis estratos de STRATA, buscados por
-    NOMBRE (nunca por posición), con el mismo redondeo que la hoja final."""
+    """{estrato: valor numérico o None} para los estratos de orden_estratos(rows) (los seis
+    de STRATA, o "0 a 10" y los tres de 11 personas o más si las filas son las de
+    filas_tema con ese renglón), buscados por NOMBRE (nunca por posición), con el mismo
+    redondeo que la hoja final."""
     idx = {norm(r["estrato"]): r for r in rows}
-    return {e: (_num(fn(idx[e])) if e in idx else None) for e in STRATA}
+    return {e: (_num(fn(idx[e])) if e in idx else None) for e in orden_estratos(rows)}
 
 
 def _tendencia(valores):
-    """Compara cada estrato con el anterior (orden de STRATA, de menor a mayor tamaño):
-    'creciente' si ninguno baja; 'decreciente' si ninguno sube; 'creciente con
-    excepción de <estrato>' si baja exactamente uno; 'sin tendencia' en otro caso.
-    None si falta algún estrato o alguno no tiene universo."""
-    v = [valores[e] for e in STRATA]
+    """Compara cada estrato con el anterior (orden del diccionario, de menor a mayor
+    tamaño: el de _por_estrato_dict): 'creciente' si ninguno baja; 'decreciente' si
+    ninguno sube; 'creciente con excepción de <estrato>' si baja exactamente uno; 'sin
+    tendencia' en otro caso. None si falta algún estrato o alguno no tiene universo."""
+    estratos = list(valores)
+    v = [valores[e] for e in estratos]
     if any(x is None for x in v):
         return None
-    bajan = [STRATA[i] for i in range(1, len(v)) if v[i] < v[i - 1]]
-    suben = [STRATA[i] for i in range(1, len(v)) if v[i] > v[i - 1]]
+    bajan = [estratos[i] for i in range(1, len(v)) if v[i] < v[i - 1]]
+    suben = [estratos[i] for i in range(1, len(v)) if v[i] > v[i - 1]]
     if not bajan:
         return "creciente"
     if not suben:
@@ -1075,9 +1157,10 @@ def _destacan_ventas(rows):
     no lo diría. Un estrato sin universo (denominador 0) sí se excluye, como antes."""
     pct = _por_estrato_dict(rows, lambda r: pct_value(r["internet_si_ue"], r["ue"]))
     idx = {norm(r["estrato"]): r for r in rows}
-    if any(idx[e]["internet_si_ue"] is None or idx[e]["ue"] is None for e in STRATA if e in idx):
+    estratos = orden_estratos(rows)
+    if any(idx[e]["internet_si_ue"] is None or idx[e]["ue"] is None for e in estratos if e in idx):
         return None
-    con_dato = [e for e in STRATA if pct[e] is not None]
+    con_dato = [e for e in estratos if pct[e] is not None]
     if not con_dato:
         return None
     promedio = sum(pct[e] for e in con_dato) / len(con_dato)
@@ -1176,9 +1259,12 @@ def hoja_oraciones(wb, blocks):
     _clase_que_destaca), con las cifras de la hoja Importancia_clases."""
     rows = blocks[0]["rows"]
     total = rows[0]
-    tic = _por_estrato_dict(rows, lambda r: pct_value(r["digital_si"], r["ue"]))
-    fin = _por_estrato_dict(rows, lambda r: pct_value(r["fin_si"], r["ue"]))
-    disc = _por_estrato_dict(rows, lambda r: pct_value(r["disc_si_ue"], r["disc_total_ue"]))
+    # Cada tema con los renglones de su tabla (filas_tema): "0 a 10" en lugar de las micro
+    # si la base solo publica el tema así; si no, los seis estratos de siempre.
+    tic = _por_estrato_dict(filas_tema(blocks[0], ("digital_si",)), lambda r: pct_value(r["digital_si"], r["ue"]))
+    fin = _por_estrato_dict(filas_tema(blocks[0], ("fin_si",)), lambda r: pct_value(r["fin_si"], r["ue"]))
+    disc = _por_estrato_dict(filas_tema(blocks[0], ("disc_si_ue",)), lambda r: pct_value(r["disc_si_ue"], r["disc_total_ue"]))
+    filas_ventas = filas_tema(blocks[0], ("internet_si_ue",))
     mas, mas_pct = _mas_utilizada(total)
     regla_tend = ("cada estrato comparado con el anterior (de menor a mayor tamaño): "
                   "'creciente' si ninguno baja, 'decreciente' si ninguno sube, 'creciente con "
@@ -1194,7 +1280,7 @@ def hoja_oraciones(wb, blocks):
          "texto antes de ':'", "06, Tablas (bloque 1)"),
         (3, R_TIC_MAS_PCT, mas_pct, "el % de esa fila en 'Total de la actividad'",
          "06, Tablas (bloque 1)"),
-        (4, R_VENTAS, _destacan_ventas(rows),
+        (4, R_VENTAS, _destacan_ventas(filas_ventas),
          "estratos con % estrictamente mayor que el promedio simple de los % de los "
          "estratos con dato (sin el Total), en el orden de la tabla; 'ninguno' si ninguno "
          "lo supera", "03, Hoja1 (columna % del bloque 1)"),
@@ -1401,7 +1487,7 @@ def comparar_final_con_calculo(blocks, files, res):
     titulos = {norm(b["title"]) for b in blocks}
     # Normalizados igual que las celdas: algunos nombres de fuentes y tecnologías traen
     # un espacio al final ("Uniones de crédito ").
-    renglones = {norm(x) for x in ({"Total", "Total de la actividad", "Hasta 5", "Hasta 5 (suma)"}
+    renglones = {norm(x) for x in ({"Total", "Total de la actividad", "Hasta 5", "Hasta 5 (suma)", ESTRATO_0A10}
                                    | set(STRATA) | set(TECH_NAMES) | set(SOURCE_NAMES))} | titulos
     res["controles"].append("Hoja final = hoja de cálculo: cada porcentaje final contra su fórmula "
                             "ROUND(a/b*100,1), emparejados por bloque, renglón y columna; desde el 9.29 "
@@ -1496,6 +1582,40 @@ def verificar_ce(blocks, files):
         for e in STRATA:
             if e not in nombres:
                 dat(f"Bloque '{b['title']}': la base no trae el estrato '{e}'; sus celdas quedan vacías")
+
+    # --- 1-bis. Renglón "0 a 10" (rasgo «micro solo en 0 a 10», sección 1-bis). Dos identidades
+    # de la base, comprobadas solo donde están todas las cifras (con un faltante se avisa):
+    #   a) cada cifra de "0 a 10" + De 11 a 50 + De 51 a 250 + De 251 y más = el Total;
+    #   b) unidades económicas de "0 a 10" = Hasta 2 + 3 a 5 + De 6 a 10 (tabulado 37).
+    # Una diferencia es un aviso de datos: se publica lo que dice la base.
+    con_0a10 = [b for b in blocks if b.get("cero_a_diez")]
+    if con_0a10:
+        res["controles"].append("Renglón «0 a 10»: sus cifras + las de 11 personas o más = Total de la "
+                                "actividad; unidades económicas de «0 a 10» = Hasta 2 + 3 a 5 + De 6 a 10")
+    for b in con_0a10:
+        c10 = b["cero_a_diez"]
+        idx = {norm(r["estrato"]): r for r in b["rows"]}
+        grandes = [idx.get(e) for e in STRATA[3:]]
+        campos = [(k, c10[k], [g[k] if g else None for g in grandes], idx["Total de la actividad"][k] if "Total de la actividad" in idx else None)
+                  for k in CAMPOS_ABSOLUTOS]
+        campos += [(f"tecnología: {TECH_NAMES[i]}", c10["tech"][i], [g["tech"][i] if g else None for g in grandes],
+                    b["rows"][0]["tech"][i]) for i in range(len(TECH_NAMES))]
+        campos += [(f"fuente: {SOURCE_NAMES[i]}", c10["sources"][i], [g["sources"][i] if g else None for g in grandes],
+                    b["rows"][0]["sources"][i]) for i in range(len(SOURCE_NAMES))]
+        for campo, v10, vg, vt in campos:
+            if v10 is None:
+                continue
+            if vt is None or any(v is None for v in vg):
+                dat(f"'{b['title']}', «0 a 10», {campo}: identidad no verificable (0 a 10 + estratos de "
+                    "11 o más = Total): falta una cifra")
+            elif not igual(v10 + sum(vg), vt):
+                dat(f"'{b['title']}', {campo}: «0 a 10» + estratos de 11 o más = {v10 + sum(vg)} y el "
+                    f"Total = {vt}. Se publica lo que dice la base")
+        micros = [idx.get(e) for e in MICRO]
+        if c10["ue"] is not None and all(m is not None and m["ue"] is not None for m in micros):
+            if not igual(c10["ue"], sum(m["ue"] for m in micros)):
+                dat(f"'{b['title']}': unidades económicas de «0 a 10» = {c10['ue']} y Hasta 2 + 3 a 5 + "
+                    f"De 6 a 10 = {sum(m['ue'] for m in micros)}")
 
     # --- 2. Celdas vacías de la base: faltantes (no se leen como 0)
     res["controles"].append("Celdas vacías de la base en las columnas que usa el motor: faltantes que "
@@ -1751,9 +1871,14 @@ FICHAS = {
            "Solo existe personal informal en los estratos Hasta 2 y 3 a 5 (hasta 5 personas)."),
 }
 
-def agregar_hoja_fuente(filename, hoja_base):
+# Indicadores cuyos renglones salen de filas_tema (sección 1-bis): pueden traer "0 a 10".
+INDICADORES_0A10 = ("02", "03", "04", "06", "07", "08", "11")
+
+
+def agregar_hoja_fuente(filename, hoja_base, con_0a10=False):
     """Agrega al final del Excel la hoja 'Fuente': fuente, ficha del indicador y cómo
-    leerlo. Es una hoja nueva: no cambia ninguna hoja final ni de cálculo, que son las
+    leerlo. Con `con_0a10` (algún bloque trae el renglón "0 a 10"), los indicadores de
+    INDICADORES_0A10 llevan además la nota de ese estrato. Es una hoja nueva: no cambia ninguna hoja final ni de cálculo, que son las
     que leen el Word, las gráficas y verificar_ce."""
     indicador, numerador, denominador, nota = FICHAS[Path(filename).name[:2]]
     wb = load_workbook(filename)
@@ -1765,6 +1890,11 @@ def agregar_hoja_fuente(filename, hoja_base):
              (f"Hoja de la base: {hoja_base}", False)]
     if nota:
         filas.append((f"Nota: {nota}", False))
+    if con_0a10 and Path(filename).name[:2] in INDICADORES_0A10:
+        filas.append(("Micros en «0 a 10»: si el INEGI publica este tema solo para las micro juntas "
+                      "(de 0 a 10 personas), la tabla trae el estrato «0 a 10» en lugar de Hasta 2, "
+                      "3 a 5 y De 6 a 10; con él, «0 a 10» + De 11 a 50 + De 51 a 250 + De 251 y más "
+                      "= Total de la actividad.", False))
     filas += [("Porcentajes con un decimal. Celda vacía en una hoja final = sin universo "
                "(denominador 0): no aplica, no es 0 %.", False),
               ("Las hojas de cálculo conservan las fórmulas ROUND(numerador/denominador*100,1).", False)]
@@ -1801,8 +1931,9 @@ def procesar_industria(blocks, industry, short):
     output_files.append(make_discapacidad(blocks, short))
     output_files.append(make_informales_sexo(blocks, short))
     hoja_base = ", ".join(sorted({b.get("hoja") for b in blocks if b.get("hoja")})) or "(no registrada)"
+    con_0a10 = any(b.get("cero_a_diez") for b in blocks)
     for f in output_files:
-        agregar_hoja_fuente(f, hoja_base)
+        agregar_hoja_fuente(f, hoja_base, con_0a10)
     report = validate_workbooks(output_files)
     verif = verificar_ce(blocks, output_files)
     print(f"[CE VERIF] {short}: {len(verif['errores'])} errores, {len(verif['datos'])} avisos de datos, "
@@ -1866,4 +1997,15 @@ def sumar_bloques(bloques_partes, titulo):
         rec["tech"] = [suma_o_faltante(p["tech"][i] for p in partes) for i in range(len(partes[0]["tech"]))]
         rec["sources"] = [suma_o_faltante(p["sources"][i] for p in partes) for i in range(len(partes[0]["sources"]))]
         rows.append(rec)
-    return {"denom_source": titulo, "title": titulo, "rows": rows}
+    bloque = {"denom_source": titulo, "title": titulo, "rows": rows}
+    # Renglón "0 a 10" (sección 1-bis): se suma solo si TODAS las partes lo traen; si a una
+    # le falta, el agregado no lo lleva y sus temas se presentan con las micro de siempre.
+    c10 = [b.get("cero_a_diez") for b in bloques_partes]
+    if c10 and all(c10):
+        rec = {"estrato": ESTRATO_0A10, "grupo": group_for(ESTRATO_0A10)}
+        for k in NUM_KEYS:
+            rec[k] = suma_o_faltante(p[k] for p in c10)
+        rec["tech"] = [suma_o_faltante(p["tech"][i] for p in c10) for i in range(len(c10[0]["tech"]))]
+        rec["sources"] = [suma_o_faltante(p["sources"][i] for p in c10) for i in range(len(c10[0]["sources"]))]
+        bloque["cero_a_diez"] = rec
+    return bloque

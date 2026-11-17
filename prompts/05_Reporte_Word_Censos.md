@@ -393,6 +393,18 @@ cortes de la manufactura; para comercio y servicios (Restaurantes, Lavanderías)
 estratificación oficial (DOF, 30 jun 2009) usa otros cortes y combina personal con
 ventas. Hay que decirlo en la nota al pie o decidir otra agrupación (C-4).
 
+Micros en "0 a 10" (rasgo «micro solo en 0 a 10», PLAN_EQUIPO.md 9.52 i; tutora, 13 nov
+2026; implementado el 17 nov 2026): algunos tabulados de los Censos 2024 (80, 25, 18 y 22)
+publican las micro juntas, sin separar Hasta 2, 3 a 5 y 6 a 10. Si la base trae el renglón
+"0 a 10" (la escribe `generar_base_limpia.py` solo con esas cifras más las unidades
+económicas, D, que son la suma de las micro del tabulado 37), en los indicadores 02, 03, 04,
+06, 07, 08 y 11 cuyo numerador no tiene cifra en ninguna micro la tabla presenta "0 a 10"
+(Micros) en lugar de los tres estratos micro, con el mismo numerador y denominador de la
+tabla de arriba. Razón económica: es la cifra que el INEGI sí publica; con ella el Total se
+reconstruye (0 a 10 + 11 a 50 + 51 a 250 + 251 y más = Total, lo comprueba `verificar_ce`) y
+la comparación por tamaño no pierde a las micro. 01, 05, 09, 10 y 12 no cambian. En la prosa
+el Word lo nombra "micro (de hasta 10 personas)".
+
 Supuestos del motor que el texto debe respetar o que hay que decidir:
 - Una celda vacía de la base se toma como 0. Casos hoy: Cerveza, columna AF (7 celdas) y
   Cemento, AY, estrato "De 251 y más".

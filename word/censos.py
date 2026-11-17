@@ -442,6 +442,9 @@ ESTRATO_PROSA = {
     "Hasta 2": "micro de hasta 2 personas",
     "3 a 5": "micro de 3 a 5 personas",
     "De 6 a 10": "micro de 6 a 10 personas",
+    # Rasgo «micro solo en 0 a 10» (etapa 1, PLAN_EQUIPO 9.52 i): el tema solo se publica
+    # con las micro juntas y la etapa 1 las nombra con este estrato.
+    "0 a 10": "micro (de hasta 10 personas)",
     "De 11 a 50": "pequeñas (de 11 a 50 personas)",
     "De 51 a 250": "medianas (de 51 a 250 personas)",
     "De 251 y más": "grandes (de 251 y más personas)",
