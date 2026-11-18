@@ -1022,8 +1022,10 @@ Plan acordado, en este orden:
    puedan comparar renglón por renglón.
 4. **Comparar y unificar** en `documentos/arquitectura/Arquitectura_Equipo.md` (y su Word
    para la tutora).
-5. **"CMD" (9.57):** preguntar a la tutora qué quiso decir antes de investigar (puede ser la
-   consola de Windows, desde donde corren los programas, u otra cosa); no se adivina.
+5. **"CMD" (9.57, resuelto el 18 nov):** es la consola de Windows; la tutora mostró que desde
+   ahí se pueden hacer revisiones del programa directamente. Se investiga dentro de los
+   documentos de arquitectura (sección 6 del índice): qué revisiones se corren hoy desde la
+   consola y cuáles convendría agregar.
 
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
@@ -1167,7 +1169,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [ ] 9.54 AMBOS (18 nov 2026, sección 6.5): estabilizar `main` fusionando, en este orden, `cero-falso`, `ce-grupos-industria` y `grafica-titulo-gitignore` (EQUIPO EXCEL abre los PR), `ce-cero-a-diez` (EQUIPO WORD; Approve del EQUIPO EXCEL) y #108 (EQUIPO WORD resuelve sus choques al traer `main`); copiar la base de la gráfica del 17 nov a `datos/`; decidir sobre `alejandro/c3-origen`, `alejandro/ce-total-p59` (#92) y `alejandro/series-emim-calzado` (#74).
 - [ ] 9.55 AMBOS (18 nov 2026): auditoría cruzada sobre `main` estable (guía de arquitectura, sección 5): Lázaro audita el motor, `generar_base_limpia.py` y las series; Alejandro audita el revisor, el Word y `exportar_csv.py`. Hallazgos aquí.
 - [ ] 9.56 AMBOS (18 nov 2026): documentos de arquitectura propios (`Arquitectura_Lazaro.md`, `Arquitectura_Alejandro.md`) con la guía común; se suben cuando los dos terminen; después, `Arquitectura_Equipo.md`.
-- [ ] 9.57 TUTORA (18 nov 2026): ¿qué quiso decir con "el CMD" y qué posibilidades quiere que investiguemos?
+- [x] 9.57 RESUELTO el 18 nov 2026: "el CMD" es la consola de Windows (Símbolo del sistema). La tutora mostró que desde ahí se pueden hacer revisiones del programa directamente. Queda como tema de investigación dentro de los documentos de arquitectura (guía, sección 6 del índice: verificación, pruebas y auditoría): qué revisiones se pueden correr hoy desde la consola y cuáles convendría agregar.
 
 ## 10. Bitácora de cambios al acuerdo
 

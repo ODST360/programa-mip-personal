@@ -44,6 +44,9 @@ Los dos documentos llevan estas secciones, con estos números, aunque alguna que
 5. **Calidad y trazabilidad del dato.** Estados del dato y sus marcas, origen de cada
    cifra, cifras derivadas y cómo se señalan.
 6. **Verificación, pruebas y auditoría.** Qué se comprueba hoy y en qué momento; qué no.
+   Incluye la revisión desde la consola de Windows (CMD; tutora, 18 nov 2026): qué
+   revisiones se pueden correr hoy con un comando, qué dice cada una y cuáles convendría
+   agregar.
 7. **Revisión crítica de los documentos de la tutora.** Tabla de la sección 3 de esta guía,
    un renglón por regla.
 8. **Riesgos y debilidades del programa actual**, encontrados sin partir de la tutora.
@@ -112,4 +115,4 @@ Pegar al inicio de la conversación con la IA, completando los corchetes:
    donde difieren, se discute con la evidencia de cada uno y se anota la decisión y su razón.
 3. El documento definitivo (`Arquitectura_Equipo.md`, y su versión en Word para la tutora)
    sigue el mismo índice; su sección 10 lleva lo que el equipo no pudo decidir.
-4. Pendiente con la tutora antes de cerrar: qué quiso decir con "CMD" (PLAN 9.57).
+4. "CMD" (PLAN 9.57, resuelto): es la consola de Windows; va en la sección 6 del índice.
