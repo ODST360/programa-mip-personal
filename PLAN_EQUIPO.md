@@ -1027,6 +1027,25 @@ Plan acordado, en este orden:
    documentos de arquitectura (sección 6 del índice): qué revisiones se corren hoy desde la
    consola y cuáles convendría agregar.
 
+**Calendario y traspaso (18 nov 2026).** Lázaro (EQUIPO WORD) termina su servicio social el
+**18 dic 2026**; Alejandro (EQUIPO EXCEL) sigue un poco más. Antes hay exámenes finales (fechas
+por anotar); después, más horas disponibles. Estimación del 18 nov: 1 a 2 semanas para el motor
+de Censos y MIP estable y auditado; 4 a 6 más para la maqueta completa de Calzado; 2 a 3 para
+lo que pidió la tutora (en parte en paralelo). No cabe todo antes del 18 dic, así que se
+prioriza:
+
+| Semana | Objetivo | Quién |
+|---|---|---|
+| 18 a 22 nov | 9.54: fusionar los PR y copiar la base nueva a `datos/`; arrancar la auditoría cruzada | Los dos |
+| 23 nov a fin de exámenes | 9.55 auditoría cruzada y 9.56 documentos de arquitectura con la IA (avanzan con menos horas) | Los dos |
+| Después de exámenes al 11 dic | Pendientes del Word que solo conoce Lázaro: nota de "clase que la fuente no publica", páginas de series ya hechas, paginación; documento de arquitectura del equipo | Lázaro; Alejandro revisa |
+| 11 a 18 dic | TRASPASO: Alejandro queda como dueño de `reporte_mip.py`, `word/`, `exportar_csv.py`, `revisar_variables_ce.py` y los prompts 03 y 06; lista de lo que queda abierto, con dueño y cómo retomarlo; manual de uso (9.11) al día | Lázaro entrega, Alejandro recibe |
+
+Lo que pase del 18 dic (lo que falte de la maqueta completa de Calzado: series S3, S7 y S8,
+contrato 5.7, CSV de la maqueta) queda con Alejandro, con el traspaso escrito. Regla para que
+el traspaso funcione: desde ahora, todo PR del EQUIPO WORD lo revisa Alejandro el mismo día o
+al siguiente, para que conozca ese código antes de recibirlo.
+
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
 Decisión (2026-09-08): el texto se arma SOLO con los datos del Excel MIP; no hay
@@ -1170,6 +1189,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [ ] 9.55 AMBOS (18 nov 2026): auditoría cruzada sobre `main` estable (guía de arquitectura, sección 5): Lázaro audita el motor, `generar_base_limpia.py` y las series; Alejandro audita el revisor, el Word y `exportar_csv.py`. Hallazgos aquí.
 - [ ] 9.56 AMBOS (18 nov 2026): documentos de arquitectura propios (`Arquitectura_Lazaro.md`, `Arquitectura_Alejandro.md`) con la guía común; se suben cuando los dos terminen; después, `Arquitectura_Equipo.md`.
 - [x] 9.57 RESUELTO el 18 nov 2026: "el CMD" es la consola de Windows (Símbolo del sistema). La tutora mostró que desde ahí se pueden hacer revisiones del programa directamente. Queda como tema de investigación dentro de los documentos de arquitectura (guía, sección 6 del índice: verificación, pruebas y auditoría): qué revisiones se pueden correr hoy desde la consola y cuáles convendría agregar.
+- [ ] 9.58 AMBOS (18 nov 2026, sección 6.5, calendario): Lázaro termina el 18 dic 2026; traspaso del EQUIPO WORD a Alejandro la semana del 11 al 18 dic (dueño de `reporte_mip.py`, `word/`, `exportar_csv.py`, `revisar_variables_ce.py`, prompts 03 y 06; lista de pendientes con cómo retomarlos; manual 9.11). Anotar aquí las fechas de exámenes finales de los dos.
 
 ## 10. Bitácora de cambios al acuerdo
 
@@ -1297,6 +1317,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-11-12 | EXCEL  | Generador de la base limpia LISTO Y EN REVISIÓN (9.52 l; rama `generador-base-limpia`; (l) no se cierra ni se borra `TAREA_Alejandro_base_limpia_3231.md` hasta que el revisor del EQUIPO WORD apruebe la base). `generar_base_limpia.py` (raíz, archivo nuevo del EQUIPO EXCEL) lee la hoja `Plantilla_<código>` del libro del EQUIPO EXCEL y escribe `resultados/base_limpia/VariablesCE_<Industria>_<AAAA-MM-DD>.xlsx` con las reglas (a) a (g) de 6.4; la clave va en `--industria` (p. ej. `Grafica`) y se comprueba contra el catálogo solo si ya está dada de alta (el alta de 3231 y el alias de Juguete, 9.53, van en otra rama). Del motor solo usa `validar_estructura`; no lee `armar_variables_ce.py`. El título de la fila 1 sale de la plantilla, porque `ejecutar.py` junta como una sola industria las pestañas con el mismo título. Imprime el SHA-256 del libro leído para que el revisor confirme que es el mismo (el libro no se versiona; `.gitignore` sin cambios, se acuerda aparte). Con `IndustriaGrafica_3231_etapa2_final.xlsx`: 354 cifras (48 ceros reales) y 0 diferencias de valor contra la base de `armar_variables_ce.py` del 12 nov, emparejando por unidad, estrato y columna (1 200 celdas: 354 con número y 846 vacías en las dos). Solo difiere la forma: el título ("Industria gráfica (SCIAN 3231)"), la etiqueta "De 11 a   50" con los espacios de la hoja de Calzado y un renglón en blanco entre unidades, como en Calzado. PARA EL REVISOR (9.52 m): emparejar por unidad y estrato, no por número de fila; y openpyxl escribe 16 cifras significativas, así que 4 celdas cuyo valor guardado por Excel trae 17 (p. ej. 38274.626000000004, ruido de una suma) quedan como 38274.626 (la consola las lista); la base de `armar_variables_ce.py` trae los mismos valores. Pruebas: `pruebas/test_generar_base_limpia.py`, 17 de 17 con un libro sintético. Nombre del archivo (9.52 n): se usa el propuesto en 6.4 mientras se acuerda. |
 | 2026-11-12 | EXCEL  | Catálogo (rama `catalogo-grafica`, por revisar; 9.52 g y 9.53 siguen abiertos): alta de la industria gráfica con la clave `grafica` (nombre editorial "la industria gráfica"; rector 3231; clases 323111, 323119 y 323120; sin `inpc`, por decidir con la tutora) y alias `"juguete": "juguetes"`. El nombre editorial no repite el título de la base ("Industria gráfica (SCIAN 3231)"): el título identifica la pestaña en `ejecutar.py` y el nombre editorial va dentro de la prosa del Word; lo que liga la base con el catálogo es la pestaña `Grafica`. Pruebas: `test_series_mensuales`, `test_series_pib` y `test_excel_series` (54 de 54); el MIP de la industria gráfica, armado en una carpeta temporal, sale con 3 clases, rector 3231 y `verificar_excel` sin fallas. Juguete no se probó de punta a punta: su base no está en el `datos/` de Alejandro. |
 | 2026-11-18 | AMBOS  | ACUERDO Lázaro–Alejandro (reunión del 18 nov) sobre el encargo de la tutora: sección 6.5 nueva y pendientes 9.54 a 9.57 (estabilizar `main` con el orden de fusión de los PR abiertos y por abrir; auditoría cruzada; documentos de arquitectura propios en paralelo, cada quien con su IA, y luego uno del equipo; preguntar a la tutora qué es "el CMD"). Guía común con índice, tabla de revisión crítica, dictámenes, reglas de evidencia e instrucciones de arranque para la IA: `documentos/arquitectura/GUIA_documento_arquitectura.md` (sin conclusiones, para no sesgar los dos documentos). `CLAUDE.md` (COMPARTIDO): párrafo de prioridad al día. |
+| 2026-11-18 | AMBOS  | Calendario (sección 6.5) y 9.58: Lázaro termina su servicio social el 18 dic 2026 y Alejandro continúa un poco más. Prioridad antes del 18 dic: `main` estable (9.54), auditoría cruzada (9.55), documentos de arquitectura (9.56), pendientes del Word que solo conoce Lázaro y TRASPASO del EQUIPO WORD a Alejandro (11 a 18 dic). Lo que falte de la maqueta completa sigue con Alejandro. 9.57 resuelto: "el CMD" es la consola de Windows (revisiones del programa desde ahí; va en la sección 6 de los documentos de arquitectura). |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
