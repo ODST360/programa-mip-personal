@@ -33,6 +33,10 @@ QUÉ HACE
                                         bruta de cada clase (maqueta VF de Calzado, p. 3)
     Salvo 05, 09, 12 y 13, se grafica el PRIMER bloque de cada hoja, que es el agregado de
     la industria (prompt 05, "Nivel de detalle").
+    Las gráficas de columnas por estrato de la industria (02, 03, 04, 08, 10 y 11) llevan
+    bajo el eje la fila de tamaños (Micros, Pequeñas, Medianas, Grandes; GRUPOS), como el
+    01 y como las de cada unidad (prompt 05, C-4: "los dos a la vez"; maqueta VF p. 50 y 59).
+    La barra Total no lleva tamaño.
     Además, con dos o más unidades, un PNG de tamaño por unidad (piloto por clase de la
     maqueta VF de Calzado, p. 48 y 49; 2 nov 2026):
         ce01_tamano_<código>.png        01 TablasCon100  como ce01_tamano.png, para cada
@@ -48,7 +52,17 @@ QUÉ HACE
 
     SOLO LEE las hojas finales ya escritas y verificadas: no calcula ni redondea nada.
     Cada cifra se busca por su rótulo (estrato, tecnología, fuente, encabezado), nunca
-    por posición. Una celda vacía (sin universo) se dibuja como "n.d.", nunca como 0.
+    por posición. Nunca se dibuja una cifra que la hoja no trae como 0:
+      - celda con "—" (MARCAS_ESTATUS, no aplicable: estrato sin unidades económicas):
+        sin barra y con "—" en lugar de la cifra, a una altura fija baja (ALTURA_RAYA),
+        para que no se lea como un valor;
+      - celda vacía (faltante, o sin universo): sin barra y sin cifra; el dato no se
+        publica (nota del PR #118, pregunta 3). "n.d." ya no se usa aquí: significa
+        confidencial. Con al menos una, el PNG lleva al pie NOTA_FALTANTE_GRAFICA
+        (barras) o NOTA_BLANCO_TABLA (tablas 06 y 07);
+      - si TODAS las celdas de un PNG están vacías, el PNG no se genera (gráfica
+        bloqueada): se avisa en el resumen y el Word pone su [PENDIENTE]. Una gráfica
+        vacía con nota no informa nada.
 
     Aspecto (medido en la maqueta, prompt 05): azul #156082 para una serie; en el 01,
     azul, naranja #E97132 y verde #196B24; en las de sexo, mujeres azul y hombres
@@ -63,12 +77,16 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
+from generar_indicadores_SELECTOR import (MARCAS_ESTATUS, NOTA_BLANCO_TABLA,  # una sola definición
+                                          NOTA_FALTANTE_GRAFICA)
+
 CARPETA_PNG = "graficas"
 DPI_PNG = 200
 ANCHO = 7.5                     # pulgadas: ancho de texto del Word (19.05 cm)
 TAM = 9                         # pt impresos
 AZUL, NARANJA, VERDE = "#156082", "#E97132", "#196B24"
 FUENTE = ["Arial", "Liberation Sans", "DejaVu Sans"]
+NO_APLICABLE = MARCAS_ESTATUS["no_aplicable"]     # "—": estrato sin unidades económicas
 
 STRATA = ["Hasta 2", "3 a 5", "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 y más"]
 TOTALES = {"Total", "Total de la actividad"}
@@ -117,8 +135,67 @@ def _num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
+def _valor(v):
+    """Lo que se dibuja de una celda de porcentaje de una hoja final: el número; la marca
+    de no aplicable ("—") tal cual; None si la celda está vacía o trae otra cosa (faltante
+    o sin universo: no se publica)."""
+    if _num(v) is not None:
+        return v
+    return NO_APLICABLE if isinstance(v, str) and v.strip() == NO_APLICABLE else None
+
+
+def _alto(v):
+    """Altura de la barra: la cifra, o 0 (sin barra) si la celda no trae número."""
+    return v if _num(v) is not None else 0
+
+
 def _etiqueta(v):
-    return "n.d." if v is None else f"{v:.1f}"
+    """Texto de la barra o de la celda de la tabla: la cifra con un decimal; "—" si el
+    estrato no tiene unidades económicas; nada si falta el dato (no se publica)."""
+    if _num(v) is not None:
+        return f"{v:.1f}"
+    return NO_APLICABLE if v == NO_APLICABLE else ""
+
+
+ALTURA_RAYA = 0.09              # fracción del eje: la "—" va fija, un poco arriba del eje
+
+
+def _pos_etiqueta(v, separacion, eje):
+    """Posición de la etiqueta a lo largo del eje de valores: una cifra va al final de su
+    barra (más `separacion`); la "—" va fija a ALTURA_RAYA del largo del eje (`eje`), no
+    a la altura de las cifras, para que no se lea como un valor."""
+    if v == NO_APLICABLE:
+        return eje * ALTURA_RAYA
+    return _alto(v) + separacion
+
+
+class GraficaBloqueada(ValueError):
+    """Ninguna celda del PNG trae cifra publicada: no se dibuja (el Word pone [PENDIENTE])."""
+
+
+def _exigir_publicado(valores):
+    """Detiene el dibujo si TODOS los valores faltan (None). Una cifra o una "—" bastan
+    para dibujar: la "—" es un dato (el estrato no tiene unidades económicas)."""
+    valores = list(valores)
+    if valores and all(v is None for v in valores):
+        raise GraficaBloqueada("bloqueada, ninguna cifra publicada (todas las celdas vacías); "
+                               "no se dibuja una gráfica vacía y el Word pone [PENDIENTE]")
+
+
+ALTO_NOTA = 0.22                # pulgadas al pie de la imagen para NOTA_FALTANTE_GRAFICA
+
+
+def _acomodar(fig, valores):
+    """tight_layout de una gráfica de barras. Si alguna barra no tiene dato publicado
+    (None: faltante o sin universo), deja ALTO_NOTA al pie de la imagen y escribe ahí
+    NOTA_FALTANTE_GRAFICA, en letra pequeña. La "—" no cuenta: se explica sola."""
+    if not any(v is None for v in valores):
+        fig.tight_layout()
+        return
+    alto = fig.get_figheight()
+    fig.tight_layout(rect=(0, ALTO_NOTA / alto, 1, 1))
+    fig.text(0.01, 0.04 / alto, NOTA_FALTANTE_GRAFICA, ha="left", va="bottom",
+             fontsize=TAM - 2, color="#404040")
 
 
 def _plt():
@@ -143,9 +220,9 @@ def _primer_bloque(ws, col_etq, cols, col_total=None):
             if dentro:
                 break
             dentro = True
-            out["Total"] = [_num(ws.cell(r, c).value) for c in cols]
+            out["Total"] = [_valor(ws.cell(r, c).value) for c in cols]
         elif dentro and e in STRATA:
-            out[e] = [_num(ws.cell(r, c).value) for c in cols]
+            out[e] = [_valor(ws.cell(r, c).value) for c in cols]
     return out
 
 
@@ -164,7 +241,7 @@ def _bloques_01(ws, encabezados):
             filas = {}
             out.append((_norm(ws.cell(r - 1, 1).value), filas))
         elif filas is not None and b in STRATA:
-            filas[b] = (a, [_num(ws.cell(r, c).value) for c in cols])
+            filas[b] = (a, [_valor(ws.cell(r, c).value) for c in cols])
     return out
 
 
@@ -186,10 +263,10 @@ def _bloques_verticales(ws, col_tit, col_tam, col_etq, cols):
             continue
         e = _norm(ws.cell(r, col_etq).value)
         if e in TOTALES:
-            filas["Total"] = ("", [_num(ws.cell(r, c).value) for c in cols])
+            filas["Total"] = ("", [_valor(ws.cell(r, c).value) for c in cols])
         elif e in STRATA:
             tam = _norm(ws.cell(r, col_tam).value) or tam
-            filas[e] = (tam, [_num(ws.cell(r, c).value) for c in cols])
+            filas[e] = (tam, [_valor(ws.cell(r, c).value) for c in cols])
     return out
 
 
@@ -218,7 +295,7 @@ def _tabla_primer_bloque(ws):
     r = fila_tot + 2
     while _norm(ws.cell(r, 2).value):
         nombres.append(_norm(ws.cell(r, 2).value))
-        valores.append([_num(ws.cell(r, cols[e]).value) for e in orden])
+        valores.append([_valor(ws.cell(r, cols[e]).value) for e in orden])
         r += 1
     return nombres, orden, valores
 
@@ -231,8 +308,9 @@ def _bloques_tabla(ws):
     estratos en el renglón de abajo (hasta la columna de nombres del bloque siguiente) y
     el tamaño (Micros, Pequeñas…) en el renglón de encabezados, heredado a la derecha.
     Renglones = nombres hasta el primer vacío; valores = Total + estratos, en el orden
-    de STRATA. Una celda vacía queda en None ('n.d.'), nunca en 0. Si la hoja no trae el
-    encabezado o un bloque viene incompleto, se detiene con KeyError: no salta bloques."""
+    de STRATA. Una celda vacía queda en None (sin cifra), nunca en 0; "—" se conserva.
+    Si la hoja no trae el encabezado o un bloque viene incompleto, se detiene con
+    KeyError: no salta bloques."""
     fila = next((r for r in range(1, 13) for c in range(1, ws.max_column + 1)
                  if _norm(ws.cell(r, c).value) == "Total de la actividad"), None)
     if fila is None:
@@ -259,8 +337,8 @@ def _bloques_tabla(ws):
         r = fila + 2
         while _norm(ws.cell(r, c_nom).value):
             nombres.append(_norm(ws.cell(r, c_nom).value))
-            valores.append([_num(ws.cell(r, c_tot).value)]
-                           + [_num(ws.cell(r, cols[e]).value) for e in STRATA])
+            valores.append([_valor(ws.cell(r, c_tot).value)]
+                           + [_valor(ws.cell(r, cols[e]).value) for e in STRATA])
             r += 1
         if not nombres:
             raise KeyError(f"{ws.title}: el bloque '{titulo}' no trae renglones")
@@ -274,7 +352,7 @@ def _importancia_clases(ws):
     'Denominación'; cada columna se busca por su texto. Renglones hasta la primera celda
     A vacía o la nota. Nombre = '<nivel> <código> <denominación>' (nivel = encabezado de
     la columna A: Clase, Rama, Subsector o Unidad), como la tabla del Word y la maqueta.
-    Una cifra vacía o no numérica queda en None (barra vacía, 'n.d.') y se lista en
+    Una cifra vacía o no numérica queda en None (sin barra ni cifra) y se lista en
     `vacias` para avisarla; nunca se dibuja como 0."""
     fila = next(r for r in range(1, 10)
                 if any(_norm(ws.cell(r, c).value).lower().startswith("denominaci")
@@ -304,21 +382,23 @@ def _importancia_clases(ws):
 # ------------------------------------------------------------------ dibujos
 def _columnas(ruta, etiquetas, series, grupos=None, alto=3.0):
     """Columnas (agrupadas si hay varias series) con la cifra sobre cada barra.
-    series: [(nombre, color, valores)]; un valor None se dibuja como 'n.d.'."""
+    series: [(nombre, color, valores)]; un valor sin número no lleva barra (ver _etiqueta)."""
+    _exigir_publicado(v for _, _, vals in series for v in vals)
     plt = _plt()
     fig, ax = plt.subplots(figsize=(ANCHO, alto), dpi=DPI_PNG)
     n, k = len(etiquetas), len(series)
     ancho = 0.8 / k
-    tope = max([v for _, _, vals in series for v in vals if v is not None] + [1])
+    tope = max([v for _, _, vals in series for v in vals if _num(v) is not None] + [1])
+    y_max = tope * 1.15
     for i, (nombre, color, vals) in enumerate(series):
         xs = [x - 0.4 + ancho * (i + 0.5) for x in range(n)]
-        ax.bar(xs, [v or 0 for v in vals], width=ancho * 0.92, color=color, label=nombre)
+        ax.bar(xs, [_alto(v) for v in vals], width=ancho * 0.92, color=color, label=nombre)
         for x, v in zip(xs, vals):
-            ax.text(x, (v or 0) + tope * 0.02, _etiqueta(v), ha="center", va="bottom",
-                    fontsize=TAM - (1 if k > 2 else 0))
+            ax.text(x, _pos_etiqueta(v, tope * 0.02, y_max), _etiqueta(v), ha="center",
+                    va="bottom", fontsize=TAM - (1 if k > 2 else 0))
     ax.set_xticks(range(n))
     ax.set_xticklabels(["\n".join(textwrap.wrap(e, 16)) for e in etiquetas], fontsize=TAM)
-    ax.set_ylim(0, tope * 1.15)
+    ax.set_ylim(0, y_max)
     ax.get_yaxis().set_visible(False)
     for lado in ("top", "right", "left"):
         ax.spines[lado].set_visible(False)
@@ -332,31 +412,33 @@ def _columnas(ruta, etiquetas, series, grupos=None, alto=3.0):
     if k > 1:
         ax.legend(frameon=False, fontsize=TAM, loc="upper center", bbox_to_anchor=(0.5, -0.2 if grupos else -0.12),
                   ncol=k)
-    fig.tight_layout()
+    _acomodar(fig, [v for _, _, vals in series for v in vals])
     fig.savefig(ruta, facecolor="white")
     plt.close(fig)
 
 
 def _barras_pares(ruta, nombres, mujeres, hombres):
     """Barras horizontales, un par mujeres/hombres por renglón, en el orden recibido."""
+    _exigir_publicado(list(mujeres) + list(hombres))
     plt = _plt()
     n = len(nombres)
     fig, ax = plt.subplots(figsize=(ANCHO, 0.55 * n + 0.9), dpi=DPI_PNG)
     alto = 0.38
+    x_max = 112                                     # porcentajes: 100 más espacio para la cifra
     ys = list(range(n))[::-1]                       # el primer renglón arriba
     for desp, color, nombre, vals in ((alto / 2, AZUL, "Mujeres", mujeres), (-alto / 2, NARANJA, "Hombres", hombres)):
         y = [v + desp for v in ys]
-        ax.barh(y, [v or 0 for v in vals], height=alto * 0.95, color=color, label=nombre)
+        ax.barh(y, [_alto(v) for v in vals], height=alto * 0.95, color=color, label=nombre)
         for yy, v in zip(y, vals):
-            ax.text((v or 0) + 1, yy, _etiqueta(v), va="center", fontsize=TAM)
+            ax.text(_pos_etiqueta(v, 1, x_max), yy, _etiqueta(v), va="center", fontsize=TAM)
     ax.set_yticks(ys)
     ax.set_yticklabels(["\n".join(textwrap.wrap(x, 42)) for x in nombres], fontsize=TAM)
-    ax.set_xlim(0, 112)
+    ax.set_xlim(0, x_max)
     ax.get_xaxis().set_visible(False)
     for lado in ("top", "right", "bottom"):
         ax.spines[lado].set_visible(False)
     ax.legend(frameon=False, fontsize=TAM, loc="upper center", bbox_to_anchor=(0.5, 0), ncol=2)
-    fig.tight_layout()
+    _acomodar(fig, list(mujeres) + list(hombres))
     fig.savefig(ruta, facecolor="white")
     plt.close(fig)
 
@@ -365,31 +447,34 @@ def _barras_agrupadas_h(ruta, nombres, series):
     """13: barras horizontales agrupadas, una barra por serie en cada renglón, con la
     cifra al final de la barra. Orden de la maqueta VF de Calzado (p. 3): el primer
     renglón queda ABAJO y, dentro de cada grupo, la primera serie abajo; la leyenda va
-    abajo, en orden inverso. series: [(nombre, color, valores)]. Un valor None no se
-    dibuja (barra vacía) y su etiqueta dice 'n.d.'; nunca se dibuja como 0."""
+    abajo, en orden inverso. series: [(nombre, color, valores)]. Un valor sin número no
+    se dibuja (sin barra) y su etiqueta es la de _etiqueta; nunca se dibuja como 0."""
+    _exigir_publicado(v for _, _, vals in series for v in vals)
     plt = _plt()
     n, k = len(nombres), len(series)
     alto = 0.8 / k
     fig, ax = plt.subplots(figsize=(ANCHO, 0.75 * n + 1.0), dpi=DPI_PNG)
-    tope = max([v for _, _, vals in series for v in vals if v is not None] + [1])
+    tope = max([v for _, _, vals in series for v in vals if _num(v) is not None] + [1])
+    x_max = tope * 1.12
     for i, (nombre, color, vals) in enumerate(series):
         ys = [y - 0.4 + alto * (i + 0.5) for y in range(n)]
-        con_dato = [(y, v) for y, v in zip(ys, vals) if v is not None]
+        con_dato = [(y, v) for y, v in zip(ys, vals) if _num(v) is not None]
         ax.barh([y for y, _ in con_dato], [v for _, v in con_dato], height=alto * 0.92,
                 color=color, label=nombre)
         for y, v in zip(ys, vals):
-            ax.text((v or 0) + tope * 0.01, y, _etiqueta(v), va="center", fontsize=TAM)
+            ax.text(_pos_etiqueta(v, tope * 0.01, x_max), y, _etiqueta(v), va="center",
+                    fontsize=TAM)
     ax.set_yticks(range(n))
     ax.set_yticklabels(["\n".join(textwrap.wrap(x, 34)) for x in nombres], fontsize=TAM)
     ax.set_ylim(-0.6, n - 0.4)
-    ax.set_xlim(0, tope * 1.12)
+    ax.set_xlim(0, x_max)
     ax.get_xaxis().set_visible(False)
     for lado in ("top", "right", "bottom"):
         ax.spines[lado].set_visible(False)
     manejadores, rotulos = ax.get_legend_handles_labels()
     ax.legend(manejadores[::-1], rotulos[::-1], frameon=False, fontsize=TAM,
               loc="upper center", bbox_to_anchor=(0.5, 0), ncol=k)
-    fig.tight_layout()
+    _acomodar(fig, [v for _, _, vals in series for v in vals])
     fig.savefig(ruta, facecolor="white")
     plt.close(fig)
 
@@ -399,7 +484,11 @@ def _tabla(ruta, nombres, columnas, valores, titulo_col, estratos=None, grupos=N
     Los nombres largos se parten en líneas y su renglón crece: nada se sale de su celda.
     La columna Total ocupa los dos niveles del encabezado. `estratos` y `grupos` (tablas
     por unidad sin algún estrato) reemplazan a STRATA y GRUPOS; la columna de nombres
-    toma el ancho de las columnas que faltan. Sin ellos la tabla es la de la industria."""
+    toma el ancho de las columnas que faltan. Sin ellos la tabla es la de la industria.
+    Con al menos una celda en blanco (None; la "—" no cuenta), deja ALTO_NOTA al pie de la
+    imagen y escribe ahí NOTA_BLANCO_TABLA, como la nota de las gráficas de barras."""
+    _exigir_publicado(v for fila in valores for v in fila)
+    con_blanco = any(v is None for fila in valores for v in fila)
     plt = _plt()
     estratos, grupos = estratos or STRATA, grupos or GRUPOS
     anchos = [0.30 + 0.10 * (len(STRATA) - len(estratos))] + [0.10] * (1 + len(estratos))
@@ -409,8 +498,13 @@ def _tabla(ruta, nombres, columnas, valores, titulo_col, estratos=None, grupos=N
     altos_cuerpo = [linea * (t.count("\n") + 1) + pad for t in nombres_partidos]
     h1, h2 = linea + pad, linea + pad                  # dos niveles de encabezado
     alto_total = h1 + h2 + sum(altos_cuerpo)
-    fig = plt.figure(figsize=(ANCHO, alto_total + 0.05), dpi=DPI_PNG)
-    ax = fig.add_axes([0, 0, 1, 1]); ax.axis("off")
+    pie = ALTO_NOTA if con_blanco else 0               # pulgadas para la nota
+    alto_fig = alto_total + 0.05 + pie
+    fig = plt.figure(figsize=(ANCHO, alto_fig), dpi=DPI_PNG)
+    ax = fig.add_axes([0, pie / alto_fig, 1, 1 - pie / alto_fig]); ax.axis("off")
+    if con_blanco:
+        fig.text(0.01, 0.04 / alto_fig, NOTA_BLANCO_TABLA, ha="left", va="bottom",
+                 fontsize=TAM - 2, color="#404040")
     ax.set_xlim(0, 1); ax.set_ylim(0, alto_total + 0.05)
 
     def celda(x, y, w, h, texto, negrita=False, fondo="white", ha="center", tam=TAM - 1):
@@ -444,8 +538,9 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
     UNA industria, en la carpeta actual), más ce13 si el Excel 01 trae la hoja
     Importancia_clases (dos o más unidades) y un ce01_tamano_<código>.png por unidad
     cuando hay dos o más bloques. Devuelve (generados, avisos): un PNG que no
-    se puede dibujar (falta su Excel, su hoja o un rótulo) no se genera y se avisa;
-    nunca se rellena con una cifra inventada. Devuelve también, en `datos`, lo que se
+    se puede dibujar (falta su Excel, su hoja o un rótulo) o que está bloqueado (ninguna
+    cifra publicada, GraficaBloqueada) no se genera y se avisa; nunca se rellena con una
+    cifra inventada. Devuelve también, en `datos`, lo que se
     dibujó en cada PNG, para que las pruebas lo comparen contra su origen."""
     destino = Path(carpeta); destino.mkdir(exist_ok=True)
     for viejo in destino.glob("ce*.png"):               # nunca dejar un PNG de otra corrida
@@ -632,14 +727,15 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
             b = _primer_bloque(hoja(num, nombre_hoja), col_etq, (col_val,))
             etq = (["Total"] if con_total else []) + STRATA
             vals = [b[e][0] for e in etq]
+            grupos = ([("", 1)] if con_total else []) + GRUPOS    # Total sin tamaño
             _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq],
-                      [("", AZUL, vals)])
+                      [("", AZUL, vals)], grupos=grupos, alto=3.4)
             return dict(zip(etq, vals))
         return g
 
     def g05(ruta):
         ws = hoja("05", "Tabla")
-        filas = [(_norm(ws.cell(r, 1).value), _num(ws.cell(r, 2).value))
+        filas = [(_norm(ws.cell(r, 1).value), _valor(ws.cell(r, 2).value))
                  for r in range(2, ws.max_row + 1) if _norm(ws.cell(r, 1).value)]
         _columnas(ruta, [n for n, _ in filas], [("", AZUL, [v for _, v in filas])], alto=3.4)
         return dict(filas)
@@ -654,7 +750,7 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
     def g09(ruta):
         ws = hoja("09", "Tablas")
         cm, ch = _col_por_encabezado(ws, 1, "Mujeres"), _col_por_encabezado(ws, 1, "Hombres")
-        filas = [(_norm(ws.cell(r, 1).value), _num(ws.cell(r, cm).value), _num(ws.cell(r, ch).value))
+        filas = [(_norm(ws.cell(r, 1).value), _valor(ws.cell(r, cm).value), _valor(ws.cell(r, ch).value))
                  for r in range(2, ws.max_row + 1) if _norm(ws.cell(r, 1).value)]
         _barras_pares(ruta, [f[0] for f in filas], [f[1] for f in filas], [f[2] for f in filas])
         return {f[0]: (f[1], f[2]) for f in filas}
@@ -663,7 +759,8 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
         b = _primer_bloque(hoja("10", "Final"), 2, (3, 4))
         etq = ["Total"] + STRATA
         series = [("Mujeres", AZUL, [b[e][0] for e in etq]), ("Hombres", NARANJA, [b[e][1] for e in etq])]
-        _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq], series)
+        _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq], series,
+                  grupos=[("", 1)] + GRUPOS, alto=3.4)
         return {e: (b[e][0], b[e][1]) for e in etq}
 
     def g12(ruta):
@@ -674,7 +771,7 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
             if _norm(ws.cell(r, 1).value):
                 bloque = _norm(ws.cell(r, 1).value)
             if _norm(ws.cell(r, 2).value) == "Total de la actividad":
-                filas.append((bloque, _num(ws.cell(r, cm).value), _num(ws.cell(r, ch).value)))
+                filas.append((bloque, _valor(ws.cell(r, cm).value), _valor(ws.cell(r, ch).value)))
         _barras_pares(ruta, [f[0] for f in filas], [f[1] for f in filas], [f[2] for f in filas])
         return {f[0]: (f[1], f[2]) for f in filas}
 
@@ -682,7 +779,7 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
         nombres, ue, po, pb, vacias = _importancia_clases(hoja("01", HOJA_IMPORTANCIA))
         for v in vacias:                                 # barra vacía, nunca 0
             avisos.append(f"{NOMBRES['13']}: cifra vacía o no numérica en "
-                          f"{HOJA_IMPORTANCIA}: {v}; se deja la barra vacía (n.d.)")
+                          f"{HOJA_IMPORTANCIA}: {v}; se deja sin barra ni cifra")
         _barras_agrupadas_h(ruta, nombres, [("Unidades económicas", AZUL, ue),
                                             ("Personal ocupado", NARANJA, po),
                                             ("Producción bruta", VERDE, pb)])
