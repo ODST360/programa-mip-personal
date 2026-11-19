@@ -188,6 +188,58 @@ def png_unidad_ce(clave, codigo):
     return IMAGENES_CE[clave].replace(".png", f"_{codigo}.png")
 
 
+# Rasgo «clase que una fuente no publica» (aprobado por la tutora el 3 nov 2026; CLAUDE.md,
+# reglas por rasgo): algunos temas de Censos solo se publican para el agregado de la industria
+# (en la industria gráfica, tecnología, ventas por internet, financiamiento y discapacidad solo
+# existen para la rama 3231). Su gráfica por clase no se dibuja (graficas_ce.py la bloquea) y el
+# Word, en lugar de un [PENDIENTE], explica con una nota que la fuente no publica el tema por
+# clase. Se detecta en la hoja final del indicador: el bloque de la unidad no trae ninguna cifra
+# publicada (ni número ni "—") y el del agregado sí. Solo se mira si hay cifra; no se calcula.
+HOJA_FINAL_CE = {"02": "Hoja1", "03": "Hoja1", "04": "Hoja1", "06": "Tablas", "07": "Tablas",
+                 "08": "Tablas", "10": "Final", "11": "Final"}
+_RE_BLOQUE_UNIDAD = re.compile(r"^(Rama|Clase|Subrama|Subsector|Sector)\s+(\d{2,6})\b")
+RAYA_NO_APLICA = "—"
+
+
+def unidades_sin_cifra_ce(carpeta, num):
+    """(código del primer bloque, {código: número de celdas con cifra publicada}) de la hoja
+    final del indicador `num` (HOJA_FINAL_CE), o None si no se puede leer. Cifra publicada =
+    número o "—" (estrato sin unidades). Los bloques van uno debajo de otro (02, 03, 04, 08,
+    10, 11) o lado a lado (06 y 07, títulos en el mismo renglón); cada uno se reconoce por su
+    título ("Rama 3231 …", "Clase 323111 …") y abarca hasta el título siguiente."""
+    x = excel_ce(carpeta, num)
+    if x is None or num not in HOJA_FINAL_CE:
+        return None
+    wb = load_workbook(x, data_only=True)
+    if HOJA_FINAL_CE[num] not in wb.sheetnames:
+        return None
+    ws = wb[HOJA_FINAL_CE[num]]
+    titulos = []
+    for fila in ws.iter_rows():
+        for c in fila:
+            m = _RE_BLOQUE_UNIDAD.match(str(c.value).strip()) if isinstance(c.value, str) else None
+            if m:
+                titulos.append((c.row, c.column, m.group(2)))
+    if not titulos:
+        return None
+    lado_a_lado = len({r for r, _, _ in titulos}) < len(titulos)
+    eje = (lambda r, c: c) if lado_a_lado else (lambda r, c: r)
+    inicios = sorted((eje(r, c), cod) for r, c, cod in titulos)
+    cuenta = {cod: 0 for _, cod in inicios}
+    for fila in ws.iter_rows():
+        for c in fila:
+            v = c.value
+            publicada = (isinstance(v, (int, float)) and not isinstance(v, bool)) or \
+                (isinstance(v, str) and v.strip() == RAYA_NO_APLICA)
+            if not publicada:
+                continue
+            pos = eje(c.row, c.column)
+            dueno = [cod for ini, cod in inicios if ini <= pos]
+            if dueno:
+                cuenta[dueno[-1]] += 1
+    return inicios[0][1], cuenta
+
+
 def carpeta_censos(xls, industria):
     """Carpeta Indicadores_CE/ de la misma industria que el Excel MIP, o None.
 
@@ -664,7 +716,7 @@ def capitulo_censos(doc, xls, industria, IND):
     incluidas, PNG que faltan, oraciones leídas de la hoja Oraciones (E11),
     oraciones que quedaron en [PENDIENTE] y otros pendientes."""
     info = {"carpeta": None, "leidos": [], "incluidas": [], "faltan_png": [], "clases": 0,
-            "oraciones": 0, "comparativas": 0, "pendientes": []}
+            "oraciones": 0, "comparativas": 0, "pendientes": [], "sin_tema": []}
 
     def marcador(motivo):
         info["pendientes"].append(motivo)
@@ -729,6 +781,33 @@ def capitulo_censos(doc, xls, industria, IND):
     nombre_unidad = {cod: str(oraciones.get(f"{R_U_UNIDAD} ({cod})") or f"la unidad {cod}")
                      for cod in unidades}
     nivel = nombre_unidad[unidades[0]].split(" ")[1] if unidades else ""
+    sin_tema_cache = {}
+
+    def sin_tema(num):
+        """Unidades cuyo tema `num` no publica la fuente (rasgo «clase que una fuente no
+        publica»): su bloque en la hoja final no trae ninguna cifra y el del agregado sí."""
+        if num not in sin_tema_cache:
+            leido = unidades_sin_cifra_ce(carpeta, num) if unidades else None
+            faltan = set()
+            if leido is not None:
+                primero, cuenta = leido
+                if cuenta.get(primero, 0) > 0:
+                    faltan = {cod for cod in unidades if cod != primero and cuenta.get(cod, 0) == 0}
+            sin_tema_cache[num] = faltan
+        return sin_tema_cache[num]
+
+    agregado_prosa = _en_prosa(agregado) if agregado else "el total de la industria"
+
+    def nota_sin_tema(cod=None):
+        """Nota del rasgo: para una unidad, o para todas si ninguna trae el tema."""
+        if cod is None:
+            texto = (f"Los Censos Económicos no publican este tema por {nivel}: el INEGI lo "
+                     f"publica solo para {agregado_prosa}.")
+        else:
+            texto = (f"Los Censos Económicos no publican este tema para {nombre_unidad[cod]}: "
+                     f"el INEGI lo publica solo para {agregado_prosa}.")
+        info["sin_tema"].append(texto)
+        parrafo(doc, texto)
 
     def galeria_unidades(num, clave, ancho, que, nota=None, una_por_pagina=False, antes_de_cada=None):
         """Una gráfica (o tabla) por unidad, en página nueva después de la de la industria:
@@ -737,15 +816,27 @@ def capitulo_censos(doc, xls, industria, IND):
         oración de la unidad antes (`antes_de_cada(código)`)."""
         if not unidades:
             return
+        faltan = sin_tema(num)
+        if faltan and faltan == set(unidades):
+            # Ninguna unidad trae el tema: una sola nota, sin páginas por unidad.
+            nota_sin_tema()
+            info["incluidas"].append(f"{que}: no se publica por {nivel}")
+            return
         salto_pagina(doc)
         for cod in unidades:
+            if cod in faltan:
+                titulo_grafica(doc, *titulo_grafica_unidad_ce(num, nombre_unidad[cod]))
+                nota_sin_tema(cod)
+                if una_por_pagina:
+                    salto_pagina(doc)
+                continue
             if antes_de_cada:
                 antes_de_cada(cod)
             titulo_grafica(doc, *titulo_grafica_unidad_ce(num, nombre_unidad[cod]))
             grafica_ce(png_unidad_ce(clave, cod), ancho, nota)
             if una_por_pagina:
                 salto_pagina(doc)
-        info["incluidas"].append(f"{que} por {nivel} ({len(unidades)})")
+        info["incluidas"].append(f"{que} por {nivel} ({len(unidades) - len(faltan)})")
 
     def pendiente_oraciones_unidad(que):
         """Un solo [PENDIENTE] por sección para sus oraciones comparativas por unidad cuando el
@@ -770,15 +861,20 @@ def capitulo_censos(doc, xls, industria, IND):
                 f"{que}, {nivel} {cod}", extra)
         info["clases"] += info["oraciones"] - antes
 
-    def oraciones_unidad(rotulos, redactar, que):
+    def oraciones_unidad(rotulos, redactar, que, num=None):
         """Una oración por unidad, en el orden de la hoja, después de la de la industria
-        (maqueta VF pp. 50, 59, 65, 82 y 86)."""
+        (maqueta VF pp. 50, 59, 65, 82 y 86). Con `num`, se saltan las unidades cuyo tema no
+        publica la fuente (sin_tema): su nota va con la gráfica por unidad."""
         rotulo = rotulos if isinstance(rotulos, str) else rotulos[0]
+        faltan = sin_tema(num) if num else set()
+        if all(cod in faltan for cod in unidades):
+            return
         if not hay_oraciones_unidad(rotulo):
             pendiente_oraciones_unidad(que)
             return
         for cod in unidades:
-            oracion_unidad(cod, rotulos, redactar, que)
+            if cod not in faltan:
+                oracion_unidad(cod, rotulos, redactar, que)
 
     # 1. Tamaño según el personal ocupado. Tabla de rangos: texto fijo (C-10).
     # Oración: hoja Oraciones, "Estratos que concentran producción y personal"
@@ -826,7 +922,7 @@ def capitulo_censos(doc, xls, industria, IND):
             "oración sobre cómo cambia el uso de tecnología digital según el "
             "tamaño de las unidades económicas")
     oraciones_unidad(R_TEND_TIC, lambda u, v: oracion_tendencia(v, "el uso de tecnologías digitales"),
-                     "el uso de tecnología digital")
+                     "el uso de tecnología digital", num="02")
     titulo_grafica(doc, *titulo_grafica_ce("02", IND))
     grafica_ce("tecnologia", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Uso de tecnología digital")
@@ -846,7 +942,7 @@ def capitulo_censos(doc, xls, industria, IND):
     oracion((R_TIC_MAS, R_TIC_MAS_PCT), lambda n, p: en_unidad(IND, oracion_tic_mas(n, p)),
             "oración con la tecnología más utilizada", tabla_tic)
     tic_unidad = hay_oraciones_unidad(R_TIC_MAS)
-    if not tic_unidad:
+    if not tic_unidad and not (unidades and sin_tema("06") == set(unidades)):
         pendiente_oraciones_unidad("la tecnología más utilizada")
     titulo_grafica(doc, *titulo_grafica_ce("06", IND))
     grafica_ce("tipos_tecnologia", ANCHO_TABLA_CE, NOTA_MULTIPLE)
@@ -871,7 +967,7 @@ def capitulo_censos(doc, xls, industria, IND):
     oracion(R_VENTAS, lambda v: en_unidad(IND, oracion_ventas(v)),
             "oración sobre qué tamaños de unidades económicas realizaron más "
             "ventas por internet")
-    oraciones_unidad(R_VENTAS, lambda u, v: oracion_ventas(v), "las ventas por internet")
+    oraciones_unidad(R_VENTAS, lambda u, v: oracion_ventas(v), "las ventas por internet", num="03")
     titulo_grafica(doc, *titulo_grafica_ce("03", IND))
     grafica_ce("ventas", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ventas por internet")
@@ -922,7 +1018,7 @@ def capitulo_censos(doc, xls, industria, IND):
                      lambda u, v: oracion_tendencia(v, "la proporción de establecimientos que "
                                                        "obtuvieron financiamiento",
                                                     sujeto_primero=True),
-                     "la obtención de financiamiento")
+                     "la obtención de financiamiento", num="04")
     titulo_grafica(doc, *titulo_grafica_ce("04", IND))
     grafica_ce("financiamiento", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Financiamiento")
@@ -946,7 +1042,7 @@ def capitulo_censos(doc, xls, industria, IND):
     oracion(R_FUENTES, lambda v: en_unidad(IND, oracion_fuentes(v)),
             "oración con las principales fuentes de financiamiento")
     fuentes_unidad = hay_oraciones_unidad(R_FUENTES)
-    if not fuentes_unidad:
+    if not fuentes_unidad and not (unidades and sin_tema("07") == set(unidades)):
         pendiente_oraciones_unidad("la fuente principal de financiamiento")
     titulo_grafica(doc, *titulo_grafica_ce("07", IND))
     grafica_ce("fuentes_financiamiento", ANCHO_TABLA_CE, NOTA_MULTIPLE)
@@ -1027,7 +1123,7 @@ def capitulo_censos(doc, xls, industria, IND):
     oracion(R_SEXO, lambda v: en_unidad(IND, oracion_sexo(v)),
             "oración que compara la participación de mujeres y hombres en los estratos")
     oraciones_unidad(R_SEXO, lambda u, v: oracion_sexo(v),
-                     "la participación de mujeres y hombres en los estratos")
+                     "la participación de mujeres y hombres en los estratos", num="10")
     titulo_grafica(doc, *titulo_grafica_ce("10", IND))
     grafica_ce("sexo_estrato", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado por estratos, según sexo")
@@ -1046,7 +1142,7 @@ def capitulo_censos(doc, xls, industria, IND):
     oraciones_unidad(R_TEND_DISC,
                      lambda u, v: oracion_tendencia(v, "la proporción de establecimientos que "
                                                        "contrataron personal con discapacidad"),
-                     "la contratación de personal con discapacidad")
+                     "la contratación de personal con discapacidad", num="11")
     titulo_grafica(doc, *titulo_grafica_ce("11", IND))
     grafica_ce("discapacidad", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Contratación de personal con discapacidad")
