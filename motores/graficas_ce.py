@@ -33,6 +33,10 @@ QUÉ HACE
                                         bruta de cada clase (maqueta VF de Calzado, p. 3)
     Salvo 05, 09, 12 y 13, se grafica el PRIMER bloque de cada hoja, que es el agregado de
     la industria (prompt 05, "Nivel de detalle").
+    Las gráficas de columnas por estrato de la industria (02, 03, 04, 08, 10 y 11) llevan
+    bajo el eje la fila de tamaños (Micros, Pequeñas, Medianas, Grandes; GRUPOS), como el
+    01 y como las de cada unidad (prompt 05, C-4: "los dos a la vez"; maqueta VF p. 50 y 59).
+    La barra Total no lleva tamaño.
     Además, con dos o más unidades, un PNG de tamaño por unidad (piloto por clase de la
     maqueta VF de Calzado, p. 48 y 49; 2 nov 2026):
         ce01_tamano_<código>.png        01 TablasCon100  como ce01_tamano.png, para cada
@@ -723,8 +727,9 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
             b = _primer_bloque(hoja(num, nombre_hoja), col_etq, (col_val,))
             etq = (["Total"] if con_total else []) + STRATA
             vals = [b[e][0] for e in etq]
+            grupos = ([("", 1)] if con_total else []) + GRUPOS    # Total sin tamaño
             _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq],
-                      [("", AZUL, vals)])
+                      [("", AZUL, vals)], grupos=grupos, alto=3.4)
             return dict(zip(etq, vals))
         return g
 
@@ -754,7 +759,8 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
         b = _primer_bloque(hoja("10", "Final"), 2, (3, 4))
         etq = ["Total"] + STRATA
         series = [("Mujeres", AZUL, [b[e][0] for e in etq]), ("Hombres", NARANJA, [b[e][1] for e in etq])]
-        _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq], series)
+        _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq], series,
+                  grupos=[("", 1)] + GRUPOS, alto=3.4)
         return {e: (b[e][0], b[e][1]) for e in etq}
 
     def g12(ruta):
