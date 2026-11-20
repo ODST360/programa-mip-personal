@@ -20,6 +20,12 @@ ARMA la base limpia de variables requeridas con `generar_base_limpia.py` y Láza
 texto y da un veredicto APROBADA, REVISAR o NO USAR; no modifica nada). Ningún programa escribe en `datos/`.
 La maqueta final queda en pausa.
 
+ENCARGO DE LA TUTORA (acuerdo del 18 nov 2026, PLAN_EQUIPO.md sección 6.5 y 9.54 a 9.57):
+primero estabilizar `main` (orden de fusión en 9.54); después auditoría cruzada y un documento
+de arquitectura propio por persona, hecho de forma crítica y con evidencia, siguiendo
+`documentos/arquitectura/GUIA_documento_arquitectura.md`. Si te piden ese documento, no leas
+el de la otra persona ni copies el de la tutora.
+
 Paso 1b en construcción (acuerdo del 22 oct 2026, PLAN_EQUIPO.md sección 6.3):
 `python3 ejecutar_series.py` (nombre decidido el 3 nov 2026; no `series_inegi.py`, que al
 importar chocaría con `motores/series_inegi.py`), series del INEGI (PIB trimestral SCNM,
