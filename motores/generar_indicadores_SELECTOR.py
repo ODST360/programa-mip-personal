@@ -120,8 +120,8 @@ EQUIVALENCIAS_ENCABEZADOS = {
 STRATA = ["Hasta 2", "3 a 5", "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 y más"]
 
 # ============================================================
-# 1-bis. RASGO «MICRO SOLO EN 0 A 10» (PLAN_EQUIPO 9.52 i; tutora, 13 nov 2026; acuerdo
-# Lázaro–Alejandro del 17 nov 2026)
+# 1-bis. RASGO «MICRO SOLO EN 0 A 10» (PLAN_EQUIPO 9.52 i; aprobación verbal de la tutora,
+# 13 nov 2026, opción A sujeta a ajuste; acuerdo Lázaro–Alejandro del 17 nov 2026)
 # Algunos tabulados de los Censos 2024 (80 tecnología, 25 ventas por internet, 18
 # financiamiento, 22 discapacidad, 31 informalidad) publican las micro JUNTAS, en un solo
 # estrato "0 a 10", y no en Hasta 2, 3 a 5 y De 6 a 10. Cuando la base trae un renglón con
@@ -400,8 +400,8 @@ def encabezado_tamanos(estratos):
     return out
 
 
-# Rasgo «informalidad solo en el total» (PLAN_EQUIPO 9.52 j; tutora, 13 nov 2026; acuerdo
-# Lázaro–Alejandro del 17 nov 2026). Los Censos (C-8) solo cuentan como informales a unidades
+# Rasgo «informalidad solo en el total» (PLAN_EQUIPO 9.52 j; aprobación verbal de la tutora,
+# 13 nov 2026, opción A sujeta a ajuste; acuerdo Lázaro–Alejandro del 17 nov 2026). Los Censos (C-8) solo cuentan como informales a unidades
 # de hasta 5 personas ocupadas. Si el INEGI no publica la informalidad por estrato (tabulado 31
 # de la industria gráfica: solo el total y "0 a 10"), los informales de "Hasta 5" son TODOS los
 # informales de la unidad: se toma la cifra del Total de la actividad (cifra DERIVADA por

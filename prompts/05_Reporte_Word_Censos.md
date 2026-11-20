@@ -394,8 +394,9 @@ cortes de la manufactura; para comercio y servicios (Restaurantes, Lavanderías)
 estratificación oficial (DOF, 30 jun 2009) usa otros cortes y combina personal con
 ventas. Hay que decirlo en la nota al pie o decidir otra agrupación (C-4).
 
-Micros en "0 a 10" (rasgo «micro solo en 0 a 10», PLAN_EQUIPO.md 9.52 i; tutora, 13 nov
-2026; implementado el 17 nov 2026): algunos tabulados de los Censos 2024 (80, 25, 18 y 22)
+Micros en "0 a 10" (rasgo «micro solo en 0 a 10», PLAN_EQUIPO.md 9.52 i; aprobación verbal
+de la tutora en la reunión del 13 nov 2026, tomada como opción A y sujeta a ajuste, bitácora
+del 15 nov; implementado el 17 nov 2026): algunos tabulados de los Censos 2024 (80, 25, 18 y 22)
 publican las micro juntas, sin separar Hasta 2, 3 a 5 y 6 a 10. Si la base trae el renglón
 "0 a 10" (la escribe `generar_base_limpia.py` solo con esas cifras más las unidades
 económicas, D, que son la suma de las micro del tabulado 37), en los indicadores 02, 03, 04,
@@ -407,7 +408,8 @@ la comparación por tamaño no pierde a las micro. 01, 05, 09, 10 y 12 no cambia
 el Word lo nombra "micro (de hasta 10 personas)".
 
 Informalidad solo en el total (rasgo «informalidad solo en el total», PLAN_EQUIPO.md 9.52 j;
-tutora, 13 nov 2026; implementado el 17 nov 2026): si Hasta 2 y 3 a 5 no traen ninguna cifra
+aprobación verbal de la tutora en la reunión del 13 nov 2026, tomada como opción A y sujeta a
+ajuste, bitácora del 15 nov; implementado el 17 nov 2026): si Hasta 2 y 3 a 5 no traen ninguna cifra
 de informalidad y el Total de la actividad sí (tabulado 31 de la industria gráfica), los
 informales de "Hasta 5" en el 05 y en el renglón "Hasta 5 (suma)" del 12 son los del Total:
 los Censos solo cuentan como informales a unidades de hasta 5 personas, así que todos los
@@ -417,8 +419,6 @@ avisa en la verificación y en la hoja Fuente. Las demás industrias, con la inf
 estrato, no cambian.
 
 Supuestos del motor que el texto debe respetar o que hay que decidir:
-- Una celda vacía de la base se toma como 0. Casos hoy: Cerveza, columna AF (7 celdas) y
-  Cemento, AY, estrato "De 251 y más".
 - Las hojas finales y las de cálculo usan la misma regla de ROUND de Excel (mitad hacia
   arriba; PLAN_EQUIPO.md 9.29, 22 oct 2026): coinciden también cuando la cifra termina
   en 5, como en la maqueta VF de Calzado. El Word lee las finales.

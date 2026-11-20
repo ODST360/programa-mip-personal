@@ -387,11 +387,12 @@ def informales_sexo_ce(carpeta):
 
 def personal_por_sexo_ce(carpeta, agregado):
     """Indicador 09, hoja Tablas: renglón del agregado, columnas "Mujeres" y
-    "Hombres". La hoja viene ordenada por la participación de las mujeres, así
-    que el agregado puede caer en cualquier renglón: si el EQUIPO EXCEL agrega
-    la columna "Nivel" (pendiente 9.25, c) se usa el renglón marcado
-    "Agregado"; si no, el renglón cuya primera columna es exactamente la
-    denominación del agregado. Devuelve ((mujeres, hombres) o None, motivo)."""
+    "Hombres". Desde el 17 nov 2026 el agregado va en el primer renglón y las
+    unidades siguen en el orden de la base (ya no se ordena por participación),
+    pero el renglón se busca por su nombre y no por su posición: si el EQUIPO
+    EXCEL agrega la columna "Nivel" (pendiente 9.25, c) se usa el renglón
+    marcado "Agregado"; si no, el renglón cuya primera columna es exactamente
+    la denominación del agregado. Devuelve ((mujeres, hombres) o None, motivo)."""
     x = excel_ce(carpeta, "09")
     if x is None:
         return None, "falta el Excel 09_… (personal por sexo) en Indicadores_CE/"
