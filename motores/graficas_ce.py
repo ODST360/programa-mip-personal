@@ -37,6 +37,9 @@ QUÉ HACE
     bajo el eje la fila de tamaños (Micros, Pequeñas, Medianas, Grandes; GRUPOS), como el
     01 y como las de cada unidad (prompt 05, C-4: "los dos a la vez"; maqueta VF p. 50 y 59).
     La barra Total no lleva tamaño.
+    Si la hoja trae el estrato "0 a 10" en lugar de las tres micro (rasgo «micro solo en 0 a
+    10» del motor, PLAN_EQUIPO 9.52 i), se dibujan Total, "0 a 10" y los tres estratos de 11
+    personas o más, con un estrato por tamaño (STRATA_0A10, GRUPOS_0A10).
     Además, con dos o más unidades, un PNG de tamaño por unidad (piloto por clase de la
     maqueta VF de Calzado, p. 48 y 49; 2 nov 2026):
         ce01_tamano_<código>.png        01 TablasCon100  como ce01_tamano.png, para cada
@@ -91,6 +94,35 @@ NO_APLICABLE = MARCAS_ESTATUS["no_aplicable"]     # "—": estrato sin unidades 
 STRATA = ["Hasta 2", "3 a 5", "De 6 a 10", "De 11 a 50", "De 51 a 250", "De 251 y más"]
 TOTALES = {"Total", "Total de la actividad"}
 GRUPOS = [("Micros", 3), ("Pequeñas", 1), ("Medianas", 1), ("Grandes", 1)]   # 01: 6 estratos en 4 tamaños
+# Rasgo «micro solo en 0 a 10» (motor, sección 1-bis; PLAN_EQUIPO 9.52 i): si una tabla trae
+# el estrato "0 a 10" en lugar de las tres micro, la gráfica dibuja Total, "0 a 10" y los
+# tres estratos de 11 personas o más, con la fila de tamaños de un estrato por tamaño. Se
+# decide por lo que trae la hoja (el renglón o la columna "0 a 10"), nunca por la industria.
+ESTRATO_0A10 = "0 a 10"
+MICRO = ("Hasta 2", "3 a 5", "De 6 a 10")
+STRATA_0A10 = [ESTRATO_0A10] + STRATA[3:]
+GRUPOS_0A10 = [("Micros", 1), ("Pequeñas", 1), ("Medianas", 1), ("Grandes", 1)]
+ESTRATOS_TODOS = set(STRATA) | {ESTRATO_0A10}
+
+
+def _orden(rotulos):
+    """Estratos de una tabla en el orden de presentación: STRATA_0A10 si trae "0 a 10",
+    STRATA en otro caso. `rotulos`: los estratos que trae (renglones o columnas)."""
+    return STRATA_0A10 if ESTRATO_0A10 in rotulos else STRATA
+
+
+def _grupos(orden):
+    return GRUPOS_0A10 if orden == STRATA_0A10 else GRUPOS
+
+
+def _con_0a10(orden, estratos):
+    """Estratos por unidad cuando la tabla trae "0 a 10": `estratos` es la lista de
+    estratos_con_ue (en STRATA); las tres micro se presentan como "0 a 10" si alguna de
+    ellas tiene unidades económicas. Sin "0 a 10" en la tabla, `estratos` tal cual."""
+    if orden != STRATA_0A10:
+        return estratos
+    return ([ESTRATO_0A10] if any(e in estratos for e in MICRO) else []) \
+        + [e for e in estratos if e not in MICRO]
 
 NOMBRES = {"01": "ce01_tamano.png", "02": "ce02_tecnologia.png", "03": "ce03_ventas_internet.png",
            "04": "ce04_financiamiento.png", "05": "ce05_informales.png",
@@ -221,7 +253,7 @@ def _primer_bloque(ws, col_etq, cols, col_total=None):
                 break
             dentro = True
             out["Total"] = [_valor(ws.cell(r, c).value) for c in cols]
-        elif dentro and e in STRATA:
+        elif dentro and e in ESTRATOS_TODOS:
             out[e] = [_valor(ws.cell(r, c).value) for c in cols]
     return out
 
@@ -264,7 +296,7 @@ def _bloques_verticales(ws, col_tit, col_tam, col_etq, cols):
         e = _norm(ws.cell(r, col_etq).value)
         if e in TOTALES:
             filas["Total"] = ("", [_valor(ws.cell(r, c).value) for c in cols])
-        elif e in STRATA:
+        elif e in ESTRATOS_TODOS:
             tam = _norm(ws.cell(r, col_tam).value) or tam
             filas[e] = (tam, [_valor(ws.cell(r, c).value) for c in cols])
     return out
@@ -285,12 +317,13 @@ def _tabla_primer_bloque(ws):
     cols = {"Total de la actividad": 3}
     for c in range(4, 10):
         e = _norm(ws.cell(fila_tot + 1, c).value)
-        if e in STRATA:
+        if e in ESTRATOS_TODOS:
             cols[e] = c
-    faltan = [e for e in STRATA if e not in cols]
+    estratos = _orden(cols)
+    faltan = [e for e in estratos if e not in cols]
     if faltan:
         raise KeyError(f"{ws.title}: faltan los encabezados de estrato {faltan}")
-    orden = ["Total de la actividad"] + STRATA
+    orden = ["Total de la actividad"] + estratos
     nombres, valores = [], []
     r = fila_tot + 2
     while _norm(ws.cell(r, 2).value):
@@ -327,9 +360,10 @@ def _bloques_tabla(ws):
         for c in range(c_tot + 1, fin):
             tam = _norm(ws.cell(fila, c).value) or tam
             e = _norm(ws.cell(fila + 1, c).value)
-            if e in STRATA:
+            if e in ESTRATOS_TODOS:
                 cols[e], tamanos[e] = c, tam
-        faltan = [e for e in STRATA if e not in cols]
+        estratos = _orden(cols)
+        faltan = [e for e in estratos if e not in cols]
         if not titulo or faltan:
             raise KeyError(f"{ws.title}: el bloque {k + 1} (columna {c_tot}) no trae título o "
                            f"le faltan los encabezados de estrato {faltan}")
@@ -338,11 +372,11 @@ def _bloques_tabla(ws):
         while _norm(ws.cell(r, c_nom).value):
             nombres.append(_norm(ws.cell(r, c_nom).value))
             valores.append([_valor(ws.cell(r, c_tot).value)]
-                           + [_valor(ws.cell(r, cols[e]).value) for e in STRATA])
+                           + [_valor(ws.cell(r, cols[e]).value) for e in estratos])
             r += 1
         if not nombres:
             raise KeyError(f"{ws.title}: el bloque '{titulo}' no trae renglones")
-        out.append((titulo, tamanos, nombres, valores))
+        out.append((titulo, {e: tamanos[e] for e in estratos}, nombres, valores))
     return out
 
 
@@ -660,14 +694,15 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
             codigo = m.group(2)
             nombre = NOMBRES[num].replace(".png", f"_{codigo}.png")
             try:
-                estratos = estratos_con_ue(nombre, absol[titulo])
+                orden_b = list(tamanos)                 # estratos de la tabla, en su orden
+                estratos = _con_0a10(_orden(orden_b), estratos_con_ue(nombre, absol[titulo]))
                 grupos = []                             # tamaños de los estratos que quedan
                 for e in estratos:
                     if grupos and grupos[-1][0] == tamanos[e]:
                         grupos[-1] = (grupos[-1][0], grupos[-1][1] + 1)
                     else:
                         grupos.append((tamanos[e], 1))
-                pos = [0] + [1 + STRATA.index(e) for e in estratos]   # Total + estratos dibujados
+                pos = [0] + [1 + orden_b.index(e) for e in estratos]  # Total + estratos dibujados
                 vals = [[v[i] for i in pos] for v in valores]
                 columnas = ["Total de la actividad"] + estratos
                 _tabla(destino / nombre, nombres, columnas, vals, "Total de la actividad",
@@ -702,10 +737,11 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
                 filas_abs = absol.get(titulo)
                 if filas_abs is None:
                     raise KeyError(f"el Excel 01 no trae el bloque '{titulo}'")
-                faltan = [e for e in ["Total"] + STRATA if e not in filas]
+                orden_b = _orden(filas)
+                faltan = [e for e in ["Total"] + orden_b if e not in filas]
                 if faltan:
                     raise KeyError(f"al bloque '{titulo}' le faltan {faltan}")
-                etiquetas = ["Total"] + estratos_con_ue(nombre, filas_abs)
+                etiquetas = ["Total"] + _con_0a10(orden_b, estratos_con_ue(nombre, filas_abs))
                 grupos = [("", 1)]                      # la barra Total no lleva tamaño
                 for e in etiquetas[1:]:
                     if len(grupos) > 1 and grupos[-1][0] == filas[e][0]:
@@ -725,9 +761,10 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
     def una_serie(num, nombre_hoja, col_etq, col_val, con_total=True):
         def g(ruta):
             b = _primer_bloque(hoja(num, nombre_hoja), col_etq, (col_val,))
-            etq = (["Total"] if con_total else []) + STRATA
+            orden = _orden(b)                                    # STRATA o "0 a 10" y 11+
+            etq = (["Total"] if con_total else []) + orden
             vals = [b[e][0] for e in etq]
-            grupos = ([("", 1)] if con_total else []) + GRUPOS    # Total sin tamaño
+            grupos = ([("", 1)] if con_total else []) + _grupos(orden)   # Total sin tamaño
             _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq],
                       [("", AZUL, vals)], grupos=grupos, alto=3.4)
             return dict(zip(etq, vals))
@@ -743,7 +780,8 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
     def g_tabla(num, titulo):
         def g(ruta):
             nombres, cols, vals = _tabla_primer_bloque(hoja(num, "Tablas"))
-            _tabla(ruta, nombres, cols, vals, titulo)
+            estratos = cols[1:]
+            _tabla(ruta, nombres, cols, vals, titulo, estratos=estratos, grupos=_grupos(estratos))
             return {n: dict(zip(cols, v)) for n, v in zip(nombres, vals)}
         return g
 
@@ -757,10 +795,11 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
 
     def g10(ruta):
         b = _primer_bloque(hoja("10", "Final"), 2, (3, 4))
-        etq = ["Total"] + STRATA
+        orden = _orden(b)
+        etq = ["Total"] + orden
         series = [("Mujeres", AZUL, [b[e][0] for e in etq]), ("Hombres", NARANJA, [b[e][1] for e in etq])]
         _columnas(ruta, ["Total de la actividad" if e == "Total" else e for e in etq], series,
-                  grupos=[("", 1)] + GRUPOS, alto=3.4)
+                  grupos=[("", 1)] + _grupos(orden), alto=3.4)
         return {e: (b[e][0], b[e][1]) for e in etq}
 
     def g12(ruta):

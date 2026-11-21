@@ -18,8 +18,8 @@ QUÉ COMPARA
        renglón extra "0 a 10" por unidad y columnas de control.
     Las celdas se emparejan por UNIDAD (código de la denominación, p. ej. "Rama 3231"), ESTRATO
     y COLUMNA (encabezado más su sección de la fila de arriba), nunca por número de fila ni por
-    letra: la base deja un renglón en blanco entre unidades y no lleva los renglones "0 a 10" ni
-    los de estratos sin ninguna cifra, así que sus filas no coinciden con las de la plantilla.
+    letra: la base deja un renglón en blanco entre unidades y no lleva los renglones de estratos
+    sin ninguna cifra, así que sus filas no coinciden con las de la plantilla.
 
 CÓMO CLASIFICA CADA CELDA (estatus del dato; sección 4.1 del documento rector v4.3 de la tutora)
     En la plantilla           En la base            Estatus
@@ -30,6 +30,19 @@ CÓMO CLASIFICA CADA CELDA (estatus del dato; sección 4.1 del documento rector 
     "Solo en 0 a 10"          vacía                 solo agregado
     vacía                     vacía                 faltante sin explicación (AVISO)
     cualquier otra combinación                      ERROR
+
+    RENGLÓN "0 a 10" (rasgo «micro solo en 0 a 10», PLAN_EQUIPO 9.52 i; desde el 17 nov 2026)
+    En la plantilla es el renglón extra "0 a 10 (Hasta 2 + 3 a 5 + 6 a 10)"; en la base, "0 a
+    10". Una columna "se publica solo en 0 a 10" si las tres micro de esa unidad dicen «Solo en
+    0 a 10» en la plantilla. En ese renglón:
+    columna publicada solo en "0 a 10"   como cualquier otra celda (tabla de arriba)
+    unidades económicas (D)              si el renglón se escribe: la misma cifra, y además igual a
+                                         Hasta 2 + 3 a 5 + De 6 a 10 de la plantilla → cifra
+                                         derivada (la única de la base; denominador del motor)
+    cualquier otra columna               es una suma de las micro del tabulado 37: vacía en la
+                                         base → suma no copiada; con cifra → ERROR
+    El renglón debe estar en la base si alguna columna publicada solo en "0 a 10" tiene cifra, y
+    no debe estar si ninguna la tiene.
     "El mismo número": con tolerancia relativa de una parte en un billón (1e-12). Excel guarda
     hasta 17 cifras significativas (38274.626000000004) y openpyxl escribe 16 (38274.626): es el
     mismo número; una diferencia mayor sí es un error.
@@ -96,7 +109,9 @@ BASES = AQUI / "resultados" / "base_limpia"
 DOCUMENTOS = AQUI / "documentos"
 SALIDA = AQUI / "resultados" / "revision_variables_ce"
 TOTAL = "Total de la actividad"
-ESTRATOS = [TOTAL] + list(ce.STRATA)
+ESTRATO_0A10 = ce.ESTRATO_0A10                 # "0 a 10" (rasgo del motor, sección 1-bis)
+MICRO = tuple(ce.MICRO)
+ESTRATOS = [TOTAL] + list(ce.STRATA) + [ESTRATO_0A10]
 PATRON_PLANTILLA = re.compile(r"^plantilla_\d{2,6}$", re.IGNORECASE)
 PATRON_FECHA = re.compile(r"(\d{4}-\d{2}-\d{2})")
 TOLERANCIA = 1e-12
@@ -108,8 +123,12 @@ NO_APLICA = "no aplicable"
 CONFIDENCIAL = "confidencial"
 AGREGADO = "solo agregado"
 FALTANTE = "faltante sin explicación"
+DERIVADA = "cifra derivada (suma de las micro)"
+SUMA_NO_COPIADA = "suma de las micro, no va en la base"
 ERROR = "ERROR"
-ORDEN_ESTATUS = (CIFRA, CERO, NO_APLICA, CONFIDENCIAL, AGREGADO, FALTANTE, ERROR)
+ORDEN_ESTATUS = (CIFRA, CERO, NO_APLICA, CONFIDENCIAL, AGREGADO, DERIVADA, SUMA_NO_COPIADA,
+                 FALTANTE, ERROR)
+SOLO_EN_0A10 = "solo en 0 a 10"
 # Texto del libro del EQUIPO EXCEL → estatus (acuerdo del 12 nov, sección 6.4).
 TEXTOS = {"no disponible": CONFIDENCIAL, "solo a nivel rama": AGREGADO,
           "solo en 0 a 10": AGREGADO}
@@ -174,15 +193,18 @@ def claves_columnas(ws, fila):
 
 
 def estrato_canonico(texto):
-    """'De 11 a   50' → 'De 11 a 50'; None si no es el total ni uno de los seis estratos."""
+    """'De 11 a   50' → 'De 11 a 50'; '0 a 10 (Hasta 2 + 3 a 5 + 6 a 10)' → '0 a 10'; None si
+    no es el total, uno de los seis estratos ni "0 a 10"."""
     t = sin_acentos(texto)
+    if ce.PATRON_0A10.match(t):
+        return ESTRATO_0A10
     return next((e for e in ESTRATOS if sin_acentos(e) == t), None)
 
 
 def leer_hoja(ws, valores):
     """Renglones de una hoja con el acomodo de la base: {(código, estrato): {"fila", "celdas"}},
     más el título de la fila 1, la fila de encabezados, las claves de columna y los renglones que
-    no son estratos del motor (el extra "0 a 10", comprobaciones). `valores` es la misma hoja
+    no son estratos del motor (renglones de comprobación). `valores` es la misma hoja
     abierta con los valores calculados (data_only)."""
     fila_enc = ce.fila_encabezados(ws)
     if fila_enc is None:
@@ -314,6 +336,9 @@ def revisar(ruta_base, ruta_libro):
     # --- celda por celda, recorriendo la plantilla (el orden de su libro)
     for llave, rp in plant["renglones"].items():
         rb = base["renglones"].get(llave)
+        if llave[1] == ESTRATO_0A10:
+            revisar_0a10(res, llave, rp, rb, plant, pares, col_ue_p, encabezado)
+            continue
         con_cifras = any(es_numero(rp["celdas"][cp]) for cp in pares.values())
         if rb is None and con_cifras and llave[1] != TOTAL:
             err(f"Falta en la base el renglón {llave[0]}, {llave[1]} (en la plantilla, fila "
@@ -341,6 +366,58 @@ def revisar(ruta_base, ruta_libro):
                 avi(f"{llave[0]}, {llave[1]}, «{encabezado[cb]}»: vacía en la base y en la plantilla, "
                     f"sin texto que diga por qué (plantilla {get_column_letter(cp)}{rp['fila']})")
     return cerrar(res)
+
+
+def revisar_0a10(res, llave, rp, rb, plant, pares, col_ue_p, encabezado):
+    """Renglón "0 a 10" de una unidad (ver RENGLÓN "0 a 10" arriba). Agrega sus celdas y
+    problemas a `res`."""
+    err, avi = res["errores"].append, res["avisos"].append
+    micros = [plant["renglones"].get((llave[0], m)) for m in MICRO]
+    solo10 = {cp for cp in pares.values()
+              if all(m is not None and sin_acentos(m["celdas"][cp]) == SOLO_EN_0A10 for m in micros)}
+    debe = any(es_numero(rp["celdas"][cp]) for cp in solo10)
+    if rb is None and debe:
+        err(f"Falta en la base el renglón «{ESTRATO_0A10}» de {llave[0]}: la plantilla (fila "
+            f"{rp['fila']}) tiene cifras que solo se publican en «{ESTRATO_0A10}»")
+    if rb is not None and not debe:
+        err(f"Base, fila {rb['fila']} ({llave[0]}, {ESTRATO_0A10}): ninguna columna se publica solo en "
+            f"«{ESTRATO_0A10}» para esa unidad; el renglón no debe escribirse")
+    for cb, cp in sorted(pares.items()):
+        vp = rp["celdas"][cp]
+        vb = rb["celdas"][cb] if rb is not None else None
+        if cp in solo10:
+            estatus, detalle = clasificar(vp, vb, False, rb is None)
+        elif cp == col_ue_p and debe:
+            suma = [m["celdas"][cp] if m else None for m in micros]
+            if not es_numero(vb):
+                estatus, detalle = ERROR, (f"falta la cifra {vp!r} (unidades económicas de «{ESTRATO_0A10}», "
+                                           "denominador del motor)")
+            elif not es_numero(vp) or not mismo_numero(vp, vb):
+                estatus, detalle = ERROR, f"la base dice {vb!r} y la plantilla {vp!r}"
+            elif not all(es_numero(x) for x in suma) or not mismo_numero(vp, sum(suma)):
+                estatus, detalle = ERROR, (f"{vp!r} no es Hasta 2 + 3 a 5 + De 6 a 10 de la plantilla "
+                                           f"({suma})")
+            else:
+                estatus, detalle = DERIVADA, "Hasta 2 + 3 a 5 + De 6 a 10 (tabulado 37)"
+        elif vb is not None:
+            estatus, detalle = ERROR, (f"la base trae {vb!r}, pero esa columna se publica por estrato: "
+                                       f"en «{ESTRATO_0A10}» es una suma de las micro y no se copia")
+        elif es_numero(vp):
+            estatus, detalle = SUMA_NO_COPIADA, "se publica por estrato (Hasta 2, 3 a 5, De 6 a 10)"
+        else:
+            estatus, detalle = clasificar(vp, None, False, rb is None)
+        res["celdas"].append({
+            "unidad": llave[0], "estrato": llave[1], "variable": encabezado[cb],
+            "celda_base": f"{get_column_letter(cb)}{rb['fila']}" if rb else "(renglón no escrito)",
+            "celda_plantilla": f"{get_column_letter(cp)}{rp['fila']}",
+            "valor_base": vb, "valor_plantilla": vp, "estatus": estatus, "detalle": detalle})
+        if estatus == ERROR:
+            err(f"{llave[0]}, {llave[1]}, «{encabezado[cb]}»: {detalle} "
+                f"(base {get_column_letter(cb)}{rb['fila'] if rb else '—'}, plantilla "
+                f"{get_column_letter(cp)}{rp['fila']})")
+        elif estatus == FALTANTE:
+            avi(f"{llave[0]}, {llave[1]}, «{encabezado[cb]}»: vacía en la base y en la plantilla, "
+                f"sin texto que diga por qué (plantilla {get_column_letter(cp)}{rp['fila']})")
 
 
 def clasificar(vp, vb, sin_ue, renglon_no_escrito):
@@ -404,7 +481,10 @@ def escribir_reporte(res, ruta):
                         "plantilla del libro. Cifra publicada y cero real: el número coincide. Confidencial "
                         "(«No disponible») y solo agregado («Solo a nivel rama», «Solo en 0 a 10»): vacía en "
                         "la base con su motivo en el libro. No aplicable: 0 en un estrato sin unidades "
-                        "económicas. Faltante: vacía sin motivo (revisión humana). ERROR: la base no se usa."),
+                        "económicas. Renglón «0 a 10»: lleva las columnas que solo se publican así; "
+                        "cifra derivada = sus unidades económicas, comprobadas contra Hasta 2 + 3 a 5 + "
+                        "De 6 a 10; suma de las micro = columna que se publica por estrato y no va en la "
+                        "base. Faltante: vacía sin motivo (revisión humana). ERROR: la base no se usa."),
     ]
     for f in filas:
         ws.append(list(f))

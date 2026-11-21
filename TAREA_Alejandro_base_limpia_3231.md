@@ -35,7 +35,7 @@ Ningún programa escribe en `datos/` (regla de `CLAUDE.md`).
 |---|---|---|
 | a | **Una sola hoja**, con las filas 1 a 3 de encabezados iguales a la hoja de Calzado de `VariablesCE Requeridas_02NOV25.xlsx` (con sus celdas combinadas de la fila 2), y la pestaña con la clave de la industria en el catálogo (p. ej. `Grafica`) | El motor toma cada hoja como una industria y valida los encabezados por columna (`validar_estructura`) |
 | b | **Solo números** en las columnas de variables (D a AY). Ningún texto | Con texto el motor se detiene (`TypeError`, tu prueba `VariablesCE_3231_motor.xlsx`) |
-| c | **Sin** el renglón extra "0 a 10 (Hasta 2 + 3 a 5 + 6 a 10)" **ni** las columnas de control (BA a BE) | El motor no tiene el estrato "0 a 10"; las columnas de control no son variables |
+| c | **Sin** las columnas de control (BA a BE). El renglón "0 a 10" va solo con las columnas que se publican únicamente así, más D (cambio del 17 nov 2026, ver bitácora de PLAN_EQUIPO.md) | Las columnas de control no son variables; el motor ya acepta el estrato "0 a 10" |
 | d | Si un estrato de una unidad **no tiene ninguna cifra**, su renglón **no se escribe** | Si se deja vacío, el motor lo publica como 0.0 %. Fue lo que pasó con la clase 323120 (11 a 50, 51 a 250 y 251 y más, "No disponible") en tu prueba `..._sin_texto` |
 | e | **Valores**, no fórmulas que apunten a otras hojas | Al quedar en un archivo aparte, las referencias a `Valores_*` se rompen |
 | f | Los **ceros reales** van como **0 numérico** (p. ej. informalidad en 11 o más; tamaño sin unidades) | Un cero real no es lo mismo que un dato que falta |

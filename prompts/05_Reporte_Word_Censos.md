@@ -284,7 +284,7 @@ unidad: primero el agregado de la industria y luego cada rama, clase o subsector
 | 06 | `Tablas` | Bloques lado a lado: tipo de tecnología, `Total de la actividad` y seis estratos; ordenados de mayor a menor | PNG 3 |
 | 07 | `Tablas` | Igual que 06, con las fuentes de financiamiento | PNG 7 |
 | 08 | `Tablas` | `Grupos, Grupos, %`; `Total` y seis estratos | Word: sección 5, fila `Total`. PNG 5 |
-| 09 | `Tablas` | `Actividad económica, Hombres, Mujeres`; un renglón por unidad, ordenados por participación de las mujeres | Word: sección 9. PNG 9 |
+| 09 | `Tablas` | `Actividad económica, Hombres, Mujeres, Nivel`; un renglón por unidad: primero el agregado (Nivel "Agregado") y después las unidades en el orden de la base (desde el 17 nov 2026; antes, ordenados por participación) | Word: sección 9. PNG 9 |
 | 10 | `Final` | `Grupos, Estrato, Mujeres, Hombres`; `Total de la actividad` y seis estratos | PNG 10 |
 | 11 | `Final` | `Denominación, Grupos, Estrato, Si contrataron personal con discapacidad` | PNG 11 |
 | 12 | `Final` | `Denominación, Estrato, % Mujeres (del personal informal), % Hombres (del personal informal)` y tres tasas; filas `Total de la actividad`, `Hasta 2`, `3 a 5`, `Hasta 5 (suma)` | PNG 12 |
@@ -301,8 +301,9 @@ posición fija.
    serie; en el 01, azul, naranja #E97132 y verde #196B24; en las de sexo, mujeres azul
    y hombres naranja; cifra sobre cada barra con un decimal. Si falta un dato, no se genera ese PNG y el Word pone
    "[PENDIENTE: falta graficas/<nombre>.png junto a los Excel CE]", como en MIP.
-2. **Marcar el agregado en el 09.** Hoy la hoja está ordenada por participación y el
-   agregado cae en cualquier renglón (segundo en cemento, tercero en Automotriz). Pedido:
+2. **Marcar el agregado en el 09.** (Desde el 17 nov 2026 el agregado va en el primer
+   renglón y las unidades siguen en el orden de la base.) Antes la hoja estaba ordenada por
+   participación y el agregado caía en cualquier renglón (segundo en cemento, tercero en Automotriz). Pedido:
    una columna `Nivel` con "Agregado" en ese renglón. Mientras no exista, el Word lo
    localiza por el texto exacto del orden 1 de `Rama_y_clases_detectadas` y avisa si no
    lo encuentra.
@@ -377,7 +378,7 @@ Word. Revisado sobre el código y la base el 28 sep 2026.
 | 02 | UE que usaron tecnología digital (T) | Total de UE (D) | Grado de adopción digital |
 | 03 | UE que vendieron por internet (AG) | Total de UE (D; hoy igual a AE, el universo propio de la pregunta) | Acceso al comercio electrónico |
 | 04 | UE que obtuvieron financiamiento (AL) | Total de UE (D) | Acceso al crédito |
-| 05 | UE informales (H), solo estratos Hasta 2 y 3 a 5 | UE de esos dos estratos (D) | Informalidad de las micro de hasta 5 personas |
+| 05 | UE informales (H), solo estratos Hasta 2 y 3 a 5; si el INEGI no publica la informalidad por estrato, la del Total de la actividad (rasgo «informalidad solo en el total», cifra derivada, 17 nov 2026) | UE de esos dos estratos (D) | Informalidad de las micro de hasta 5 personas |
 | 06 | UE por tipo de tecnología (V a AD) | UE que sí usaron tecnología (T) | Qué tecnologías usan las que sí adoptan; respuesta múltiple |
 | 07 | UE por fuente (AM a AY) | UE que sí obtuvieron financiamiento (AL) | Con quién se financian; respuesta múltiple |
 | 08 | Ingresos de las UE que vendieron por internet (AJ) | Ingresos totales (AH) | Peso económico de las unidades que ya venden en línea |
@@ -393,9 +394,31 @@ cortes de la manufactura; para comercio y servicios (Restaurantes, Lavanderías)
 estratificación oficial (DOF, 30 jun 2009) usa otros cortes y combina personal con
 ventas. Hay que decirlo en la nota al pie o decidir otra agrupación (C-4).
 
+Micros en "0 a 10" (rasgo «micro solo en 0 a 10», PLAN_EQUIPO.md 9.52 i; aprobación verbal
+de la tutora en la reunión del 13 nov 2026, tomada como opción A y sujeta a ajuste, bitácora
+del 15 nov; implementado el 17 nov 2026): algunos tabulados de los Censos 2024 (80, 25, 18 y 22)
+publican las micro juntas, sin separar Hasta 2, 3 a 5 y 6 a 10. Si la base trae el renglón
+"0 a 10" (la escribe `generar_base_limpia.py` solo con esas cifras más las unidades
+económicas, D, que son la suma de las micro del tabulado 37), en los indicadores 02, 03, 04,
+06, 07, 08 y 11 cuyo numerador no tiene cifra en ninguna micro la tabla presenta "0 a 10"
+(Micros) en lugar de los tres estratos micro, con el mismo numerador y denominador de la
+tabla de arriba. Razón económica: es la cifra que el INEGI sí publica; con ella el Total se
+reconstruye (0 a 10 + 11 a 50 + 51 a 250 + 251 y más = Total, lo comprueba `verificar_ce`) y
+la comparación por tamaño no pierde a las micro. 01, 05, 09, 10 y 12 no cambian. En la prosa
+el Word lo nombra "micro (de hasta 10 personas)".
+
+Informalidad solo en el total (rasgo «informalidad solo en el total», PLAN_EQUIPO.md 9.52 j;
+aprobación verbal de la tutora en la reunión del 13 nov 2026, tomada como opción A y sujeta a
+ajuste, bitácora del 15 nov; implementado el 17 nov 2026): si Hasta 2 y 3 a 5 no traen ninguna cifra
+de informalidad y el Total de la actividad sí (tabulado 31 de la industria gráfica), los
+informales de "Hasta 5" en el 05 y en el renglón "Hasta 5 (suma)" del 12 son los del Total:
+los Censos solo cuentan como informales a unidades de hasta 5 personas, así que todos los
+informales están ahí. Es una cifra derivada por definición censal (la celda de la hoja de
+cálculo apunta al Total); el denominador sigue siendo Hasta 2 + 3 a 5 (tabulado 37). Se
+avisa en la verificación y en la hoja Fuente. Las demás industrias, con la informalidad por
+estrato, no cambian.
+
 Supuestos del motor que el texto debe respetar o que hay que decidir:
-- Una celda vacía de la base se toma como 0. Casos hoy: Cerveza, columna AF (7 celdas) y
-  Cemento, AY, estrato "De 251 y más".
 - Las hojas finales y las de cálculo usan la misma regla de ROUND de Excel (mitad hacia
   arriba; PLAN_EQUIPO.md 9.29, 22 oct 2026): coinciden también cuando la cifra termina
   en 5, como en la maqueta VF de Calzado. El Word lee las finales.

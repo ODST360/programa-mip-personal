@@ -24,7 +24,8 @@ y el equipo arma el documento definitivo.
 5. **Cada dictamen lleva su razón**: económica (qué cifra o qué lectura protege) o técnica
    (qué falla evita, cuánto cuesta mantenerlo para un equipo de dos personas).
 6. **Mismo punto de partida.** Los dos revisan el mismo commit de `main` (el que quede
-   después de fusionar los PR pendientes, 9.54) y lo anotan en la ficha.
+   al cerrar 9.54: PR pendientes fusionados, base nueva de la industria gráfica ya en
+   `datos/` y corrida completa) y lo anotan en la ficha.
 
 ## 2. Índice obligatorio
 
