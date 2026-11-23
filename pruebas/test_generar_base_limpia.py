@@ -153,12 +153,23 @@ class PruebaBaseLimpia(unittest.TestCase):
                 self.assertLessEqual(celda.column, 51, celda.coordinate)
                 if celda.column >= 4:
                     self.assertIsInstance(celda.value, (int, float), celda.coordinate)
+        # regla c (17 nov 2026): el renglón "0 a 10" se escribe como "0 a 10", solo con las
+        # columnas cuyas tres micro dicen "Solo en 0 a 10" más D (unidades económicas)
         estratos = [ws.cell(r, 3).value for r in range(4, ws.max_row + 1)]
-        self.assertFalse(any(str(e).startswith("0 a 10") for e in estratos if e))
+        self.assertEqual(estratos.count("0 a 10"), 3)
+        self.assertFalse(any(str(e).startswith("0 a 10 (") for e in estratos if e))
         self.assertEqual(len(res["cero_a_diez"]), 3)
+        r = fila_de(ws, "9999", "0 a 10")
+        con_cifra = {c for c in VARIABLES if ws.cell(r, c).value is not None}
+        self.assertEqual(con_cifra, {4} | set(INFORMALIDAD) | set(TEMAS_RAMA))
+        self.assertEqual(ws.cell(r, 4).value, 11 * 1000 + 4)        # fila 11 del libro, columna D
+        for codigo in ("999901", "999902"):                         # temas solo de rama: no van
+            r = fila_de(ws, codigo, "0 a 10")
+            self.assertEqual({c for c in VARIABLES if ws.cell(r, c).value is not None},
+                             {4} | set(INFORMALIDAD))
         # bloques separados por un renglón en blanco, como en Calzado (la plantilla no los trae)
-        self.assertEqual(ws.cell(11, 3).value, None)
-        self.assertTrue(str(ws.cell(12, 2).value).startswith("Clase 999901"))
+        self.assertEqual(ws.cell(12, 3).value, None)
+        self.assertTrue(str(ws.cell(13, 2).value).startswith("Clase 999901"))
         # regla d: los tres estratos "No disponible" de la 999902 no se escriben
         for est in GRANDES:
             self.assertIsNone(fila_de(ws, "999902", est))
@@ -172,8 +183,9 @@ class PruebaBaseLimpia(unittest.TestCase):
         self.assertIsNone(ws.cell(r, 8).value)    # "Solo en 0 a 10"
         self.assertIsNone(ws.cell(r, 20).value)   # "Solo a nivel rama"
         self.assertEqual(ws.cell(r, 4).value, 13 * 1000 + 4)
-        # conteos: rama 48 + 3×6 + 3×48; clase 10 + 3×6 + 3×10; agrupada 10 + 3×6
-        self.assertEqual(res["cifras"], 210 + 58 + 28)
+        # conteos: rama 48 + 3×6 + 3×48; clase 10 + 3×6 + 3×10; agrupada 10 + 3×6; más los
+        # renglones "0 a 10": rama 1 + 4 + 38, cada clase 1 + 4
+        self.assertEqual(res["cifras"], 210 + 58 + 28 + 43 + 5 + 5)
         self.assertEqual(res["ceros"], 12 + 12)
         self.assertEqual(res["control"], ["BA «Fila en Valores_Informalidad»",
                                           "BD «Comprobación: celdas con error (debe dar 0)»"])
