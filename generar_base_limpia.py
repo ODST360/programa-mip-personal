@@ -23,8 +23,16 @@ DE DÓNDE SALE CADA CIFRA (CLAUDE.md, origen de los datos)
     estrato y columna) de la hoja Plantilla_<código>. Esa celda es una fórmula que apunta a
     las hojas Valores_* del libro, y estas a las copias Fuente_* de los tabulados del INEGI
     (Censos Económicos 2024); la hoja Notas del libro dice qué tabulado y qué filas. Este
-    programa no deriva ninguna cifra: no suma, no resta, no reparte ni redondea. El renglón
-    "0 a 10", que sí es una suma, no se copia.
+    programa no deriva ninguna cifra: no suma, no resta, no reparte ni redondea.
+    Renglón "0 a 10" (rasgo «micro solo en 0 a 10», PLAN_EQUIPO 9.52 i; acuerdo del 17 nov
+    2026): se copia SOLO con las columnas que el INEGI publica únicamente en "0 a 10" (las de
+    la unidad cuyas tres micro dicen "Solo en 0 a 10" en la plantilla), más la columna de
+    unidades económicas (D), que el motor usa como denominador de 02, 03 y 04. Las demás
+    columnas de ese renglón son sumas de las micro del tabulado 37 y no se copian. La D de "0
+    a 10" es la única cifra derivada de la base: en el libro es Hasta 2 + 3 a 5 + De 6 a 10
+    del tabulado 37, y coincide con el universo que publican los tabulados 80, 25, 18 y 22
+    para "0 a 10" (comprobaciones del libro); el motor y el revisor vuelven a comprobar la
+    suma. Si ninguna columna se publica solo en "0 a 10", el renglón no se escribe.
 
 REGLAS DE LA BASE (sección 6.4, incisos a a g)
     a) Una sola hoja, con la clave de la industria como pestaña (--industria). Las filas de
@@ -34,8 +42,9 @@ REGLAS DE LA BASE (sección 6.4, incisos a a g)
     b) Solo números en las columnas de variables. "Solo en 0 a 10", "Solo a nivel rama" y "No
        disponible" dejan la celda vacía. Cualquier otro texto, un error de Excel o un número
        escrito como texto detienen el programa sin escribir nada: no se adivina.
-    c) No se copian el renglón "0 a 10 (...)" (el motor no tiene ese estrato) ni las columnas
-       de control (las que no existen en la hoja de Calzado).
+    c) El renglón "0 a 10 (...)" se escribe como "0 a 10" solo con las columnas descritas
+       arriba (desde el 17 nov 2026; antes no se copiaba). No se copian las columnas de
+       control (las que no existen en la hoja de Calzado).
     d) El renglón de un estrato sin NINGUNA cifra no se escribe: si quedara vacío, el motor
        lo publicaría como 0.0 %. Un renglón todo en ceros sí se escribe: el 0 es una cifra.
     e) Solo valores: la base no lleva fórmulas.
@@ -80,7 +89,10 @@ sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(AQUI / "motores"))
 import consola as con  # noqa: E402  (compartido: solo presenta mensajes)
 import catalogo_industrias as catalogo  # noqa: E402
-from generar_indicadores_SELECTOR import validar_estructura  # noqa: E402
+from generar_indicadores_SELECTOR import C, validar_estructura  # noqa: E402
+
+# Columna de unidades económicas en el acomodo de la hoja de Calzado (mapa C del motor, "ue").
+COL_UE = C["ue"]
 
 DATOS = AQUI / "datos"
 # La hoja de Calzado es el formato acordado de "variables requeridas" (regla a): de ahí salen
@@ -95,8 +107,12 @@ PATRON_CODIGO = re.compile(r"\b(\d{4,6})\b")
 TOTAL = "Total de la actividad"
 # Renglón extra del libro con los tres estratos micro juntos, "0 a 10 (Hasta 2 + 3 a 5 + 6 a
 # 10)". Es un rasgo de la fuente (temas que el INEGI publica solo en "0 a 10"), no de una
-# industria: se reconoce por su etiqueta y no se copia mientras el motor no tenga ese estrato.
+# industria: se reconoce por su etiqueta y se escribe en la base como "0 a 10", solo con las
+# columnas que la fuente publica así (ver DE DÓNDE SALE CADA CIFRA).
 PATRON_CERO_A_DIEZ = re.compile(r"^0 a 10\b")
+ESTRATO_CERO_A_DIEZ = "0 a 10"
+MICRO = ("hasta 2", "3 a 5", "de 6 a 10")          # normalizados, como los de la referencia
+SOLO_EN_CERO_A_DIEZ = "Solo en 0 a 10"
 
 # Textos con los que el libro dice por qué falta un dato. La celda queda vacía en la base.
 TEXTOS_SIN_DATO = {
@@ -376,7 +392,13 @@ def leer_plantilla(ruta, ref):
                              "unidad válida (renglón con denominación y 'Total de la actividad').")
             continue
         if PATRON_CERO_A_DIEZ.match(est_n):
-            cero_a_diez.append((actual["codigo"], r))
+            if "cero_a_diez" in actual:
+                problemas.append(f"{quien}, fila {r}: la unidad {actual['codigo']} trae dos "
+                                 "renglones '0 a 10'.")
+                continue
+            actual["cero_a_diez"] = {"fila": r, "clasif": {
+                col_ref: clasificar(ws_f.cell(r, col).value, ws_v.cell(r, col).value)
+                for col_ref, col in mapa.items()}}
             continue
         if est_n not in estratos_ref:
             problemas.append(f"{quien}, fila {r}: el estrato '{estrato}' no existe en la "
@@ -415,6 +437,38 @@ def leer_plantilla(ruta, ref):
         if ren_total is not None and not ren_total["valores"]:
             problemas.append(f"{quien}, fila {u['fila']}: el total de la unidad {u['codigo']} no "
                              "tiene ninguna cifra.")
+    # Renglón "0 a 10" de cada unidad: qué columnas se copian (ver DE DÓNDE SALE CADA CIFRA).
+    for u in unidades:
+        c10 = u.pop("cero_a_diez", None)
+        if c10 is None:
+            continue
+        micros = [u["renglones"].get(m) for m in MICRO]
+        solo10 = [c for c in mapa
+                  if all(m is not None and m["motivos"].get(c) == SOLO_EN_CERO_A_DIEZ for m in micros)]
+        valores, sin_cifra = {}, []
+        for c in solo10:
+            tipo, dato = c10["clasif"][c]
+            if tipo == "cifra":
+                valores[c] = dato
+            elif tipo == "error":
+                problemas.append(f"{quien}, celda {letra(mapa[c])}{c10['fila']} (unidad "
+                                 f"{u['codigo']}, 0 a 10): {dato}.")
+            else:
+                sin_cifra.append(f"{letra(mapa[c])}{c10['fila']} ({dato or 'vacía'})")
+        if valores:
+            tipo, dato = c10["clasif"].get(COL_UE, ("vacio", None))
+            if tipo == "cifra":
+                valores[COL_UE] = dato
+            else:
+                problemas.append(f"{quien}, fila {c10['fila']} (unidad {u['codigo']}, 0 a 10): "
+                                 "trae cifras que solo se publican en '0 a 10', pero no las "
+                                 "unidades económicas (columna D), que el motor usa de denominador.")
+        cero_a_diez.append({"codigo": u["codigo"], "fila": c10["fila"], "valores": valores,
+                            "columnas": [letra(c) for c in sorted(valores)], "sin_cifra": sin_cifra})
+        if valores:
+            u["renglones"][normalizar(ESTRATO_CERO_A_DIEZ)] = {
+                "fila": c10["fila"], "estrato": ESTRATO_CERO_A_DIEZ, "valores": valores,
+                "motivos": {}, "vacias": []}
     if problemas:
         raise BaseNoGenerada(problemas)
 
@@ -440,7 +494,7 @@ def comprobar_titulo(titulo, ref):
     'Denominación'), así que el título de la base no puede repetir el de otra industria."""
     if titulo is None or not str(titulo).strip():
         return ["La plantilla no tiene título en la fila 1 sobre 'Denominación' (p. ej. "
-                "'Industria gráfica (SCIAN 3231)'); el motor lo usa para identificar la industria."]
+                "'Industria gráfica'); el motor lo usa para identificar la industria."]
     otra = ref["titulos"].get(normalizar(titulo))
     if otra:
         return [f"El título de la plantilla, '{titulo}', es el mismo de la pestaña '{otra}' de "
@@ -508,7 +562,7 @@ def escribir(ruta, clave, ref, plant):
     for i, u in enumerate(plant["unidades"]):
         if i:
             r += 1
-        for est_n, literal in ref["estratos"]:
+        for est_n, literal in ref["estratos"] + [(normalizar(ESTRATO_CERO_A_DIEZ), ESTRATO_CERO_A_DIEZ)]:
             ren = u["renglones"].get(est_n)
             if ren is None or not ren["valores"]:
                 continue
@@ -564,8 +618,8 @@ def verificar(ruta, clave, ref, plant):
             m = PATRON_CODIGO.search(str(den))
             unidad = m.group(1) if m else None
         en = normalizar(est)
-        if en not in estratos_ref:
-            problemas.append(f"Fila {r}: el estrato '{est}' no es de la referencia.")
+        if en not in estratos_ref and est != ESTRATO_CERO_A_DIEZ:
+            problemas.append(f"Fila {r}: el estrato '{est}' no es de la referencia ni '0 a 10'.")
         numeros = {}
         for c in cols:
             v = ws.cell(r, c).value
@@ -679,8 +733,18 @@ def mostrar(res):
     if res["sin_dato"]:
         con.nota("Celdas en blanco por motivo: "
                  + "; ".join(f"«{m}» {n}" for m, n in sorted(res["sin_dato"].items())))
-    con.nota(f"Renglones '0 a 10' no copiados: {len(res['cero_a_diez'])} "
-             f"({', '.join(f'{c} fila {r}' for c, r in res['cero_a_diez'])})")
+    escritos = [x for x in res["cero_a_diez"] if x["valores"]]
+    no_escritos = [x for x in res["cero_a_diez"] if not x["valores"]]
+    con.nota(f"Renglones '0 a 10' escritos: {len(escritos)}"
+             + "".join(f"; {x['codigo']} (fila {x['fila']} del libro, columnas "
+                       f"{', '.join(x['columnas'])})" for x in escritos))
+    if no_escritos:
+        con.nota("Renglones '0 a 10' no escritos (ninguna columna se publica solo en '0 a 10'): "
+                 + ", ".join(f"{x['codigo']} fila {x['fila']}" for x in no_escritos))
+    for x in res["cero_a_diez"]:
+        if x["sin_cifra"]:
+            con.nota(f"{x['codigo']} '0 a 10': columnas que solo se publican en '0 a 10' y no traen "
+                     f"cifra en el libro (quedan vacías): {', '.join(x['sin_cifra'])}")
     if res["omitidos"]:
         con.nota("Renglones sin ninguna cifra, no escritos (regla d):")
         con.lista([f"{c} {' '.join(str(e).split())} ({causa})" for c, e, causa in res["omitidos"]],

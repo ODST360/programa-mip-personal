@@ -6,7 +6,8 @@ inventadas, no son datos del INEGI. El libro imita la hoja Plantilla_3231 del EQ
 (textos "Solo en 0 a 10", "Solo a nivel rama" y "No disponible", un renglón extra "0 a 10" por
 unidad, una columna de control y ceros reales) con un código que no existe (9999). La base se
 arma aquí mismo, con el acomodo de la hoja de Calzado (renglón en blanco entre unidades, sin
-los renglones "0 a 10" ni los de estratos sin ninguna cifra); no se usa generar_base_limpia.py,
+los renglones de estratos sin ninguna cifra y con el renglón "0 a 10" solo con las columnas que
+se publican únicamente así más D, rasgo del 17 nov 2026); no se usa generar_base_limpia.py,
 para que la prueba del revisor no dependa del programa que revisa. Los encabezados se copian,
 solo leyendo, de la hoja de Calzado de datos/VariablesCE Requeridas_02NOV25.xlsx. Nada se
 escribe en datos/ ni en resultados/.
@@ -53,6 +54,27 @@ def valor_sintetico(tipo, est, c, n):
     return n * 1000 + c + (0.25 if c in (6, 7) else 0)
 
 
+def solo_en_0a10(tipo, c):
+    """¿La columna c se publica solo en "0 a 10" para ese tipo de unidad? (sus tres micro dicen
+    "Solo en 0 a 10" en valor_sintetico)."""
+    return all(valor_sintetico(tipo, e, c, 1) == "Solo en 0 a 10" for e in MICRO)
+
+
+def renglon_0a10(tipo, micros):
+    """Renglón "0 a 10" del libro: cifra propia (inventada) en las columnas que solo se
+    publican así; la suma de las micro en las demás con cifra (D y las del tabulado 37);
+    "Solo a nivel rama" donde las micro lo dicen."""
+    fila = {}
+    for c in VARIABLES:
+        if solo_en_0a10(tipo, c):
+            fila[c] = 70000 + c
+        elif all(isinstance(m[c], (int, float)) for m in micros):
+            fila[c] = sum(m[c] for m in micros)
+        else:
+            fila[c] = micros[0][c]
+    return fila
+
+
 def encabezados(ws, ref):
     for r in (1, 2, 3):
         for c in range(1, 52):
@@ -78,8 +100,11 @@ def libro_y_base(carpeta):
     encabezados(wsb, ref)
     rp, rb, n = 4, 4, 1
     for denom, tipo in UNIDADES:
+        micros = []
         for est in ESTRATOS:
             fila = {c: valor_sintetico(tipo, est, c, n) for c in VARIABLES}
+            if est in MICRO:
+                micros.append(fila)
             if est == ESTRATOS[0]:
                 wp.cell(rp, 2).value = denom
             wp.cell(rp, 3).value = est
@@ -96,10 +121,18 @@ def libro_y_base(carpeta):
                 rb += 1
             rp += 1
             n += 1
-        wp.cell(rp, 3).value = CERO_A_DIEZ        # renglón extra que la base no lleva
+        wp.cell(rp, 3).value = CERO_A_DIEZ        # renglón extra del libro
+        f10 = renglon_0a10(tipo, micros)
         for c in VARIABLES:
-            wp.cell(rp, c).value = 1
+            wp.cell(rp, c).value = f10[c]
         rp += 1
+        en_base = {c: f10[c] for c in VARIABLES if solo_en_0a10(tipo, c)}
+        if en_base:                               # en la base: solo esas columnas más D
+            en_base[4] = f10[4]
+            wsb.cell(rb, 3).value = "0 a 10"
+            for c, v in en_base.items():
+                wsb.cell(rb, c).value = v
+            rb += 1
         rb += 1                                   # renglón en blanco entre unidades
     libro, base = carpeta / "libro_sintetico.xlsx", carpeta / "VariablesCE_Sintetica.xlsx"
     wl.save(libro)
@@ -139,8 +172,39 @@ class RevisarBase(unittest.TestCase):
         self.assertGreater(res["conteo"][rv.CERO], 0)
         self.assertGreater(res["conteo"][rv.CONFIDENCIAL], 0)
         self.assertGreater(res["conteo"][rv.AGREGADO], 0)
-        # 3 unidades × 7 estratos × 48 columnas: también las de los renglones no escritos
-        self.assertEqual(len(res["celdas"]), 3 * 7 * 48)
+        self.assertEqual(res["conteo"][rv.DERIVADA], 3)            # D de "0 a 10", cada unidad
+        self.assertGreater(res["conteo"][rv.SUMA_NO_COPIADA], 0)
+        # 3 unidades × 8 renglones (7 estratos y "0 a 10") × 48 columnas, también los no escritos
+        self.assertEqual(len(res["celdas"]), 3 * 8 * 48)
+
+    def test_falta_renglon_0a10(self):
+        self.modificar(lambda wb: wb.active.delete_rows(fila_de(wb.active, "9999", "0 a 10")))
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["veredicto"], "NO USAR")
+        self.assertTrue(any("Falta en la base el renglón «0 a 10»" in e for e in res["errores"]))
+
+    def test_0a10_con_suma_del_tabulado_37(self):
+        """El personal ocupado de "0 a 10" es una suma de las micro: no va en la base."""
+        def cambio(wb):
+            ws = wb.active
+            ws.cell(fila_de(ws, "9999", "0 a 10"), 5).value = 12345
+        self.modificar(cambio)
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["veredicto"], "NO USAR")
+        self.assertTrue(any("suma de las micro" in e for e in res["errores"]))
+
+    def test_0a10_unidades_que_no_suman(self):
+        """D de "0 a 10" debe ser Hasta 2 + 3 a 5 + De 6 a 10 (en el libro y en la base)."""
+        wl = load_workbook(self.libro)
+        ws = wl["Plantilla_9999"]
+        r = next(r for r in range(4, ws.max_row + 1) if str(ws.cell(r, 3).value).startswith("0 a 10"))
+        ws.cell(r, 4).value = ws.cell(r, 4).value + 1
+        wl.save(self.libro)
+        self.modificar(lambda wb: setattr(wb.active.cell(fila_de(wb.active, "9999", "0 a 10"), 4), "value",
+                                          ws.cell(r, 4).value))
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["veredicto"], "NO USAR")
+        self.assertTrue(any("no es Hasta 2 + 3 a 5 + De 6 a 10" in e for e in res["errores"]))
 
     def test_numero_cambiado(self):
         def cambio(wb):

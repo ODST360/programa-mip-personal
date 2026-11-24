@@ -443,11 +443,12 @@ def informales_sexo_ce(carpeta):
 
 def personal_por_sexo_ce(carpeta, agregado):
     """Indicador 09, hoja Tablas: renglón del agregado, columnas "Mujeres" y
-    "Hombres". La hoja viene ordenada por la participación de las mujeres, así
-    que el agregado puede caer en cualquier renglón: si el EQUIPO EXCEL agrega
-    la columna "Nivel" (pendiente 9.25, c) se usa el renglón marcado
-    "Agregado"; si no, el renglón cuya primera columna es exactamente la
-    denominación del agregado. Devuelve ((mujeres, hombres) o None, motivo)."""
+    "Hombres". Desde el 17 nov 2026 el agregado va en el primer renglón y las
+    unidades siguen en el orden de la base (ya no se ordena por participación),
+    pero el renglón se busca por su nombre y no por su posición: si el EQUIPO
+    EXCEL agrega la columna "Nivel" (pendiente 9.25, c) se usa el renglón
+    marcado "Agregado"; si no, el renglón cuya primera columna es exactamente
+    la denominación del agregado. Devuelve ((mujeres, hombres) o None, motivo)."""
     x = excel_ce(carpeta, "09")
     if x is None:
         return None, "falta el Excel 09_… (personal por sexo) en Indicadores_CE/"
@@ -500,6 +501,10 @@ ESTRATO_PROSA = {
     "Hasta 2": "micro de hasta 2 personas",
     "3 a 5": "micro de 3 a 5 personas",
     "De 6 a 10": "micro de 6 a 10 personas",
+    # Rasgo «micro solo en 0 a 10» (etapa 1, PLAN_EQUIPO 9.52 i): el tema solo se publica
+    # con las micro juntas y la etapa 1 las nombra con este estrato; lleva su rango para no
+    # confundirse con las tres micro separadas.
+    "0 a 10": "micro (de hasta 10 personas)",
     "De 11 a 50": "pequeñas",
     "De 51 a 250": "medianas",
     "De 251 y más": "grandes",

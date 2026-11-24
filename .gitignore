@@ -17,6 +17,9 @@ Presentacion_del_Desarrollo.pptx
 # Referencias de la responsable del proyecto (PLAN_EQUIPO.md, 9.1): sí se versionan
 !prompts/referencias/*.xlsx
 !documentos/*.xlsx
+# Libro de trabajo de la industria gráfica del EQUIPO EXCEL (PLAN 6.4): insumo de
+# generar_base_limpia.py. Se versiona para que el revisor use el mismo archivo (SHA-256).
+!documentos/industria_grafica/IndustriaGrafica_3231_etapa2_final.xlsx
 # Tabulados comunes de series (decisión del 29 oct 2026, PLAN 6.3): se versionan como evidencia
 !datos/series/comunes/*.xlsx
 
