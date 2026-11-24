@@ -292,9 +292,13 @@ def _es_titulo_unidad_ce(texto):
 
 def _en_prosa(denominacion):
     """"Clase 316211 Fabricación de …" → "la clase 316211 Fabricación de …";
-    "Suma de las tres ramas" → "la suma de las tres ramas"."""
+    "Suma de las tres ramas" → "la suma de las tres ramas"; "Subsector 313 …" → "el subsector
+    313 …" (antes del 4 nov 2026 salía "la subsector")."""
     d = denominacion.strip()
-    return "la " + d[0].lower() + d[1:] if d else d
+    if not d:
+        return d
+    articulo = "el" if d.split()[0].lower() in ("subsector", "sector") else "la"
+    return f"{articulo} {d[0].lower()}{d[1:]}"
 
 
 def ingresos_internet_bloques_ce(carpeta):
@@ -437,19 +441,23 @@ R_FUENTES = "Fuentes principales de financiamiento"
 R_SEXO = "Estratos con menor participación de mujeres que de hombres"
 R_TEND_DISC = "Tendencia discapacidad por tamaño"
 
-# Cómo se nombra cada estrato en la prosa (tamaño de la tabla de rangos más el
-# rango de personal, como habla la maqueta: "pequeñas, medianas y grandes").
+# Cómo se nombra cada estrato en la prosa: el tamaño de la tabla de rangos, como la maqueta VF
+# ("medianas y grandes", pp. 47, 59 y 65; repaso "la VF manda" del 4 nov 2026, que quitó el
+# rango entre paréntesis). Las micro llevan su rango porque son tres estratos con el mismo
+# nombre. El orden de las llaves es el de la tabla de rangos, de menor a mayor tamaño.
 ESTRATO_PROSA = {
     "Hasta 2": "micro de hasta 2 personas",
     "3 a 5": "micro de 3 a 5 personas",
     "De 6 a 10": "micro de 6 a 10 personas",
     # Rasgo «micro solo en 0 a 10» (etapa 1, PLAN_EQUIPO 9.52 i): el tema solo se publica
-    # con las micro juntas y la etapa 1 las nombra con este estrato.
+    # con las micro juntas y la etapa 1 las nombra con este estrato; lleva su rango para no
+    # confundirse con las tres micro separadas.
     "0 a 10": "micro (de hasta 10 personas)",
-    "De 11 a 50": "pequeñas (de 11 a 50 personas)",
-    "De 51 a 250": "medianas (de 51 a 250 personas)",
-    "De 251 y más": "grandes (de 251 y más personas)",
+    "De 11 a 50": "pequeñas",
+    "De 51 a 250": "medianas",
+    "De 251 y más": "grandes",
 }
+ORDEN_ESTRATOS = list(ESTRATO_PROSA)
 
 
 def oraciones_ce(carpeta):
@@ -511,6 +519,15 @@ def tamanos_prosa(valor, conjuncion="y"):
     return ", ".join(partes[:-1]) + f" {conjuncion} " + partes[-1]
 
 
+def en_unidad(unidad, texto):
+    """La oración de la industria con la unidad como sujeto (maqueta VF pp. 50 a 86): "La
+    tecnología más utilizada fue…" → "En la clase 316211 …, la tecnología más utilizada
+    fue…". None si la plantilla no reconoció el valor (va [PENDIENTE])."""
+    if not texto:
+        return None
+    return f"En {unidad}, {texto[0].lower()}{texto[1:]}"
+
+
 def oracion_tamano_unidad(unidad, tamanos, con_personal, sin_ue):
     """Oración por unidad de la maqueta VF p. 47 con los cuatro valores de la etapa 1; None si
     "Concentra también el personal ocupado" no es "sí" ni "no" (va [PENDIENTE])."""
@@ -527,26 +544,41 @@ def oracion_tamano_unidad(unidad, tamanos, con_personal, sin_ue):
 
 
 def estratos_prosa(valor):
-    """'De 251 y más; De 51 a 250' → 'grandes (de 251 y más personas) y medianas
-    (de 51 a 250 personas)'. Solo une textos en el orden en que vienen."""
+    """'De 251 y más; De 51 a 250' → 'medianas y grandes'. Los estratos que eligió la etapa 1
+    se nombran en el orden de la tabla de rangos, de menor a mayor tamaño, como la maqueta VF
+    ("medianas y grandes", p. 47); el orden no depende de ninguna cifra. Un estrato que no
+    está en la tabla queda al final, como venga."""
     partes = [e.strip() for e in str(valor).split(";") if e.strip()]
+    partes.sort(key=lambda e: ORDEN_ESTRATOS.index(e) if e in ORDEN_ESTRATOS else len(ORDEN_ESTRATOS))
     return lista_y([ESTRATO_PROSA.get(e, e.lower()) for e in partes])
 
 
-def oracion_tendencia(valor, sujeto):
+def oracion_tendencia(valor, sujeto, sujeto_primero=False):
     """Plantilla de las secciones 2, 6 y 11 según el valor de la etapa 1:
     'creciente', 'decreciente', 'creciente con excepción de <estrato>' o 'sin
-    tendencia'. None si el valor no es uno de esos (va [PENDIENTE])."""
+    tendencia'. None si el valor no es uno de esos (va [PENDIENTE]).
+    `sujeto_primero`: "la proporción … se incrementa conforme aumenta el tamaño…", como la
+    maqueta VF en financiamiento (p. 65); sin él, "conforme aumenta el tamaño… se incrementa
+    …", como en tecnología y discapacidad (pp. 50 y 86). La excepción va en una segunda
+    oración, como la VF ("Sin embargo, las grandes presentaron menor porcentaje que las
+    medianas", p. 65); se dice "las del estrato anterior" porque el estrato con el que se
+    comparó lo eligió la etapa 1 entre los que tienen unidades y el Word no lo sabe."""
     v = str(valor).strip()
+
+    def cambia(verbo):
+        if sujeto_primero:
+            return (f"{sujeto[0].upper()}{sujeto[1:]} {verbo} conforme aumenta el tamaño de las "
+                    "unidades económicas.")
+        return f"Conforme aumenta el tamaño de las unidades económicas {verbo} {sujeto}."
+
     if v == "creciente":
-        return f"Conforme aumenta el tamaño de las unidades económicas se incrementa {sujeto}."
+        return cambia("se incrementa")
     if v == "decreciente":
-        return f"Conforme aumenta el tamaño de las unidades económicas disminuye {sujeto}."
+        return cambia("disminuye")
     if v.startswith("creciente con excepción de "):
         e = v[len("creciente con excepción de "):].strip()
-        return (f"Conforme aumenta el tamaño de las unidades económicas se incrementa {sujeto}, "
-                f"con excepción de las unidades {ESTRATO_PROSA.get(e, e.lower())}, cuyo "
-                "porcentaje es menor al del estrato anterior.")
+        return (cambia("se incrementa") + f" Sin embargo, las {ESTRATO_PROSA.get(e, e.lower())} "
+                "presentaron menor porcentaje que las del estrato anterior.")
     if v == "sin tendencia":
         return (f"{sujeto[0].upper()}{sujeto[1:]} no muestra una tendencia definida según el "
                 "tamaño de las unidades económicas.")
@@ -703,14 +735,17 @@ def capitulo_censos(doc, xls, industria, IND):
                      for cod in unidades}
     nivel = nombre_unidad[unidades[0]].split(" ")[1] if unidades else ""
 
-    def galeria_unidades(num, clave, ancho, que, nota=None, una_por_pagina=False):
+    def galeria_unidades(num, clave, ancho, que, nota=None, una_por_pagina=False, antes_de_cada=None):
         """Una gráfica (o tabla) por unidad, en página nueva después de la de la industria:
         el PNG por unidad del EQUIPO EXCEL con el título de la industria armado con la
-        unidad. Las tablas van una por página (maqueta VF pp. 54 a 58 y 69 a 73)."""
+        unidad. Las tablas van una por página (maqueta VF pp. 54 a 58 y 69 a 73), con la
+        oración de la unidad antes (`antes_de_cada(código)`)."""
         if not unidades:
             return
         salto_pagina(doc)
         for cod in unidades:
+            if antes_de_cada:
+                antes_de_cada(cod)
             titulo_grafica(doc, *titulo_grafica_unidad_ce(num, nombre_unidad[cod]))
             grafica_ce(png_unidad_ce(clave, cod), ancho, nota)
             if una_por_pagina:
@@ -718,11 +753,37 @@ def capitulo_censos(doc, xls, industria, IND):
         info["incluidas"].append(f"{que} por {nivel} ({len(unidades)})")
 
     def pendiente_oraciones_unidad(que):
-        """Un solo [PENDIENTE] por sección para sus oraciones comparativas por unidad, que la
-        etapa 1 todavía no escribe (E20): la comparación no se hace aquí (PLAN 5.4)."""
+        """Un solo [PENDIENTE] por sección para sus oraciones comparativas por unidad cuando el
+        Excel 01 no las trae (anterior al 3 nov 2026, E20): la comparación no se hace aquí."""
         if unidades:
-            marcador(f"oraciones por {nivel} sobre {que}: la hoja Oraciones del Excel 01 todavía "
-                     "no las trae (E20, EQUIPO EXCEL)")
+            marcador(f"oraciones por {nivel} sobre {que}: la hoja Oraciones del Excel 01 no las "
+                     "trae (Excel anterior al 3 nov 2026); corre de nuevo el paso 1")
+
+    def hay_oraciones_unidad(rotulo):
+        """True si la hoja Oraciones trae el rótulo de la industria con el código de la primera
+        unidad (E20); si no, la sección lleva un solo [PENDIENTE]."""
+        return bool(unidades) and f"{rotulo} ({unidades[0]})" in (oraciones or {})
+
+    def oracion_unidad(cod, rotulos, redactar, que, extra=""):
+        """Oración comparativa de UNA unidad (E20): los rótulos de la industria con el código
+        de la unidad; `redactar(unidad, *valores)` es la plantilla de la industria con la
+        unidad como sujeto ("En la clase …, …"). Los valores los decidió la etapa 1."""
+        rotulos = (rotulos,) if isinstance(rotulos, str) else tuple(rotulos)
+        antes = info["oraciones"]
+        oracion(tuple(f"{r} ({cod})" for r in rotulos),
+                lambda *v, u=nombre_unidad[cod]: en_unidad(u, redactar(u, *v)),
+                f"{que}, {nivel} {cod}", extra)
+        info["clases"] += info["oraciones"] - antes
+
+    def oraciones_unidad(rotulos, redactar, que):
+        """Una oración por unidad, en el orden de la hoja, después de la de la industria
+        (maqueta VF pp. 50, 59, 65, 82 y 86)."""
+        rotulo = rotulos if isinstance(rotulos, str) else rotulos[0]
+        if not hay_oraciones_unidad(rotulo):
+            pendiente_oraciones_unidad(que)
+            return
+        for cod in unidades:
+            oracion_unidad(cod, rotulos, redactar, que)
 
     # 1. Tamaño según el personal ocupado. Tabla de rangos: texto fijo (C-10).
     # Oración: hoja Oraciones, "Estratos que concentran producción y personal"
@@ -733,9 +794,11 @@ def capitulo_censos(doc, xls, industria, IND):
     tabla_rangos(doc)
     nota_centrada(doc, NOTA_RANGOS)
     nota_centrada(doc, FUENTE_RANGOS)
+    # Como la maqueta VF (p. 47) y como la oración de cada unidad: "En la industria…, la
+    # producción bruta y el personal ocupado se concentran principalmente en…".
     oracion(R_CONCENTRACION,
-            lambda v: (f"La producción bruta y el personal ocupado de {IND} se concentran "
-                       f"en las unidades económicas {estratos_prosa(v)}."),
+            lambda v: (f"En {IND}, la producción bruta y el personal ocupado se concentran "
+                       f"principalmente en las unidades económicas {estratos_prosa(v)}."),
             "oración sobre en qué tamaños se concentran la producción bruta y el "
             "personal ocupado")
     # Una oración por unidad (maqueta VF p. 47): la propuesta por unidad de la hoja Oraciones.
@@ -762,10 +825,13 @@ def capitulo_censos(doc, xls, industria, IND):
     # 2. Tecnología digital (indicador 02, hoja Hoja1). Oración: tendencia de
     # la hoja Oraciones (E11). Por unidad (maqueta VF pp. 50 a 52): gráficas.
     encabezado_ce(doc, "¿Quiénes utilizaron algún tipo de tecnología digital?")
-    oracion(R_TEND_TIC, lambda v: oracion_tendencia(v, "el uso de tecnologías digitales"),
+    # La oración de la industria empieza con "En <industria>," como en la maqueta VF (pp. 47 a
+    # 86) y como las de cada unidad (en_unidad).
+    oracion(R_TEND_TIC, lambda v: en_unidad(IND, oracion_tendencia(v, "el uso de tecnologías digitales")),
             "oración sobre cómo cambia el uso de tecnología digital según el "
             "tamaño de las unidades económicas")
-    pendiente_oraciones_unidad("el uso de tecnología digital")
+    oraciones_unidad(R_TEND_TIC, lambda u, v: oracion_tendencia(v, "el uso de tecnologías digitales"),
+                     "el uso de tecnología digital")
     titulo_grafica(doc, *titulo_grafica_ce("02", IND))
     grafica_ce("tecnologia", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Uso de tecnología digital")
@@ -776,32 +842,41 @@ def capitulo_censos(doc, xls, industria, IND):
     # unidades que SÍ usaron tecnología, no el total del estrato: las
     # unidades de la tabla lo dicen (advertencia guardada 4 del prompt 05).
     encabezado_ce(doc, "Tipo de tecnología digital utilizada")
-    oracion((R_TIC_MAS, R_TIC_MAS_PCT),
-            lambda nombre, pct: (f"La tecnología más utilizada fue «{nombre}», con el "
-                                 f"{f1(pct)} por ciento.") if es_num(pct) else None,
-            "oración con la tecnología más utilizada",
-            "En la tabla siguiente se observa el grado de utilización tecnológica "
-            "según el tamaño del establecimiento.")
-    pendiente_oraciones_unidad("la tecnología más utilizada")
+    def oracion_tic_mas(nombre, pct):
+        return (f"La tecnología más utilizada fue «{nombre}» con el {f1(pct)} por ciento."
+                if es_num(pct) else None)
+
+    tabla_tic = ("En la tabla siguiente se observa el grado de utilización tecnológica "
+                 "según el tamaño del establecimiento.")
+    oracion((R_TIC_MAS, R_TIC_MAS_PCT), lambda n, p: en_unidad(IND, oracion_tic_mas(n, p)),
+            "oración con la tecnología más utilizada", tabla_tic)
+    tic_unidad = hay_oraciones_unidad(R_TIC_MAS)
+    if not tic_unidad:
+        pendiente_oraciones_unidad("la tecnología más utilizada")
     titulo_grafica(doc, *titulo_grafica_ce("06", IND))
     grafica_ce("tipos_tecnologia", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Tipo de tecnología digital")
-    # Por unidad (maqueta VF pp. 54 a 58): una tabla por página.
+    # Por unidad (maqueta VF pp. 54 a 58): una tabla por página, con su oración antes.
     galeria_unidades("06", "tipos_tecnologia", ANCHO_TABLA_CE, "Tipo de tecnología digital",
-                     NOTA_MULTIPLE, una_por_pagina=True)
+                     NOTA_MULTIPLE, una_por_pagina=True,
+                     antes_de_cada=(lambda cod: oracion_unidad(
+                         cod, (R_TIC_MAS, R_TIC_MAS_PCT), lambda u, n, p: oracion_tic_mas(n, p),
+                         "la tecnología más utilizada", tabla_tic)) if tic_unidad else None)
     salto_pagina(doc)
 
     # 4. Ventas por internet (indicador 03, hoja Hoja1). Oración: estratos que
     # destacan según la hoja Oraciones (E11); "ninguno" si no hay.
     encabezado_ce(doc, "¿Quiénes realizaron ventas por internet?")
-    oracion(R_VENTAS,
-            lambda v: (f"Ningún tamaño de unidad económica destacó en ventas por internet "
-                       f"respecto al conjunto de {IND}.") if str(v).strip() == "ninguno" else
-                      (f"Las unidades económicas {estratos_prosa(v)} fueron las que "
-                       "realizaron más ventas por internet."),
+    def oracion_ventas(v):
+        if str(v).strip() == "ninguno":
+            return "Ningún tamaño de unidad económica destacó sobre los demás en ventas por internet."
+        return (f"Las unidades económicas {estratos_prosa(v)} fueron las que "
+                "realizaron más ventas por internet.")
+
+    oracion(R_VENTAS, lambda v: en_unidad(IND, oracion_ventas(v)),
             "oración sobre qué tamaños de unidades económicas realizaron más "
             "ventas por internet")
-    pendiente_oraciones_unidad("las ventas por internet")
+    oraciones_unidad(R_VENTAS, lambda u, v: oracion_ventas(v), "las ventas por internet")
     titulo_grafica(doc, *titulo_grafica_ce("03", IND))
     grafica_ce("ventas", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Ventas por internet")
@@ -843,11 +918,16 @@ def capitulo_censos(doc, xls, industria, IND):
     # 6. Financiamiento (indicador 04, hoja Hoja1). Oración: tendencia (E11).
     encabezado_ce(doc, "¿Quiénes obtuvieron financiamiento?")
     oracion(R_TEND_FIN,
-            lambda v: oracion_tendencia(v, "la proporción de establecimientos que "
-                                           "obtuvieron financiamiento"),
+            lambda v: en_unidad(IND, oracion_tendencia(v, "la proporción de establecimientos que "
+                                                          "obtuvieron financiamiento",
+                                                       sujeto_primero=True)),
             "oración sobre cómo cambia la obtención de financiamiento según el "
             "tamaño de las unidades económicas")
-    pendiente_oraciones_unidad("la obtención de financiamiento")
+    oraciones_unidad(R_TEND_FIN,
+                     lambda u, v: oracion_tendencia(v, "la proporción de establecimientos que "
+                                                       "obtuvieron financiamiento",
+                                                    sujeto_primero=True),
+                     "la obtención de financiamiento")
     titulo_grafica(doc, *titulo_grafica_ce("04", IND))
     grafica_ce("financiamiento", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Financiamiento")
@@ -863,21 +943,25 @@ def capitulo_censos(doc, xls, industria, IND):
     def oracion_fuentes(v):
         partes = [x.strip() for x in str(v).split(";") if x.strip()]
         if partes == ["ninguna"]:
-            return (f"Ninguna fuente de financiamiento registró unidades económicas "
-                    f"en {IND}.")
+            return "Ninguna fuente de financiamiento registró unidades económicas."
         if len(partes) == 1:
             return f"La fuente principal de financiamiento fue {partes[0]}."
         return f"Las fuentes principales de financiamiento fueron {lista_y(partes)}."
 
-    oracion(R_FUENTES, oracion_fuentes,
+    oracion(R_FUENTES, lambda v: en_unidad(IND, oracion_fuentes(v)),
             "oración con las principales fuentes de financiamiento")
-    pendiente_oraciones_unidad("la fuente principal de financiamiento")
+    fuentes_unidad = hay_oraciones_unidad(R_FUENTES)
+    if not fuentes_unidad:
+        pendiente_oraciones_unidad("la fuente principal de financiamiento")
     titulo_grafica(doc, *titulo_grafica_ce("07", IND))
     grafica_ce("fuentes_financiamiento", ANCHO_TABLA_CE, NOTA_MULTIPLE)
     info["incluidas"].append("Fuentes de financiamiento")
-    # Por unidad (maqueta VF pp. 69 a 73): una tabla por página.
+    # Por unidad (maqueta VF pp. 69 a 73): una tabla por página, con su oración antes.
     galeria_unidades("07", "fuentes_financiamiento", ANCHO_TABLA_CE, "Fuentes de financiamiento",
-                     NOTA_MULTIPLE, una_por_pagina=True)
+                     NOTA_MULTIPLE, una_por_pagina=True,
+                     antes_de_cada=(lambda cod: oracion_unidad(
+                         cod, R_FUENTES, lambda u, v: oracion_fuentes(v),
+                         "la fuente principal de financiamiento")) if fuentes_unidad else None)
     salto_pagina(doc)
 
     # 8. Informalidad de las unidades (indicador 05, hoja Tabla). Sin cifra en
@@ -890,10 +974,12 @@ def capitulo_censos(doc, xls, industria, IND):
         info["leidos"].append("05 (Tabla)")
         agr = next(((d, v) for d, v in inf if d == agregado), inf[0])
         resto = [(d, v) for d, v in inf if d != agr[0]]
+        # La última cifra de la oración va con "por ciento", como en la maqueta VF (p. 74).
         txt = (f"En {IND}, las unidades económicas que operaron bajo un esquema informal "
-               f"fueron el {f1(agr[1])}%")
+               f"fueron el {f1(agr[1])}" + ("%" if resto else " por ciento"))
         if resto:
-            partes = [f"en {_en_prosa(d)} {f1(v)}%" for d, v in resto]
+            partes = [f"en {_en_prosa(d)} {f1(v)}" + ("%" if i < len(resto) - 1 else " por ciento")
+                      for i, (d, v) in enumerate(resto)]
             txt += ", " + lista_y(partes)
             info["clases"] += len(resto)
         parrafo(doc, txt + ".")
@@ -935,16 +1021,18 @@ def capitulo_censos(doc, xls, industria, IND):
         v = str(v).strip()
         if v == "todos":
             return ("La proporción de mujeres en el personal ocupado fue menor a la de los "
-                    "hombres en todos los estratos de establecimientos.")
+                    "hombres en todos los estratos.")
         if v == "ninguno":
             return ("La proporción de mujeres en el personal ocupado no fue menor a la de "
-                    "los hombres en ningún estrato de establecimientos.")
+                    "los hombres en ningún estrato.")
+        estratos = "el estrato" if len([e for e in v.split(";") if e.strip()]) == 1 else "los estratos"
         return (f"La proporción de mujeres en el personal ocupado fue menor a la de los "
-                f"hombres en los estratos de unidades {estratos_prosa(v)}.")
+                f"hombres en {estratos} de unidades {estratos_prosa(v)}.")
 
-    oracion(R_SEXO, oracion_sexo,
+    oracion(R_SEXO, lambda v: en_unidad(IND, oracion_sexo(v)),
             "oración que compara la participación de mujeres y hombres en los estratos")
-    pendiente_oraciones_unidad("la participación de mujeres y hombres en los estratos")
+    oraciones_unidad(R_SEXO, lambda u, v: oracion_sexo(v),
+                     "la participación de mujeres y hombres en los estratos")
     titulo_grafica(doc, *titulo_grafica_ce("10", IND))
     grafica_ce("sexo_estrato", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado por estratos, según sexo")
@@ -956,11 +1044,14 @@ def capitulo_censos(doc, xls, industria, IND):
     encabezado_ce(doc, "Establecimientos que contrataron personal ocupado con "
                        "discapacidad")
     oracion(R_TEND_DISC,
-            lambda v: oracion_tendencia(v, "la proporción de establecimientos que "
-                                           "contrataron personal con discapacidad"),
+            lambda v: en_unidad(IND, oracion_tendencia(v, "la proporción de establecimientos que "
+                                                          "contrataron personal con discapacidad")),
             "oración sobre cómo cambia la contratación de personal con "
             "discapacidad según el tamaño de las unidades económicas")
-    pendiente_oraciones_unidad("la contratación de personal con discapacidad")
+    oraciones_unidad(R_TEND_DISC,
+                     lambda u, v: oracion_tendencia(v, "la proporción de establecimientos que "
+                                                       "contrataron personal con discapacidad"),
+                     "la contratación de personal con discapacidad")
     titulo_grafica(doc, *titulo_grafica_ce("11", IND))
     grafica_ce("discapacidad", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Contratación de personal con discapacidad")
@@ -980,11 +1071,17 @@ def capitulo_censos(doc, xls, industria, IND):
         info["leidos"].append("12 (Final)")
         agr = next(((d, v) for d, v in isx if d == agregado), isx[0])
         resto = [(d, v) for d, v in isx if d != agr[0]]
+        # Como la maqueta VF (p. 89): "… una proporción de 31.4 por ciento. En la clase …
+        # esta proporción fue de 22.2%, en la clase … fue de 35.9% … y en la clase … fue de
+        # 42.9 por ciento." La última cifra de cada oración va con "por ciento".
         txt = (f"En {IND}, las mujeres que laboraron bajo un esquema informal presentaron "
-               f"una proporción de {f1(agr[1])}%.")
+               f"una proporción de {f1(agr[1])} por ciento.")
         if resto:
-            partes = [f"en {_en_prosa(d)} fue de {f1(v)}%" for d, v in resto]
-            txt += " Esta proporción " + lista_y(partes) + "."
+            partes = [f"en {_en_prosa(d)} " + ("esta proporción " if i == 0 else "")
+                      + f"fue de {f1(v)}" + ("%" if i < len(resto) - 1 else " por ciento")
+                      for i, (d, v) in enumerate(resto)]
+            frase = lista_y(partes)
+            txt += " " + frase[0].upper() + frase[1:] + "."
             info["clases"] += len(resto)
         parrafo(doc, txt)
     else:
