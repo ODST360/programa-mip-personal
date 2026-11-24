@@ -279,5 +279,5 @@ fórmula distinta (por ejemplo, remuneraciones entre personal remunerado, no ent
 ocupado total, o un deflactor distinto del INPC general); (b) la revisión del INEGI: las
 cifras de la EMIM de la maqueta (19 oct) ya no coinciden hoy en ninguna página (la p. 5 pasó
 de −5.8 % a 0.1 % en 3162), así que una comparación con la fecha de corte de la maqueta no
-es posible. Pregunta 2 de `documentos/Preguntas_tutora_2026-10-22.md`, ampliada con esta
+es posible. Pregunta 2 de la lista del 22 oct (hoy pregunta 9 de `documentos/Preguntas_tutora_2026-11-24.md`), ampliada con esta
 tabla. Mientras tanto la página 91 queda sin programar (S-9 del prompt 07).
