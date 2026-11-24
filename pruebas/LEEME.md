@@ -44,6 +44,8 @@ descartó, y quien lo corriera podía creer que había que "arreglar" el motor a
 revés. La pregunta que respondía ya está cerrada (9.3 y 9.15). Sigue en el
 historial de git si alguien lo necesita.
 
+| `test_c7a_ventas_internet.py` | Alejandro Acosta | 2026-11-24 | Pruebas técnicas (unittest) de C7a, la selección de estratos cuyo porcentaje de unidades con ventas por internet supera estrictamente el promedio simple; filas sintéticas en memoria, sin escribir libros ni datos/ |
+
 ## Cómo se corre
 
 Desde la raíz del proyecto:
@@ -72,6 +74,7 @@ en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí tambi
     python3 -m unittest pruebas.test_graficas_series
     python3 -m unittest pruebas.test_ejecutar_series
     python3 -m unittest pruebas.test_generar_base_limpia
+    python3 -m unittest pruebas.test_c7a_ventas_internet
 
 En Windows: python -m unittest pruebas.test_series_inegi
 

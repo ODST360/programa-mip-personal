@@ -1335,6 +1335,33 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-11-19 | EXCEL  | 9.54: #92 (`alejandro/ce-total-p59`) cerrado sin fusionar: su cambio (barra Total en ventas por internet de la industria, VF p. 59) ya está en `main` por el #104, con la fila 4 del prompt 05 corregida; comprobado archivo por archivo. La rama se conserva por ahora. |
 | 2026-11-19 | AMBOS  | `ce-cero-a-diez` al día con `main` (a21aef3, ya con #121, #122 y #123; solo chocó la bitácora, se conservaron las filas de los dos lados) y ajustes pedidos por Alejandro en su revisión previa al PR: (1) prompt 05 y comentarios del motor: la aprobación de 9.52 (i) y (j) fue verbal, en la reunión del 13 nov, tomada como opción A y sujeta a ajuste; (2) 9.52 (i) y (j) marcadas como resueltas con esa nota; (3) prompt 05, «Supuestos del motor»: se quita «una celda vacía de la base se toma como 0», que no aplica desde el #121; (4) `word/censos.py`, `personal_por_sexo_ce`: la hoja 09 ya no va ordenada por participación (el agregado va primero; el renglón se sigue buscando por nombre); (5) la base del 17 nov queda como DE PRUEBA: la definitiva la genera el EQUIPO EXCEL con el libro versionado del #123 después de fusionar esta rama y anota sus huellas antes de copiarla a `datos/` (9.54, 6.5); (6) corrida sobre esta rama ya al día, con la base de prueba del 17 nov: `ejecutar.py` (opción 3, 14 industrias) y `reporte_mip.py` (11 Word) sin errores; contra la corrida anterior de la rama, 0 diferencias en los 12 Excel de Censos de las 14 industrias, en los 11 Excel MIP (sin contar Validacion, que trae la fecha) y en el texto de los Word; pruebas del generador y del revisor OK. Paginación con las gráficas del #122 (EQUIPO WORD): contra `main` de antes del #122 (4a924c8), mismas páginas en los 11 Word, 6 a 10 páginas por Word con una gráfica a lo más 0.32" más alta (2.40"→2.72" o 3.74"→3.96"), ninguna imagen deformada; las galerías por unidad no cambian. Falta abrir un Word para confirmarlo a ojo. Acuerdo con Alejandro (19 nov): el commit común de los documentos de arquitectura es el de `main` después de copiar esa base a `datos/` y correr todo (9.54; guía, regla 6). `herramientas/verificar_bases.py` (creado por Alejandro): propuesta de que sea del EQUIPO EXCEL, por confirmar en la sección 3. |
 
+| 2026-11-24 | EXCEL | C7a (9.43): en `alejandro/c7a-pruebas-evidencia`, prueba focalizada de `_destacan_ventas` para promedio estricto, empate, falta de dato, universo cero y exclusión del Total; sin cambios de lógica. Evidencia reproducida leyendo `datos/VariablesCE Requeridas_02NOV25.xlsx`: antes/después para las seis industrias y para 3162, 316213 y 316219, con hoja, filas, columnas D/AG y fórmula en las tablas siguientes. Prueba: `python -m unittest pruebas.test_c7a_ventas_internet`. |
+
+### Evidencia C7a — ventas por internet (24 nov 2026)
+
+Base: `datos/VariablesCE Requeridas_02NOV25.xlsx`, seis hojas de industrias. Para cada porcentaje se usaron las UE (columna D) y las UE que realizaron ventas por internet (columna AG): `ROUND(AG/D*100,1)`, con el redondeo de Excel del motor. El promedio simple se calculó sobre esos porcentajes publicados de los estratos con universo; el Total no entra. El promedio se muestra a dos decimales, pero la selección compara con el promedio completo. La regla anterior, reproducida desde el padre de `37bc326`, seleccionaba `p_estrato > p_total` y `p_estrato >= 2*p_total`.
+
+Orden de los porcentajes: Hasta 2 / 3 a 5 / De 6 a 10 / De 11 a 50 / De 51 a 250 / De 251 y más. En cada hoja, Total está en la fila 4 y los seis estratos en las filas 5–10; las celdas de origen son D y AG de esas filas.
+
+| Hoja (bloque agregado) | Total % | Estratos % | Antes | Promedio simple % | Después | Origen |
+|---|---:|---|---|---:|---|---|
+| Calzado (Rama 3162) | 3.9 | 0.7 / 2.2 / 4.7 / 9.7 / 24.2 / 43.4 | De 11 a 50; De 51 a 250; De 251 y más | 14.15 | De 51 a 250; De 251 y más | Calzado!D4:D10 y AG4:AG10 |
+| Cemento (Rama 3273) | 6.0 | 1.1 / 2.3 / 11.1 / 24.3 / 41.3 / 40.7 | De 11 a 50; De 51 a 250; De 251 y más | 20.13 | De 11 a 50; De 51 a 250; De 251 y más | Cemento!D4:D10 y AG4:AG10 |
+| Cerveza (Clase 312120) | 27.6 | 12.5 / 21.1 / 33.3 / 26.1 / 40.0 / 75.0 | De 251 y más | 34.67 | De 51 a 250; De 251 y más | Cerveza!D4:D10 y AG4:AG10 |
+| TextilConfecc (Suma de los tres subsectores) | 2.3 | 0.9 / 4.6 / 8.0 / 15.2 / 28.4 / 33.0 | 3 a 5; De 6 a 10; De 11 a 50; De 51 a 250; De 251 y más | 15.02 | De 11 a 50; De 51 a 250; De 251 y más | TextilConfecc!D4:D10 y AG4:AG10 |
+| Automotriz (Suma de las tres ramas) | 18.7 | 2.9 / 9.3 / 18.2 / 27.2 / 23.7 / 24.9 | ninguno | 17.70 | De 6 a 10; De 11 a 50; De 51 a 250; De 251 y más | Automotriz!D4:D10 y AG4:AG10 |
+| Chocolate (Suma de las dos clases) | 5.8 | 1.8 / 5.7 / 11.9 / 21.8 / 36.6 / 35.1 | De 6 a 10; De 11 a 50; De 51 a 250; De 251 y más | 18.82 | De 11 a 50; De 51 a 250; De 251 y más | Chocolate!D4:D10 y AG4:AG10 |
+
+Comprobación de las unidades de Calzado que se mencionan en C7a. D es el denominador, AG el numerador; el total y los estratos usan estas filas:
+
+| Unidad | Total % | Estratos % (mismo orden) | Antes | Promedio simple % | Después | Origen |
+|---|---:|---|---|---:|---|---|
+| Rama 3162 | 3.9 | 0.7 / 2.2 / 4.7 / 9.7 / 24.2 / 43.4 | De 11 a 50; De 51 a 250; De 251 y más | 14.15 | De 51 a 250; De 251 y más | Calzado!D4:D10 y AG4:AG10 |
+| Clase 316213 | 2.6 | 0.5 / 1.6 / 2.4 / 5.1 / 22.8 / 33.3 | De 51 a 250; De 251 y más | 10.95 | De 51 a 250; De 251 y más | Calzado!D28:D34 y AG28:AG34 |
+| Clase 316219 | 1.5 | 0.6 / 2.3 / 6.1 / 10.0 / 0.0 / sin dato | De 6 a 10; De 11 a 50 | 3.80 | De 6 a 10; De 11 a 50 | Calzado!D44:D50 y AG44:AG50 |
+
+En 316219, De 251 y más tiene 0 UE (D50) y 0 ventas por internet (AG50); `pct_value` deja ese porcentaje sin universo y no lo incluye en el promedio. La diferencia de regla cambia el valor en cinco de las seis industrias; Cemento conserva los mismos estratos. En 316213 y 316219 la selección coincide con la anterior, ahora respaldada por sus porcentajes y promedios.
+
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
 Toda cifra que entrega el programa tiene que poder rastrearse hasta la base del INEGI, y
