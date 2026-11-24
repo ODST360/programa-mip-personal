@@ -1060,6 +1060,67 @@ contrato 5.7, CSV de la maqueta) queda con Alejandro, con el traspaso escrito. R
 el traspaso funcione: desde ahora, todo PR del EQUIPO WORD lo revisa Alejandro el mismo día o
 al siguiente, para que conozca ese código antes de recibirlo.
 
+### 6.6 Cierre del motor con las 17 industrias (tutora y acuerdo Lázaro–Alejandro, 24 nov 2026)
+
+**Prioridad de la tutora (reunión del 24 nov).** Antes de cualquier alcance nuevo, CERRAR EL
+MOTOR con las 17 industrias de la planeación (`datos/Planeacion_17_Industrias_para Python.xlsx`),
+cada una con sus productos completos: (1) Excel para auditar, con datos absolutos y fórmulas;
+(2) Excel de resultados, con porcentajes y gráficas, sin fórmulas ni absolutos, que es el que
+usa el Word; (3) CSV; (4) Word completo, con sus textos y sin gráficas faltantes. Cada maqueta
+lleva **revisión humana visual contra el documento original**. No se pasa a lo siguiente sin
+terminar lo anterior; no se pierden las características de cada industria (rasgos); el
+programa queda presentable para quien continúe. Después, PowerPoint (selección de gráficas con
+formato institucional, distinta por industria) y al final el dashboard. Arquitectura única
+entre los dos. Preguntas abiertas para ella: `documentos/Preguntas_tutora_2026-11-24.md`.
+
+**Estado al 24 nov.** Corren 12 de las 17. Faltan Construcción (23), Farmacéutica (3254),
+Química (325110), Mensajería y Paquetería (492) y Autotransporte de Carga (484): ya están en
+el catálogo y su MIP se puede generar; les falta la base de Censos.
+
+**Cómo se consiguen las cinco bases (acuerdo del 24 nov).** Alejandro convierte en programa lo
+que hizo a mano para la industria gráfica: leer los tabulados de los Censos 2024 y armar el
+libro con la hoja `Plantilla_<código>`. Después, como con la gráfica, `generar_base_limpia.py`
+genera la base, `revisar_variables_ce.py` la revisa y una persona la copia a `datos/`.
+
+**Reparto: dueño por industria, revisión cruzada (acuerdo del 24 nov).** Quien arma una
+industria no la revisa (acuerdo del 12 nov, 6.4).
+
+| | Alejandro (EQUIPO EXCEL) | Lázaro (EQUIPO WORD) |
+|---|---|---|
+| Dueño de (base, Excel, Word y CSV) | Construcción, Mensajería y Paquetería, Autotransporte de Carga | Química, Farmacéutica |
+| Revisa las del otro (revisor, revisión humana del Word y muestra contra el tabulado) | Química, Farmacéutica | Construcción, Mensajería y Paquetería, Autotransporte de Carga |
+| Además | Programa que arma los libros desde los tabulados | Revisión humana de los Word de las 12 industrias que ya corren |
+| Arreglos de código | Motor, gráficas, base (sus archivos) | Word, CSV y revisor (los suyos) |
+
+Razones: (a) un control no vale si lo hace quien armó el producto; (b) cada quien arregla sus
+propios archivos, así que no se cruzan cambios; (c) Alejandro hace el Word de sus tres
+industrias con Lázaro como revisor, así que aprende el Word trabajando y el traspaso del 14 al
+18 dic queda casi hecho; (d) la carga es pareja: programa nuevo más tres industrias contra dos
+industrias más la revisión de las doce existentes.
+
+**Arranque.** Una industria PILOTO entre los dos (Química) para probar de punta a punta el
+programa nuevo de bases y ver qué casos trae; después, en paralelo.
+
+**Control nuevo: muestra contra el tabulado del INEGI.** Con el libro armado por programa, el
+revisor solo comprueba que los dos programas coinciden, no que leyeron bien el INEGI (con la
+gráfica el libro era manual). Por eso, en cada industria, quien revisa compara una muestra de
+cifras directamente contra el tabulado: el total y dos estratos de cada tema, como mínimo, y
+anota el resultado en la bitácora.
+
+**Calendario (lo más que se pueda al 18 dic).**
+
+| Semana | Alejandro | Lázaro |
+|---|---|---|
+| 24 a 28 nov | Fusionar sus PR; programa de bases; tabulados de las cinco | `word-clase-sin-tema`; CSV de las 12; revisión humana de Calzado, Cemento y Gráfica |
+| 1 a 5 dic | Piloto Química con Lázaro; base de Construcción | Química (dueño); revisión humana de Cerveza, Chocolate, Automotriz y Textil |
+| 8 a 12 dic | Mensajería y Autotransporte; Word de Construcción | Farmacéutica (dueño); revisión de Construcción; revisión humana de Hule, Juguete, Lavanderías y Restaurantes |
+| 15 a 18 dic | Word de Mensajería y Autotransporte | Revisión de esas dos; cierre del traspaso del Word; arquitectura única mínima |
+
+Meta al 18 dic: las 17 industrias; mínimo asegurado, las 12 actuales revisadas más Química y
+Farmacéutica. Lo que no alcance pasa a enero (Alejandro). Depende de: los tabulados de las
+cinco antes del 1 dic, las fechas de exámenes (9.58) y las respuestas de la tutora sobre
+Tequila y Mezcal, los dos Excel separados y los tamaños fuera de la manufactura.
+
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
 Decisión (2026-09-08): el texto se arma SOLO con los datos del Excel MIP; no hay
@@ -1205,6 +1266,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 - [x] 9.57 RESUELTO el 18 nov 2026: "el CMD" es la consola de Windows (Símbolo del sistema). La tutora mostró que desde ahí se pueden hacer revisiones del programa directamente. Queda como tema de investigación dentro de los documentos de arquitectura (guía, sección 6 del índice: verificación, pruebas y auditoría): qué revisiones se pueden correr hoy desde la consola y cuáles convendría agregar.
 - [ ] 9.58 AMBOS (18 nov 2026, sección 6.5, calendario): Lázaro termina el 18 dic 2026; traspaso del EQUIPO WORD a Alejandro la semana del 11 al 18 dic (dueño de `reporte_mip.py`, `word/`, `exportar_csv.py`, `revisar_variables_ce.py`, prompts 03 y 06; lista de pendientes con cómo retomarlos; manual 9.11). Anotar aquí las fechas de exámenes finales de los dos.
 - [ ] 9.59 EXCEL (19 nov 2026, observación 1 de Lázaro en el #121): en `ejecutar.py`, `agregado_de_pestana` comprueba que el bloque 1 de una pestaña sea el total restando "ue" y "personal" de la suma de los demás bloques (`abs(r1[e][k] - rr[e][k])`); desde el #121 una celda vacía ya no se lee como 0, así que si alguna de esas dos viene vacía en una industria integrada de varios bloques la resta falla. Hoy no ocurre: la única integrada (Tequila y Mezcal) tiene un bloque por pestaña. Dueño: EQUIPO EXCEL; se corrige en un PR aparte.
+- [ ] 9.60 AMBOS (24 nov 2026, sección 6.6): cerrar el motor con las 17 industrias. (a) EXCEL: programa que arma los libros de Censos desde los tabulados; (b) bases de Construcción, Farmacéutica, Química, Mensajería y Paquetería y Autotransporte de Carga (piloto: Química); (c) dueño por industria y revisión cruzada, con muestra contra el tabulado del INEGI; (d) revisión humana de los Word de las 12 industrias que ya corren; (e) CSV de todas; (f) TUTORA: tabulados de las cinco, Tequila y Mezcal, dos Excel separados y tamaños fuera de la manufactura (`documentos/Preguntas_tutora_2026-11-24.md`).
 
 ## 10. Bitácora de cambios al acuerdo
 
@@ -1348,7 +1410,8 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-11-19 | AMBOS  | `ce-cero-a-diez` al día con `main` (a21aef3, ya con #121, #122 y #123; solo chocó la bitácora, se conservaron las filas de los dos lados) y ajustes pedidos por Alejandro en su revisión previa al PR: (1) prompt 05 y comentarios del motor: la aprobación de 9.52 (i) y (j) fue verbal, en la reunión del 13 nov, tomada como opción A y sujeta a ajuste; (2) 9.52 (i) y (j) marcadas como resueltas con esa nota; (3) prompt 05, «Supuestos del motor»: se quita «una celda vacía de la base se toma como 0», que no aplica desde el #121; (4) `word/censos.py`, `personal_por_sexo_ce`: la hoja 09 ya no va ordenada por participación (el agregado va primero; el renglón se sigue buscando por nombre); (5) la base del 17 nov queda como DE PRUEBA: la definitiva la genera el EQUIPO EXCEL con el libro versionado del #123 después de fusionar esta rama y anota sus huellas antes de copiarla a `datos/` (9.54, 6.5); (6) corrida sobre esta rama ya al día, con la base de prueba del 17 nov: `ejecutar.py` (opción 3, 14 industrias) y `reporte_mip.py` (11 Word) sin errores; contra la corrida anterior de la rama, 0 diferencias en los 12 Excel de Censos de las 14 industrias, en los 11 Excel MIP (sin contar Validacion, que trae la fecha) y en el texto de los Word; pruebas del generador y del revisor OK. Paginación con las gráficas del #122 (EQUIPO WORD): contra `main` de antes del #122 (4a924c8), mismas páginas en los 11 Word, 6 a 10 páginas por Word con una gráfica a lo más 0.32" más alta (2.40"→2.72" o 3.74"→3.96"), ninguna imagen deformada; las galerías por unidad no cambian. Falta abrir un Word para confirmarlo a ojo. Acuerdo con Alejandro (19 nov): el commit común de los documentos de arquitectura es el de `main` después de copiar esa base a `datos/` y correr todo (9.54; guía, regla 6). `herramientas/verificar_bases.py` (creado por Alejandro): propuesta de que sea del EQUIPO EXCEL, por confirmar en la sección 3. |
 | 2026-11-23 | WORD   | #108 (`word-e20-oraciones-unidad`) al día con `main` (a4b82ee, ya con el #124). Choques resueltos: (1) `motores/generar_indicadores_SELECTOR.py`, `_tendencia`: se juntan los dos cambios, el de `main` (compara los estratos en el orden de `_por_estrato_dict`, que trae "0 a 10" cuando el tema solo publica las micro juntas) y el del #108 (por unidad, solo los estratos con unidades económicas); por unidad, cada tema usa ahora las filas de `filas_tema`, como la industria, y `_estratos_con_unidades` sigue el orden de `orden_estratos` (rasgo «micro solo en 0 a 10» también por unidad; hoy no cambia ninguna cifra porque las clases de la industria gráfica no traen esos temas); (2) `word/censos.py`, `ESTRATO_PROSA`: se conservan los nombres sin rango del #108 («pequeñas», «medianas», «grandes»; repaso «la VF manda») y se agrega "0 a 10" = «micro (de hasta 10 personas)» de `main`; (3) bitácora: filas de los dos lados. Corrida con la base definitiva de la industria gráfica (`VariablesCE_Grafica_2026-11-21.xlsx`, huella 42b39648d106, ya en `datos/`) en `main` y en la rama: 14 industrias y 11 Word sin errores; contra `main`, solo cambian la hoja Oraciones del 01 (filas por unidad, E20) y el texto de los Word; las demás hojas de Censos y los Excel MIP, 0 diferencias. [PENDIENTE] del capítulo de Censos: de 7 a 0 en 8 Word, Hule de 8 a 2 y la industria gráfica de 31 a 42 (las oraciones por clase de temas que solo existen para la rama; las resuelve `word-clase-sin-tema`, que va después). Pruebas contra la VF: 340 cifras, 0 diferencias; generador y revisor OK. Necesita el Approve del EQUIPO EXCEL (toca `motores/`). |
 | 2026-11-24 | WORD   | #108, «Request changes» de Alejandro (23 nov): en 323120 la oración de sexo decía «en todos los estratos» comparando solo las micro, porque la base trae solo el Total y las micro (376 de 400 unidades; el INEGI agrupa por confidencialidad los estratos de 11 o más). Corrección en `_estratos_con_unidades` (`motores/generar_indicadores_SELECTOR.py`): un estrato sin renglón solo se toma como «sin unidades» si los renglones presentes suman las unidades del Total; si no suman, o si el Total o un estrato presente no trae sus unidades, devuelve None y la oración por unidad no se escribe (tendencias de tecnología, financiamiento y discapacidad por `_tendencia_unidad`, y sexo). Regresión contra la corrida anterior del #108: solo cambian 323120 (sexo) y Hule 326212 (tecnología, financiamiento, sexo y discapacidad), cuyo «De 251 y más» viene con las unidades en blanco en la base aunque los demás suman el Total (53): antes se descartaba en silencio, ahora bloquea (regla del 13 nov: el faltante bloquea su indicador). POR DECIDIR (EXCEL y WORD): si ese caso se trata como estrato sin unidades porque la identidad lo garantiza, o se corrige la base. Pruebas contra la VF: 340 cifras, 0 diferencias; oraciones por unidad 29 de 31, como antes. |
-| 2026-11-24 | AMBOS  | Reunión con la tutora (24 nov): prioridad = CERRAR EL MOTOR con las 17 industrias de la planeación, cada una con su Excel para auditar (absolutos y fórmulas), su Excel de resultados (porcentajes y gráficas, sin fórmulas, el que usa el Word), su CSV y su Word completo, con revisión humana visual de cada maqueta contra el original; no pasar a lo siguiente sin terminar lo anterior; no perder las características de cada industria; programa presentable para quien continúe; arquitectura única entre los dos. Después: PowerPoint (selección de gráficas con formato institucional) y al final el dashboard. Hoy corren 12 de las 17: faltan Construcción (23), Farmacéutica (3254), Química (325110), Mensajería y Paquetería (492) y Autotransporte de Carga (484). Limpieza de `documentos/` (rama `docs-limpieza-preguntas`): se borran las notas de series para Alejandro del 29 y 30 oct (la rama `series-emim-calzado` se cerró, #74, y lo decidido está en 6.3) y las dos listas de preguntas (responsable, 3 oct; tutora, 22 oct, con sus .docx); las que siguen abiertas pasan a `documentos/Preguntas_tutora_2026-11-24.md`, ordenadas con la prioridad nueva. Los archivos borrados siguen en el historial de git. `TAREA_Alejandro_base_limpia_3231.md` se queda para que la borre Alejandro al cerrar 9.52 (l): su condición (base aprobada por el revisor) ya se cumplió con la base del 21 nov. |
+| 2026-11-24 | AMBOS  | Reunión con la tutora y acuerdo Lázaro–Alejandro (24 nov): sección 6.6 nueva y pendiente 9.60. Prioridad: cerrar el motor con las 17 industrias (Excel para auditar, Excel de resultados, CSV y Word completo, con revisión humana de cada maqueta); PowerPoint y dashboard después. Faltan cinco industrias; Alejandro programa el armado de sus libros desde los tabulados; reparto por dueño de industria con revisión cruzada y muestra contra el tabulado; piloto Química; calendario al 18 dic. Commit directo a `main`, sin rama ni PR, a pedido de Lázaro (excepción; solo documentación). |
+| 2026-11-24 | WORD   | Limpieza de `documentos/` (rama `docs-limpieza-preguntas`; integrada a `main` a pedido de Lázaro junto con la 6.6): se borran las notas de series para Alejandro del 29 y 30 oct (la rama `series-emim-calzado` se cerró, #74, y lo decidido está en 6.3) y las dos listas de preguntas (responsable, 3 oct; tutora, 22 oct, con sus .docx); las que siguen abiertas pasan a `documentos/Preguntas_tutora_2026-11-24.md`, ordenadas con la prioridad de la reunión del 24 nov (6.6, 9.60). Los archivos borrados siguen en el historial de git. `TAREA_Alejandro_base_limpia_3231.md` se queda para que la borre Alejandro al cerrar 9.52 (l): su condición (base aprobada por el revisor) ya se cumplió con la base del 21 nov. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
