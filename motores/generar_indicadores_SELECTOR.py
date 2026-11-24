@@ -1157,10 +1157,30 @@ def _estratos_con_unidades(rows):
     no tiene universo, así que por unidad las comparaciones se hacen sin él y no rompen la
     oración (316214 y 316219 no tienen grandes; la VF compara los demás). El orden es el de
     orden_estratos: con las filas de filas_tema que traen "0 a 10" (rasgo «micro solo en
-    0 a 10», 9.52 i), ese estrato va en lugar de las tres micro."""
+    0 a 10», 9.52 i), ese estrato va en lugar de las tres micro.
+    Un estrato SIN RENGLÓN solo se toma como "sin unidades" si los renglones presentes ya
+    suman las unidades económicas del Total. Si no suman (323120: el INEGI agrupa por
+    confidencialidad los estratos de 11 personas o más y la base trae solo el Total y las
+    micro, 376 de 400 unidades), a la comparación le faltan estratos que SÍ tienen unidades:
+    devuelve None y la oración no se escribe (decir "todos los estratos" con solo las micro
+    sería falso; revisión de Alejandro al #108, 23 nov 2026). También None si el Total o un
+    estrato presente no trae sus unidades (faltante: bloquea, no se adivina)."""
     idx = {norm(r["estrato"]): r for r in rows[1:]}
-    return [e for e in orden_estratos(rows)
-            if e in idx and isinstance(idx[e]["ue"], (int, float)) and idx[e]["ue"] > 0]
+    presentes = [e for e in orden_estratos(rows) if e in idx]
+    ue_total = rows[0]["ue"] if rows else None
+    if not isinstance(ue_total, (int, float)) or any(
+            not isinstance(idx[e]["ue"], (int, float)) for e in presentes):
+        return None
+    if sum(idx[e]["ue"] for e in presentes) != ue_total:
+        return None
+    return [e for e in presentes if idx[e]["ue"] > 0]
+
+
+def _tendencia_unidad(valores, filas):
+    """Tendencia por unidad (E20): la de _tendencia sobre los estratos con unidades de
+    `filas`; None si _estratos_con_unidades no puede decidir cuáles son."""
+    estratos = _estratos_con_unidades(filas)
+    return None if estratos is None else _tendencia(valores, estratos)
 
 
 def _filas_comparativas_unidad(b, cod):
@@ -1184,19 +1204,19 @@ def _filas_comparativas_unidad(b, cod):
     mas, mas_pct = _mas_utilizada(total)
     regla = "la misma de la industria, sobre el bloque de la unidad y sin sus estratos sin unidades económicas"
     return [
-        ("2, por unidad", f"{R_TEND_TIC} ({cod})", _tendencia(tic, _estratos_con_unidades(f_tic)), regla,
+        ("2, por unidad", f"{R_TEND_TIC} ({cod})", _tendencia_unidad(tic, f_tic), regla,
          "02, Hoja1 (columna Sí del bloque de la unidad)"),
         ("3, por unidad", f"{R_TIC_MAS} ({cod})", mas, regla, "06, Tablas (bloque de la unidad)"),
         ("3, por unidad", f"{R_TIC_MAS_PCT} ({cod})", mas_pct, regla, "06, Tablas (bloque de la unidad)"),
         ("4, por unidad", f"{R_VENTAS} ({cod})", _destacan_ventas(filas_tema(b, ("internet_si_ue",))), regla,
          "03, Hoja1 (columna % del bloque de la unidad)"),
-        ("6, por unidad", f"{R_TEND_FIN} ({cod})", _tendencia(fin, _estratos_con_unidades(f_fin)), regla,
+        ("6, por unidad", f"{R_TEND_FIN} ({cod})", _tendencia_unidad(fin, f_fin), regla,
          "04, Hoja1 (columna Sí del bloque de la unidad)"),
         ("7, por unidad", f"{R_FUENTES} ({cod})", _fuentes_principales(total), regla,
          "07, Tablas (bloque de la unidad)"),
         ("10, por unidad", f"{R_SEXO} ({cod})", _menor_mujeres(rows, estratos), regla,
          "10, Final (bloque de la unidad)"),
-        ("11, por unidad", f"{R_TEND_DISC} ({cod})", _tendencia(disc, _estratos_con_unidades(f_disc)), regla,
+        ("11, por unidad", f"{R_TEND_DISC} ({cod})", _tendencia_unidad(disc, f_disc), regla,
          "11, Final (columna 'Si contrataron…' del bloque de la unidad)"),
     ]
 
