@@ -212,6 +212,19 @@ a la vista, la tabla de fuentes de financiamiento de 316219 trae las cifras de l
 títulos de la maqueta tienen variantes ("de la clase 316211 -", "Fuentes de financiamiento la
 clase"); el Word usa siempre el título de la industria con la unidad.
 
+Rasgo «clase que una fuente no publica» (tutora, 3 nov 2026; programado el 19 nov 2026): hay
+temas que los Censos solo publican para el agregado de la industria (en la industria gráfica,
+tecnología, tipos de tecnología, ventas por internet, ingresos por internet, financiamiento,
+fuentes de financiamiento y discapacidad solo existen para la rama 3231). Su PNG por unidad no
+existe (`graficas_ce.py` no dibuja una gráfica sin cifras) y el Word NO pone [PENDIENTE]: si el
+bloque de la unidad en la hoja final del indicador (`Hoja1`, `Tablas` o `Final`) no trae
+ninguna cifra publicada (ni número ni "—") y el del agregado sí, escribe la nota "Los Censos
+Económicos no publican este tema para <unidad>: el INEGI lo publica solo para <agregado>." en
+lugar de la gráfica y se salta las oraciones por unidad de ese tema. Si ninguna unidad trae el
+tema, va una sola nota ("… no publican este tema por <nivel> …") sin páginas por unidad. Solo
+se mira si la celda trae cifra; no se calcula nada (`word/censos.py`, `unidades_sin_cifra_ce`).
+Las demás industrias no cambian: sus unidades traen todos los temas.
+
 # Lo que el Word necesita del Excel de Censos (propuesta de contrato, C-6)
 
 Es la petición del EQUIPO WORD al EQUIPO EXCEL, el equivalente de las secciones 5.1 a 5.4
