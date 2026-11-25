@@ -112,6 +112,13 @@ cuenta: son decisiones de las personas.
   corrientes y valor agregado contra valor agregado (la industria entre manufacturas o
   entre el total de las actividades). Nunca dividir entre el PIB total a precios de mercado,
   que incluye los impuestos a los productos netos de subsidios.
+- TEXTOS DEL WORD (tutora, 24 nov 2026: «no dejen que la IA invente los textos»): cada oración
+  del Word se copia palabra por palabra de la maqueta de la tutora; solo cambian el nombre de la
+  industria, las cifras y las actividades que se leen del Excel. Las frases que en la maqueta solo
+  valen para una industria las escribe la tutora en `word/textos_industria.py`; si una industria
+  no las trae, la oración se omite. Ninguna IA redacta, completa ni "mejora" texto del Word. Si
+  los datos no encajan en una oración de la maqueta, se marca [PENDIENTE] y se pregunta a la
+  tutora (`documentos/Preguntas_tutora_2026-11-24.md`). Prueba: `pruebas/prueba_word_maqueta_mip.py`.
 - Mensajes, errores y comentarios en español, pensados para quien no programa.
 - Nada de `TODO`, `pass`, pseudocódigo ni funciones vacías en el código entregado.
 - Sin dependencias nuevas fuera de `requirements.txt` (openpyxl, python-docx,
