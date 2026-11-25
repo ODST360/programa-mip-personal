@@ -8,6 +8,8 @@ de precios al consumidor que representa a cada industria (campo "inpc").
 Este módulo solo declara metadatos. No modifica datos de entrada ni activa
 el uso de códigos rectores o equivalencias en los cálculos.
 """
+import re
+import unicodedata
 
 # Campo "inpc" (DECISIÓN DEL 30 OCT 2026, PLAN_EQUIPO.md 6.3; tarea 9.48 j). Índice de
 # precios al consumidor que representa lo que produce la industria, para las páginas 92 y
@@ -238,7 +240,27 @@ ALIASES = {
 }
 
 
-def obtener(clave):
-    """Devuelve los metadatos de una clave normalizada o de uno de sus aliases."""
-    canonica = ALIASES.get(clave, clave)
-    return CATALOGO.get(canonica)
+def clave(nombre):
+    """Clave del catálogo para un nombre de industria tal como llega (pestaña de la base,
+    carpeta de resultados/, nombre de archivo): sin acentos, en minúsculas y con "_" en
+    lugar de todo lo que no sea letra o número ("Lavanderías" → "lavanderias").
+
+    Es la misma regla que motores/mip_por_industria.py, safe_name, con la que la etapa 1
+    ya reconoce a la industria. Por qué (24 nov 2026): ejecutar_series.py buscaba la
+    carpeta `Lavanderías` con su acento y el catálogo no la reconocía, así que la industria
+    se quedaba sin series. Se resuelve por rasgo, para cualquier nombre con acento, y no con
+    una condición por industria. Además, una misma letra acentuada puede venir compuesta
+    (NFC, una sola letra «í») o descompuesta (NFD, «i» más la marca del acento), según el
+    sistema que haya creado el nombre: se descompone y se quitan las marcas, así las dos
+    formas dan la misma clave."""
+    sin_marcas = "".join(ch for ch in unicodedata.normalize("NFD", "" if nombre is None else str(nombre))
+                         if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", "_", sin_marcas.casefold()).strip("_")
+
+
+def obtener(nombre):
+    """Devuelve los metadatos de una industria a partir de su clave, de uno de sus aliases o
+    de su nombre con acentos, mayúsculas o espacios (se normaliza con clave() antes de
+    buscar). None si la industria no está en el catálogo."""
+    k = clave(nombre)
+    return CATALOGO.get(ALIASES.get(k, k))
