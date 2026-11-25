@@ -1,6 +1,6 @@
 | **Etapa**       | Etapa 3, segundo capítulo del Word: Censos Económicos                    |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.8, 2 de noviembre de 2026: secciones por clase según la maqueta VF (pp. 47 a 88): en la sección 1, una oración por unidad con la propuesta por unidad de la hoja `Oraciones` (rótulos con el código entre paréntesis, PR #89 del EQUIPO EXCEL); en las secciones 1 a 7, 10 y 11, la galería de gráficas o tablas por unidad (PR #89 a #91) y, mientras la etapa 1 no escriba sus oraciones comparativas por unidad, un solo [PENDIENTE] por sección; ver "Secciones por clase". También el 2 de noviembre: la gráfica de ventas por internet de la industria (fila 4) lleva la barra Total, como la maqueta VF p. 59 (commit de Alejandro y rama `ce-total-p59-solo`). 0.7, 23 de octubre de 2026, completada el 27 (0.7: la regla de ventas por internet de la hoja `Oraciones` pasa al promedio simple de los estratos, C7a del 22 oct 2026, PR #64, y `FACTOR_VENTAS` desaparece; oraciones por clase de lectura directa en las secciones 5, 8 y 12 según la maqueta VF de Calzado, tarea W-D Censos; ver "Oraciones por clase"). 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
+| **Versión**     | 0.10, 4 de noviembre de 2026: repaso "la VF manda" de la prosa del capítulo (tabla de plantillas de la hoja `Oraciones` y "Oraciones por clase de lectura directa"): la oración de la industria empieza con "En {IND},"; pequeñas, medianas y grandes sin el rango y en orden de tamaño; la excepción de la tendencia en una segunda oración ("Sin embargo, …"); financiamiento con el sujeto primero; "en todos los estratos"; última cifra con "por ciento" en las secciones 8 y 12. Se conservan, por lo que mide cada indicador, la lectura de ingresos por internet (advertencia 1) y "establecimientos que contrataron personal con discapacidad". 0.9, 3 de noviembre de 2026: oraciones comparativas por unidad de las secciones 2, 3, 4, 6, 7, 10 y 11 (E20; ver "Secciones por clase"). 0.8, 2 de noviembre de 2026: secciones por clase según la maqueta VF (pp. 47 a 88): en la sección 1, una oración por unidad con la propuesta por unidad de la hoja `Oraciones` (rótulos con el código entre paréntesis, PR #89 del EQUIPO EXCEL); en las secciones 1 a 7, 10 y 11, la galería de gráficas o tablas por unidad (PR #89 a #91) y, mientras la etapa 1 no escriba sus oraciones comparativas por unidad, un solo [PENDIENTE] por sección; ver "Secciones por clase". También el 2 de noviembre: la gráfica de ventas por internet de la industria (fila 4) lleva la barra Total, como la maqueta VF p. 59 (commit de Alejandro y rama `ce-total-p59-solo`). 0.7, 23 de octubre de 2026, completada el 27 (0.7: la regla de ventas por internet de la hoja `Oraciones` pasa al promedio simple de los estratos, C7a del 22 oct 2026, PR #64, y `FACTOR_VENTAS` desaparece; oraciones por clase de lectura directa en las secciones 5, 8 y 12 según la maqueta VF de Calzado, tarea W-D Censos; ver "Oraciones por clase"). 0.6, 19 de octubre de 2026 (0.6: las ocho oraciones comparativas se leen de la hoja `Oraciones` del Excel 01 (E11, decisión C-9) y el Excel 01 trae además la hoja `Importancia_clases` (E13); criterios acordados por Lázaro y Alejandro el 19 oct 2026, POR REVISAR con la tutora, PLAN 9.43. 0.5: el capítulo ya está programado en `reporte_mip.py` siguiendo la estructura de abajo, sección "Cómo lo hace el programa"; corrige "diez PNG" a doce; 0.4 rehace la estructura según la maqueta de cemento y escribe lo que el Word necesita del Excel de Censos, propuesta de contrato C-6; abre C-9 y C-10; 0.3 registra las decisiones C-1 a C-5 y C-8, el alcance, lo que queda pendiente y las advertencias guardadas, a partir de la maqueta de cemento; 0.1 del 24 sep; 0.2 agrega el origen de cada indicador y corrige las oraciones de informalidad, tecnologías, financiamiento e ingresos por internet para que digan lo que el motor calcula). Sigue siendo BORRADOR hasta que la tutora y la responsable lo aprueben y el EQUIPO EXCEL acepte la petición C-6; lo que ya está programado se describe en "Cómo lo hace el programa" |
 | **Programa**    | Función `capitulo_censos`, desde el 22 oct 2026 en el módulo `word/censos.py` (hasta el 1 nov 2026, `word_censos.py` en la raíz) que importa `reporte_mip.py` (tarea W-A; antes estaba dentro de `reporte_mip.py`; 29 sep 2026, rama `word-censos-capitulo`): el capítulo va en el mismo Word por industria, después de las ocho secciones de MIP (decisión C-3) |
 | **Responsable** | EQUIPO WORD (PLAN_EQUIPO.md, sección 3)                                |
 
@@ -125,8 +125,8 @@ de la hoja `Oraciones` (E20) y las galerías de gráficas por clase esperan los 
 | Sección | Oración por clase | Origen | Lector |
 |---|---|---|---|
 | 5 Ingresos por internet (maqueta p. 62) | Después de la de la industria, una por clase: "En la clase <código> <nombre>, las unidades económicas que realizaron ventas por internet concentraron el X% de los ingresos totales." | 08, hoja Tablas: cada bloque (título "Clase …"), renglón Total, columna % | `ingresos_internet_bloques_ce` |
-| 8 Establecimientos informales (p. 74) | Nueva, antes del texto fijo: "En <industria>, las unidades económicas que operaron bajo un esquema informal fueron el X%, en la clase … Y%, … y en la clase … Z%." | 05, hoja Tabla: renglones Denominación y %, en el orden de la hoja (la industria primero) | `informales_ce` |
-| 12 Personal informal según sexo (p. 89) | Nueva, antes del texto fijo: "En <industria>, las mujeres que laboraron bajo un esquema informal presentaron una proporción de X%. Esta proporción en la clase … fue de Y%, … y en la clase … fue de Z%." | 12, hoja Final: renglón "Total de la actividad" de cada bloque, columna "% Mujeres (del personal informal)" | `informales_sexo_ce` |
+| 8 Establecimientos informales (p. 74) | Nueva, antes del texto fijo: "En <industria>, las unidades económicas que operaron bajo un esquema informal fueron el X%, en la clase … Y%, … y en la clase … Z por ciento." (la última cifra con "por ciento", como la VF, 4 nov 2026) | 05, hoja Tabla: renglones Denominación y %, en el orden de la hoja (la industria primero) | `informales_ce` |
+| 12 Personal informal según sexo (p. 89) | Nueva, antes del texto fijo: "En <industria>, las mujeres que laboraron bajo un esquema informal presentaron una proporción de X por ciento. En la clase … esta proporción fue de Y%, … y en la clase … fue de Z por ciento." (orden y cierre de la maqueta VF, 4 nov 2026; un subsector va con "el") | 12, hoja Final: renglón "Total de la actividad" de cada bloque, columna "% Mujeres (del personal informal)" | `informales_sexo_ce` |
 
 Con una sola unidad (Cerveza) solo va la oración de la industria. Las cifras se copian tal
 cual (un decimal). Comprobado el 23 oct 2026 con las seis industrias; Calzado reproduce la
@@ -182,23 +182,48 @@ industria con `_<código>` (`motores/graficas_ce.py`, PR #89 a #91). Gráficas a
 | Sección | Maqueta VF | PNG por unidad | Oraciones por unidad |
 |---|---|---|---|
 | 1 Tamaño | 47 a 49 | `ce01_tamano_<código>.png` | Sí (propuesta por unidad, arriba) |
-| 2 Tecnología digital | 50 a 52 | `ce02_tecnologia_<código>.png` | [PENDIENTE] (E20) |
-| 3 Tipo de tecnología | 54 a 58 | `ce06_tipos_tecnologia_<código>.png` (tabla) | [PENDIENTE] (E20) |
-| 4 Ventas por internet | 60 y 61 | `ce03_ventas_internet_<código>.png` | [PENDIENTE] (E20) |
+| 2 Tecnología digital | 50 a 52 | `ce02_tecnologia_<código>.png` | Sí, comparativa (E20, 3 nov) |
+| 3 Tipo de tecnología | 54 a 58 | `ce06_tipos_tecnologia_<código>.png` (tabla) | Sí, comparativa (E20, 3 nov) |
+| 4 Ventas por internet | 60 y 61 | `ce03_ventas_internet_<código>.png` | Sí, comparativa (E20, 3 nov) |
 | 5 Ingresos por internet | 62 a 64 | `ce08_ingresos_internet_<código>.png` | Sí, de lectura (W-D, 23 oct) |
-| 6 Financiamiento | 65 a 67 | `ce04_financiamiento_<código>.png` | [PENDIENTE] (E20) |
-| 7 Fuentes de financiamiento | 69 a 73 | `ce07_fuentes_financiamiento_<código>.png` (tabla) | [PENDIENTE] (E20) |
-| 10 Personal por sexo y estrato | 83 a 85 | `ce10_sexo_estrato_<código>.png` | [PENDIENTE] (E20) |
-| 11 Discapacidad | 86 a 88 | `ce11_discapacidad_<código>.png` | [PENDIENTE] (E20) |
+| 6 Financiamiento | 65 a 67 | `ce04_financiamiento_<código>.png` | Sí, comparativa (E20, 3 nov) |
+| 7 Fuentes de financiamiento | 69 a 73 | `ce07_fuentes_financiamiento_<código>.png` (tabla) | Sí, comparativa (E20, 3 nov) |
+| 10 Personal por sexo y estrato | 83 a 85 | `ce10_sexo_estrato_<código>.png` | Sí, comparativa (E20, 3 nov) |
+| 11 Discapacidad | 86 a 88 | `ce11_discapacidad_<código>.png` | Sí, comparativa (E20, 3 nov) |
 
 Las oraciones por unidad de las secciones 2, 3, 4, 6, 7, 10 y 11 son COMPARATIVAS (tendencia,
-mayor, principales): las decide la etapa 1, no el Word. Mientras la hoja `Oraciones` no traiga
-sus rótulos por unidad, cada sección lleva un solo [PENDIENTE] que lo dice. Las 8 y 12 ya traen
+mayor, principales): las decide la etapa 1, no el Word. Desde el 3 nov 2026 (E20, acuerdo del 3
+nov: las escribe el EQUIPO WORD en `motores/generar_indicadores_SELECTOR.py` con revisión del
+EQUIPO EXCEL) la hoja `Oraciones` trae, por unidad, los ocho rótulos de la industria con el código
+entre paréntesis ("Tendencia uso de tecnología por tamaño (316211)", etc.), calculados con las
+MISMAS reglas de la industria sobre el bloque de la unidad y sin sus estratos sin unidades
+económicas (rasgo "estratos sin unidades", tutora 3 nov). El Word usa la plantilla de la industria
+con la unidad como sujeto ("En la clase 316211 …, conforme aumenta…"): en las secciones 2, 4, 6, 10
+y 11, todas después de la oración de la industria (VF pp. 50, 59, 65, 82 y 86); en las 3 y 7, cada
+una en la página de la tabla de su unidad (VF pp. 54 a 58 y 69 a 73). Con un Excel 01 anterior que
+no trae esos rótulos, cada sección lleva un solo [PENDIENTE] que pide correr el paso 1. Contra la
+VF de Calzado (`pruebas/prueba_ce_oraciones_unidad_vf.py`): 29 de 31 oraciones comparables
+iguales, 2 diferencias conocidas (316212 en financiamiento y discapacidad) y 9 variantes que la
+regla de la industria no produce ("sobresale el estrato … con …%", tendencia en lugar de
+estratos): fase 2, hipótesis para la tutora. Las 8 y 12 ya traen
 sus oraciones de lectura por unidad y no llevan galería, porque la maqueta tampoco. Comprobado el 2
 nov 2026 con las seis industrias: en Calzado las 40 imágenes por unidad entran (ninguna falta) y,
 a la vista, la tabla de fuentes de financiamiento de 316219 trae las cifras de la p. 73. Los
 títulos de la maqueta tienen variantes ("de la clase 316211 -", "Fuentes de financiamiento la
 clase"); el Word usa siempre el título de la industria con la unidad.
+
+Rasgo «clase que una fuente no publica» (tutora, 3 nov 2026; programado el 19 nov 2026): hay
+temas que los Censos solo publican para el agregado de la industria (en la industria gráfica,
+tecnología, tipos de tecnología, ventas por internet, ingresos por internet, financiamiento,
+fuentes de financiamiento y discapacidad solo existen para la rama 3231). Su PNG por unidad no
+existe (`graficas_ce.py` no dibuja una gráfica sin cifras) y el Word NO pone [PENDIENTE]: si el
+bloque de la unidad en la hoja final del indicador (`Hoja1`, `Tablas` o `Final`) no trae
+ninguna cifra publicada (ni número ni "—") y el del agregado sí, escribe la nota "Los Censos
+Económicos no publican este tema para <unidad>: el INEGI lo publica solo para <agregado>." en
+lugar de la gráfica y se salta las oraciones por unidad de ese tema. Si ninguna unidad trae el
+tema, va una sola nota ("… no publican este tema por <nivel> …") sin páginas por unidad. Solo
+se mira si la celda trae cifra; no se calcula nada (`word/censos.py`, `unidades_sin_cifra_ce`).
+Las demás industrias no cambian: sus unidades traen todos los temas.
 
 # Lo que el Word necesita del Excel de Censos (propuesta de contrato, C-6)
 
@@ -227,19 +252,25 @@ VF, PLAN 9.43). Los umbrales son constantes del motor (`UMBRAL_CONCENTRACION`,
 
 | Sección | Rótulo exacto | Regla (sobre los seis estratos del bloque 1) | Valor | Plantilla del Word |
 |---|---|---|---|---|
-| 1 | `Estratos que concentran producción y personal` | Estratos por % de producción bruta (01, TablasCon100), de mayor a menor, hasta que el acumulado de producción Y el de personal ocupado llegan a 50 % | Estratos separados por `; ` | "La producción bruta y el personal ocupado de {IND} se concentran en las unidades económicas grandes (de 251 y más personas) y medianas (de 51 a 250 personas)." |
-| 2 | `Tendencia uso de tecnología por tamaño` | Columna Sí del 02 (Hoja1), cada estrato contra el anterior de menor a mayor tamaño: `creciente` si ninguno baja; `decreciente` si ninguno sube; `creciente con excepción de <estrato>` si baja exactamente uno; `sin tendencia` en otro caso | Uno de esos cuatro textos | "Conforme aumenta el tamaño de las unidades económicas se incrementa el uso de tecnologías digitales[, con excepción de las unidades grandes (de 251 y más personas), cuyo porcentaje es menor al del estrato anterior]." / "…disminuye…" / "El uso de tecnologías digitales no muestra una tendencia definida según el tamaño de las unidades económicas." |
-| 3 | `Tecnología más utilizada` y `Tecnología más utilizada, porcentaje` | Fila mayor de la tabla del 06 en "Total de la actividad"; empate: la primera de la tabla. Nombre = texto antes de ":" (lo que sigue son ejemplos de marcas) | Nombre y % | "La tecnología más utilizada fue «Buscadores», con el 85.7 por ciento." + texto fijo "En la tabla siguiente…" |
-| 4 | `Estratos con más ventas por internet` | Estratos del 03 (Hoja1) cuyo % de unidades con ventas por internet es estrictamente mayor que el promedio simple de los porcentajes de los estratos con dato (el Total de la industria no entra: es un promedio ponderado por unidades y lo dominan las micro, 3.9 en Calzado; el promedio simple compara contra el estrato típico, 14.15 en la rama 3162 de la maqueta VF, p. 59, y deja medianas 24.2 y grandes 43.4); `ninguno` si hay datos y ninguno lo supera | Estratos separados por `; ` o `ninguno` | "Las unidades económicas pequeñas (de 11 a 50 personas), medianas (de 51 a 250 personas) y grandes (de 251 y más personas) fueron las que realizaron más ventas por internet." / "Ningún tamaño de unidad económica destacó en ventas por internet respecto al conjunto de {IND}." |
-| 6 | `Tendencia financiamiento por tamaño` | Igual que 2, sobre la columna Sí del 04 (Hoja1) | Como 2 | Como 2, con "la proporción de establecimientos que obtuvieron financiamiento" |
-| 7 | `Fuentes principales de financiamiento` | Las dos filas mayores de la tabla del 07 en "Total de la actividad" con % > 0; empate: orden de la tabla; `ninguna` si no hay | Nombres separados por `; ` | "Las fuentes principales de financiamiento fueron Bancos y Cajas de ahorro popular." (una sola: "La fuente principal… fue …") |
-| 10 | `Estratos con menor participación de mujeres que de hombres` | Estratos del 10 (Final) donde Mujeres < Hombres: `todos` si son los seis, `ninguno` si no hay, si no la lista | `todos`, `ninguno` o estratos | "La proporción de mujeres en el personal ocupado fue menor a la de los hombres en todos los estratos de establecimientos." / "…no fue menor… en ningún estrato…" / "…en los estratos de unidades grandes (de 251 y más personas)." |
-| 11 | `Tendencia discapacidad por tamaño` | Igual que 2, sobre la columna "Si contrataron…" del 11 (Final) | Como 2 | Como 2, con "la proporción de establecimientos que contrataron personal con discapacidad" |
+| 1 | `Estratos que concentran producción y personal` | Estratos por % de producción bruta (01, TablasCon100), de mayor a menor, hasta que el acumulado de producción Y el de personal ocupado llegan a 50 % | Estratos separados por `; ` | "En {IND}, la producción bruta y el personal ocupado se concentran principalmente en las unidades económicas medianas y grandes." (4 nov 2026, maqueta VF p. 47) |
+| 2 | `Tendencia uso de tecnología por tamaño` | Columna Sí del 02 (Hoja1), cada estrato contra el anterior de menor a mayor tamaño: `creciente` si ninguno baja; `decreciente` si ninguno sube; `creciente con excepción de <estrato>` si baja exactamente uno; `sin tendencia` en otro caso | Uno de esos cuatro textos | "En {IND}, conforme aumenta el tamaño de las unidades económicas se incrementa el uso de tecnologías digitales.[ Sin embargo, las grandes presentaron menor porcentaje que las del estrato anterior.]" / "…disminuye…" / "En {IND}, el uso de tecnologías digitales no muestra una tendencia definida según el tamaño de las unidades económicas." (4 nov 2026, maqueta VF pp. 50 y 65; "las del estrato anterior" porque el estrato con el que se comparó lo eligió la etapa 1 entre los que tienen unidades) |
+| 3 | `Tecnología más utilizada` y `Tecnología más utilizada, porcentaje` | Fila mayor de la tabla del 06 en "Total de la actividad"; empate: la primera de la tabla. Nombre = texto antes de ":" (lo que sigue son ejemplos de marcas) | Nombre y % | "En {IND}, la tecnología más utilizada fue «Buscadores» con el 85.7 por ciento." + texto fijo "En la tabla siguiente…" |
+| 4 | `Estratos con más ventas por internet` | Estratos del 03 (Hoja1) cuyo % de unidades con ventas por internet es estrictamente mayor que el promedio simple de los porcentajes de los estratos con dato (el Total de la industria no entra: es un promedio ponderado por unidades y lo dominan las micro, 3.9 en Calzado; el promedio simple compara contra el estrato típico, 14.15 en la rama 3162 de la maqueta VF, p. 59, y deja medianas 24.2 y grandes 43.4); `ninguno` si hay datos y ninguno lo supera | Estratos separados por `; ` o `ninguno` | "En {IND}, las unidades económicas pequeñas, medianas y grandes fueron las que realizaron más ventas por internet." / "En {IND}, ningún tamaño de unidad económica destacó sobre los demás en ventas por internet." (4 nov 2026, maqueta VF p. 59) |
+| 6 | `Tendencia financiamiento por tamaño` | Igual que 2, sobre la columna Sí del 04 (Hoja1) | Como 2 | Como 2 con el sujeto primero, como la maqueta VF (p. 65): "En {IND}, la proporción de establecimientos que obtuvieron financiamiento se incrementa conforme aumenta el tamaño de las unidades económicas.[ Sin embargo, …]" |
+| 7 | `Fuentes principales de financiamiento` | Las dos filas mayores de la tabla del 07 en "Total de la actividad" con % > 0; empate: orden de la tabla; `ninguna` si no hay | Nombres separados por `; ` | "En {IND}, las fuentes principales de financiamiento fueron Bancos y Cajas de ahorro popular." (una sola: "…la fuente principal… fue …"). La VF dice "la fuente principal de financiamiento fueron Bancos y Cajas de ahorro popular" (p. 68); el Word conserva la concordancia |
+| 10 | `Estratos con menor participación de mujeres que de hombres` | Estratos del 10 (Final) donde Mujeres < Hombres: `todos` si son los seis, `ninguno` si no hay, si no la lista | `todos`, `ninguno` o estratos | "En {IND}, la proporción de mujeres en el personal ocupado fue menor a la de los hombres en todos los estratos." (4 nov 2026, maqueta VF p. 82) / "…no fue menor… en ningún estrato." / "…en los estratos de unidades medianas y grandes." (con uno solo, "en el estrato de unidades grandes") |
+| 11 | `Tendencia discapacidad por tamaño` | Igual que 2, sobre la columna "Si contrataron…" del 11 (Final) | Como 2 | Como 2, con "la proporción de establecimientos que contrataron personal con discapacidad". La VF dice "la proporción de personal con discapacidad contratado" (p. 86), pero el indicador 11 cuenta establecimientos, no personas: el Word dice lo que mide el indicador |
 
 Cómo nombra el Word cada estrato en la prosa (`ESTRATO_PROSA`): micro de hasta 2 / de 3 a
-5 / de 6 a 10 personas; pequeñas (de 11 a 50 personas); medianas (de 51 a 250 personas);
-grandes (de 251 y más personas). Es el tamaño de la tabla de rangos más el rango, como
-habla la maqueta ("pequeñas, medianas y grandes").
+5 / de 6 a 10 personas; pequeñas; medianas; grandes. Desde el 4 nov 2026 (repaso "la VF
+manda") pequeñas, medianas y grandes van sin el rango, como la maqueta VF ("medianas y
+grandes", pp. 47, 59 y 65); las micro lo conservan porque son tres estratos con el mismo
+nombre. Los estratos que eligió la etapa 1 se nombran en el orden de la tabla de rangos, de
+menor a mayor tamaño, como la VF; ese orden no depende de ninguna cifra (en la sección 1 la
+etapa 1 los entrega de mayor a menor producción, y el Word ya no conserva ese orden).
+
+Toda oración comparativa de la industria empieza con "En {IND}," (4 nov 2026), como en la
+maqueta VF y como las de cada unidad ("En la clase …,", E20).
 
 Comprobado el 19 oct 2026 con las seis industrias de 02NOV25: las 8 oraciones salen en
 todas (consola: "Oraciones comparativas leídas de la hoja Oraciones del Excel 01 (E11): 8

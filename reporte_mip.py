@@ -194,6 +194,7 @@ except ImportError:
 #   word/clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
 #   word/inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
 #   word/series.py    páginas de series del INEGI: PIB, EMIM, INPC e INPP (W-C y W-E, 1-2 nov 2026)
+#   word/textos_industria.py  frases propias de cada industria que escribe la tutora (24 nov 2026)
 # Se importan con * para que todo siga disponible como reporte_mip.<nombre>
 # (exportar_csv.py usa estos lectores a través de este archivo).
 try:
@@ -204,6 +205,7 @@ try:
     from word.clases import *     # noqa: F401,F403  (páginas por clase, W-D)
     from word.inicio import *     # noqa: F401,F403  (delimitación, importancia, clasificadores, W-F)
     from word.series import *     # noqa: F401,F403  (páginas de series del INEGI, W-C y W-E)
+    from word.textos_industria import texto_propio  # frases propias de la tutora (24 nov 2026)
 except ImportError as e:
     print(f"ERROR: falta un módulo del Word en la carpeta word/ junto a reporte_mip.py ({e}).")
     print("       Copia la carpeta completa del programa (o vuelve a descargar el ZIP).")
@@ -481,8 +483,6 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
                 nombre_act = f"la industria de {industria_legible}"
             else:
                 nombre_act = titulo or industria_legible
-            nivel = NIVEL_SCIAN.get(
-                max((len(c) for c, *_ in filas if c), default=6), "Código SCIAN")
     if nombre_act is None:
         nombre_act = industria_arg or industria_legible
 
@@ -494,8 +494,6 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             # proveedores sin desglose nacional/importado (n.d.), para la prosa
             res["origen_nd"] = [den for (_c, den, _t, nac, imp) in filas_o
                                 if not es_num(nac) and not es_num(imp)]
-            # terna de la sección 3: filas con "Sí" en la columna Destacado
-            res["origen_destacados"] = destacados_origen(wb["Origen"])
 
     # ---- Demandas (§7) — fila del agregado de industria
     if "Demandas" in hojas:
@@ -566,9 +564,6 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # tutora. No está en la maqueta: es un dato de identificación, no una
     # cifra; si falta, el Word va sin ella y se avisa solo en consola.
     res["rector"] = rector_desde_validacion(wb)
-    # clientes sin código, para las oraciones de las secciones 6 y 8
-    cl_nombres = [sin_codigo(d) for d, _p in res.get("clientes_filas", [])]
-    cl_con_pct = [f"{sin_codigo(d)} ({f1(p)}%)" for d, p in res.get("clientes_filas", [])]
 
     # ---- Mapa de encadenamientos (sección 1): mismas filas que las tablas de
     # proveedores y clientes, mismos porcentajes que las páginas de origen,
@@ -695,12 +690,15 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     incluidas.append("Unidades económicas en los estados (sin datos, como la maqueta)")
 
     # 1. Encadenamientos productivos + mapa de encadenamientos
+    # TEXTOS DEL CAPÍTULO DE CADENAS DE VALOR (secciones 1 a 8): copiados palabra por palabra
+    # de la maqueta de la sección de la matriz que envió la tutora el 24 nov 2026 (industria
+    # de la cerveza). «No dejen que la IA invente los textos»: aquí solo cambian el nombre de
+    # la industria, las cifras y las actividades que se leen del Excel MIP. Las frases que en
+    # la maqueta solo valen para la cerveza vienen de word/textos_industria.py (las escribe la
+    # tutora) y se omiten en las industrias que no las traen. Prueba de fidelidad:
+    # pruebas/prueba_word_maqueta_mip.py. La línea «Clave SCIAN 2018 de la industria» se quitó
+    # porque la maqueta no la trae (la clave sigue en Validacion y en la Delimitación).
     encabezado(doc, "Encadenamientos productivos y generación de valor")
-    if res.get("rector"):
-        rec = res["rector"]
-        nivel = f" ({rec['nivel'].lower()})" if rec.get("nivel") else ""
-        parrafo(doc, f"Clave SCIAN 2018 de la industria: {rec['codigo']} - "
-                f"{rec['nombre']}{nivel}", 10, align=WD_ALIGN_PARAGRAPH.LEFT)
     parrafo(doc, f"Las cadenas de valor* se refieren a las interacciones productivas "
             f"que tiene {IND} con otras actividades económicas, es decir, muestran "
             "cómo la producción de una industria es utilizada como insumo en otras "
@@ -709,9 +707,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             "producción.")
     parrafo(doc, "A continuación, se presenta un diagrama del proceso de producción "
             f"de {IND}, donde la columna izquierda muestra los principales proveedores "
-            "de insumos y la columna derecha, sus principales clientes. Es importante "
-            f"señalar que, dentro de las actividades que conforman {IND} se compran y "
-            "se venden insumos entre ellas para sus procesos de producción.")
+            "de insumos y la columna derecha, sus principales clientes.")
     titulo_grafica(doc, "Mapa de encadenamientos de la industria", None)
     if "mapa" in imgs:
         foto(doc.add_paragraph(), imgs["mapa"], MAPA_ANCHO)
@@ -741,17 +737,20 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             "vinculados a su cadena de valor.")
     if res.get("instot_filas"):
         top = res["instot_filas"][:4]
-        # La oración dice cuántas actividades son ("de las siguientes cuatro
-        # actividades"), para que se entienda sola (responsable, 24 sep 2026).
         cuantas = ("de la siguiente actividad" if len(top) == 1
-                   else f"de las siguientes {NUMERO_EN_LETRA[len(top)]} actividades")
+                   else "de las siguientes actividades")
+        # «para la producción de cerveza» (maqueta): el producto es una frase propia de cada
+        # industria (word/textos_industria.py). Sin ella, «para su producción», y se pregunta
+        # a la tutora (documentos/Preguntas_tutora_2026-11-24.md, D-1).
+        producto = texto_propio(res.get("nombre_editorial"), "producto")
+        para = f"para la producción de {producto}" if producto else "para su producción"
         principales = res.get("instot_principales")
         if principales is not None:
             parrafo(doc, f"El {f1(principales)}% del total de insumos "
-                    f"requeridos para su producción proviene {cuantas}: "
+                    f"requeridos {para} proviene {cuantas}: "
                     f"{lista_y(d for _, d, _ in top)}.")
         else:
-            parrafo(doc, f"Los insumos requeridos para su producción provienen "
+            parrafo(doc, f"Los insumos requeridos {para} provienen "
                     f"principalmente {cuantas}: {lista_y(d for _, d, _ in top)}.")
             marcar_pendiente("falta en InsTot la fila \"Principales proveedores\" "
                              "con el porcentaje que concentran (la escribe la etapa 1)")
@@ -774,14 +773,16 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
 
     # 3. Integración nacional e importada
     # Origen: hoja Origen (parse_origen). "X% nacional / Y% importados" = fila
-    # "Total ajustado (sin comercio)", col D y col E. La terna de destacados =
-    # filas con "Sí" en la columna "Destacado" (destacados_origen), col A, B y
-    # D, en el orden de la tabla. La elige la etapa 1 con un criterio
-    # económico: bienes (sectores 11, 21, 22 y 31-33) antes que servicios,
-    # porque la integración nacional que interesa es la de insumos físicos, y
-    # nunca suministro de personal (5613). Regla de redacción que se queda en
-    # el Word (PLAN_EQUIPO.md 5.4): "100%" cuando los tres traen Nacional =
-    # 100.0 tal como vienen del Excel.
+    # "Total ajustado (sin comercio)", col D y col E. «Destacan por ser 100% insumos
+    # nacionales» (maqueta de la matriz, 24 nov 2026): las actividades del cuadro de Origen
+    # (las filas con código, sin "Resto") cuya col D, Nacional %, vale 100.0 tal como viene
+    # del Excel, en el orden del cuadro. En la cerveza son exactamente las tres que cita la
+    # maqueta (111193, 561330 y 484111). Es una regla de redacción contra el valor escrito,
+    # como las de 5.4; el Word no calcula ni ordena. Sustituye a la columna "Destacado" del
+    # Excel (otro criterio: bienes antes que servicios, nunca 5613), que no reproduce la
+    # maqueta; se propone al EQUIPO EXCEL marcar Destacado con esta misma regla. Si ninguna
+    # actividad es 100% nacional, la maqueta no dice qué escribir: se marca [PENDIENTE] y se
+    # pregunta a la tutora (Preguntas_tutora_2026-11-24.md, D-2).
     encabezado(doc, "Integración nacional e importada de insumos")
     fo = res.get("origen_filas")
     di = df = None
@@ -795,25 +796,15 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         def con_nivel(cod, con, extra=""):
             nivel = NIVEL_SCIAN.get(len(cod), "Código SCIAN")
             return f"{con[0].lower() + con[1:]} ({nivel} {cod}{extra})"
-        # Los proveedores marcados por la etapa 1 (columna Destacado). Si los
-        # tres son 100% nacionales se dice así, como en la maqueta; si no, cada
-        # uno lleva su porcentaje y la oración dice de qué conjunto salen.
-        destacados = res.get("origen_destacados")
-        if destacados and all(n == 100.0 for _c, _con, n in destacados):
+        nacionales = [(c, con) for c, con, _tot, nac, _imp in fo[1:]
+                      if c and nac == 100.0]
+        if nacionales:
             txt += (" Destacan por ser 100% insumos nacionales: "
-                    + lista_y(con_nivel(c, con) for c, con, _n in destacados) + ".")
-        elif destacados:
-            sujeto = ("Entre los bienes utilizados como insumos, los de mayor "
-                      "contenido nacional fueron: "
-                      if all(es_bien(c) for c, _con, _n in destacados)
-                      else "Entre sus insumos, los de mayor contenido nacional fueron: ")
-            txt += (" " + sujeto
-                    + lista_y(con_nivel(c, con, f", {f1(n)}%" if n is not None else "")
-                              for c, con, n in destacados) + ".")
+                    + lista_y(con_nivel(c, con) for c, con in nacionales) + ".")
         parrafo(doc, txt.strip())
-        if destacados is None:
-            marcar_pendiente("falta en Origen la columna \"Destacado\" con los "
-                             "proveedores que cita esta página (la escribe la etapa 1)")
+        if not nacionales:
+            marcar_pendiente("ninguna actividad del cuadro de Origen es 100% nacional y la "
+                             "maqueta no dice qué escribir en ese caso (pregunta D-2 a la tutora)")
         titulo_grafica(doc, f"Integración nacional e importada de insumos de {IND}")
         cierre(grafica("origen", 7.0), ["origen"])
         if res.get("origen_nd"):
@@ -842,9 +833,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # falta el PNG, deja su propio marcador y esta página conserva el texto.
     if comp.get("A"):
         if cmpA:
+            # Maqueta: «fue mayor al que generaron la economía nacional y las industrias
+            # manufactureras en sus procesos de producción y menor a los servicios y los
+            # comercios», en ese orden.
+            frase = comparacion_maqueta(cmpA, ["la economía nacional", "las industrias manufactureras",
+                                               "los servicios", "los comercios"])
             parrafo(doc, f"La participación de los insumos nacionales que requirió {IND} "
-                    f"fue {oracion_comparativa(*cmpA, 'a la')} en sus procesos de "
-                    "producción.")
+                    f"fue {frase}.")
         else:
             marcar_pendiente("falta en Comparativos, bloque A, la columna "
                              "\"Comparación con la industria\" (la escribe la etapa 1)")
@@ -880,17 +875,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
                    "importados) + Valor agregado",
                    "Valor agregado = Remuneraciones + Ganancias (excedente bruto de "
                    "operación) + Impuestos netos de subsidios"])
-    pct = res.get("vab_pct", {})
-    txt = ""
-    if {"Insumos", "VAB"} <= pct.keys():
-        txt = (f"En {IND}, los insumos representaron el {f1(pct['Insumos'])}% del "
-               f"valor de la producción y el valor agregado bruto* el {f1(pct['VAB'])}%.")
+    # Maqueta: una sola oración, «El valor agregado que produjo la Industria cervecera fue
+    # mayor al que generaron las Industrias manufactureras y la economía nacional en sus
+    # procesos de producción»: compara solo con esos dos agregados y en ese orden.
     cmpB = comparacion_leida(comp["B"]) if comp.get("B") else None
-    if cmpB:
-        txt += (f" El valor agregado que produjo {IND} fue "
-                f"{oracion_comparativa(*cmpB, 'al')} en sus procesos de producción.")
-    if txt:
-        parrafo(doc, txt.strip())
+    frase = comparacion_maqueta(cmpB, ["las industrias manufactureras", "la economía nacional"]) if cmpB else None
+    if frase:
+        parrafo(doc, f"El valor agregado que produjo {IND} fue {frase}.")
     if comp.get("B") and not cmpB:
         marcar_pendiente("falta en Comparativos, bloque B, la columna "
                          "\"Comparación con la industria\" (la escribe la etapa 1)")
@@ -943,10 +934,11 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
                 f"Por una parte, el {f1(df)}% de su producción se destina al consumo "
                 f"final, es decir, directamente al consumidor. Por otra, el {f1(di)}% "
                 "se comercializa como insumo para otras actividades económicas, lo que "
-                "se conoce como demanda intermedia**."
-                + (f" En este último caso, su producción se utiliza en actividades "
-                   f"como {lista_y(cl_nombres[:2])}, como se detallará más adelante."
-                   if cl_nombres else ""))
+                "se conoce como demanda intermedia."
+                # Cierre propio de la industria («En este último caso, la cerveza se utiliza
+                # en actividades como el de bares y restaurantes…»): solo si la tutora lo dio.
+                + (" " + texto_propio(res.get("nombre_editorial"), "destino_intermedia")
+                   if texto_propio(res.get("nombre_editorial"), "destino_intermedia") else ""))
         # Una oración por clase (maqueta, página 36; patrón B): DI y DF de la
         # fila de la unidad en el mismo bloque A. La gráfica sigue siendo la
         # de la industria.
@@ -984,7 +976,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         else:
             reparto = (f"esta se distribuyó en {f1(exp)}% a las exportaciones y "
                        f"{f1(cp)}% al consumo privado y de gobierno")
-        parrafo(doc, "Como se mostró en la gráfica anterior, la demanda final* fue de "
+        parrafo(doc, "Como se mostró en la gráfica anterior, la demanda final fue de "
                 f"{f1(df)}% y {reparto}.")
         # Una oración por clase (maqueta, página 37; patrón B): consumo y
         # exportaciones de la fila de la unidad en el mismo bloque D.
@@ -1025,10 +1017,14 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     if res.get("clientes_filas"):
         parte = (f"destinando el {f1(di)}% de su producción a la demanda intermedia"
                  if di is not None else "destinando parte de su producción a la demanda intermedia")
+        # Oración del medio propia de la industria («Este porcentaje corresponde
+        # principalmente al consumo de cerveza en servicios como bares y restaurantes…»):
+        # solo si la tutora la dio; si no, se omite (word/textos_industria.py).
+        propia = texto_propio(res.get("nombre_editorial"), "clientes_intermedia")
         parrafo(doc, f"Como se mencionó anteriormente, {IND} también participa como "
                 f"proveedora de insumos para otras actividades económicas, {parte}. "
-                f"Este porcentaje corresponde principalmente a {lista_y(cl_con_pct[:3])}. "
-                "La distribución de esta demanda se presenta en la siguiente tabla.")
+                + (f"{propia} " if propia else "")
+                + "La distribución de esta demanda se presenta en la siguiente tabla.")
         titulo_grafica(doc, f"Clientes estratégicos de {IND}",
                        "Porcentaje respecto al total de la demanda intermedia")
         cierre(grafica("clientes", 7.0), ["clientes"])

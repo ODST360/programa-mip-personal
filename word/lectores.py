@@ -13,11 +13,11 @@ Contenido, en el mismo orden que tenía en reporte_mip.py:
   - constantes de diseño (colores, fuente al pie, niveles SCIAN);
   - utilidades (f1, scian_str, es_num, wrap, hoja_a_filas);
   - lectores: parse_instot, principales_instot, mapa_resto_total, unidades_instot,
-    parse_origen, destacados_origen, parse_demandas, parse_clientes, parse_vab,
-    parse_comparativos, comparacion_leida, oracion_comparativa, lista_y;
+    parse_origen, parse_demandas, parse_clientes, parse_vab,
+    parse_comparativos, comparacion_leida, comparacion_maqueta, lista_y;
   - nombre de la industria (nombre_limpio, nombre_industria,
     nombre_desde_validacion, nombre_editorial_desde_validacion,
-    rector_desde_validacion, sin_codigo, es_bien) y las notas al pie NOTA_*.
+    rector_desde_validacion, sin_codigo) y las notas al pie NOTA_*.
 """
 
 import re
@@ -42,7 +42,6 @@ AZUL_PORTADA = "17365D"
 GRIS_SUB = "444444"
 FUENTE_PIE = "Fuente: INEGI. Elaborado con base en la Matriz de Insumo-Producto, 2018."
 NIVEL_SCIAN = {2: "Sector", 3: "Subsector", 4: "Rama", 5: "Subrama", 6: "Clase"}
-NUMERO_EN_LETRA = {1: "una", 2: "dos", 3: "tres", 4: "cuatro"}
 
 # ----------------------------------------------------------------------
 # Utilidades
@@ -209,37 +208,6 @@ def parse_origen(ws):
                     float(imp) if es_num(imp) else None))
     return out
 
-
-def destacados_origen(ws):
-    """[(cod, concepto, nacional_pct)] de las filas del último bloque de Origen
-    que la etapa 1 marca con "Sí" en la columna "Destacado" (PLAN_EQUIPO.md
-    5.4, tarea E1), en el orden de la tabla. None si el bloque no trae esa
-    columna. La regla de selección (entre los diez primeros, bienes de los
-    sectores 11, 21, 22 y 31-33 antes que servicios, de mayor a menor Nacional
-    %, nunca 5613 ni filas n.d.) es de la etapa 1 (prompt 01, Origen): el Word
-    no elige ni ordena, solo lee las filas marcadas.
-    Origen: hoja Origen; la columna se busca por su encabezado en la fila que
-    precede a la última "Total ajustado"; Nacional % en col D."""
-    filas = hoja_a_filas(ws)
-    i_ta = None
-    for i, r in enumerate(filas):
-        if _celda_txt(r, 1).startswith("Total ajustado"):
-            i_ta = i
-    if not i_ta:
-        return None
-    encab = [_celda_txt(filas[i_ta - 1], j).lower() for j in range(len(filas[i_ta - 1]))]
-    if "destacado" not in encab:
-        return None
-    j_dest = encab.index("destacado")
-    out = []
-    for r in filas[i_ta + 1:]:
-        con = _celda_txt(r, 1)
-        if not con:
-            break
-        if _celda_txt(r, j_dest).lower() in ("sí", "si"):
-            nac = r[3] if len(r) > 3 else None
-            out.append((scian_str(r[0]), con, float(nac) if es_num(nac) else None))
-    return out
 
 
 def _buscar_bloque(filas, patron):
@@ -480,16 +448,24 @@ def comparacion_leida(filas):
     return out["mayor"], out["igual"], out["menor"]
 
 
-def oracion_comparativa(mayores, iguales, menores, art):
-    """Redacción de la comparación leída: "mayor a la que generaron X, igual a
-    la de Y y menor a la de Z" (art="a la", sección 4) o con "al" (art="al",
-    sección 5). Solo une textos; no decide ninguna relación."""
-    partes = []
-    for rel, nombres in (("mayor", mayores), ("igual", iguales), ("menor", menores)):
-        if nombres:
-            enlace = f"{art} que generaron" if not partes else f"{art} de"
-            partes.append(f"{rel} {enlace} {lista_y(nombres)}")
-    return lista_y(partes)
+
+def comparacion_maqueta(cmp, orden):
+    """Comparación con la redacción de la maqueta de la matriz (tutora, 24 nov 2026):
+    "mayor al que generaron A y B en sus procesos de producción y menor a C y D". `cmp` es
+    lo que devuelve comparacion_leida (la etapa 1 decide mayor, igual o menor; el Word solo
+    une textos). `orden`: los agregados que nombra la maqueta en esa oración, en su orden
+    (los demás no se nombran). None si ninguno de `orden` trae comparación."""
+    grupos = []
+    for rel, nombres in zip(("mayor", "igual", "menor"), cmp):
+        en_orden = [n for n in orden if n in nombres]
+        if en_orden:
+            grupos.append((rel, en_orden))
+    if not grupos:
+        return None
+    rel0, nom0 = grupos[0]
+    frase = f"{rel0} al que generaron {lista_y(nom0)} en sus procesos de producción"
+    resto = [f"{rel} a {lista_y(n)}" for rel, n in grupos[1:]]
+    return frase + (" y " + lista_y(resto) if resto else "")
 
 
 def lista_y(items):
@@ -597,23 +573,12 @@ def sin_codigo(denominacion):
     return d[0].lower() + d[1:] if d else d
 
 
-# Sección 3: qué proveedores se destacan por su contenido nacional. La
-# responsable pidió (24 sep 2026) que esa oración hable de los insumos y la
-# maquinaria y no del suministro de personal. Desde la tarea W2 (1 oct 2026)
-# los elige la etapa 1 y los marca con "Sí" en la columna "Destacado" de
-# Origen (ver destacados_origen); el Word solo los lee. Los sectores de bienes
-# se usan aquí únicamente para redactar el sujeto de la oración ("Entre los
-# bienes utilizados como insumos…" cuando los tres son bienes).
-SECTORES_BIENES = ("11", "21", "22", "31", "32", "33")
-
-
-def es_bien(cod):
-    return str(cod)[:2] in SECTORES_BIENES
 
 
 # Notas al pie fijas de la maqueta (iguales para todas las industrias).
 # Origen: copiadas de prompts/referencias/ModeloMaqueta_2.docx; NOTA_DF sin el
-# comentario "SUGIERO REPENSAR ESTO" que la maqueta trae al final (9.6).
+# comentario "SUGIERO REPENSAR ESTO" que la maqueta trae al final (9.6). La maqueta de la
+# matriz del 24 nov 2026 las trae iguales y ya sin ese comentario.
 NOTA_MIP = ("* Las cadenas de valor se identifican en la Matriz de Insumo-Producto "
             "(MIP), las cuales permiten conocer las interacciones económicas entre los "
             "distintos sectores de una economía, muestran cómo la producción de un "
