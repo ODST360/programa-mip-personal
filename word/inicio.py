@@ -88,6 +88,17 @@ def _minuscula(texto):
     return texto[0].lower() + texto[1:] if texto else texto
 
 
+def _termino(nombre):
+    """El nombre editorial como término, sin el artículo inicial y con mayúscula: "la industria
+    del calzado" → "Industria del calzado", como la maqueta VF (p. 2: «los términos Industria del
+    calzado y Rama 3162»). Solo cambia el texto; el nombre lo da el catálogo."""
+    for articulo in ("la ", "el ", "los ", "las "):
+        if nombre.lower().startswith(articulo):
+            nombre = nombre[len(articulo):]
+            break
+    return nombre[0].upper() + nombre[1:] if nombre else nombre
+
+
 def _fuente_ce(doc):
     parrafo(doc, FUENTE_CE, 10, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=8)
 
@@ -116,11 +127,11 @@ def pagina_delimitacion(doc, wb, IND, IND_C):
     if rec.get("codigo") and rec.get("nombre"):
         nivel = (rec.get("nivel") or nivel_unidad(rec["codigo"])).capitalize()
         parrafo(doc, f"Para referirse a esta actividad se utilizarán indistintamente los "
-                f"términos {IND} y {nivel} {rec['codigo']}: {rec['nombre']}, los cuales se "
+                f"términos {_termino(IND)} y {nivel} {rec['codigo']}: {rec['nombre']}, los cuales se "
                 "consideran sinónimos. Esta industria está integrada por:")
         vineta(doc, f"{nivel} {rec['codigo']} {_minuscula(rec['nombre'])}")
     else:
-        parrafo(doc, f"Para referirse a esta actividad se utilizará el término {IND}. "
+        parrafo(doc, f"Para referirse a esta actividad se utilizará el término {_termino(IND)}. "
                 "Esta industria está integrada por:")
         avisos.append("Delimitación: Validacion no trae código rector (industria con varias "
                       "unidades sin rector en el catálogo, 9.42); la oración de sinónimos va "
