@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 prueba_word_maqueta_mip.py — el capítulo de cadenas de valor del Word de la cerveza contra la
-maqueta de la sección de la matriz que envió la tutora el 24 nov 2026 (EQUIPO WORD).
+maqueta de la sección de la matriz que envió la tutora el 24 nov 2026 (`prompts/referencias/ModeloMaqueta_MIP_2026-11-24.docx`) (EQUIPO WORD).
 
 Regla de la tutora: «hay que seguir los textos» y «no dejen que la IA invente los textos». La
 prueba compara en los DOS sentidos, oración por oración:
