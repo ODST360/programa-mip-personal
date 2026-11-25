@@ -79,7 +79,47 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
     metodológica y fuente? ¿Renombramos el archivo Word, que hoy termina en
     «_Reporte_graficas_estilo_Automotriz»?
 
-## D. Para después (versión 2, según lo acordado el 24 de noviembre)
+## D. Capítulo de la matriz (su maqueta del 24 de noviembre)
+
+Ya seguimos su maqueta palabra por palabra: solo cambian el nombre de la industria, las cifras
+y las actividades. El Word de la cerveza coincide con ella, salvo lo que preguntamos aquí.
+
+1. **Frases propias de cada industria.** Su maqueta trae frases que solo valen para la cerveza:
+   el producto («para la producción de cerveza»), «la cerveza se utiliza en actividades como el
+   de bares y restaurantes…», «canales de venta de botella cerrada…» y «el consumo de cerveza en
+   servicios como bares y restaurantes…». No las inventamos: en las demás industrias esas
+   oraciones se omiten y, sin producto, el Word dice «para su producción». ¿Nos da esas frases
+   para las 17 industrias, o se quedan así?
+2. **Industrias sin insumos 100% nacionales.** «Destacan por ser 100% insumos nacionales» lista
+   las actividades de su cuadro de Origen que son 100% nacionales (en la cerveza salen las tres
+   de su maqueta). En Automotriz, Chocolate y Confitería, Juguete y Textil y Confección ninguna lo
+   es. ¿Qué oración va en ese caso? Hoy queda marcado como pendiente.
+3. **Consumo privado de los hogares.** Su maqueta dice «41.7% al consumo privado de los
+   hogares». Esa cifra incluye también el consumo de gobierno (así la entrega la Matriz que usa
+   el programa); en la cerveza el gobierno casi no compra, pero en otras industrias sí. ¿Usamos
+   «consumo privado y de gobierno», como hoy, o separamos las dos cifras?
+4. **Mapa de encadenamientos.** Su maqueta trae ahora un esquema de tres columnas con los
+   nombres de los proveedores y clientes, y la infografía con íconos. ¿El esquema va en todas
+   las industrias? La infografía no la podemos generar sin inventar imágenes: ¿va solo en la
+   cerveza o se omite?
+5. **Dos detalles de formato.** (a) Las fórmulas del valor agregado: ¿como párrafos, como en su
+   maqueta, o en el recuadro sombreado que usamos hoy? (b) El subtítulo de la gráfica de demanda
+   final e intermedia dice «Porcentaje respecto a la producción total», pero esa gráfica deja
+   fuera la inversión y la variación de existencias, así que su base no es toda la producción;
+   hoy dice «Porcentaje». ¿Cuál prefiere?
+6. **Nombre y clave de la industria.** Su maqueta alterna «la industria de la cerveza», «la
+   Industria cervecera» y «la Industria de la cervecera». El programa usa un solo nombre por
+   industria («la industria de la cerveza»), el del catálogo. ¿Está bien? Y quitamos la línea
+   «Clave SCIAN 2018 de la industria», que su maqueta no trae: ¿la quiere de vuelta?
+7. **Suministro de personal.** Su maqueta cita «suministro de personal permanente (Clase
+   561330)» entre los insumos 100% nacionales. El 24 de septiembre la responsable pidió no
+   citar el suministro de personal en esa oración. Seguimos su maqueta: ¿correcto?
+8. **Concordancia con nombres en plural.** En industrias como «los servicios de lavandería y
+   tintorería», las oraciones de la maqueta quedan «la participación… que requirió los
+   servicios…» y «también participa como proveedora». ¿Cambiamos el verbo a plural
+   («requirieron», «participan como proveedores») cuando el nombre es plural?
+
+## E. Para después (versión 2, según lo acordado el 24 de noviembre)
 
 No los preguntamos ahora; quedan anotados para cuando el motor esté cerrado:
 
