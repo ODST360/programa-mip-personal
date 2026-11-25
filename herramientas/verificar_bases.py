@@ -1,4 +1,4 @@
-"""Verifica que las bases en datos/ sean exactamente las que mandó Lázaro.
+"""Verifica que las bases en datos/ sean exactamente las bases acordadas.
 
 Huella = primeros 12 caracteres hex del SHA-256 del archivo.
 Uso:  python herramientas/verificar_bases.py datos/
@@ -14,7 +14,7 @@ ESPERADAS = {
     "a3785951e097": "Parametros",
     "692d0186f842": "MIP18",
     "a56b7c3343e0": "Planeación",
-    "ec117696da6a": "VariablesCE Grafica 2026-11-13",
+    "42b39648d106": "VariablesCE Grafica 2026-11-21",
 }
 
 
