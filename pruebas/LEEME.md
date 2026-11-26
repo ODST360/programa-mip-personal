@@ -32,6 +32,8 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 | `test_ejecutar_series.py` | Alejandro Acosta | 2026-11-02 | Pruebas (unittest) de `ejecutar_series.py` (paso 1b, primera versión con la familia mensual), sin internet y en carpetas temporales: qué industrias ofrece el menú; que se detiene si en `datos/series/comunes/` hay dos archivos para el mismo dato (issue #88); que cada corrida con `--actualizar` tiene su propia carpeta de copias; cómo se juntan las familias; y Calzado de punta a punta (libro, 6 PNG, Validacion con archivo y fecha de cada hoja, `datos/` sin cambios) |
 | `test_generar_base_limpia.py` | Alejandro Acosta | 2026-11-12 | Pruebas (unittest) de `generar_base_limpia.py` (PLAN 6.4, reglas a a g, 9.52 l) con un libro sintético (código 9999, cifras inventadas) en una carpeta temporal; los encabezados se leen, sin escribir, de la hoja de Calzado de `datos/`. Comprueba: una hoja con la clave y el título de la plantilla; solo números, sin fórmulas; sin el renglón "0 a 10" ni columnas de control; estratos sin ninguna cifra no escritos; ceros reales como 0; cifras con 17 dígitos; y que se detiene sin dejar archivo con texto desconocido, número como texto, error de Excel, fórmula sin valor calculado, estrato desconocido o repetido, total sin cifras, columna faltante, título o código de otra industria y salida dentro de `datos/` |
 | `prueba_word_maqueta_mip.py` y `maqueta_mip_cerveza.csv` | Lázaro Jiménez | 2026-11-24 | Comparar, oración por oración y en los dos sentidos, el capítulo de cadenas de valor del Word de la cerveza con la maqueta de la matriz de la tutora del 24 nov 2026 (transcrita del .docx al CSV): falta una oración de la maqueta o sobra una inventada. Las diferencias «conocidas» esperan una respuesta de la tutora y no hacen fallar |
+| `test_c7a_ventas_internet.py` | Alejandro Acosta | 2026-11-24 | Pruebas técnicas (unittest) de C7a, la selección de estratos cuyo porcentaje de unidades con ventas por internet supera estrictamente el promedio simple; filas sintéticas en memoria, sin escribir libros ni datos/ |
+| `test_catalogo_clave.py` | Alejandro Acosta | 2026-11-24 | Pruebas técnicas (unittest) de `catalogo.clave()` y `catalogo.obtener()` (`motores/catalogo_industrias.py`): «Lavanderías» en NFC, en NFD y en mayúsculas da la entrada `lavanderias`; las claves ya normalizadas y los alias (`textilconfecc`, `chocolate`, `juguete`) siguen igual; un nombre que no existe da None. Solo lee el catálogo en memoria |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
 `PLAN_EQUIPO.md` (qué sectores forman cada agregado de Comparativos). El 24 de
@@ -45,8 +47,6 @@ sector 22 y sin el 93, la combinación que la auditoría del 17 de septiembre
 descartó, y quien lo corriera podía creer que había que "arreglar" el motor al
 revés. La pregunta que respondía ya está cerrada (9.3 y 9.15). Sigue en el
 historial de git si alguien lo necesita.
-
-| `test_c7a_ventas_internet.py` | Alejandro Acosta | 2026-11-24 | Pruebas técnicas (unittest) de C7a, la selección de estratos cuyo porcentaje de unidades con ventas por internet supera estrictamente el promedio simple; filas sintéticas en memoria, sin escribir libros ni datos/ |
 
 ## Cómo se corre
 
@@ -77,6 +77,7 @@ en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí tambi
     python3 -m unittest pruebas.test_ejecutar_series
     python3 -m unittest pruebas.test_generar_base_limpia
     python3 -m unittest pruebas.test_c7a_ventas_internet
+    python3 -m unittest pruebas.test_catalogo_clave
 
 En Windows: python -m unittest pruebas.test_series_inegi
 
