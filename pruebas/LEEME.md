@@ -34,6 +34,7 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 | `prueba_word_maqueta_mip.py` y `maqueta_mip_cerveza.csv` | Lázaro Jiménez | 2026-11-24 | Comparar, oración por oración y en los dos sentidos, el capítulo de cadenas de valor del Word de la cerveza con la maqueta de la matriz de la tutora del 24 nov 2026 (transcrita del .docx al CSV): falta una oración de la maqueta o sobra una inventada. Las diferencias «conocidas» esperan una respuesta de la tutora y no hacen fallar |
 | `test_c7a_ventas_internet.py` | Alejandro Acosta | 2026-11-24 | Pruebas técnicas (unittest) de C7a, la selección de estratos cuyo porcentaje de unidades con ventas por internet supera estrictamente el promedio simple; filas sintéticas en memoria, sin escribir libros ni datos/ |
 | `test_catalogo_clave.py` | Alejandro Acosta | 2026-11-24 | Pruebas técnicas (unittest) de `catalogo.clave()` y `catalogo.obtener()` (`motores/catalogo_industrias.py`): «Lavanderías» en NFC, en NFD y en mayúsculas da la entrada `lavanderias`; las claves ya normalizadas y los alias (`textilconfecc`, `chocolate`, `juguete`) siguen igual; un nombre que no existe da None. Solo lee el catálogo en memoria |
+| `test_destacado_origen.py` | Alejandro Acosta | 2026-11-25 | Pruebas técnicas (unittest) de la columna "Destacado" de Origen (`motores/mip_por_industria.py`, `destacados_origen` y `hoja_origen`; PLAN 5.4 y 9.61 c): con filas sintéticas de Nacional 100.0, 99.9 y vacío, solo se marcan las de 100.0, en el orden de la tabla y sin máximo; ninguna si ninguna vale 100.0; nunca el Total ajustado ni el Resto aunque valgan 100.0. Libro en memoria, sin escribir archivos ni datos/ |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
 `PLAN_EQUIPO.md` (qué sectores forman cada agregado de Comparativos). El 24 de
@@ -78,6 +79,7 @@ en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí tambi
     python3 -m unittest pruebas.test_generar_base_limpia
     python3 -m unittest pruebas.test_c7a_ventas_internet
     python3 -m unittest pruebas.test_catalogo_clave
+    python3 -m unittest pruebas.test_destacado_origen
 
 En Windows: python -m unittest pruebas.test_series_inegi
 
