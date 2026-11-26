@@ -437,6 +437,8 @@ def agregado_de_pestana(blocks):
         return None
     for e in r1:
         for k in ("ue", "personal"):
+            if r1[e][k] is None or rr[e][k] is None:
+                return None
             if abs(r1[e][k] - rr[e][k]) > 1e-6:
                 return None
     return blocks[0]
