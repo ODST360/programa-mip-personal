@@ -400,36 +400,26 @@ def mapa_resto_y_total(top, n=6):
     return resto, round(suma + resto, 1)
 
 
-# Proveedores "Destacado" de la hoja Origen (PLAN_EQUIPO 5.4, tarea E1). Misma
-# regla que usaba el Word para la terna de la sección 3 (prompt 03; pedido de la
-# responsable del 24 sep 2026): hablar de insumos físicos y maquinaria, no del
-# suministro de personal.
-SECTORES_BIENES = ("11", "21", "22", "31", "32", "33")
-RE_SERVICIOS_EMPLEO = re.compile(r"^5613")
+# Proveedores "Destacado" de la hoja Origen (PLAN_EQUIPO 5.4 y 9.61 c, 25 nov 2026).
+# Regla de la maqueta de la matriz de la tutora (24 nov 2026, sección 3: «Destacan por
+# ser 100% insumos nacionales: …»): se marcan las actividades del cuadro que se abastecen
+# por completo en el país. La etapa 1 las elige y el Word solo lee la columna (contrato
+# del 28 sep 2026: el Word no compara celdas). Sustituye a la regla de la tarea E1 (tres
+# proveedores, bienes antes que servicios y nunca 5613, pedido de la responsable del 24 sep
+# 2026), que no reproduce la maqueta. Si el suministro de personal (5613) se excluye o no
+# lo decide la tutora (pregunta D-7); mientras tanto no se excluye.
 
 
-def _es_suministro_personal(cod, concepto):
-    c = str(concepto or "").strip().lower()
-    return (bool(RE_SERVICIOS_EMPLEO.match(str(cod))) or "suministro de personal" in c
-            or c.startswith("servicios de empleo") or c.startswith("agencias de empleo"))
-
-
-def destacados_origen(top, cuantos=3):
-    """Índices (dentro de `top`) de los proveedores que llevan "Sí" en la columna
-    "Destacado" de Origen: entre los DIEZ primeros de la tabla, primero los
-    bienes (sectores SCIAN 11, 21, 22 y 31-33) de mayor a menor Nacional %,
-    y los servicios solo completan la terna si hay menos de tres bienes; nunca
-    los servicios de empleo (5613) ni las filas sin Nacional % (n.d.). A igual
-    Nacional % se respeta el orden de la tabla (por valor). Es la misma regla
-    y el mismo desempate que usaba reporte_mip.py (proveedores_destacados).
-    Lectura económica: qué insumos físicos se abastecen principalmente en el
-    país; el suministro de personal no es un insumo que la industria transforme."""
-    cand = [(k, c, nd) for k, (c, n, _v, nd, _ni) in enumerate(top[:10])
-            if nd is not None and not _es_suministro_personal(c, n)]
-    bienes = sorted([x for x in cand if str(x[1])[:2] in SECTORES_BIENES], key=lambda x: -x[2])
-    servicios = sorted([x for x in cand if str(x[1])[:2] not in SECTORES_BIENES],
-                       key=lambda x: -x[2])
-    return {k for k, _c, _nd in (bienes + servicios)[:cuantos]}
+def destacados_origen(top):
+    """Índices (dentro de `top`, en el orden de la tabla) de las actividades que llevan
+    "Sí" en la columna "Destacado" de Origen: todas las filas del cuadro con código SCIAN
+    cuya Nacional % vale 100.0 tal como se escribe en la columna D (ya redondeada a un
+    decimal por pct(), así que 100.0 equivale a 99.95 % o más). Sin máximo; una lista vacía
+    si ninguna vale 100.0 (el Word lo marca como pendiente, pregunta D-2). El Total ajustado
+    y el Resto no están en `top`, así que nunca se marcan. Una fila sin Nacional % (n.d.)
+    no se marca.
+    Lectura económica: qué insumos de la industria se abastecen por completo en el país."""
+    return [k for k, (c, _n, _v, nd, _ni) in enumerate(top) if c and nd == 100.0]
 
 
 # ------------------- cálculo por unidad -------------------
@@ -1004,11 +994,12 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
           "nacionales; B: Valor agregado bruto), comparando los valores a un decimal tal como "
           "están escritos. La fila de la industria y las filas sin valor quedan vacías.")
     linea("Origen — columna Destacado",
-          "'Sí' en tres proveedores de los diez primeros de cada bloque: primero los bienes "
-          "(sectores SCIAN 11, 21, 22 y 31-33) de mayor a menor Nacional %; los servicios solo "
-          "completan la terna si hay menos de tres bienes; nunca servicios de empleo (5613) ni "
-          "filas sin Nacional %. A igual porcentaje manda el orden de la tabla. Muestra qué "
-          "insumos físicos se abastecen principalmente en el país.")
+          "'Sí' en cada actividad del cuadro de cada bloque (filas con código; no el Total "
+          "ajustado ni el Resto) cuya Nacional % vale 100.0 tal como está escrita, en el orden "
+          "de la tabla y sin máximo; ninguna si ninguna vale 100.0. Regla de la maqueta de la "
+          "matriz de la tutora (24 nov 2026): muestra qué insumos se abastecen por completo "
+          "en el país. El suministro de personal (5613) no se excluye mientras la tutora no "
+          "lo decida (pregunta D-7).")
     linea("Origen — Top 10 y Resto",
           "Después de los diez proveedores principales se escribe 'Resto de las actividades'. "
           "Su Total es la suma de los montos de todos los proveedores restantes; Nacional % e "
