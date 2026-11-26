@@ -89,7 +89,7 @@ def industrias(raiz=None):
     if not raiz.is_dir():
         return pares, sin_clave
     for carpeta in sorted(p for p in raiz.iterdir() if (p / "Indicadores_CE").is_dir()):
-        nombre = carpeta.name.lower()
+        nombre = catalogo.clave(carpeta.name)   # sin acentos, NFC o NFD (catalogo.clave)
         if catalogo.obtener(nombre) is None:
             sin_clave.append(carpeta.name)
         else:
