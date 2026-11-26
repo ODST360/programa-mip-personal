@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Pruebas técnicas (unittest) de word/series.py (EQUIPO WORD): la lectura de Oraciones (2 nov
-2026, hallazgo B1 de Alejandro) y las páginas 7, 75 y 90 (3 nov 2026, con un libro sintético).
+2026, hallazgo B1 de Alejandro), las páginas 7, 75 y 90 (3 nov 2026, con un libro sintético) y
+el [PENDIENTE] cuando no hay Excel de series (9.62, 26 nov 2026).
 
 No necesitan archivos: las oraciones se arman a mano (cifras inventadas, identificadas como
 sintéticas). Comprueban que el Word solo escribe la nota "no se publica" cuando la etapa 1 puso
@@ -103,6 +104,30 @@ class PaginasSCNM(unittest.TestCase):
         for pagina, hoja in (("Ranking de las ramas", ws.HOJA_S3), ("Puestos de trabajo", ws.HOJA_S7),
                              ("Remuneraciones anuales", ws.HOJA_S8)):
             self.assertTrue([x for x in t if "PENDIENTE" in x and pagina in x and hoja in x], pagina)
+
+
+
+class SinExcelDeSeries(unittest.TestCase):
+    """Pendiente 9.62 (26 nov 2026): si la carpeta Series/ no trae el Excel, cada tramo lleva su
+    encabezado de la maqueta y un [PENDIENTE] con el motivo, y la info trae el pendiente para
+    que el resumen de la consola marque ⚠ (antes el capítulo se omitía y salía ✔)."""
+
+    def test_pendiente_en_los_dos_tramos(self):
+        with tempfile.TemporaryDirectory() as tmp:          # carpeta vacía: sin Excel de series
+            doc = Document()
+            info1 = ws.capitulo_series_produccion(doc, None, "sintetica", "la industria sintética",
+                                                  carpeta_forzada=tmp)
+            info2 = ws.capitulo_series_personal_precios(doc, None, "sintetica", "la industria sintética",
+                                                        carpeta_forzada=tmp)
+        t = textos(doc)
+        self.assertIsNone(info1["excel"])
+        self.assertIsNone(info2["excel"])
+        for info, titulo in ((info1, "Producción"), (info2, "Personal ocupado")):
+            self.assertEqual(len(info["pendientes"]), 1, titulo)
+            self.assertIn("ejecutar_series.py", info["pendientes"][0])
+            self.assertIn(titulo, t)
+            self.assertTrue([x for x in t if "PENDIENTE" in x and x.find(titulo) >= 0
+                             and "no hay Excel de series" in x], titulo)
 
 
 if __name__ == "__main__":
