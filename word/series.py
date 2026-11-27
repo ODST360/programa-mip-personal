@@ -267,6 +267,21 @@ def _abrir(xls, industria, carpeta_forzada=None):
     return carpeta, ruta, wb, oraciones, info
 
 
+def _sin_excel(doc, info, titulo, paginas):
+    """Capítulo sin Excel de series (pendiente 9.62, 26 nov 2026): el primer encabezado de la
+    maqueta en ese tramo ("Producción", p. 4, o "Personal ocupado", p. 75), un [PENDIENTE]
+    con el motivo y salto de página, para que el faltante se vea en el Word y el resumen de
+    la consola lo marque ⚠ (antes se omitía en silencio y salía ✔). No se escribe ninguna
+    cifra ni ninguna oración de la maqueta."""
+    motivo = (f"{titulo} (maqueta {paginas}): no hay Excel de series en "
+              "resultados/<Industria>/Series/; falta correr python3 ejecutar_series.py (paso 1b)")
+    info["pendientes"].append(motivo)
+    encabezado(doc, titulo)
+    pendiente(doc, motivo)
+    salto_pagina(doc)
+    return info
+
+
 class _Paginas:
     """Ayudantes comunes a las páginas: marcador, valor de un rótulo, gráfica con fuente."""
 
@@ -478,7 +493,7 @@ def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
     antes de cadenas de valor."""
     carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
     if wb is None:
-        return info
+        return _sin_excel(doc, info, "Producción", "pp. 4 a 7")
     p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
     # Encabezado del capítulo como la maqueta (p. 4, "Producción"), seguido del subtítulo y
     # la página del PIB trimestral.
@@ -513,7 +528,8 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
     capítulo de Censos y antes de "Clasificadores"."""
     carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
     if wb is None:
-        return info
+        return _sin_excel(doc, info, "Personal ocupado", "pp. 75, 76 y 90 a 95: personal ocupado, "
+                          "remuneraciones y precios")
     p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
 
     # 76. Personal ocupado EMIM.
