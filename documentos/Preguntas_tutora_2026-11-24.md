@@ -41,13 +41,14 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    rama en las manufacturas y a subsector en los servicios: no publica la clase 312120
    (Cerveza) ni las de Tequila y Mezcal; el nivel que las contiene es la rama 3121. En
    Restaurantes (722), que no es manufactura, ¿contra qué total se mide su participación?
-7. **Hule, clase 326212.** En su base, el estrato «De 251 y más» viene en blanco, aunque los
-   demás estratos ya suman el total de unidades (53). Hoy el programa no lo rellena y bloquea
-   las oraciones que dependen de él (se pierden 4: tecnología, financiamiento, sexo y
-   discapacidad por tamaño). Como la suma lo garantiza, en realidad es un cero: esa clase no
-   tiene unidades grandes. Le sugerimos que la base traiga 0 en ese estrato en lugar del blanco;
-   así el programa lo lee como estrato sin unidades y las oraciones vuelven, sin que tengamos que
-   rellenar nada. ¿Le parece?
+7. **Hule, clase 326212.** En su base, el renglón del estrato «De 251 y más» viene vacío
+   completo (solo trae el rótulo), aunque los demás estratos ya suman el total de unidades (53).
+   Hoy el programa no lo rellena y se pierden 6 oraciones de esa clase: tamaños que concentran
+   la producción, uso de tecnología, ventas por internet, financiamiento, participación de
+   mujeres y hombres, y contratación de personal con discapacidad. Como la suma lo garantiza, en
+   realidad es un cero: esa clase no tiene unidades grandes. Le sugerimos que la base traiga 0 en
+   todo ese renglón en lugar del blanco; así el programa lo lee como estrato sin unidades y las
+   oraciones vuelven, sin que tengamos que rellenar nada. ¿Le parece?
 8. **Marcas de los datos que faltan.** Proponemos una marca por significado, igual en Censos y
    en la Matriz, cada una con su leyenda al pie: `0` cero real (con la aclaración del INEGI:
    puede ser menos de 0.5 millones de pesos, porque las cifras van en millones); `n.d.`

@@ -89,8 +89,11 @@ cuenta: son decisiones de las personas.
   equipo que lo abre, más archivos compartidos (bitácora, `CLAUDE.md`, `LEEME.txt`…), lo
   fusiona su dueño y le avisa al otro; un PR que toca archivos del otro equipo (por ejemplo,
   `motores/` o `datos/` desde el EQUIPO WORD) necesita la aprobación ("Approve") del otro antes
-  de fusionarse. Siempre "Create a merge commit"; en los PR apilados se borra la rama del PR
-  fusionado (o se cambia la base a `main`) antes de fusionar el siguiente.
+  de fusionarse. Desde el 24 nov 2026 los PR del EQUIPO WORD esperan además la revisión de
+  Alejandro antes de fusionarse, aunque solo toquen archivos del Word, porque él hereda el Word
+  (PLAN_EQUIPO.md 6.5 y bitácora); nada va directo a `main`. Siempre "Create a merge commit";
+  en los PR apilados se borra la rama del PR fusionado (o se cambia la base a `main`) antes de
+  fusionar el siguiente.
 
 ## Reglas de desarrollo
 
