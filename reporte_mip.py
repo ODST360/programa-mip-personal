@@ -652,6 +652,18 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         if insertada:
             fuente(doc)
 
+    # Frases propias de la industria (word/textos_industria.py; las escribe la tutora). Si una
+    # industria no trae la frase, la oración se omite o va en su forma general, como antes, y
+    # ahora se lista en el resumen de la consola para pedírsela a la tutora (pregunta D-1;
+    # revisión de Alejandro al #137, 27 nov 2026: antes se omitía sin avisar).
+    frases_faltan = []
+
+    def frase_propia(campo):
+        texto = texto_propio(res.get("nombre_editorial"), campo)
+        if texto is None and campo not in frases_faltan:
+            frases_faltan.append(campo)
+        return texto
+
     SIN_COMP = ("requiere la hoja «Comparativos» del Excel MIP, que produce el "
                 "EQUIPO EXCEL; ver PLAN_EQUIPO.md, 5.2")
 
@@ -742,7 +754,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         # «para la producción de cerveza» (maqueta): el producto es una frase propia de cada
         # industria (word/textos_industria.py). Sin ella, «para su producción», y se pregunta
         # a la tutora (documentos/Preguntas_tutora_2026-11-24.md, D-1).
-        producto = texto_propio(res.get("nombre_editorial"), "producto")
+        producto = frase_propia("producto")
         para = f"para la producción de {producto}" if producto else "para su producción"
         principales = res.get("instot_principales")
         if principales is not None:
@@ -841,8 +853,15 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             # comercios», en ese orden.
             frase = comparacion_maqueta(cmpA, ["la economía nacional", "las industrias manufactureras",
                                                "los servicios", "los comercios"])
-            parrafo(doc, f"La participación de los insumos nacionales que requirió {IND} "
-                    f"fue {frase}.")
+            # Sin ninguno de los cuatro agregados de la maqueta en la columna, la oración no
+            # se escribe (antes decía «fue None»; revisión de Alejandro al #137, 27 nov 2026).
+            if frase:
+                parrafo(doc, f"La participación de los insumos nacionales que requirió {IND} "
+                        f"fue {frase}.")
+            else:
+                marcar_pendiente("Comparativos, bloque A, no trae la comparación con ninguno de "
+                                 "los cuatro agregados de la maqueta (economía nacional, "
+                                 "manufacturas, servicios y comercio)")
         else:
             marcar_pendiente("falta en Comparativos, bloque A, la columna "
                              "\"Comparación con la industria\" (la escribe la etapa 1)")
@@ -888,6 +907,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     if comp.get("B") and not cmpB:
         marcar_pendiente("falta en Comparativos, bloque B, la columna "
                          "\"Comparación con la industria\" (la escribe la etapa 1)")
+    elif cmpB and not frase:
+        marcar_pendiente("Comparativos, bloque B, no trae la comparación con las manufacturas "
+                         "ni con la economía nacional, los dos agregados de la maqueta")
     titulo_grafica(doc, "Componentes del Valor de la producción",
                    "Porcentaje respecto al total del valor de la producción")
     png_ins = imagen_para("vbp_ins", xls, png_compartidos) if comp.get("B") else None
@@ -933,6 +955,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     A = res.get("demandas_A")
     if A and None not in A.values():
         di, df = A["Demanda intermedia"], A["Demanda final"]
+        propia_destino = frase_propia("destino_intermedia")
         parrafo(doc, f"{IND_C} distribuye sus productos a distintos tipos de clientes. "
                 f"Por una parte, el {f1(df)}% de su producción se destina al consumo "
                 f"final, es decir, directamente al consumidor. Por otra, el {f1(di)}% "
@@ -940,8 +963,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
                 "se conoce como demanda intermedia."
                 # Cierre propio de la industria («En este último caso, la cerveza se utiliza
                 # en actividades como el de bares y restaurantes…»): solo si la tutora lo dio.
-                + (" " + texto_propio(res.get("nombre_editorial"), "destino_intermedia")
-                   if texto_propio(res.get("nombre_editorial"), "destino_intermedia") else ""))
+                + (" " + propia_destino if propia_destino else ""))
         # Una oración por clase (maqueta, página 36; patrón B): DI y DF de la
         # fila de la unidad en el mismo bloque A. La gráfica sigue siendo la
         # de la industria.
@@ -1023,7 +1045,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         # Oración del medio propia de la industria («Este porcentaje corresponde
         # principalmente al consumo de cerveza en servicios como bares y restaurantes…»):
         # solo si la tutora la dio; si no, se omite (word/textos_industria.py).
-        propia = texto_propio(res.get("nombre_editorial"), "clientes_intermedia")
+        propia = frase_propia("clientes_intermedia")
         parrafo(doc, f"Como se mencionó anteriormente, {IND} también participa como "
                 f"proveedora de insumos para otras actividades económicas, {parte}. "
                 + (f"{propia} " if propia else "")
@@ -1128,6 +1150,11 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     if pendientes:
         con.aviso("Páginas PENDIENTES: " + " | ".join(pendientes))
         problemas.append(f"{len(pendientes)} página(s) [PENDIENTE]")
+    if frases_faltan:
+        con.aviso("Frases propias de la industria que la tutora aún no da (word/textos_industria.py, "
+                  "pregunta D-1); su oración se omite o va en su forma general: "
+                  + ", ".join(frases_faltan))
+        problemas.append(f"{len(frases_faltan)} frase(s) propia(s) sin dar")
     if mapa_sin:
         con.aviso("Mapa de encadenamientos SIN estas cifras (no están en el Excel): "
                   + "; ".join(mapa_sin))
