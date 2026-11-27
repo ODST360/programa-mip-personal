@@ -128,11 +128,10 @@ en PLAN_EQUIPO.md, sección 11. Lo que este programa lee del Excel MIP:
     - sección 2, "El X%": fila "Principales proveedores" de InsTot;
     - mapa: filas "Mapa: resto desde el séptimo" y "Mapa: total" de InsTot
       y de Clientes, y columna "Total" del bloque D de Demandas;
-    - sección 3, terna de proveedores: columna "Destacado" de Origen;
+    - sección 3, «Destacan por ser 100% insumos nacionales»: columna "Destacado" de Origen;
     - secciones 4 y 5, mayor/menor/igual: columna D de Comparativos.
-  Solo quedan dos reglas de redacción, que no producen cifras: "100%"
-  cuando los tres destacados traen Nacional = 100.0 y "en su totalidad"
-  cuando un componente del bloque D vale 0.0, tal como vienen del Excel.
+  Solo queda una regla de redacción, que no produce cifras: "en su totalidad"
+  cuando un componente del bloque D vale 0.0, tal como viene del Excel.
   Si un campo falta, la cifra o la comparación se omite, la página lleva
   [PENDIENTE] y la consola lo dice; nunca se sustituye con un cálculo.
   §10 Calidad: un decimal, SCIAN sin ".0", fuente en cada página.
@@ -494,6 +493,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             # proveedores sin desglose nacional/importado (n.d.), para la prosa
             res["origen_nd"] = [den for (_c, den, _t, nac, imp) in filas_o
                                 if not es_num(nac) and not es_num(imp)]
+        res["origen_destacados"] = destacados_origen(wb["Origen"])
 
     # ---- Demandas (§7) — fila del agregado de industria
     if "Demandas" in hojas:
@@ -678,7 +678,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
 
     # 0b. Series del INEGI, bloque de producción (maqueta pp. 4 a 6; W-C, 1-2 nov 2026): lee
     # resultados/<Industria>/Series/Series_*_Resultados.xlsx (paso 1b). Si no existe, el
-    # capítulo se omite y se avisa en consola: el paso 1b todavía no corre en esta copia.
+    # capítulo lleva su encabezado y un [PENDIENTE], y la consola lo avisa (9.62, 26 nov 2026).
     se = capitulo_series_produccion(doc, xls, industria, IND, carpeta_series_arg)
     if se["excel"] is not None:
         incluidas += [f"Series: {s_}" for s_ in se["incluidas"]]
@@ -774,15 +774,15 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # 3. Integración nacional e importada
     # Origen: hoja Origen (parse_origen). "X% nacional / Y% importados" = fila
     # "Total ajustado (sin comercio)", col D y col E. «Destacan por ser 100% insumos
-    # nacionales» (maqueta de la matriz, 24 nov 2026): las actividades del cuadro de Origen
-    # (las filas con código, sin "Resto") cuya col D, Nacional %, vale 100.0 tal como viene
-    # del Excel, en el orden del cuadro. En la cerveza son exactamente las tres que cita la
-    # maqueta (111193, 561330 y 484111). Es una regla de redacción contra el valor escrito,
-    # como las de 5.4; el Word no calcula ni ordena. Sustituye a la columna "Destacado" del
-    # Excel (otro criterio: bienes antes que servicios, nunca 5613), que no reproduce la
-    # maqueta; se propone al EQUIPO EXCEL marcar Destacado con esta misma regla. Si ninguna
-    # actividad es 100% nacional, la maqueta no dice qué escribir: se marca [PENDIENTE] y se
-    # pregunta a la tutora (Preguntas_tutora_2026-11-24.md, D-2).
+    # nacionales» (maqueta de la matriz, 24 nov 2026): las filas que la etapa 1 marca con
+    # "Sí" en la columna "Destacado" de Origen (destacados_origen), en el orden del cuadro.
+    # La regla es de la etapa 1 desde el #135 (9.61 c, 25 nov 2026; prompt 01, Origen):
+    # actividades del cuadro cuya Nacional % vale 100.0. En la cerveza son exactamente las
+    # tres que cita la maqueta (111193, 561330 y 484111). El Word no elige ni compara: solo
+    # lee la marca. Si el Excel no trae la columna (paso 1 anterior al #135), la oración va
+    # sin las actividades y la página lleva [PENDIENTE]. Si ninguna fila está marcada, la
+    # maqueta no dice qué escribir: [PENDIENTE] y pregunta a la tutora
+    # (Preguntas_tutora_2026-11-24.md, D-2).
     encabezado(doc, "Integración nacional e importada de insumos")
     fo = res.get("origen_filas")
     di = df = None
@@ -796,15 +796,18 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         def con_nivel(cod, con, extra=""):
             nivel = NIVEL_SCIAN.get(len(cod), "Código SCIAN")
             return f"{con[0].lower() + con[1:]} ({nivel} {cod}{extra})"
-        nacionales = [(c, con) for c, con, _tot, nac, _imp in fo[1:]
-                      if c and nac == 100.0]
+        nacionales = res.get("origen_destacados")
         if nacionales:
             txt += (" Destacan por ser 100% insumos nacionales: "
-                    + lista_y(con_nivel(c, con) for c, con in nacionales) + ".")
+                    + lista_y(con_nivel(c, con) for c, con, _nac in nacionales) + ".")
         parrafo(doc, txt.strip())
-        if not nacionales:
-            marcar_pendiente("ninguna actividad del cuadro de Origen es 100% nacional y la "
-                             "maqueta no dice qué escribir en ese caso (pregunta D-2 a la tutora)")
+        if nacionales is None:
+            marcar_pendiente("la hoja Origen no trae la columna «Destacado»; vuelve a correr "
+                             "python3 ejecutar.py (paso 1)")
+        elif not nacionales:
+            marcar_pendiente("ninguna actividad del cuadro de Origen está marcada como "
+                             "«Destacado» (100% nacional) y la maqueta no dice qué escribir en "
+                             "ese caso (pregunta D-2 a la tutora)")
         titulo_grafica(doc, f"Integración nacional e importada de insumos de {IND}")
         cierre(grafica("origen", 7.0), ["origen"])
         if res.get("origen_nd"):
@@ -1159,8 +1162,12 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # Páginas de series del INEGI: de dónde salió cada cifra y qué quedó pendiente
     con.paso("Páginas de series del INEGI (PIB, EMIM, INPC, INPP):")
     if se["excel"] is None:
-        con.nota("SIN EXCEL DE SERIES: no hay resultados/<Industria>/Series/Series_*_Resultados.xlsx "
-                 "(el paso 1b aún no corre en esta copia); las páginas 4 a 7, 75, 76 y 90 a 95 se omiten.")
+        # Pendiente 9.62 (26 nov 2026): antes era una nota y el resumen salía ✔ aunque el Word
+        # no trajera las páginas de series; ahora es aviso y el Word lleva [PENDIENTE].
+        con.aviso("SIN EXCEL DE SERIES: no hay resultados/<Industria>/Series/Series_*_Resultados.xlsx "
+                  "(falta correr python3 ejecutar_series.py, paso 1b); las páginas 4 a 7, 75, 76 y "
+                  "90 a 95 llevan [PENDIENTE] en el Word.")
+        problemas.append("sin Excel de series")
     else:
         con.nota(f"Datos leídos de: {se['excel'].resolve()}")
         con.nota("Páginas: " + "; ".join(se["incluidas"] + se2["incluidas"]) + ".")

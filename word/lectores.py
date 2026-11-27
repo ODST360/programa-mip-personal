@@ -209,6 +209,39 @@ def parse_origen(ws):
     return out
 
 
+def destacados_origen(ws):
+    """[(cod, concepto, nacional_pct)] de las filas del último bloque de Origen que la
+    etapa 1 marca con "Sí" en la columna "Destacado", en el orden del cuadro. None si el
+    bloque no trae esa columna; [] si ninguna fila está marcada.
+    La regla de selección es de la etapa 1 (prompt 01, Origen; 9.61 c, #135 del 25 nov
+    2026): las actividades del cuadro con código cuya Nacional % vale 100.0, como la maqueta
+    de la matriz de la tutora («Destacan por ser 100% insumos nacionales»). El Word no
+    elige, no compara ni ordena: solo lee la marca.
+    Origen: hoja Origen; la columna se busca por su encabezado en la fila que precede a la
+    última "Total ajustado"; Nacional % en col D. Restaurado el 26 nov 2026 (lo había quitado
+    el #129 mientras la columna tenía otra regla)."""
+    filas = hoja_a_filas(ws)
+    i_ta = None
+    for i, r in enumerate(filas):
+        if _celda_txt(r, 1).startswith("Total ajustado"):
+            i_ta = i
+    if not i_ta:
+        return None
+    encab = [_celda_txt(filas[i_ta - 1], j).lower() for j in range(len(filas[i_ta - 1]))]
+    if "destacado" not in encab:
+        return None
+    j_dest = encab.index("destacado")
+    out = []
+    for r in filas[i_ta + 1:]:
+        con = _celda_txt(r, 1)
+        if not con:
+            break
+        if _celda_txt(r, j_dest).lower() in ("sí", "si"):
+            nac = r[3] if len(r) > 3 else None
+            out.append((scian_str(r[0]), con, float(nac) if es_num(nac) else None))
+    return out
+
+
 
 def _buscar_bloque(filas, patron):
     """Índice de la fila-título de bloque que cumple el patrón regex."""
