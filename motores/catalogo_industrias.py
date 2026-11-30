@@ -144,6 +144,10 @@ CATALOGO = {
     },
     "quimica": {
         "nombre_editorial": "la industria química",
+        # Las 15 clases de la Planeación de las 17 (datos/Planeacion_17_Industrias_para
+        # Python.xlsx, hoja CatalogoPython; copia en prompts/referencias/Planeacion_17_
+        # Industrias_2026-10-05.xlsx): tipo «suma», rol «componente», sin rector. En este
+        # catálogo un componente de suma va sin "rol", como en Automotriz o Textil (5.5).
         "codigos": [
             {"codigo": "325110"},
             {"codigo": "325120"},
@@ -202,9 +206,14 @@ CATALOGO = {
         "inpc": None,
     },
     "autotransporte_de_carga": {
-        "nombre_editorial": "el autotransporte de carga general",
+        "nombre_editorial": "el autotransporte de carga",
+        # Planeación de las 17 (hoja CatalogoPython): el subsector 484 es el total y las
+        # ramas 4841 (general) y 4842 (especializado) son su desglose. Con 484 la industria
+        # tiene serie en el PIB trimestral, que en los servicios llega a subsector (9.49).
         "codigos": [
-            {"codigo": "4841"},
+            {"codigo": "484", "rol": "rector"},
+            {"codigo": "4841", "rol": "desglose"},
+            {"codigo": "4842", "rol": "desglose"},
         ],
         # DECISIÓN DEL 30 OCT: el consumidor no compra lo que la industria produce; página 92
         # con el INPC general y nota. Sección 8 del documento de exploración: en el árbol del
