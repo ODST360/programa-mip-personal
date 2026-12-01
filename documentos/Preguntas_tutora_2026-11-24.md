@@ -123,6 +123,37 @@ y las actividades. El Word de la cerveza coincide con ella, salvo lo que pregunt
    servicios…» y «también participa como proveedora». ¿Cambiamos el verbo a plural
    («requirieron», «participan como proveedores») cuando el nombre es plural?
 
+## F. Programa que arma las bases de Censos (agregadas el 1 de diciembre)
+
+Salen del diseño del programa que arma las bases de las industrias que faltan (PR #141 y
+`documentos/arquitectura/Diseno_generar_libro_ce_2026-11-30.md`) y de la guía de la industria
+gráfica de Alejandro. Mientras usted no responda, el programa no aplica ninguna de estas
+reglas: deja el dato fuera y lo anota como pendiente.
+
+1. **Tequila y Mezcal en los Censos** (9.63). Los Censos 2024 usan el SCIAN 2023 y no publican
+   la clase 312142 que pide su Planeación; la publican dividida en 312144 (tequila) y 312145
+   (mezcal). Según las tablas comparativas del INEGI (Tabla comparativa I, p. 2, y Tabla
+   comparativa II, p. 20), la suma de las dos equivale exactamente a 312142. Su Planeación dice
+   que esos dos códigos «son referencias informativas y no se suman» y que se usa
+   «exclusivamente la clase 312142». ¿Podemos sumar 312144 y 312145 para tener 312142 en los
+   Censos, o esa industria se queda sin datos de Censos?
+2. **Química: temas que solo se publican por rama.** Uso de tecnología digital, ventas por
+   internet, financiamiento y contratación de personal con discapacidad vienen en los
+   tabulados solo por rama, no por clase. La industria química de su Planeación es una suma de
+   15 clases de varias ramas, y esas ramas incluyen clases que no son de la industria (por
+   ejemplo, la rama 3254 incluye la 325412, que su Planeación asigna solo a Farmacéutica). Por
+   eso proponemos no presentar esos cuatro temas para el total de la industria química. ¿Está
+   de acuerdo?
+3. **Porcentajes con denominador cero.** En la industria gráfica hay 250 celdas cuyo
+   denominador es 0 en estratos que sí tienen unidades económicas; por ejemplo, ninguna unidad
+   del estrato obtuvo financiamiento, así que no se puede calcular de qué fuente vino. ¿Esas
+   celdas llevan «—» o se quedan vacías?
+4. **Personal informal por sexo (lámina 26).** ¿Se presenta como reparto (de cada 100
+   personas que trabajan en la informalidad, cuántas son mujeres y cuántas hombres; en la
+   industria gráfica, 35.4 % y 64.6 %) o como tasa de informalidad de cada sexo? En la
+   maqueta de Lavanderías, la economía nacional y las manufacturas suman 100, pero la
+   industria no.
+
 ## E. Para después (versión 2, según lo acordado el 24 de noviembre)
 
 No los preguntamos ahora; quedan anotados para cuando el motor esté cerrado:
