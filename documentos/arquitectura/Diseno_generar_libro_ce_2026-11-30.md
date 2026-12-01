@@ -1,10 +1,11 @@
 # Diseño: programa que arma el libro de Censos (9.60 a)
 
-30 nov 2026 · Alejandro (EQUIPO EXCEL) · **Propuesta para la reunión del 1 dic con Lázaro; nada
-implementado.**
+30 nov 2026 · Alejandro (EQUIPO EXCEL) · **Diseño actualizado el 1 dic 2026 tras la revisión del EQUIPO WORD.**
+El visto bueno al diseño general consta en un comentario del PR #141; la revisión formal,
+la implementación y las pruebas de integración siguen pendientes.
 
 El programa hace, para cualquier industria, el paso que se hizo a mano para Gráfica: arma el libro
-con la hoja `Plantilla_<código>` a partir de los tabulados de los Censos Económicos 2024. Lo que
+con la hoja `Plantilla_<identificador>` a partir de los tabulados de los Censos Económicos 2024. Lo que
 sigue ya existe: `generar_base_limpia.py` → `revisar_variables_ce.py` → `datos/` → `ejecutar.py`.
 
 Se basa en: la guía `documentos/Cómo trabajamos los Censos Económicos 2024 industria gráfica (rama
@@ -56,7 +57,7 @@ El mismo libro que se hizo para Gráfica, más dos hojas nuevas:
 |---|---|
 | `Fuente_37`, `_31`, `_22`, `_80`, `_25`, `_18` | Los renglones nacionales de la industria, copiados sin cambios, con una columna de fila de origen |
 | `Valores_*` y `Porcentajes_*` | Las mismas siete parejas que en Gráfica |
-| `Plantilla_<código>` y `Plantilla_<código>_Porcentajes` | El acomodo de Calzado, con el renglón extra «0 a 10» y los tres textos de faltantes |
+| `Plantilla_<identificador>` y `Plantilla_<identificador>_Porcentajes` | El acomodo de Calzado para manufactura: 6 estratos y el renglón extra «0 a 10». El identificador es el código del rector o la clave del catálogo si no hay rector. Los cortes de otros sectores y las marcas definitivas están pendientes (punto 7). |
 | `Control_estratos_*` y `Notas` | Las comprobaciones y las notas, escritas por el programa |
 | **`Origen`** (nueva) | Una fila por cada celda de datos de `Valores_*`, `Porcentajes_*`, `Plantilla_*` y `Plantilla_*_Porcentajes`: hoja y celda de destino, unidad SCIAN o agregado, estrato, variable, unidad de medida, valor o estado del dato, archivo, cuadro, SHA-256, hoja y todas las celdas fuente, y fórmula o regla exacta aplicada. Para porcentajes, identificar numerador y denominador con sus valores y referencias. |
 | **`Pendientes`** (nueva) | Lo que el programa no decide y queda para una persona (punto 9 d) |
@@ -84,26 +85,43 @@ para la comparación con la referencia. Propuesta pendiente de confirmar entre a
 4. Ubicar cada unidad por su etiqueta («Sector 23», «Subsector 484», «Rama 4841», «Clase 325110»,
    también «Sector 48-49») en la columna de su nivel. Nunca por un número suelto.
 5. Clasificar los renglones de cada unidad: total, estratos de 12 o de 4, «Estratos Agrupados» o
-   «99) Todos», y estrato ausente.
+   «99) Todos», y estrato ausente. Si falta el total de una unidad requerida, registrar el
+   caso en Pendientes; no inventar el total ni tratarlo como cero. Aplicar el criterio de salida
+   del punto 9 d según el impacto en la industria.
 6. Copiar los renglones a la hoja Fuente.
 7. Hojas Valores:
-   - De 12 estratos a 6: 11 a 50 = estratos 4 a 7; 51 a 250 = 8 y 9; 251 y más = 10 a 12.
-   - Un grupo cuyos componentes están todos publicados se suma.
+   - Para manufactura, de 12 estratos a 6: 11 a 50 = estratos 4 a 7; 51 a 250 = 8 y 9;
+     251 y más = 10 a 12. Fuera de manufactura, conservar los estratos publicados en Fuente
+     y no generar una clasificación definitiva hasta contar con los cortes de A-4; registrar
+     el pendiente. Los temas publicados en cuatro estratos no se desagregan por estimación.
+   - Sumar solo variables absolutas aditivas de grupos con componentes disponibles y
+     compatibles; los porcentajes se calculan después, con los totales correspondientes.
    - Si falta algún componente y la unidad tiene renglón agrupado, el grupo queda «No disponible».
-   - Si falta y no hay renglón agrupado, es cero real (como 323111 en 501 y más).
+   - Un cero explícitamente publicado es cero real. Si un estrato no tiene renglón, solo se
+     trata como cero cuando la documentación del tabulado permite esa interpretación para la
+     variable y el universo correspondientes; se registra la evidencia en Origen. Sin esa
+     evidencia, queda no disponible y se registra el motivo en Pendientes, aunque no exista
+     renglón agrupado. Un grupo con algún componente no disponible no se suma parcialmente.
    - Nunca se resta el total menos los estratos visibles.
-8. Determinar, para cada tema y cada unidad, el nivel más fino que se publica. De ahí salen «Solo a
-   nivel rama» y «Solo en 0 a 10».
+8. Determinar, para cada tema y cada unidad, el nivel y los estratos efectivamente publicados.
+   Registrar el motivo de no disponibilidad sin atribuir valores de niveles superiores a sus
+   componentes. Conservar las convenciones vigentes de Gráfica hasta acordar nuevas marcas.
 9. Hojas Porcentajes: con los numeradores y denominadores de la tabla «Cómo calculamos cada
-   indicador» de la guía.
+   indicador» de la guía. Si el denominador es cero, no calcular el porcentaje (tampoco 0/0);
+   registrar el estado de porcentaje indefinido y su motivo en Origen y Pendientes. Si falta
+   un insumo, conservar su estado de no disponibilidad. No escribir errores de división.
+   La marca de presentación queda pendiente de F-3/A-8.
 10. Plantilla: primero el bloque del rector (o el bloque «Suma de las N clases»), después las
-    unidades en el orden del catálogo, cada una con Total, los 6 estratos y «0 a 10 (Hasta 2 + 3 a
-    5 + 6 a 10)».
+    unidades en el orden del catálogo, cada una con Total y los estratos autorizados; en
+    manufactura, los 6 estratos y «0 a 10 (Hasta 2 + 3 a 5 + 6 a 10)».
 11. Comprobaciones. Si una falla, el programa se detiene sin escribir el libro.
     - Los estratos suman el total donde todos están publicados.
-    - El desglose suma el rector donde no hay confidencialidad.
-    - «No» + «sí» = total.
-    - El total de unidades económicas de cada tema es igual al del tabulado 37.
+    - El desglose suma el rector solo cuando representa una partición exhaustiva y disjunta,
+      con todos sus componentes disponibles.
+    - «No» + «sí» = total cuando ambas cifras están disponibles y corresponden al mismo universo.
+    - El total de unidades económicas de cada tema es igual al del tabulado 37 cuando se
+      publica al mismo nivel y universo. Una comprobación no evaluable se registra con su motivo;
+      no equivale a una prueba superada.
     - Cero celdas con error, y ninguna celda vacía sin su motivo.
 12. Escribir Notas, Origen y Pendientes, volver a abrir el libro para comprobarlo e imprimir su
     SHA-256.
@@ -127,37 +145,56 @@ industria.
 
 | Rasgo | Cómo se maneja |
 |---|---|
-| **Sector o subsector** (23, 484, 492) | Se aceptan las etiquetas «Sector» y «Subsector» y los códigos de 2 a 3 dígitos (y «31-33», «48-49»). Hoy `generar_base_limpia.py` solo acepta códigos de 4 a 6 dígitos (`PATRON_HOJA_PLANTILLA` y `PATRON_CODIGO`); hay que ampliarlo (EQUIPO EXCEL) y revisar lo mismo en `revisar_variables_ce.py` (EQUIPO WORD). |
-| **Industria «suma» sin rector** (Química, 15 clases) | Se arma igual que en la plantilla de la tutora: el primer bloque es «Suma de las 15 clases», como «Suma de las tres ramas» de Automotriz. Es una cifra derivada y queda documentada en Origen. Un estrato de la suma solo se calcula si las 15 clases lo publican; si no, queda «No disponible». La hoja no puede llamarse `Plantilla_<código>` porque no hay rector; habría que llamarla `Plantilla_quimica`, lo que también requiere cambiar `generar_base_limpia.py`. |
-| | **Efecto en Química:** casi todos los estratos de la suma quedan «No disponible» por la confidencialidad de 325110 (en el tabulado 37 solo publica «De 1 001 y más» y «Estratos Agrupados»), 325411 y 325920; el Total de la industria sí sale completo, porque las 15 clases publican su total. |
-| **Clases de dos versiones del SCIAN** (Tequila y Mezcal) | Regla del programa: cuando el catálogo usa una clase SCIAN 2018 que los Censos 2024 (SCIAN 2023) no publican, la unidad se arma con las clases SCIAN 2023 que la tabla comparativa del INEGI hace equivalentes exactamente. Para 312142 son 312144 + 312145 (Tabla comparativa I, p. 2: «p 1/2» y «p 2/2»; Tabla comparativa II, p. 20: sin marca «p»; bitácora del 30 nov, #140). La suma se documenta en Origen como cifra derivada. La correspondencia vale solo cuando es exacta; una parcial («p» del lado de la clase de 2023) va a Pendientes. La clave del catálogo (una industria integrada o dos) la decide 9.63. Nota: la Planeación dice que «los códigos 312144 y 312145 del SCIAN 2023 son referencias informativas y no se suman» y que se usa «exclusivamente la clase 312142»; aquí la suma de las dos reproduce exactamente 312142, que es la clase que pide la Planeación. Se confirma esa lectura el 1 dic, sin detener el diseño. |
+| **Sector o subsector** (23, 484, 492) | Admitir los niveles SCIAN de 2 a 6 dígitos y los sectores compuestos «31-33», «48-49» como texto, sin inferir el nivel por una búsqueda de números sueltos. Alcance de integración pendiente: `generar_base_limpia.py` (hoy 4 a 6 dígitos: `PATRON_HOJA_PLANTILLA` y `PATRON_CODIGO`), `ejecutar.py` (revisar `codigos_por_nivel`, incluido Sector), motor CE y gráficas (EQUIPO EXCEL). DEPENDENCIA EQUIPO WORD: comprobar y adaptar `revisar_variables_ce.py` y lectores posteriores. Probar la cadena completa; no se presupone soporte actual. |
+| **Industria «suma» sin rector** (Química, 15 clases) | Contrato propuesto: `Plantilla_<clave_catalogo>` y su pareja `_Porcentajes`; para Química, `Plantilla_quimica`. Primer bloque «Suma de las N clases», con N obtenido del catálogo (15 en Química); luego las clases en su orden (como el precedente «Suma de las tres ramas» de Automotriz). El agregado se identifica por separado de las unidades SCIAN y no se vuelve a sumar como componente. Sumar cada variable absoluta aditiva por estrato solo si todos sus componentes tienen valor disponible (incluido cero comprobado) y unidad y universo compatibles; si no, dejar el agregado no disponible. Calcular los porcentajes sobre los absolutos agregados, no sumar porcentajes. Registrar la suma en Origen. El enfoque de nombrar por clave tiene visto bueno de Lázaro; el contrato completo requiere confirmación de ambos equipos y pruebas del generador de base y del revisor. |
+| | **Efecto en Química:** casi todos los estratos de la suma quedan no disponibles por confidencialidad de 325110 (tabulado 37: «De 1 001 y más» y «Estratos Agrupados»), 325411 y 325920. Según el inventario, las 15 clases publican su total en el tabulado 37; esto permite calcular los totales de las variables disponibles de ese cuadro, no implica cobertura de todos los temas. No completar faltantes con diferencias respecto del total. |
+| **Clases de dos versiones del SCIAN** (Tequila y Mezcal) | La tabla comparativa identifica la correspondencia de 312142 (2018) con 312144 y 312145 (2023): Tabla comparativa I, p. 2 («p 1/2» y «p 2/2»), Tabla comparativa II, p. 20 (sin «p»); bitácora del 30 nov, #140. La equivalencia de clasificación no autoriza por sí sola la suma estadística. La Planeación dice que las dos claves nuevas son referencias informativas y no se suman. No construir ni publicar un agregado 312142 con estas clases hasta que la tutora resuelva F-1/9.63; registrar el caso en Pendientes. Si se autoriza, exigir cobertura exacta, no solapamiento, mismo universo y datos disponibles para cada suma, con trazabilidad. Las equivalencias parciales siguen pendientes. Esta decisión afecta a Tequila y Mezcal, no al piloto de Química ni a otras industrias. |
 | **Estratos agrupados** | Regla del paso 7. Reproduce 323120 («No disponible» en 11 a 50, 51 a 250 y 251 y más). Mensajería 4922 también trae «Estratos Agrupados». |
-| **Temas solo por rama** | Se detecta por tema y por unidad (paso 8); no se supone de antemano. En Autotransporte los tabulados 80, 25, 18 y 22 sí traen 4841 y 4842 (inventario del 25 nov). En Química, decisión provisional del 30 nov: esos temas no se presentan para el total. Si un tema existe solo a nivel subsector o sector, el texto «Solo a nivel rama» no describe bien el caso, y el generador y el revisor solo aceptan tres textos. |
+| **Temas solo por rama** | Detectar por tema y unidad (paso 8). En Autotransporte los tabulados 80, 25, 18 y 22 sí traen 4841 y 4842 (inventario del 25 nov). Para Química, esos cuatro temas solo se publican por rama; no atribuir datos de ramas con clases ajenas ni presentar la cobertura parcial como total. Propuesta provisional: omitirlos del agregado hasta la respuesta de F-2. Para otros niveles, documentar el nivel real de publicación; Lázaro reporta aprobación de `n.p.`, pero falta precisar su alcance frente a los textos vigentes y A-8. |
 | **Código 23 y la clave 23 de Quintana Roo** | Dos defensas: (1) solo se leen los renglones con entidad «00 EUM», lo que quita todos los «23 Q. Roo»; (2) el código solo se reconoce con su etiqueta («Sector 23») en la columna de código. El choque del inventario venía de buscar el número suelto en todo el renglón. |
 | **Universo parcial** (solo establecimientos grandes, o pequeños y medianos) | Se excluye con las frases de `analizar_bases_ce.py`. |
 | **Una clase en dos industrias** (325411) | Cada industria se arma por separado (punto 9 c). |
+
+**Estados del dato (contrato lógico, no marcas definitivas):** distinguir valor disponible
+(incluido cero comprobado), confidencialidad/agrupación, no publicación al nivel requerido,
+porcentaje indefinido por denominador cero y ausencia sin causa comprobada. Registrar la causa
+por separado del valor y no convertir ninguno de los cuatro últimos estados en cero. Las
+marcas de presentación en Excel, gráficas y Word se acordarán en A-8/F-3 y se probará su
+compatibilidad con los lectores. No cambiar las convenciones vigentes por una etiqueta no aprobada.
 
 ## 6. Pruebas
 
 1. **Referencia de Gráfica (la principal).** Correr con `--industria grafica` sobre la carpeta real
    y comparar `Plantilla_3231` y `Plantilla_3231_Porcentajes` celda por celda, emparejando por
    unidad, estrato y columna, contra `documentos/industria_grafica/IndustriaGrafica_3231_etapa2_final.xlsx`;
-   también las hojas Valores. Números con la tolerancia del revisor (1e-12), textos idénticos; se
-   excluyen las columnas de control (BA a BE). Esperado: 0 diferencias. Hay dos copias del libro:
-   la del repo (SHA-256 `c512e0db…`) y `C:\INEGI\…\etapa2\IndustriaGrafica_3231_etapa2_final_NO_EDITAR.xlsx`
-   (`37f8b6ce…`), que solo difieren en el título de B1; hay que fijar cuál es la referencia, por su
-   SHA.
+   también las hojas Valores (comparar los resultados recalculados de las fórmulas en la
+   revisión de auditoría, no leer cachés inexistentes). Números con la tolerancia del revisor (1e-12), textos idénticos; se
+   excluyen las columnas de control (BA a BE). Esperado: 0 diferencias. Se propone fijar como
+   referencia reproducible la copia versionada del repo (prefijo SHA-256 `c512e0db…`), no la
+   copia local `C:\INEGI\…\etapa2\IndustriaGrafica_3231_etapa2_final_NO_EDITAR.xlsx`
+   (`37f8b6ce…`). Registrar el SHA-256 completo y el commit de la copia elegida antes de ejecutar
+   la prueba; confirmar la elección entre ambos equipos. Si una diferencia revela un criterio
+   anterior no sustentado (por ejemplo, un cero inferido por ausencia), documentarla y resolverla
+   con evidencia, sin forzar la cifra ni cambiar la referencia para obtener cero diferencias.
 2. **De punta a punta.** Pasar el libro generado por `generar_base_limpia.py` y comparar la base
    celda por celda con `datos/VariablesCE_Grafica_2026-11-21.xlsx` (huella `42b39648d106`); además,
    `revisar_variables_ce.py` debe dar APROBADA.
 3. Estas dos pruebas necesitan los tabulados, que están fuera del repo: la ruta se pasa como
    parámetro. Si no está, la prueba sale como OMITIDA y lo dice; no puede pasar sin correr.
 4. **Casos sintéticos** (`pruebas/test_libro_ce.py`, tabulados mínimos marcados como SINTÉTICOS):
-   - cero real frente a «Estratos Agrupados», y «99) Todos»;
+   - cero publicado y ausencia con evidencia documental de cero frente a ausencia sin evidencia,
+     «Estratos Agrupados» y «99) Todos»; comprobar que no se producen ceros ni sumas parciales
+     a partir de componentes no disponibles;
    - tema solo por rama; tema solo en 4 estratos;
-   - «Sector 23» con renglones «23 Q. Roo»; «Sector 48-49»;
-   - industria suma con una clase confidencial; una clase en dos industrias;
-   - clase SCIAN 2018 armada con sus equivalentes SCIAN 2023 exactos; equivalencia parcial → Pendientes;
+   - «Sector 23» con renglones «23 Q. Roo»; «Sector 48-49»; niveles de 2 a 6 dígitos y
+     claves compuestas en toda la cadena;
+   - industria suma con una clase confidencial; una clase en dos industrias; nombre de hoja y
+     bloque agregado sin doble conteo, compatibles con el generador y el revisor;
+   - equivalencia SCIAN exacta sin autorización de suma y equivalencia parcial → Pendientes;
+     prueba de suma condicionada a autorización explícita;
+   - denominador cero, insumo ausente y numerador cero con denominador positivo: estados distintos;
+   - ausencia de total de la unidad y cortes no autorizados: no producir agregados definitivos;
+   - trazabilidad de varias fuentes, fórmula y unidad de medida hasta cada celda de destino;
    - universo parcial excluido;
    - errores: falta un cuadro; cuadro repetido; el total de unidades del 37 no coincide con el del
      31; un número escrito como texto;
@@ -168,13 +205,16 @@ industria.
 
 | # | Tema | Quién decide |
 |---|---|---|
-| 1 | Valores o fórmulas en el libro (punto 3) | Alejandro, 1 dic |
-| 2 | Nombre de la hoja y bloque «Suma» para industrias sin rector: cambia `generar_base_limpia.py` (EQUIPO EXCEL) y `revisar_variables_ce.py` (EQUIPO WORD, con acuerdo de Lázaro) | Alejandro y Lázaro, 1 dic |
-| 3 | Texto para «solo a nivel subsector o sector» | Alejandro y Lázaro |
-| 4 | Química: los temas por rama no se presentan para el total (decisión provisional del 30 nov) | Confirmar el 1 dic |
-| 5 | Cortes de estrato fuera de la manufactura (pregunta A-4) | Tutora; mientras tanto se aplica 12 → 6 y se avisa en Pendientes |
-| 6 | Las 250 celdas con denominador 0, y las marcas n.d./n.p. frente a los textos | Tutora (preguntas abiertas de la guía) |
+| 1 | Valores en Plantilla; fórmulas en Valores y Porcentajes (punto 3) | Confirmación de ambos equipos de la propuesta del EQUIPO WORD |
+| 2 | Nombre de hoja y bloque «Suma»; generador de base y revisor | Enfoque por clave con visto bueno de Lázaro; contrato completo y pruebas pendientes de ambos equipos |
+| 3 | Texto o marca para no publicación a nivel requerido | Precisar alcance de `n.p.` reportado como aprobado por Lázaro; A-8 |
+| 4 | Química: omisión provisional de cuatro temas del agregado (F-2) | Tutora |
+| 5 | Cortes exactos y agrupación fuera de manufactura (A-4) | Tutora; no aplicar clasificación manufacturera definitiva mientras tanto |
+| 6 | Porcentajes indefinidos y marcas de faltantes (A-8/F-3); recuento reportado de 250 celdas pendiente de evidencia reproducible | Tutora decide presentación; los equipos documentan el estado y comprueban el recuento |
 | 7 | Clases que conservan su código pero cambian de contenido entre SCIAN 2018 y 2023 (236221 y 236222, 325310 y 325320, y algunas de Textil, según la tabla comparativa) | No afecta a este programa; sí a la comparación con la MIP 2018. Va como nota |
+| 8 | Autorizar o no la suma de Tequila y Mezcal (F-1/9.63) | Tutora; bloquea solo esa decisión de la industria |
+| 9 | Concepto de personal informal por sexo (F-4): composición del personal informal o tasa por sexo | Tutora; mantener la metodología vigente identificada, sin cambiar el denominador por inferencia |
+| 10 | Referencia de Gráfica y SHA-256 completo (punto 6) | Confirmación y verificación de ambos equipos |
 
 Otros riesgos:
 - `revisar_variables_ce.py` compara la base contra un libro que ahora también sale de un programa,
@@ -185,19 +225,27 @@ Otros riesgos:
 - `buscar_industria.py`, que menciona la guía (27 nov), no está en el repo ni en las carpetas de
   trabajo; este programa lo reemplaza.
 
-## 8. Estimación y orden (piloto de Química, 1 al 5 dic)
+## 8. Orden de trabajo y condiciones del piloto (1 al 5 dic, objetivo propuesto)
 
-| Día | Trabajo | Condición para seguir |
+El calendario definitivo se coordina en PLAN_EQUIPO.md (§6.6, PR #139). Las fechas de abajo
+son objetivos de trabajo, no entregas realizadas ni acuerdos nuevos.
+
+| Día objetivo | Trabajo | Condición para seguir |
 |---|---|---|
-| 1 dic | Reunión: decisiones 1 a 4. Prueba catálogo contra Planeación; lector de tabulados con sus casos sintéticos | Decisiones 1 a 4 tomadas |
-| 2 dic | Hojas Fuente, Valores, Porcentajes y Plantilla para industrias con rector; Origen; comprobaciones | — |
-| 3 dic | Prueba de Gráfica con 0 diferencias y prueba de punta a punta | No se empieza Química sin esto |
-| 3 y 4 dic | Industria suma sin rector; cambios a `generar_base_limpia.py`; Lázaro ajusta `revisar_variables_ce.py` | — |
-| 5 dic | Química de punta a punta; Lázaro revisa y hace la muestra contra el tabulado; bitácora | — |
+| 1 dic | Cerrar observaciones al diseño; revisión del lector (#142) y del catálogo (#140) | Contratos técnicos documentados, pendientes humanos identificados |
+| 2 dic | Consultas a la tutora (#144); avanzar en Fuente, Valores, Porcentajes, Plantilla, Origen y comprobaciones | No aplicar decisiones metodológicas sin autorización |
+| 3 dic | Prueba de Gráfica y de punta a punta | Resolver diferencias con evidencia antes del piloto de Química |
+| 3 y 4 dic | Industria sin rector; adaptar `generar_base_limpia.py`; DEPENDENCIA EQUIPO WORD: adaptar `revisar_variables_ce.py` | Contrato de intercambio confirmado y probado |
+| 5 dic | Piloto de Química, revisión independiente de base y muestra contra tabulados; bitácora | Base aprobada antes de incorporarla manualmente a `datos/` |
 
-Unas 4.5 jornadas. Si las decisiones no salen el 1 dic, Química se recorre una semana (condiciones
-de la sección 6.6). El soporte para sector y subsector (Construcción, Autotransporte y Mensajería)
-es alrededor de un día más, la semana del 8 dic.
+Separar la revisión de la base (revisor independiente y muestra manual de total y al menos dos
+estratos por tema cuando existan) de la revisión visual posterior del Word. Quien arma una
+base no revisa su propia industria; acordar autor y revisor del piloto en §6.6, sin confundir
+la autoría del generador con la de cada base. La revisión del Word no sustituye la de la base.
+Si al 5 dic no se completa el piloto, informar a la tutora y acordar el plan alternativo; no
+mover automáticamente toda la semana por una decisión que solo afecte a Tequila y Mezcal.
+El soporte para Construcción, Autotransporte y Mensajería depende además de A-4 y de las
+pruebas de integración de niveles. No se da por completado por el mero soporte del lector.
 
 ## 9. La Planeación como regla base
 
@@ -213,7 +261,9 @@ El alcance de cada industria lo define la Planeación de la tutora
   equivale a sin rol en el catálogo); y el tipo («suma» equivale a sin rector). Comprueba también el
   SHA-256 de la copia de `prompts/referencias/`. Si falla, lista cada diferencia.
   - Las clases SCIAN 2018 de la Planeación se comparan a través de la correspondencia exacta de la
-    tabla comparativa (312142 ↔ 312144 + 312145, con su página), no como diferencia.
+    tabla comparativa (312142 ↔ 312144 + 312145, con su página) para documentar la equivalencia
+    de clasificación. No confundir esta comparación del catálogo (#140) con permiso para sumar
+    datos CE; la agregación de Tequila y Mezcal queda condicionada a F-1/9.63.
   - Hoy quedarían dos diferencias: Cerveza y Lavanderías tienen rol rector en la Planeación y en el
     catálogo no (agregarlo cambia el texto y el agregado de Validacion; bitácora del 30 nov). Van en
     una lista `DIFERENCIAS_APROBADAS`, cada una con su motivo y su referencia en el plan. Cualquier
