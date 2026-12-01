@@ -33,7 +33,10 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    pequeñas de 11 a 50, medianas de 51 a 250, grandes de 251 y más) es la de la manufactura;
    para comercio y servicios el acuerdo del Diario Oficial de 2009 usa otros cortes. Aplica a
    Restaurantes y Lavanderías, y ahora a Construcción, Mensajería y Autotransporte. ¿Se usa
-   la misma tabla, se ajusta por sector o se omite?
+   la misma tabla, se ajusta por sector o se omite? Si se ajusta, ¿nos indica los rangos
+   exactos de cada tamaño para Construcción, Mensajería y Autotransporte? Como referencia, en
+   Construcción el tabulado 37 trae 12 estratos de personal ocupado y los tabulados temáticos,
+   4 (revisión de Alejandro del 1 dic).
 5. **Código rector de las industrias formadas por varias unidades** (9.42). Automotriz,
    Chocolate y Confitería, Juguete, Química y Textil y Confección no tienen un código superior
    que las contenga en el catálogo. Por eso no tienen PIB trimestral ni participación en las
@@ -125,37 +128,6 @@ y las actividades. El Word de la cerveza coincide con ella, salvo lo que pregunt
    servicios…» y «también participa como proveedora». ¿Cambiamos el verbo a plural
    («requirieron», «participan como proveedores») cuando el nombre es plural?
 
-## F. Programa que arma las bases de Censos (agregadas el 1 de diciembre)
-
-Salen del diseño del programa que arma las bases de las industrias que faltan (PR #141 y
-`documentos/arquitectura/Diseno_generar_libro_ce_2026-11-30.md`) y de la guía de la industria
-gráfica de Alejandro. Mientras usted no responda, el programa no aplica ninguna de estas
-reglas: deja el dato fuera y lo anota como pendiente.
-
-1. **Tequila y Mezcal en los Censos** (9.63). Los Censos 2024 usan el SCIAN 2023 y no publican
-   la clase 312142 que pide su Planeación; la publican dividida en 312144 (tequila) y 312145
-   (mezcal). Según las tablas comparativas del INEGI (Tabla comparativa I, p. 2, y Tabla
-   comparativa II, p. 20), la suma de las dos equivale exactamente a 312142. Su Planeación dice
-   que esos dos códigos «son referencias informativas y no se suman» y que se usa
-   «exclusivamente la clase 312142». ¿Podemos sumar 312144 y 312145 para tener 312142 en los
-   Censos, o esa industria se queda sin datos de Censos?
-2. **Química: temas que solo se publican por rama.** Uso de tecnología digital, ventas por
-   internet, financiamiento y contratación de personal con discapacidad vienen en los
-   tabulados solo por rama, no por clase. La industria química de su Planeación es una suma de
-   15 clases de varias ramas, y esas ramas incluyen clases que no son de la industria (por
-   ejemplo, la rama 3254 incluye la 325412, que su Planeación asigna solo a Farmacéutica). Por
-   eso proponemos no presentar esos cuatro temas para el total de la industria química. ¿Está
-   de acuerdo?
-3. **Porcentajes con denominador cero.** En la industria gráfica hay 250 celdas cuyo
-   denominador es 0 en estratos que sí tienen unidades económicas; por ejemplo, ninguna unidad
-   del estrato obtuvo financiamiento, así que no se puede calcular de qué fuente vino. ¿Esas
-   celdas llevan «—» o se quedan vacías?
-4. **Personal informal por sexo (lámina 26).** ¿Se presenta como reparto (de cada 100
-   personas que trabajan en la informalidad, cuántas son mujeres y cuántas hombres; en la
-   industria gráfica, 35.4 % y 64.6 %) o como tasa de informalidad de cada sexo? En la
-   maqueta de Lavanderías, la economía nacional y las manufacturas suman 100, pero la
-   industria no.
-
 ## E. Para después (versión 2, según lo acordado el 24 de noviembre)
 
 No los preguntamos ahora; quedan anotados para cuando el motor esté cerrado:
@@ -167,3 +139,46 @@ No los preguntamos ahora; quedan anotados para cuando el motor esté cerrado:
 - Comercio exterior (página 96): fracciones arancelarias y tablas.
 - PowerPoint: plantilla institucional y selección de gráficas por industria.
 - Dashboard.
+
+## F. Programa que arma las bases de Censos (agregadas el 1 de diciembre)
+
+Salen del diseño del programa que arma las bases de las industrias que faltan (PR #141 y
+`documentos/arquitectura/Diseno_generar_libro_ce_2026-11-30.md`) y de la guía de la industria
+gráfica de Alejandro. Mientras usted no responda, el programa no aplica ninguna de estas
+reglas: deja el dato fuera y lo anota como pendiente.
+
+1. **Tequila y Mezcal en los Censos** (9.63). Son dos cosas distintas:
+   - *La equivalencia de las claves (un hecho del INEGI).* Los Censos 2024 usan el SCIAN 2023 y
+     no publican la clase 312142 que pide su Planeación; la publican dividida en 312144
+     (tequila) y 312145 (mezcal). Según las tablas comparativas del INEGI (Tabla comparativa I,
+     p. 2, y Tabla comparativa II, p. 20), las dos juntas equivalen exactamente a 312142.
+   - *La autorización para sumarlas (una decisión de método, que es suya).* Su Planeación dice
+     que esos dos códigos «son referencias informativas y no se suman» y que se usa
+     «exclusivamente la clase 312142».
+
+   ¿Nos autoriza a sumar 312144 y 312145 para tener 312142 en los Censos, o esa industria se
+   queda sin datos de Censos? Esta decisión no detiene a las demás industrias ni al piloto de
+   Química.
+2. **Química: temas que solo se publican por rama.** Los tabulados de uso de tecnología digital
+   (80), ventas por internet (25), financiamiento (18) y contratación de personal con
+   discapacidad (22) publican esos temas por rama, no por clase. La industria química de su
+   Planeación es una suma de 15 clases de varias ramas, y esas ramas incluyen clases que no son
+   de la industria (por ejemplo, la rama 3254 incluye la 325412, que su Planeación asigna solo a
+   Farmacéutica). Por eso proponemos no presentar esos cuatro temas para el total de la
+   industria química. ¿Está de acuerdo?
+3. **Porcentajes con denominador cero.** En la industria gráfica hay 250 celdas cuyo
+   denominador es 0 en estratos que sí tienen unidades económicas; por ejemplo, ninguna unidad
+   del estrato obtuvo financiamiento, así que no se puede calcular de qué fuente vino. Ese
+   porcentaje no existe (está indefinido) y es distinto de los otros casos que ya marcamos: un
+   cero real (`0`), un dato confidencial (`n.d.`) y un dato que solo se publica agregado
+   (`n.p.`). ¿Cómo lo representamos en el Excel, en las gráficas y en el Word: con «—», con la
+   celda vacía o con otra marca?
+4. **Personal informal por sexo (lámina 26).** Hay dos formas de calcularlo:
+   - *Reparto:* mujeres (u hombres) que trabajan en la informalidad entre el total del personal
+     informal (tabulado 31). Mujeres y hombres suman 100; en la industria gráfica dan 35.4 % y
+     64.6 %.
+   - *Tasa:* mujeres que trabajan en la informalidad (tabulado 31) entre el total de mujeres
+     ocupadas en la industria (tabulado 37), y lo mismo para los hombres. No suman 100.
+
+   ¿Cuál quiere? En la maqueta de Lavanderías, la economía nacional y las manufacturas suman
+   100, pero la industria no.
