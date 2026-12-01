@@ -1094,8 +1094,8 @@ industria no la revisa (acuerdo del 12 nov, 6.4).
 
 Razones: (a) un control no vale si lo hace quien armó el producto; (b) cada quien arregla sus
 propios archivos, así que no se cruzan cambios; (c) Alejandro hace el Word de sus tres
-industrias con Lázaro como revisor, así que aprende el Word trabajando y el traspaso del 14 al
-18 dic queda casi hecho; (d) la carga es pareja: programa nuevo más tres industrias contra dos
+industrias con Lázaro como revisor, así que aprende el Word trabajando y el traspaso del 11 al
+18 dic (6.5 y 9.58) queda casi hecho; (d) la carga es pareja: programa nuevo más tres industrias contra dos
 industrias más la revisión de las doce existentes.
 
 **Arranque.** Una industria PILOTO entre los dos (Química) para probar de punta a punta el
@@ -1118,29 +1118,44 @@ anota el resultado en la bitácora.
 
 Meta al 18 dic: las 17 industrias; mínimo asegurado, las 12 actuales revisadas más Química y
 Farmacéutica. Lo que no alcance pasa a enero (Alejandro). Depende de: los tabulados de las
-cinco antes del 1 dic, las fechas de exámenes (9.58) y las respuestas de la tutora sobre
-Tequila y Mezcal, los dos Excel separados y los tamaños fuera de la manufactura.
+cinco antes del 1 dic (cumplido: están en la carpeta local de Alejandro, inventarios del 25 y
+27 nov; la pregunta A-1 a la tutora queda resuelta), las fechas de exámenes (9.58; Alejandro no
+tiene; faltan las de Lázaro) y las respuestas de la tutora sobre Tequila y Mezcal, los dos Excel
+separados y los tamaños fuera de la manufactura.
 
-**Condiciones para pasar de semana (29 nov 2026, Lázaro).** Cada semana empieza solo si se
-cumplió lo que necesita de la anterior; si no, esa parte se corre una semana y se anota aquí.
+**Condiciones para pasar de semana (29 nov 2026, Lázaro, con los ajustes de Alejandro del 30 nov
+en el #139).** Cada semana empieza solo si se cumplió lo que necesita de la anterior; si no, esa
+parte se corre una semana y se anota aquí.
 
 | Al cerrar la semana | Se necesita | Para qué |
 |---|---|---|
-| 24 a 28 nov | `main` estable (todos los PR fusionados); programa de bases funcionando; tabulados de las cinco descargados; Tequila y Mezcal decidido (9.63) | Empezar el piloto de Química el 1 dic |
-| 1 a 5 dic | Química completa (base revisada en `datos/`, Excel, Word y CSV); base de Construcción armada | Que Alejandro revise Química y empiece el Word de Construcción |
-| 8 a 12 dic | Las 12 industrias actuales con revisión humana, más Química y Farmacéutica completas (mínimo asegurado) | Dedicar la última semana a las industrias de Alejandro y al traspaso |
-| 15 a 18 dic | Revisión cruzada de las industrias de Alejandro; traspaso del Word cerrado; arquitectura única mínima | Entrega del 18 dic; lo que falte pasa a enero (Alejandro) |
+| 24 a 28 nov | `main` estable (todos los PR fusionados); programa de bases en marcha (#141 y #142); tabulados de las cinco en la carpeta de Alejandro | Empezar el piloto de Química el 1 dic |
+| 1 a 5 dic | Química: base revisada por Alejandro (revisor y muestra contra el tabulado) y copiada a `datos/`, con su Excel, Word y CSV. Catálogo de Autotransporte con 484, 4841 y 4842 (4842 solo en el catálogo, no en Parametros, #140) y Parametros con 3231 (#140); los hace Alejandro. Base de Construcción armada | Que Alejandro revise el Word de Química y Lázaro la base de Construcción |
+| 8 a 12 dic | Farmacéutica armada (base revisada por Alejandro y en `datos/`); base de Construcción revisada; las 12 industrias actuales con revisión humana del Word | Dedicar la última semana a las industrias de Alejandro, al Word de Farmacéutica y al traspaso |
+| 15 a 18 dic | Farmacéutica completa (Word revisado); bases de Mensajería y Autotransporte revisadas; traspaso del Word cerrado (empieza el 11 dic); arquitectura única mínima | Entrega del 18 dic; lo que falte pasa a enero (Alejandro) |
 
-**Revisión cruzada por semana (PROPUESTA de Lázaro, 29 nov 2026; POR CONFIRMAR con Alejandro).**
-La tabla del reparto dice quién revisa qué; esta dice cuándo. Cada revisión es la del reparto:
-el revisor (`revisar_variables_ce.py`), la revisión humana del Word y la muestra contra el
-tabulado del INEGI, con el resultado en la bitácora.
+Tequila y Mezcal (9.63) no bloquea el piloto ni ninguna otra industria: su condición es «9.63
+decidido antes de armar la base de Tequila y Mezcal» (pregunta F-1 a la tutora).
 
-| Semana | Alejandro revisa | Lázaro revisa |
+**Dos revisiones distintas (ajuste de Alejandro del 30 nov).** (1) La revisión de la BASE
+(`revisar_variables_ce.py` y la muestra contra el tabulado del INEGI) se hace la misma semana en
+que se arma y antes de copiarla a `datos/`. (2) La revisión humana del WORD se hace la semana
+siguiente. Quien arma una industria no revisa ninguna de las dos.
+
+| Semana | Revisión de la base | Revisión humana del Word |
 |---|---|---|
-| 1 a 5 dic | — (piloto de Química juntos) | — |
-| 8 a 12 dic | Química | Construcción |
-| 15 a 18 dic | Farmacéutica | Mensajería y Paquetería, Autotransporte de Carga |
+| 1 a 5 dic | Alejandro: Química (dentro del piloto) | — |
+| 8 a 12 dic | Alejandro: Farmacéutica (armada al 12 dic). Lázaro: Construcción | Alejandro: Química |
+| 15 a 18 dic | Lázaro: Mensajería y Autotransporte (Alejandro las entrega antes del 15 dic) | Alejandro: Farmacéutica (completa al 18 dic). Lázaro: Construcción, Mensajería y Autotransporte |
+
+**Orden de recorte si hay atraso (Alejandro, 30 nov).** Se protege el mínimo: las 12 industrias
+actuales más Química y Farmacéutica. Mensajería y Autotransporte pasan a enero antes que
+cualquier revisión de ese mínimo.
+
+**Por repartir en la reunión del 1 dic.** La semana del 8 al 12 dic carga demasiado a Lázaro
+(Farmacéutica, revisión de Construcción, cuatro revisiones humanas e inicio del traspaso).
+Alejandro pide además la lista de los pendientes del Word que solo conoce Lázaro (6.5), para
+repartirla bien.
 
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
@@ -1447,7 +1462,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-11-26 | WORD   | Rama `word-destacado-series-pendiente` (9.61 c lado WORD y 9.62), después del #135 y del #136: (1) el Word vuelve a leer la columna «Destacado» de Origen para «Destacan por ser 100% insumos nacionales» (`destacados_origen(ws)` de nuevo en `word/lectores.py`; sección 3 de `reporte_mip.py`); ya no elige él las filas con 100.0. Si la hoja no trae la columna, [PENDIENTE] que pide volver a correr `ejecutar.py`; si ninguna fila está marcada, el [PENDIENTE] de D-2. (2) 9.62: sin Excel de series, cada tramo (pp. 4 a 7; pp. 75, 76 y 90 a 95) lleva el encabezado de la maqueta, un [PENDIENTE] con el motivo y salto de página; la consola pasa de nota a aviso y el resumen lo marca ⚠ «sin Excel de series». Ninguna oración nueva: los [PENDIENTE] solo dicen el motivo. Verificación con `ejecutar.py` (opción 3) y `reporte_mip.py` (11 Word) contra los Word de `main` (54bdfcc): mismas actividades citadas en las 11 industrias; cambia solo la redacción del [PENDIENTE] D-2 en Automotriz, Chocolate, Juguete y Textil; en esta copia, Gráfica, Hule, Juguete, Lavanderías y Restaurantes no tienen Excel de series y ahora lo dicen (antes Lavanderías y Restaurantes salían ✔). `pruebas/prueba_word_maqueta_mip.py` coincide (3 diferencias conocidas); 146 pruebas unitarias de `pruebas/` más 4 nuevas (`test_word_destacado.py`, 3; `SinExcelDeSeries` en `test_word_series.py`, 1); `exportar_csv.py` sin errores. Espera la revisión de Alejandro. |
 | 2026-11-27 | WORD   | Pedido de Alejandro en sus revisiones del #108 (23 nov) y del #132 (25 nov): prompt 05 v0.11 documenta la regla de los estratos que faltan en las oraciones por unidad de las secciones 2, 6, 10 y 11 (tendencias de tecnología, financiamiento y discapacidad, por `_tendencia_unidad`, y sexo, por `_menor_mujeres`): si los renglones presentes no suman las unidades del Total, o falta alguna, la oración no se escribe (323120 y Hule 326212); las de las secciones 3 y 7 usan solo el Total y se siguen escribiendo. Pregunta A-7 a la tutora con la propuesta de Alejandro: que la base de Hule traiga 0 en todo el renglón «De 251 y más» de 326212 (hoy vacío en 50 de sus 51 celdas; los otros estratos suman las 53 unidades); el blanco bloquea 6 oraciones por unidad (tamaños, tecnología, ventas por internet, financiamiento, sexo y discapacidad). Acuerdo: los PR del EQUIPO WORD esperan la revisión de Alejandro (aunque sea un día) antes de fusionarse, porque él hereda el Word (6.5); queda también en la regla de fusión de `CLAUDE.md`. |
 | 2026-11-27 | WORD   | Rama `word-seccion4-textos-aviso`, lo que Alejandro dejó para otro PR al aprobar el #137: (1) secciones 4 y 5 de cadenas de valor: si `comparacion_maqueta` no encuentra en Comparativos ninguno de los agregados que nombra la maqueta, la oración no se escribe y va [PENDIENTE] con el motivo (antes la 4 decía «fue None» y la 5 se omitía sin aviso); (2) la consola lista, en el resumen de cada Word, las frases propias de `word/textos_industria.py` que la industria no trae (hoy producto, destino_intermedia y clientes_intermedia en las 10 industrias que no son la cerveza; pregunta D-1); el Word no cambia. Verificación: los 11 Word idénticos a los de `main` (84c17e6); con `comparacion_maqueta` forzada a None en Cerveza salen los dos [PENDIENTE] y ningún «None»; `prueba_word_maqueta_mip.py` COINCIDE; 150 pruebas OK. Espera la revisión de Alejandro. |
-| 2026-11-29 | AMBOS  | Sección 6.6: se agregan, bajo el calendario, las condiciones para pasar de semana y una PROPUESTA de Lázaro de en qué semana revisa cada uno las industrias del otro (Alejandro: Química del 8 al 12 dic y Farmacéutica del 15 al 18; Lázaro: Construcción del 8 al 12, y Mensajería y Autotransporte del 15 al 18). La propuesta queda POR CONFIRMAR con Alejandro en la revisión de este PR; las condiciones solo hacen explícito lo que el calendario ya suponía. Para que la IA de cada uno lea el calendario completo en el plan. |
+| 2026-11-29 | AMBOS  | Sección 6.6: se agregan, bajo el calendario, las condiciones para pasar de semana y una PROPUESTA de Lázaro de en qué semana revisa cada uno las industrias del otro (Alejandro: Química del 8 al 12 dic y Farmacéutica del 15 al 18; Lázaro: Construcción del 8 al 12, y Mensajería y Autotransporte del 15 al 18). La propuesta queda POR CONFIRMAR con Alejandro en la revisión de este PR; las condiciones solo hacen explícito lo que el calendario ya suponía. Para que la IA de cada uno lea el calendario completo en el plan. 1 dic 2026: se incorporan los ajustes de Alejandro del 30 nov en el #139: 9.63 deja de ser condición del piloto (solo antes de armar la base de Tequila y Mezcal); dos revisiones separadas (base la misma semana y antes de `datos/`; Word la semana siguiente), con Química revisada por Alejandro del 1 al 5 dic; Farmacéutica armada al 12 dic y completa al 18; traspaso del 11 al 18 dic (no del 14); catálogo de Autotransporte (484, 4841 y 4842, este último solo en el catálogo según el #140) y Parametros con 3231 al cierre del 5 dic; orden de recorte que protege el mínimo; bases de Mensajería y Autotransporte antes del 15 dic; tabulados de las cinco ya en la carpeta de Alejandro (A-1 resuelta); Alejandro sin exámenes. Queda por repartir la semana del 8 al 12 dic. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
