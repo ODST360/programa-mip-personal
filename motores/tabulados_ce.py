@@ -216,14 +216,15 @@ class Unidad:
 
     @property
     def confidencial(self):
+        """Indica presencia de renglones agrupados, no la causa de cada celda ausente."""
         return bool(self.agrupados)
 
     def ausencia(self):
-        """Por qué faltan los estratos ausentes (sección 6.4 del plan): con renglón agrupado,
-        el INEGI los juntó por confidencialidad; sin él, no hay unidades de ese tamaño."""
+        """Describe la ausencia observada, sin inferir ceros ni causas por variable."""
         if not self.ausentes:
             return None
-        return "agrupado por confidencialidad" if self.agrupados else "sin unidades (cero real)"
+        return ("estrato ausente con renglón agrupado" if self.agrupados
+                else "estrato ausente sin causa comprobada")
 
     def renglones(self):
         return ([self.total] if self.total else []) + list(self.estratos.values()) + self.agrupados
@@ -243,6 +244,7 @@ class Cuadro:
         self.esquema = None                       # 12, 4 o None (sin estratos)
         self.unidades = OrderedDict()             # código -> Unidad
         self.no_encontrados = []                  # códigos pedidos que el cuadro no trae
+        self.sin_total = []                       # unidades encontradas sin renglón Total
         self.notas = []
         self.universo_parcial = []
         self.problemas_ignorados = []             # solo en un cuadro de universo parcial
@@ -498,6 +500,8 @@ def leer_cuadro(fuente, codigos):
             unidad.ausentes = [e for e in lista if e not in unidad.estratos]
             unidad.estratos = OrderedDict((e, unidad.estratos[e]) for e in lista if e in unidad.estratos)
         cuadro.no_encontrados = [c for c in pedidos if c not in cuadro.unidades]
+        cuadro.sin_total = [c for c in pedidos if c in cuadro.unidades
+                            and cuadro.unidades[c].total is None]
         cuadro.unidades = OrderedDict((c, cuadro.unidades[c]) for c in pedidos if c in cuadro.unidades)
     finally:
         wb.close()
@@ -534,6 +538,8 @@ def leer_tabulados(carpeta, codigos, cuadros=CUADROS):
         leidos[cuadro_id] = validos[0]
         for cod in validos[0].no_encontrados:
             avisos.append(f"{cuadro_id}: no trae renglones nacionales de {cod}.")
+        for cod in validos[0].sin_total:
+            avisos.append(f"{cuadro_id}: unidad {cod} sin renglón Total.")
     return leidos, avisos
 
 

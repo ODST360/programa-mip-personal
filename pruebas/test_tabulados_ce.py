@@ -6,7 +6,7 @@ documentos/arquitectura/Diseno_generar_libro_ce_2026-11-30.md, sección 4, pasos
    que los del INEGI (título con «Cuadro <ID>», encabezados combinados, renglones por entidad y
    estrato, notas al pie). Sus títulos dicen «SINTÉTICO»; las cifras y los códigos 9999… son
    inventados y nunca salen de la carpeta temporal. Comprueban: «Sector 23» con renglones de la
-   entidad «23 Q. Roo»; «Sector 48-49»; estratos agrupados contra cero real; «99) Todos»;
+   entidad «23 Q. Roo»; «Sector 48-49»; estratos ausentes y agrupados; «99) Todos»;
    universo parcial excluido; falta un cuadro; cuadro repetido; estrato desconocido; etiqueta
    con un nivel que no corresponde al código; los códigos salen del catálogo.
 2. Datos REALES (solo si existe la carpeta de tabulados; si no, la prueba sale OMITIDA y lo
@@ -148,20 +148,20 @@ class CasosSinteticos(unittest.TestCase):
         self.assertEqual(cuadro.unidades["48-49"].nivel, "Sector")
         self.assertEqual(cuadro.unidades["484"].nivel, "Subsector")
 
-    def test_estratos_agrupados_contra_cero_real(self):
+    def test_estratos_ausentes_y_agrupados(self):
         sin_grandes = renglones_de("Clase 999991", DOCE[:10])          # faltan 501 y más
         confidencial = renglones_de("Clase 999992", DOCE[:5] + ["13) Estratos Agrupados"])
         escribir_tabulado(self.dir / "t.xlsx", "GENNCE24_02", sin_grandes + confidencial)
         cuadro = leer_uno(self.dir, "t.xlsx", ["999991", "999992"])
         self.assertEqual(cuadro.esquema, 12)
-        cero = cuadro.unidades["999991"]
-        self.assertEqual(cero.ausentes, ["de 501 a 1 000", "de 1 001 y mas"])
-        self.assertFalse(cero.confidencial)
-        self.assertEqual(cero.ausencia(), "sin unidades (cero real)")
+        ausente = cuadro.unidades["999991"]
+        self.assertEqual(ausente.ausentes, ["de 501 a 1 000", "de 1 001 y mas"])
+        self.assertFalse(ausente.confidencial)
+        self.assertEqual(ausente.ausencia(), "estrato ausente sin causa comprobada")
         conf = cuadro.unidades["999992"]
         self.assertEqual(len(conf.ausentes), 7)
         self.assertEqual(len(conf.agrupados), 1)
-        self.assertEqual(conf.ausencia(), "agrupado por confidencialidad")
+        self.assertEqual(conf.ausencia(), "estrato ausente con renglón agrupado")
 
     def test_99_todos_en_cuadro_de_4_estratos(self):
         escribir_tabulado(self.dir / "t.xlsx", "FORINCE24_01",
@@ -172,7 +172,40 @@ class CasosSinteticos(unittest.TestCase):
         self.assertEqual(list(cuadro.unidades["9999"].estratos), tce.ESTRATOS_4)
         clase = cuadro.unidades["999999"]
         self.assertEqual(clase.ausentes, tce.ESTRATOS_4)
-        self.assertEqual(clase.ausencia(), "agrupado por confidencialidad")
+        self.assertEqual(clase.ausencia(), "estrato ausente con renglón agrupado")
+
+    def test_unidad_sin_total_se_reporta(self):
+        filas = renglones_de("Rama 9999", DOCE[:2])[1:]
+        escribir_tabulado(self.dir / "t.xlsx", "GENNCE24_02", filas)
+        cuadros, avisos = tce.leer_tabulados(self.dir, ["9999", "999991"],
+                                             cuadros=("GENNCE24_02",))
+        cuadro = cuadros["GENNCE24_02"]
+        self.assertIsNone(cuadro.unidades["9999"].total)
+        self.assertEqual(len(cuadro.unidades["9999"].estratos), 2)
+        self.assertEqual(cuadro.no_encontrados, ["999991"])
+        self.assertEqual(cuadro.sin_total, ["9999"])
+        self.assertTrue(any("GENNCE24_02" in a and "9999" in a
+                            and "sin renglón Total" in a for a in avisos), avisos)
+
+    def test_99_todos_sin_total_se_reporta(self):
+        filas = (renglones_de("Rama 9999", CUATRO)
+                 + renglones_de("Clase 999999", ["99) Todos"])[1:])
+        escribir_tabulado(self.dir / "t.xlsx", "FORINCE24_01", filas)
+        cuadro = leer_uno(self.dir, "t.xlsx", ["9999", "999999"])
+        self.assertIsNone(cuadro.unidades["999999"].total)
+        self.assertEqual(len(cuadro.unidades["999999"].agrupados), 1)
+        self.assertEqual(cuadro.sin_total, ["999999"])
+        self.assertEqual(cuadro.no_encontrados, [])
+
+    def test_cero_publicado_se_conserva(self):
+        filas = renglones_de("Rama 9999", DOCE[:2])
+        filas[1][8:10] = [0, 0]
+        filas[2][8] = None
+        escribir_tabulado(self.dir / "t.xlsx", "GENNCE24_02", filas)
+        unidad = leer_uno(self.dir, "t.xlsx", ["9999"]).unidades["9999"]
+        renglones = list(unidad.estratos.values())
+        self.assertEqual(renglones[0].valores[8:10], (0, 0))
+        self.assertIsNone(renglones[1].valores[8])
 
     def test_universo_parcial_excluido(self):
         carpeta_completa(self.dir, extra=[
@@ -281,7 +314,7 @@ class DatosReales(unittest.TestCase):
         diferencias += [(fila, c, v, None) for fila, valores in esperados.items()
                         for c, v in enumerate(valores) if c >= len(leidos[fila]) and v is not None]
         self.assertEqual(diferencias, [], f"{len(diferencias)} celdas distintas de Fuente_37")
-        # Rama 3231: total + 12 estratos; 323111: total + 10 (sin 501 y más, cero real);
+        # Rama 3231: total + 12 estratos; 323111: total + 10 (sin renglones de 501 y más);
         # 323119: total + 12; 323120: total + 6 + «Estratos Agrupados». Las 66 filas de
         # Fuente_37 (3882 a 3947) incluyen además las de las subramas 32311 y 32312.
         self.assertEqual(len(esperados), 13 + 11 + 13 + 8)
