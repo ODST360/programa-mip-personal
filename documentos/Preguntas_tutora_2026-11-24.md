@@ -17,6 +17,8 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    (subsector 484). ¿Nos entrega los tabulados de los Censos 2024 de cada una, como hizo con
    la industria gráfica? Para terminarlas antes del 18 de diciembre las necesitamos antes del
    1 de diciembre.
+   **RESUELTA (30 nov 2026):** Alejandro ya tiene los tabulados de las cinco en su carpeta
+   local (inventarios del 25 y 27 nov); no hace falta preguntarla.
 2. **Formato de los Excel.** Usted describió dos Excel por industria: uno para auditar (datos
    absolutos y fórmulas) y otro de resultados (porcentajes y gráficas, sin fórmulas), que es
    el que usa el Word. Hoy cada indicador de Censos es un archivo con las dos partes en hojas
