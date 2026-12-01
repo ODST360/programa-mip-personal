@@ -58,8 +58,10 @@ El mismo libro que se hizo para Gráfica, más dos hojas nuevas:
 | `Valores_*` y `Porcentajes_*` | Las mismas siete parejas que en Gráfica |
 | `Plantilla_<código>` y `Plantilla_<código>_Porcentajes` | El acomodo de Calzado, con el renglón extra «0 a 10» y los tres textos de faltantes |
 | `Control_estratos_*` y `Notas` | Las comprobaciones y las notas, escritas por el programa |
-| **`Origen`** (nueva) | Una fila por cada celda de la Plantilla: unidad, estrato, columna, valor o texto, archivo, cuadro, SHA-256, celdas fuente (por ejemplo `gennce24_02!F3890:F3893`) y la regla aplicada («suma de los estratos 4 a 7», «Estratos Agrupados → No disponible») |
+| **`Origen`** (nueva) | Una fila por cada celda de datos de `Valores_*`, `Porcentajes_*`, `Plantilla_*` y `Plantilla_*_Porcentajes`: hoja y celda de destino, unidad SCIAN o agregado, estrato, variable, unidad de medida, valor o estado del dato, archivo, cuadro, SHA-256, hoja y todas las celdas fuente, y fórmula o regla exacta aplicada. Para porcentajes, identificar numerador y denominador con sus valores y referencias. |
 | **`Pendientes`** (nueva) | Lo que el programa no decide y queda para una persona (punto 9 d) |
+
+**Trazabilidad de Origen.** Las cifras derivadas conservan las referencias a todos sus insumos originales (por ejemplo `gennce24_02!F3890:F3893`), además de las referencias intermedias cuando corresponda. Para datos no disponibles se registra el motivo y la evidencia de la ausencia; no se inventan celdas fuente ni valores.
 
 **Propuesta actualizada (1 dic): valores y fórmulas.** A partir de la observación del EQUIPO WORD,
 la Plantilla que lee `generar_base_limpia.py` llevará valores numéricos y marcas de faltantes;
