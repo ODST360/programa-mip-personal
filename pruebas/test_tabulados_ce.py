@@ -148,6 +148,26 @@ class CasosSinteticos(unittest.TestCase):
         self.assertEqual(cuadro.unidades["48-49"].nivel, "Sector")
         self.assertEqual(cuadro.unidades["484"].nivel, "Subsector")
 
+    def test_solo_etiqueta_nacional_00_eum(self):
+        filas = (renglones_de("Rama 9999", DOCE[:1])
+                 + renglones_de("Rama 9998", DOCE[:1], entidad="00 OTRO"))
+        escribir_tabulado(self.dir / "t.xlsx", "GENNCE24_02", filas)
+        cuadro = leer_uno(self.dir, "t.xlsx", ["9999", "9998"])
+        self.assertEqual(list(cuadro.unidades), ["9999"])
+        self.assertEqual(cuadro.no_encontrados, ["9998"])
+        self.assertTrue(all(r.valores[0] == "00 EUM"
+                            for r in cuadro.unidades["9999"].renglones()))
+
+    def test_sector_31_33_y_subrama(self):
+        filas = (renglones_de("Sector 31-33", DOCE[:1])
+                 + renglones_de("Subrama 99991", DOCE[:1]))
+        escribir_tabulado(self.dir / "t.xlsx", "GENNCE24_02", filas)
+        cuadro = leer_uno(self.dir, "t.xlsx", ["31-33", "99991"])
+        self.assertEqual(list(cuadro.unidades), ["31-33", "99991"])
+        self.assertEqual(cuadro.unidades["31-33"].nivel, "Sector")
+        self.assertEqual(cuadro.unidades["99991"].nivel, "Subrama")
+        self.assertEqual(cuadro.no_encontrados, [])
+
     def test_estratos_ausentes_y_agrupados(self):
         sin_grandes = renglones_de("Clase 999991", DOCE[:10])          # faltan 501 y más
         confidencial = renglones_de("Clase 999992", DOCE[:5] + ["13) Estratos Agrupados"])

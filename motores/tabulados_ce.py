@@ -453,7 +453,7 @@ def leer_cuadro(fuente, codigos):
                     if len(nota) > 40:
                         cuadro.notas.append(re.sub(r"\s+", " ", nota).strip())
                 continue
-            if not (es_texto(ent) and re.match(r"^00\s", ent.strip())):
+            if not (es_texto(ent) and normalizar(ent) == "00 eum"):
                 continue                          # renglón de una entidad federativa
             _, nivel, cod = max(etiquetas)        # el nivel más fino del renglón es la unidad
             if cod not in pedidos:
