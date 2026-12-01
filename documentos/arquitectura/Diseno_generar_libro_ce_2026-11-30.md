@@ -61,12 +61,15 @@ El mismo libro que se hizo para Gráfica, más dos hojas nuevas:
 | **`Origen`** (nueva) | Una fila por cada celda de la Plantilla: unidad, estrato, columna, valor o texto, archivo, cuadro, SHA-256, celdas fuente (por ejemplo `gennce24_02!F3890:F3893`) y la regla aplicada («suma de los estratos 4 a 7», «Estratos Agrupados → No disponible») |
 | **`Pendientes`** (nueva) | Lo que el programa no decide y queda para una persona (punto 9 d) |
 
-**Decisión: valores o fórmulas.** openpyxl escribe fórmulas sin su valor calculado, y
-`generar_base_limpia.py` se detiene ante «una fórmula sin valor calculado». Se recomienda que la
-Plantilla y las hojas Valores lleven el **valor**, con la hoja Origen diciendo de qué celdas sale
-cada uno: así la cifra se rastrea sin abrir Excel y la cadena corre sin pasos manuales. La otra
-opción es escribir fórmulas, como en el libro manual, y agregar el paso «abrir y guardar en Excel»
-antes de generar la base.
+**Propuesta actualizada (1 dic): valores y fórmulas.** A partir de la observación del EQUIPO WORD,
+la Plantilla que lee `generar_base_limpia.py` llevará valores numéricos y marcas de faltantes;
+las hojas `Valores_*` y `Porcentajes_*` llevarán fórmulas visibles para auditoría.
+openpyxl no calcula las fórmulas. El programa deberá obtener los valores de la Plantilla a partir
+de los mismos datos y reglas que las fórmulas, sin leer sus resultados en caché ni exigir abrir
+Excel para generar la base. La hoja Origen documentará las fuentes y la transformación aplicada.
+Las pruebas deberán contrastar los valores de la Plantilla con las fórmulas recalculadas en Excel
+en la revisión de auditoría. La hoja `Plantilla_*_Porcentajes` deberá tener valores comprobables
+para la comparación con la referencia. Propuesta pendiente de confirmar entre ambos equipos.
 
 ## 4. Pasos internos
 
