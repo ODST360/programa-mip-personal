@@ -29,9 +29,20 @@ import unicodedata
 # "38 Calzado" está comprobado contra el IQY común; los demás se comprueban cuando se vuelva
 # a bajar ese IQY con sus series.
 
+# Campo "planeacion" (30 nov 2026; diseño 9.60 a, punto 9, documentos/arquitectura/
+# Diseno_generar_libro_ce_2026-11-30.md). Liga cada industria con su renglón de la Planeación
+# de la tutora (prompts/referencias/Planeacion_17_Industrias_2026-10-05.xlsx, hoja
+# CatalogoPython), que define el alcance de cada industria:
+#   {"id": <industria_id de la Planeación>, "tipo": "suma" | "individual" (tipo_delimitacion)}
+# Hace falta porque los nombres de la Planeación no coinciden con las claves («Lavanderías y
+# Tintorerías» es `lavanderias`). pruebas/test_catalogo_planeacion.py compara códigos, orden,
+# roles y tipo contra la Planeación y falla si difieren fuera de sus diferencias aprobadas.
+# Ningún programa lo usa para calcular.
+
 CATALOGO = {
     "automotriz": {
         "nombre_editorial": "la industria automotriz",
+        "planeacion": {"id": 1, "tipo": "suma"},
         "codigos": [
             {"codigo": "3361"},
             {"codigo": "3362"},
@@ -41,6 +52,7 @@ CATALOGO = {
     },
     "calzado": {
         "nombre_editorial": "la industria del calzado",
+        "planeacion": {"id": 6, "tipo": "individual"},
         "codigos": [
             {"codigo": "3162", "rol": "rector"},
             {"codigo": "316211", "rol": "desglose"},
@@ -53,6 +65,7 @@ CATALOGO = {
     },
     "cemento": {
         "nombre_editorial": "la industria del cemento y productos de concreto",
+        "planeacion": {"id": 7, "tipo": "individual"},
         "codigos": [
             {"codigo": "3273", "rol": "rector"},
             {"codigo": "327310", "rol": "desglose"},
@@ -67,6 +80,7 @@ CATALOGO = {
     },
     "cerveza": {
         "nombre_editorial": "la industria de la cerveza",
+        "planeacion": {"id": 2, "tipo": "individual"},
         "codigos": [
             {"codigo": "312120"},
         ],
@@ -74,6 +88,7 @@ CATALOGO = {
     },
     "chocolate_y_confiteria": {
         "nombre_editorial": "la industria del chocolate y la confitería",
+        "planeacion": {"id": 3, "tipo": "suma"},
         "codigos": [
             {"codigo": "311350"},
             {"codigo": "311340"},
@@ -82,6 +97,7 @@ CATALOGO = {
     },
     "construccion": {
         "nombre_editorial": "la industria de la construcción",
+        "planeacion": {"id": 4, "tipo": "individual"},
         "codigos": [
             {"codigo": "23", "rol": "rector"},
             {"codigo": "236", "rol": "desglose"},
@@ -94,6 +110,7 @@ CATALOGO = {
     },
     "farmaceutica": {
         "nombre_editorial": "la industria farmacéutica",
+        "planeacion": {"id": 8, "tipo": "individual"},
         "codigos": [
             {"codigo": "3254", "rol": "rector"},
             {"codigo": "325411", "rol": "desglose"},
@@ -107,6 +124,7 @@ CATALOGO = {
     # MIP18Completa.xlsx, comprobado el 12 nov 2026).
     "grafica": {
         "nombre_editorial": "la industria gráfica",
+        "planeacion": {"id": 17, "tipo": "individual"},
         "codigos": [
             {"codigo": "3231", "rol": "rector"},
             {"codigo": "323111", "rol": "desglose"},
@@ -118,6 +136,7 @@ CATALOGO = {
     },
     "hule": {
         "nombre_editorial": "la industria del hule",
+        "planeacion": {"id": 9, "tipo": "individual"},
         "codigos": [
             {"codigo": "3262", "rol": "rector"},
             {"codigo": "326211", "rol": "desglose"},
@@ -129,6 +148,7 @@ CATALOGO = {
     },
     "juguetes": {
         "nombre_editorial": "la industria del juguete",
+        "planeacion": {"id": 10, "tipo": "suma"},
         "codigos": [
             {"codigo": "339930"},
             {"codigo": "336992"},
@@ -137,6 +157,7 @@ CATALOGO = {
     },
     "lavanderias": {
         "nombre_editorial": "los servicios de lavandería y tintorería",
+        "planeacion": {"id": 11, "tipo": "individual"},
         "codigos": [
             {"codigo": "8122"},
         ],
@@ -144,6 +165,11 @@ CATALOGO = {
     },
     "quimica": {
         "nombre_editorial": "la industria química",
+        "planeacion": {"id": 12, "tipo": "suma"},
+        # Las 15 clases de la Planeación de las 17 (datos/Planeacion_17_Industrias_para
+        # Python.xlsx, hoja CatalogoPython; copia en prompts/referencias/Planeacion_17_
+        # Industrias_2026-10-05.xlsx): tipo «suma», rol «componente», sin rector. En este
+        # catálogo un componente de suma va sin "rol", como en Automotriz o Textil (5.5).
         "codigos": [
             {"codigo": "325110"},
             {"codigo": "325120"},
@@ -171,6 +197,7 @@ CATALOGO = {
     },
     "restaurantes": {
         "nombre_editorial": "los servicios de preparación de alimentos y bebidas",
+        "planeacion": {"id": 13, "tipo": "individual"},
         "codigos": [
             {"codigo": "722", "rol": "rector"},
             {"codigo": "7223", "rol": "desglose"},
@@ -181,6 +208,7 @@ CATALOGO = {
     },
     "textil_y_confeccion": {
         "nombre_editorial": "la industria textil y de la confección",
+        "planeacion": {"id": 5, "tipo": "suma"},
         "codigos": [
             {"codigo": "313"},
             {"codigo": "314"},
@@ -192,6 +220,7 @@ CATALOGO = {
     },
     "mensajeria": {
         "nombre_editorial": "los servicios de mensajería y paquetería",
+        "planeacion": {"id": 15, "tipo": "individual"},
         "codigos": [
             {"codigo": "492", "rol": "rector"},
             {"codigo": "4921", "rol": "desglose"},
@@ -202,9 +231,15 @@ CATALOGO = {
         "inpc": None,
     },
     "autotransporte_de_carga": {
-        "nombre_editorial": "el autotransporte de carga general",
+        "nombre_editorial": "el autotransporte de carga",
+        "planeacion": {"id": 16, "tipo": "individual"},
+        # Planeación de las 17 (hoja CatalogoPython): el subsector 484 es el total y las
+        # ramas 4841 (general) y 4842 (especializado) son su desglose. Con 484 la industria
+        # tiene serie en el PIB trimestral, que en los servicios llega a subsector (9.49).
         "codigos": [
-            {"codigo": "4841"},
+            {"codigo": "484", "rol": "rector"},
+            {"codigo": "4841", "rol": "desglose"},
+            {"codigo": "4842", "rol": "desglose"},
         ],
         # DECISIÓN DEL 30 OCT: el consumidor no compra lo que la industria produce; página 92
         # con el INPC general y nota. Sección 8 del documento de exploración: en el árbol del
@@ -213,6 +248,9 @@ CATALOGO = {
     },
     "tequila": {
         "nombre_editorial": None,
+        # La Planeación (n.º 14) trata Tequila y Mezcal como UNA industria, con la clase 312142
+        # (SCIAN 2018); aquí son dos entradas con el mismo id mientras se decide 9.63.
+        "planeacion": {"id": 14, "tipo": "individual"},
         "codigos": [
             {"codigo": "312144"},
         ],
@@ -221,6 +259,9 @@ CATALOGO = {
     },
     "mezcal": {
         "nombre_editorial": None,
+        # La Planeación (n.º 14) trata Tequila y Mezcal como UNA industria, con la clase 312142
+        # (SCIAN 2018); aquí son dos entradas con el mismo id mientras se decide 9.63.
+        "planeacion": {"id": 14, "tipo": "individual"},
         "codigos": [
             {"codigo": "312145"},
         ],
