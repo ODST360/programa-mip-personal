@@ -1171,6 +1171,30 @@ fusionar el #139. Mientras tanto, la semana del 8 al 12 dic carga demasiado a L�
 Alejandro pide además la lista de los pendientes del Word que solo conoce Lázaro (6.5), para
 repartirla bien.
 
+**Propuesta de calendario de cierre (reunión del 2 dic 2026).**
+
+Objetivo: concluir las 17 industrias de la Planeación, incluyendo sus entregables, revisiones cruzadas, correcciones y transferencia de conocimiento, antes del cierre conjunto del 18 de diciembre.
+
+| Fecha límite | Meta |
+|---|---|
+| 4 dic | Metodología aprobada e integración de los PR correspondientes. |
+| 8 dic | Generador CE y piloto de Química. |
+| 11 dic | Las 17 industrias generadas. |
+| 15 dic | Las 17 industrias revisadas. |
+| 17 dic | Correcciones y transferencia completadas. |
+| 18 dic | Cierre conjunto. |
+
+**Acuerdos entre ambos equipos (2 dic):**
+
+- EQUIPO EXCEL: incorporar la propuesta de calendario al PLAN mediante el PR #139.
+- EQUIPO WORD: unificar las dudas metodológicas de ambos equipos para consultarlas con la tutora.
+- Ambos equipos: fusionar los PR en orden, respetando sus dependencias y revisiones.
+- Mantener comunicación constante sobre avances, dudas, modificaciones y posibles atrasos.
+
+**Estado:** propuesta pendiente de consultar a la tutora en la reunión del 3 dic de 2026. Una vez acordada, se actualizará el calendario definitivo, las responsabilidades y las condiciones de avance de esta sección.
+
+Se mantienen los criterios de revisión independiente de las bases y los Word, así como la obligación de resolver las observaciones antes de aprobar cada industria.
+
 ## 7. Textos del Word: todo adaptativo, sin archivos por industria
 
 Decisión (2026-09-08): el texto se arma SOLO con los datos del Excel MIP; no hay
@@ -1488,6 +1512,7 @@ intermedia y demanda final) se copian tal cual, iguales para todas las industria
 | 2026-12-01 | WORD   | Rama `revisor-sector-np`, lado WORD de las decisiones 2 y 3 del #141 (reunión Lázaro–Alejandro del 1 dic) para el piloto de Química: `revisar_variables_ce.py` (1) acepta la hoja `Plantilla_<clave del catálogo>` (p. ej. `Plantilla_quimica`) en una industria sin código rector, además de `Plantilla_<código>`; `Plantilla_<…>_Porcentajes` no cuenta porque no es una clave del catálogo (`es_plantilla`); los códigos de 2 y 3 dígitos (Construcción 23, Mensajería 492) ya se aceptaban; (2) lee la marca «n.p.» como solo agregado, para los temas que solo existen a nivel subsector o sector. Falta confirmar con Alejandro el renglón del bloque «Suma de las N clases» (el revisor toma como unidad las dos primeras palabras de la denominación). Verificación: la base de la industria gráfica del 21 nov sigue APROBADA con los mismos conteos que con `main` (1 536 celdas); `test_revisar_variables_ce` 19 pruebas (6 nuevas). El lado EXCEL (`generar_base_limpia.py`) es de Alejandro. |
 | 2026-12-01 | AMBOS  | 9.58: Lázaro tiene un solo examen, el viernes 4 dic; Alejandro no tiene. Se aclara en la 6.6 que el último día hábil de cada semana del calendario es el viernes 4, 11 y 18 dic (el 5 y el 12 caen en sábado). |
 | 2026-12-02 | EXCEL | PR #140, rama `alejandro/catalogo-planeacion`: se atiende la observación del EQUIPO WORD y se actualiza la huella de Parametros_Industrias.xlsx en `herramientas/verificar_bases.py`, de `95ddcf4eaf32` a `3cefdad64295`. Lázaro comprobó el contenido y la ejecución de la opción 3. Prueba de reconocimiento en la computadora institucional: `3cefdad64295 Parametros`. Cambio de una línea, sin modificar bases ni cálculos. |
+| 2026-12-02 | EXCEL y WORD | Reunión de coordinación: Alejandro incorpora la propuesta de calendario de cierre al #139 (6.6), pendiente de consultar a la tutora el 3 dic; Lázaro unifica las dudas metodológicas de ambos equipos. Se acuerda fusionar los PR en orden y mantener comunicación constante. Meta propuesta: concluir las 17 industrias y el traspaso antes del cierre conjunto del 18 dic. |
 
 ## 11. Origen de los datos (acuerdo con la tutora, 28 sep 2026)
 
