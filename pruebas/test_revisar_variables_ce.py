@@ -297,6 +297,52 @@ class RevisarBase(unittest.TestCase):
         self.assertEqual(res["veredicto"], "APROBADA", res["errores"][:3])
         self.assertEqual(res["conteo"][rv.NO_APLICA], 10)
 
+    def test_marca_np_es_solo_agregado(self):
+        """«n.p.» (solo agregado; tema que solo existe a nivel subsector o sector, decisión 3 del
+        #141) se lee como «Solo a nivel rama»: vacía en la base y estatus solo agregado."""
+        res0 = rv.revisar(self.base, self.libro)
+        wl = load_workbook(self.libro)
+        ws = wl["Plantilla_9999"]
+        cambiadas = 0
+        for fila in ws.iter_rows(min_row=4):
+            for celda in fila:
+                if celda.value == "Solo a nivel rama":
+                    celda.value = "n.p."
+                    cambiadas += 1
+        wl.save(self.libro)
+        self.assertGreater(cambiadas, 0)
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["veredicto"], "APROBADA", res["errores"][:3])
+        self.assertEqual(res["conteo"][rv.AGREGADO], res0["conteo"][rv.AGREGADO])
+        self.assertTrue(any(c["detalle"].endswith("«n.p.»") for c in res["celdas"]))
+
+    def test_marca_desconocida_sigue_siendo_error(self):
+        wl = load_workbook(self.libro)
+        wl["Plantilla_9999"].cell(5, 14).value = "n.x."       # rama, Hasta 2, un tema de rama
+        wl.save(self.libro)
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["veredicto"], "NO USAR")
+        self.assertTrue(any("texto desconocido" in e for e in res["errores"]))
+
+    def test_hoja_con_clave_del_catalogo(self):
+        """Industria sin código rector (decisión 2 del #141): la hoja se llama con la clave del
+        catálogo. La de porcentajes del mismo libro no cuenta como plantilla."""
+        wl = load_workbook(self.libro)
+        wl["Plantilla_9999"].title = "Plantilla_quimica"
+        wl.create_sheet("Plantilla_quimica_Porcentajes")
+        wl.save(self.libro)
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["hoja_plantilla"], "Plantilla_quimica")
+        self.assertEqual(res["veredicto"], "APROBADA", res["errores"][:3])
+
+    def test_dos_plantillas_detiene(self):
+        wl = load_workbook(self.libro)
+        wl.create_sheet("Plantilla_quimica")
+        wl.save(self.libro)
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["veredicto"], "NO USAR")
+        self.assertTrue(any("una sola hoja Plantilla_" in e for e in res["errores"]))
+
     def test_reporte(self):
         res = rv.revisar(self.base, self.libro)
         ruta = self.dir / "Revision.xlsx"
@@ -305,6 +351,19 @@ class RevisarBase(unittest.TestCase):
         self.assertEqual(wb.sheetnames, ["Resumen", "Problemas", "Celdas"])
         self.assertEqual(wb["Resumen"]["B1"].value, "APROBADA")
         self.assertEqual(wb["Celdas"].max_row, 1 + len(res["celdas"]))
+
+
+class NombreDeLaPlantilla(unittest.TestCase):
+    """Qué hojas cuentan como plantilla: código SCIAN de 2 a 6 dígitos (sector, subsector, rama o
+    clase: Construcción 23, Mensajería 492) o clave de una industria del catálogo."""
+
+    def test_codigos_y_claves(self):
+        for nombre in ("Plantilla_3231", "Plantilla_23", "Plantilla_492", "Plantilla_325110",
+                       "plantilla_quimica", "Plantilla_grafica"):
+            self.assertTrue(rv.es_plantilla(nombre), nombre)
+        for nombre in ("Plantilla_3231_Porcentajes", "Plantilla_quimica_Porcentajes",
+                       "Plantilla_1", "Plantilla_1234567", "Plantilla_noexiste", "Valores_37"):
+            self.assertFalse(rv.es_plantilla(nombre), nombre)
 
 
 if __name__ == "__main__":

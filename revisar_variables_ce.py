@@ -13,9 +13,12 @@ pasó al EQUIPO EXCEL.)
 QUÉ COMPARA
     1. La BASE LIMPIA (la que irá a datos/ y leerá ejecutar.py): una hoja con el acomodo de la
        hoja de Calzado de `VariablesCE Requeridas_02NOV25.xlsx`, solo números.
-    2. El LIBRO DE TRABAJO del EQUIPO EXCEL, hoja `Plantilla_<código>`: el mismo acomodo, pero
-       con texto donde no hay dato ("No disponible", "Solo a nivel rama", "Solo en 0 a 10"), un
-       renglón extra "0 a 10" por unidad y columnas de control.
+    2. El LIBRO DE TRABAJO del EQUIPO EXCEL, hoja `Plantilla_<código>` (código SCIAN de 2 a 6
+       dígitos: sector, subsector, rama o clase) o, en una industria sin código rector,
+       `Plantilla_<clave del catálogo>` (p. ej. `Plantilla_quimica`; decisión 2 del #141, 1 dic
+       2026): el mismo acomodo, pero con texto donde no hay dato ("No disponible", "Solo a nivel
+       rama", "Solo en 0 a 10", "n.p."), un renglón extra "0 a 10" por unidad y columnas de
+       control.
     Las celdas se emparejan por UNIDAD (código de la denominación, p. ej. "Rama 3231"), ESTRATO
     y COLUMNA (encabezado más su sección de la fila de arriba), nunca por número de fila ni por
     letra: la base deja un renglón en blanco entre unidades y no lleva los renglones de estratos
@@ -26,8 +29,8 @@ CÓMO CLASIFICA CADA CELDA (estatus del dato; sección 4.1 del documento rector 
     número                    el mismo número       cifra publicada (o cero real si es 0)
     0 en un estrato sin UE    0                     no aplicable (estrato sin unidades económicas)
     "No disponible"           vacía                 confidencial
-    "Solo a nivel rama" o
-    "Solo en 0 a 10"          vacía                 solo agregado
+    "Solo a nivel rama",
+    "Solo en 0 a 10" o "n.p." vacía                 solo agregado
     vacía                     vacía                 faltante sin explicación (AVISO)
     cualquier otra combinación                      ERROR
 
@@ -112,7 +115,7 @@ TOTAL = "Total de la actividad"
 ESTRATO_0A10 = ce.ESTRATO_0A10                 # "0 a 10" (rasgo del motor, sección 1-bis)
 MICRO = tuple(ce.MICRO)
 ESTRATOS = [TOTAL] + list(ce.STRATA) + [ESTRATO_0A10]
-PATRON_PLANTILLA = re.compile(r"^plantilla_\d{2,6}$", re.IGNORECASE)
+PATRON_PLANTILLA = re.compile(r"^plantilla_(\S+)$", re.IGNORECASE)
 PATRON_FECHA = re.compile(r"(\d{4}-\d{2}-\d{2})")
 TOLERANCIA = 1e-12
 
@@ -129,11 +132,26 @@ ERROR = "ERROR"
 ORDEN_ESTATUS = (CIFRA, CERO, NO_APLICA, CONFIDENCIAL, AGREGADO, DERIVADA, SUMA_NO_COPIADA,
                  FALTANTE, ERROR)
 SOLO_EN_0A10 = "solo en 0 a 10"
-# Texto del libro del EQUIPO EXCEL → estatus (acuerdo del 12 nov, sección 6.4).
+# Texto del libro del EQUIPO EXCEL → estatus (acuerdo del 12 nov, sección 6.4). «n.p.» (dato que
+# solo se publica agregado, marca aprobada por la tutora el 13 nov 2026) es el texto para un tema
+# que solo existe a nivel subsector o sector, donde «Solo a nivel rama» no describe el caso
+# (decisión 3 del #141, reunión Lázaro–Alejandro del 1 dic 2026).
 TEXTOS = {"no disponible": CONFIDENCIAL, "solo a nivel rama": AGREGADO,
-          "solo en 0 a 10": AGREGADO}
+          "solo en 0 a 10": AGREGADO, "n.p.": AGREGADO}
 # Columnas de control del libro (fila de origen y comprobaciones): no son variables.
 PREFIJOS_CONTROL = ("fila en", "comprobacion")
+
+
+def es_plantilla(nombre):
+    """True si la hoja se llama Plantilla_<código SCIAN de 2 a 6 dígitos> o Plantilla_<clave de
+    una industria del catálogo>. Así «Plantilla_3231», «Plantilla_23» y «Plantilla_quimica» son la
+    plantilla, y «Plantilla_3231_Porcentajes» o «Plantilla_quimica_Porcentajes» no lo son (no hay
+    ninguna industria con esa clave)."""
+    m = PATRON_PLANTILLA.match(str(nombre))
+    if not m:
+        return False
+    sufijo = m.group(1)
+    return bool(re.fullmatch(r"\d{2,6}", sufijo)) or catalogo.obtener(sufijo) is not None
 
 
 def sin_acentos(texto):
@@ -251,7 +269,7 @@ def buscar_libros(carpeta=DOCUMENTOS):
             nombres = load_workbook(f, read_only=True).sheetnames
         except Exception:      # un archivo que no abre no es candidato; se sigue buscando
             continue
-        if any(PATRON_PLANTILLA.match(n) for n in nombres):
+        if any(es_plantilla(n) for n in nombres):
             libros.append(f)
     return libros
 
@@ -283,9 +301,9 @@ def revisar(ruta_base, ruta_libro):
     # --- el libro
     wb_lf = load_workbook(ruta_libro)
     wb_lv = load_workbook(ruta_libro, data_only=True)
-    hojas = [n for n in wb_lf.sheetnames if PATRON_PLANTILLA.match(n)]
+    hojas = [n for n in wb_lf.sheetnames if es_plantilla(n)]
     if len(hojas) != 1:
-        err(f"El libro debe tener una sola hoja Plantilla_<código>; tiene {len(hojas)}: "
+        err(f"El libro debe tener una sola hoja Plantilla_<código> o Plantilla_<clave del catálogo>; tiene {len(hojas)}: "
             + (", ".join(hojas) or "ninguna"))
         return cerrar(res)
     res["hoja_plantilla"] = hojas[0]
@@ -479,7 +497,7 @@ def escribir_reporte(res, ruta):
         ("Errores", len(res["errores"])), ("Avisos", len(res["avisos"])),
         ("Cómo se lee", "Cada celda de la base se compara con la misma unidad, estrato y columna de la "
                         "plantilla del libro. Cifra publicada y cero real: el número coincide. Confidencial "
-                        "(«No disponible») y solo agregado («Solo a nivel rama», «Solo en 0 a 10»): vacía en "
+                        "(«No disponible») y solo agregado («Solo a nivel rama», «Solo en 0 a 10», «n.p.»): vacía en "
                         "la base con su motivo en el libro. No aplicable: 0 en un estrato sin unidades "
                         "económicas. Renglón «0 a 10»: lleva las columnas que solo se publican así; "
                         "cifra derivada = sus unidades económicas, comprobadas contra Hasta 2 + 3 a 5 + "
@@ -542,7 +560,7 @@ def mostrar(res, ruta_reporte):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Revisa la base limpia de variables requeridas contra el libro del EQUIPO EXCEL.")
     ap.add_argument("base", nargs="?", help="Base limpia (por omisión, la más reciente de resultados/base_limpia/)")
-    ap.add_argument("libro", nargs="?", help="Libro con la hoja Plantilla_<código> (por omisión, el único de documentos/)")
+    ap.add_argument("libro", nargs="?", help="Libro con la hoja Plantilla_<código> o Plantilla_<clave> (por omisión, el único de documentos/)")
     args = ap.parse_args(argv)
 
     con.portada("REVISAR LA BASE LIMPIA DE VARIABLES REQUERIDAS")
