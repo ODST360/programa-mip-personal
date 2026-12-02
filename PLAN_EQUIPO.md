@@ -1134,6 +1134,11 @@ parte se corre una semana y se anota aquí.
 | 8 a 12 dic | Farmacéutica armada (base revisada por Alejandro y en `datos/`); base de Construcción revisada; las 12 industrias actuales con revisión humana del Word | Dedicar la última semana a las industrias de Alejandro, al Word de Farmacéutica y al traspaso |
 | 15 a 18 dic | Farmacéutica completa (Word revisado); bases de Mensajería y Autotransporte revisadas; traspaso del Word cerrado (empieza el 11 dic); arquitectura única mínima | Entrega del 18 dic; lo que falte pasa a enero (Alejandro) |
 
+Estado de la condición del 24 a 28 nov (2 dic 2026): el piloto de Química empezó el 1 dic con los
+PR #140 a #145 abiertos. No contradice la condición de «`main` estable»: esos PR son el propio
+programa de bases (catálogo, diseño, lector de tabulados, S3, preguntas y revisor) y se fusionan
+esta semana; `main` no tenía cambios pendientes de las semanas anteriores.
+
 Tequila y Mezcal (9.63) no bloquea el piloto ni ninguna otra industria: su condición es «9.63
 decidido antes de armar la base de Tequila y Mezcal» (pregunta F-1 a la tutora).
 
@@ -1157,7 +1162,11 @@ de diciembre caen en sábado: el último día hábil de cada semana es el vierne
 viernes 4 dic Lázaro tiene examen; lo que el calendario del #141 le pone ese día (cierre de
 Química) se hace el jueves 3 o se recorre.
 
-**Por repartir en la reunión del 1 dic.** La semana del 8 al 12 dic carga demasiado a Lázaro
+**Por repartir: calendario nuevo (pendiente al 2 dic).** Alejandro preparó una propuesta para
+terminar las 17 industrias antes del 18 dic, con las revisiones cruzadas y el traspaso, ahora que
+los dos tienen más tiempo; se revisa con la tutora y con las IA de cada uno, y con lo que se
+acuerde (responsables, fechas y entregables) se reescribe esta sección y la bitácora antes de
+fusionar el #139. Mientras tanto, la semana del 8 al 12 dic carga demasiado a Lázaro
 (Farmacéutica, revisión de Construcción, cuatro revisiones humanas e inicio del traspaso).
 Alejandro pide además la lista de los pendientes del Word que solo conoce Lázaro (6.5), para
 repartirla bien.
