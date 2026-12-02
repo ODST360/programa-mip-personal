@@ -17,6 +17,11 @@ documentos/arquitectura/Diseno_generar_libro_ce_2026-11-30.md, sección 4, pasos
    Libro de referencia fijado por su SHA-256 (la copia del repo; la de C:\\INEGI\\…\\etapa2\\
    …_NO_EDITAR.xlsx solo difiere en el título de la celda B1 de las dos plantillas).
    Leer el tabulado 37 toma un par de minutos.
+3. Datos REALES de Construcción (misma carpeta; si no está, OMITIDA): los seis cuadros traen el
+   sector 23 y sus subsectores 236, 237 y 238 (códigos del catálogo), cada uno con su total y
+   todos sus estratos, sin renglones agrupados; y 14 cifras de control del renglón nacional del
+   sector 23, anotadas por Alejandro el 1 dic 2026 de los tabulados del INEGI, salen idénticas y
+   de la celda esperada. Leer los seis cuadros toma unos 6 minutos.
 
 No escribe en datos/ ni en la carpeta de tabulados.
 
@@ -339,6 +344,85 @@ class DatosReales(unittest.TestCase):
         # Fuente_37 (3882 a 3947) incluyen además las de las subramas 32311 y 32312.
         self.assertEqual(len(esperados), 13 + 11 + 13 + 8)
         self.assertEqual(len(esperados) + otros, 66)
+
+
+# Cifras de control del sector 23 (Construcción), renglón nacional de total: las anotó Alejandro
+# el 1 dic 2026 de los tabulados del INEGI (fecha de actualización del 37: 05/09/2025). Cada una
+# con su cuadro, la ruta de encabezados de su columna (tal como la normaliza el lector; la
+# columna se busca por esa ruta, no por posición) y la celda donde está en el tabulado. La de
+# tecnología digital es la variable digital_si del motor (generar_indicadores_SELECTOR.py); no
+# es «contaron con servicio de internet», que es otra columna del mismo cuadro (14 318).
+CONTROL_SECTOR_23 = [
+    ("Unidades económicas", "GENNCE24_02", "total de unidades economicas", 17438, "I826"),
+    ("Personal ocupado total", "GENNCE24_02",
+     "caracteristicas principales > personal ocupado > total", 711553, "J826"),
+    ("Personal ocupado: mujeres", "GENNCE24_02",
+     "caracteristicas principales > personal ocupado > total > mujeres", 102775, "K826"),
+    ("Personal ocupado: hombres", "GENNCE24_02",
+     "caracteristicas principales > personal ocupado > total > hombres", 608778, "L826"),
+    ("Remuneraciones (millones de pesos)", "GENNCE24_02",
+     "caracteristicas principales > remuneraciones", 98447.458, "Q826"),
+    ("Producción bruta total (millones de pesos)", "GENNCE24_02",
+     "caracteristicas principales > produccion bruta total", 973332.760, "X826"),
+    ("Unidades económicas informales", "FORINCE24_01", "unidades economicas > informales", 2280, "K385"),
+    ("Personal ocupado informal", "FORINCE24_01",
+     "caracteristicas principales > personal ocupado > informales", 4110, "N385"),
+    ("Mujeres en la informalidad", "FORINCE24_01",
+     "caracteristicas principales > personal ocupado > mujeres > informales", 490, "Q385"),
+    ("Hombres en la informalidad", "FORINCE24_01",
+     "caracteristicas principales > personal ocupado > hombres > informales", 3620, "T385"),
+    ("UE que sí contrataron personal con discapacidad", "DISCNCE24_01",
+     "unidades economicas > si contrataron personal con discapacidad", 593, "I122"),
+    ("UE que utilizaron algún tipo de tecnología digital", "TICSNCE24_01",
+     "utilizaron algun tipo de tecnologia digital > si", 13611, "Y127"),
+    ("UE que sí realizaron ventas por internet", "ECOMNCE24_02",
+     "unidades economicas > si realizaron ventas por internet", 5374, "I121"),
+    ("UE que sí obtuvieron financiamiento", "CREDNCE24_01", "obtuvieron financiamiento > si", 4006, "I126"),
+]
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class DatosRealesConstruccion(unittest.TestCase):
+    """Construcción (sector 23; subsectores 236, 237 y 238) leída de los seis cuadros reales."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.codigos = tce.codigos_de("construccion")
+        cls.cuadros, cls.avisos = tce.leer_industria(CARPETA_REAL, "construccion")
+
+    def test_codigos_del_catalogo(self):
+        self.assertEqual(self.codigos, ["23", "236", "237", "238"])
+
+    def test_24_combinaciones_completas(self):
+        """6 cuadros × 4 códigos: encontrada, con total, todos los estratos de su esquema y
+        ningún renglón agrupado; ningún aviso de unidad faltante o sin total."""
+        problemas = [a for a in self.avisos if "no trae renglones" in a or "sin renglón Total" in a]
+        self.assertEqual(problemas, [])
+        for cuadro_id, cuadro in self.cuadros.items():
+            esquema = 12 if cuadro_id == "GENNCE24_02" else 4
+            self.assertEqual(cuadro.esquema, esquema, cuadro_id)
+            self.assertEqual(cuadro.no_encontrados, [], cuadro_id)
+            self.assertEqual(cuadro.sin_total, [], cuadro_id)
+            self.assertEqual(list(cuadro.unidades), self.codigos, cuadro_id)
+            for cod, unidad in cuadro.unidades.items():
+                quien = f"{cuadro_id} {cod}"
+                self.assertIsNotNone(unidad.total, quien)
+                self.assertEqual(len(unidad.estratos), esquema, quien)
+                self.assertEqual(unidad.agrupados, [], quien)
+                self.assertEqual(unidad.ausentes, [], quien)
+                self.assertTrue(all(r.valores[0] == "00 EUM" for r in unidad.renglones()), quien)
+
+    def test_cifras_de_control_del_sector_23(self):
+        for nombre, cuadro_id, ruta, esperado, celda in CONTROL_SECTOR_23:
+            with self.subTest(nombre):
+                cuadro = self.cuadros[cuadro_id]
+                columnas = [c for c, r, _ in cuadro.variables if r == ruta]
+                self.assertEqual(len(columnas), 1, f"{cuadro_id}: columnas con la ruta «{ruta}»")
+                total = cuadro.unidades["23"].total
+                self.assertEqual(total.valores[columnas[0]], esperado)
+                self.assertEqual(total.celda(columnas[0]).split(" | ")[1], f"{cuadro.hoja}!{celda}")
 
 
 if __name__ == "__main__":
