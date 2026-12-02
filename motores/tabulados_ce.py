@@ -238,6 +238,7 @@ class Cuadro:
         self.titulo = fuente.titulo
         self.sha256 = None
         self.fila_datos = None
+        self.encabezados = ()  # filas originales anteriores a los datos
         self.columnas = {}                        # entidad, estrato, denominacion -> col
         self.columnas_codigo = OrderedDict()      # nivel -> col
         self.variables = []                       # (col, ruta de encabezados, unidad de medida)
@@ -425,6 +426,7 @@ def leer_cuadro(fuente, codigos):
         ws = wb[fuente.hoja]
         filas = [list(f) for f in ws.iter_rows(max_row=FILAS_ENCABEZADO, values_only=True)]
         analizar_encabezados(cuadro, filas, fuente.fila)
+        cuadro.encabezados = tuple(tuple(f) for f in filas[:cuadro.fila_datos - 1])
         problemas, esquemas_vistos = [], set()
         col_ent = cuadro.columnas["entidad"]
         col_est = cuadro.columnas.get("estrato")

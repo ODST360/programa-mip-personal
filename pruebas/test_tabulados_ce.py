@@ -295,6 +295,19 @@ class CasosSinteticos(unittest.TestCase):
         unidad = leer_uno(self.dir, "t.xlsx", ["9999"]).unidades["9999"]
         self.assertEqual(unidad.total.celda(8), "t.xlsx | gennce24_02!I8")
 
+    def test_encabezados_originales_se_conservan(self):
+        ruta = self.dir / "t.xlsx"
+        escribir_tabulado(ruta, "GENNCE24_02", renglones_de("Rama 9999", DOCE))
+        cuadro = leer_uno(self.dir, "t.xlsx", ["9999"])
+        wb = load_workbook(ruta, read_only=True, data_only=True)
+        try:
+            ws = wb["gennce24_02"]
+            esperados = tuple(ws.iter_rows(max_row=7, values_only=True))
+        finally:
+            wb.close()
+        self.assertEqual(cuadro.fila_datos, 8)
+        self.assertEqual(cuadro.encabezados, esperados)    
+
     def test_codigos_salen_del_catalogo(self):
         esperados = [c["codigo"] for c in catalogo.CATALOGO["grafica"]["codigos"]]
         self.assertEqual(tce.codigos_de("Grafica"), esperados)
@@ -394,6 +407,20 @@ class DatosRealesConstruccion(unittest.TestCase):
 
     def test_codigos_del_catalogo(self):
         self.assertEqual(self.codigos, ["23", "236", "237", "238"])
+
+    def test_encabezados_de_los_seis_cuadros(self):
+        self.assertEqual(len(self.cuadros), 6)
+        for cuadro_id, cuadro in self.cuadros.items():
+            with self.subTest(cuadro=cuadro_id):
+                wb = load_workbook(cuadro.ruta, read_only=True, data_only=True)
+                try:
+                    ws = wb[cuadro.hoja]
+                    esperados = tuple(ws.iter_rows(
+                        max_row=cuadro.fila_datos - 1, values_only=True))
+                finally:
+                    wb.close()
+                self.assertTrue(esperados)
+                self.assertEqual(cuadro.encabezados, esperados)    
 
     def test_24_combinaciones_completas(self):
         """6 cuadros × 4 códigos: encontrada, con total, todos los estratos de su esquema y
