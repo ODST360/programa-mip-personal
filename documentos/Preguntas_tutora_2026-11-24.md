@@ -176,11 +176,21 @@ reglas: deja el dato fuera y lo anota como pendiente.
    (`n.p.`). ¿Cómo lo representamos en el Excel, en las gráficas y en el Word: con «—», con la
    celda vacía o con otra marca?
 4. **Personal informal por sexo (lámina 26).** Hay dos formas de calcularlo:
-   - *Reparto:* mujeres (u hombres) que trabajan en la informalidad entre el total del personal
-     informal (tabulado 31). Mujeres y hombres suman 100; en la industria gráfica dan 35.4 % y
-     64.6 %.
+   - *Reparto:*
+     mujeres (u hombres) que trabajan en la informalidad entre el total del personal informal (tabulado 31).
+     Mujeres y hombres suman 100; en la industria gráfica dan 35.4 % y 64.6 %.
    - *Tasa:* mujeres que trabajan en la informalidad (tabulado 31) entre el total de mujeres
      ocupadas en la industria (tabulado 37), y lo mismo para los hombres. No suman 100.
 
    ¿Cuál quiere? En la maqueta de Lavanderías, la economía nacional y las manufacturas suman
    100, pero la industria no.
+5. **Cuándo se usa la marca «—» (estrato sin unidades económicas).** Usted aprobó la marca el 13
+   de noviembre; falta autorizar la regla para aplicarla. A veces el INEGI no publica el renglón
+   de un estrato. Proponemos marcarlo con «—» (no hay unidades de ese tamaño) solo cuando los
+   estratos que sí se publican suman exactamente las unidades económicas del Total, la unidad no
+   trae un renglón de «Estratos Agrupados» y no hay otra inconsistencia. Por ejemplo, en la clase
+   323111 los diez estratos publicados suman las 432 unidades del Total, así que el estrato «De
+   501 y más» lleva «—». Si no suman, o si hay renglón agrupado (como en 4922, donde los estratos
+   publicados suman 1 617, el grupo agrupado tiene 4 y el Total es 1 621), el estrato queda como
+   no disponible y no se escribe ningún cero. Es la misma regla que ya usa el Word en las
+   oraciones por unidad (PR #108). ¿La autoriza?
