@@ -27,9 +27,9 @@ QUÉ HACE
     5. Clasifica los renglones de cada unidad: total (sin estrato), estratos del esquema de 12
        (tabulado 37: Hasta 2 … De 1 001 y más) o de 4 (0 a 10, 11 a 50, 51 a 250, 251 y más),
        renglones agrupados por confidencialidad («Estratos Agrupados», «99) Todos») y estratos
-       ausentes. Un estrato ausente en una unidad con renglón agrupado es confidencial; sin
-       renglón agrupado es un cero real (no hay unidades de ese tamaño): regla de la sección 6.4
-       del plan y nota del libro de la industria gráfica (clases 323111 y 323120).
+       ausentes. Distingue las ausencias con renglón agrupado de aquellas sin causa
+       comprobada, sin inferir ceros ni causas por variable. Su interpretación
+       queda sujeta a las reglas metodológicas autorizadas por la tutora.
     6. Excluye los cuadros de universo parcial (solo establecimientos grandes, o pequeños y
        medianos), detectados por frases del título o de las notas al pie: no son comparables
        ni sumables con los totales (regla aprobada el 5 nov 2026 en analizar_bases_ce.py).
