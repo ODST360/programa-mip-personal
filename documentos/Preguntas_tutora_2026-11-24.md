@@ -29,14 +29,16 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    (tequila) ni 312145 (mezcal), así que no tienen capítulo de cadenas de valor ni Word. El
    nivel publicado que las contiene es la rama 3121 (industria de las bebidas). ¿Usamos ese
    nivel con una nota, o el Word sale solo con Censos y series?
-4. **Industrias que no son manufacturas.** La tabla de tamaños (micro hasta 10 personas,
-   pequeñas de 11 a 50, medianas de 51 a 250, grandes de 251 y más) es la de la manufactura;
-   para comercio y servicios el acuerdo del Diario Oficial de 2009 usa otros cortes. Aplica a
-   Restaurantes y Lavanderías, y ahora a Construcción, Mensajería y Autotransporte. ¿Se usa
-   la misma tabla, se ajusta por sector o se omite? Si se ajusta, ¿nos indica los rangos
-   exactos de cada tamaño para Construcción, Mensajería y Autotransporte? Como referencia, en
-   Construcción el tabulado 37 trae 12 estratos de personal ocupado y los tabulados temáticos,
-   4 (revisión de Alejandro del 1 dic).
+4. **Nombres de los tamaños en las industrias que no son manufacturas.** Los Censos publican
+   los mismos cortes de personal ocupado en todos los sectores (12 estratos en el tabulado 37 y
+   4 en los temáticos; Alejandro lo comprobó el 1 dic en Construcción 23, Mensajería 492 y
+   Autotransporte 484), así que la base y los cálculos usan los mismos estratos en todas las
+   industrias. Lo que cambia es el NOMBRE de cada tamaño en el Word: hoy decimos micro (hasta 10
+   personas), pequeñas (11 a 50), medianas (51 a 250) y grandes (251 y más), que es la tabla de
+   la manufactura; para comercio y servicios el acuerdo del Diario Oficial de 2009 usa otros
+   cortes. Aplica a Restaurantes y Lavanderías, y ahora a Construcción, Mensajería y
+   Autotransporte. ¿Usamos esos mismos nombres en todas, los ajustamos por sector (con qué
+   rangos) o nombramos solo el rango de personal ocupado?
 5. **Código rector de las industrias formadas por varias unidades** (9.42). Automotriz,
    Chocolate y Confitería, Juguete, Química y Textil y Confección no tienen un código superior
    que las contenga en el catálogo. Por eso no tienen PIB trimestral ni participación en las
@@ -54,12 +56,12 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    realidad es un cero: esa clase no tiene unidades grandes. Le sugerimos que la base traiga 0 en
    todo ese renglón en lugar del blanco; así el programa lo lee como estrato sin unidades y las
    oraciones vuelven, sin que tengamos que rellenar nada. ¿Le parece?
-8. **Marcas de los datos que faltan.** Proponemos una marca por significado, igual en Censos y
-   en la Matriz, cada una con su leyenda al pie: `0` cero real (con la aclaración del INEGI:
-   puede ser menos de 0.5 millones de pesos, porque las cifras van en millones); `n.d.`
-   confidencial; `n.p.` no se publica con ese desglose (solo agregado); `n.a.` estrato sin
-   unidades. El INEGI no usa siglas: deja la celda vacía con una nota (Metodología de los
-   Censos Económicos 2024, p. 36). ¿Las aprueba?
+8. **Marcas de los datos que faltan.** **RESUELTA (13 nov 2026; PLAN_EQUIPO.md 9.52 k):**
+   usted aprobó una marca por significado: `0` cero real; `n.d.` confidencial; `n.p.` dato que
+   solo se publica agregado; `—` estrato sin unidades económicas; un faltante sin explicación no
+   se publica y bloquea el indicador que depende de él. No hace falta preguntarla. (La versión
+   anterior de esta pregunta proponía `n.a.` para el estrato sin unidades; vale la `—` que usted
+   aprobó.) Solo queda abierta la marca del porcentaje con denominador cero (F-3).
 
 ## B. Series del INEGI que siguen abiertas
 
