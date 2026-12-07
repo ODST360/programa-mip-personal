@@ -169,10 +169,10 @@ esas páginas pone el primer encabezado de la maqueta de cada tramo («Producci�
 «Personal ocupado», p. 75) con un [PENDIENTE] que dice el motivo, y la consola lo marca ⚠
 «sin Excel de series» (9.62, 26 nov 2026; antes las omitía y el resumen salía ✔). Las páginas 7, 75 y 90 (S3, S7 y S8, EQUIPO EXCEL) se programan
 cuando existan sus hojas. Mientras el EQUIPO EXCEL no entregue
-`graficas_series.py`, las gráficas van como [PENDIENTE] por el PNG. Mientras no exista el escritor del
-EQUIPO EXCEL, `pruebas/escribir_excel_series_provisional.py` vuelca `motores/series_pib.py` y
-`motores/series_mensuales.py` a esa misma ruta de `resultados/` (su Validacion dice que es provisional) y `python3
-reporte_mip.py` incluye las páginas; `--series <carpeta>` permite probar otro Excel.
+`graficas_series.py`, las gráficas van como [PENDIENTE] por el PNG. El Excel lo escribe
+`python3 ejecutar_series.py` (paso 1b, `motores/excel_series.py`) en esa misma ruta de `resultados/`;
+`--series <carpeta>` permite probar otro Excel. (El escritor provisional de `pruebas/`, que
+cubría ese hueco antes del paso 1b, se borró el 7 dic 2026.)
 Lo que sigue es lo que el Word lee, para que el EQUIPO EXCEL lo tome en cuenta al confirmar 5.7. Orden en el documento, como la maqueta: las páginas 4 a 7
 van después de "Importancia de las clases" y antes de cadenas de valor; las de personal (75,
 76) y remuneraciones y precios (90 a 95) van después del capítulo de Censos y antes de
