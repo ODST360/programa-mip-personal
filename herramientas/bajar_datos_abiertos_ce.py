@@ -1,0 +1,242 @@
+# -*- coding: utf-8 -*-
+"""Baja los Datos Abiertos de los Censos Económicos del INEGI (descarga pública).
+
+Qué baja y de dónde
+    El INEGI publica los Censos Económicos como «Conjunto de Datos Abiertos»: un ZIP por
+    entidad federativa (y uno nacional) para cada censo, con las cifras por sector, subsector,
+    rama, subrama y clase de actividad del SCIAN 2023. Los censos 2019, 2014, 2009 y 2004
+    vienen homologados al SCIAN 2023, para que se puedan comparar con el de 2024.
+    Página: https://www.inegi.org.mx/programas/ce/2024/  (pestaña «Datos abiertos»).
+    Cada archivo tiene una dirección fija:
+        https://www.inegi.org.mx/contenidos/programas/ce/2024/datosabiertos/
+            conjunto_de_datos_ce_<entidad>_<censo>_csv.zip
+    Este programa arma esas direcciones y baja los archivos uno por uno, igual que un clic
+    en el navegador. No usa la API del INEGI, no pide registro ni token y no instala nada.
+
+Para qué sirven (maqueta de Calzado de la tutora)
+    - Censo 2024, las 32 entidades y el nacional: «La industria en los estados»
+      (producción bruta y personal ocupado por entidad, pp. 8 a 19).
+    - Censos 2004 a 2019, nacional: la evolución 2003-2023 de las unidades económicas
+      (pp. 44 a 46) y de la participación de las mujeres (pp. 78 a 81).
+    Eso es lo que baja por omisión (37 archivos, unos 100 MB). Con --todo baja además las
+    32 entidades de los censos 2004 a 2019 (165 archivos en total).
+
+Dónde los deja
+    En la carpeta que se le indique, con una subcarpeta por censo (2024/, 2019/, ...), y un
+    registro `registro_descargas.csv` con la dirección, la fecha de descarga, el tamaño y la
+    huella SHA-256 de cada archivo, para rastrear de qué descarga sale cada cifra.
+    NUNCA escribe en datos/ (CLAUDE.md: ningún programa escribe en datos/); colocar ahí una
+    copia es una decisión de la persona dueña de esa carpeta.
+
+Comprobaciones
+    - Un archivo que ya está y es un ZIP válido no se vuelve a bajar.
+    - Cada descarga se guarda primero como .part y solo se da por buena si es un ZIP que
+      trae su tabla de datos (conjunto_de_datos/tr_ce_<entidad>_<censo>.csv). Si el INEGI
+      responde con una página de error, se avisa y no queda ningún archivo a medias.
+    - Termina con código 1 si algún archivo no se pudo bajar.
+
+Uso, desde la raíz del proyecto:
+    python herramientas/bajar_datos_abiertos_ce.py                    (pregunta la carpeta)
+    python herramientas/bajar_datos_abiertos_ce.py --destino CARPETA
+    python herramientas/bajar_datos_abiertos_ce.py --destino CARPETA --todo
+"""
+import argparse
+import csv
+import hashlib
+import sys
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from datetime import datetime
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ))
+import consola as con  # noqa: E402  (compartido: solo presenta mensajes)
+
+BASE = "https://www.inegi.org.mx/contenidos/programas/ce/2024/datosabiertos"
+
+# Claves de entidad tal como las usa el INEGI en los nombres de archivo (orden de la clave
+# INEGI de entidad, 01 a 32), más el archivo nacional.
+ENTIDADES = [
+    ("nac", "Nacional"), ("ags", "Aguascalientes"), ("bc", "Baja California"),
+    ("bcs", "Baja California Sur"), ("camp", "Campeche"), ("coah", "Coahuila de Zaragoza"),
+    ("col", "Colima"), ("chis", "Chiapas"), ("chih", "Chihuahua"), ("cdmx", "Ciudad de México"),
+    ("dgo", "Durango"), ("gto", "Guanajuato"), ("gro", "Guerrero"), ("hgo", "Hidalgo"),
+    ("jal", "Jalisco"), ("mex", "México"), ("mich", "Michoacán de Ocampo"), ("mor", "Morelos"),
+    ("nay", "Nayarit"), ("nl", "Nuevo León"), ("oax", "Oaxaca"), ("pue", "Puebla"),
+    ("qro", "Querétaro"), ("qroo", "Quintana Roo"), ("slp", "San Luis Potosí"),
+    ("sin", "Sinaloa"), ("son", "Sonora"), ("tab", "Tabasco"), ("tamps", "Tamaulipas"),
+    ("tlax", "Tlaxcala"), ("ver", "Veracruz de Ignacio de la Llave"), ("yuc", "Yucatán"),
+    ("zac", "Zacatecas"),
+]
+CENSO_ACTUAL = "2024"
+CENSOS_HISTORICOS = ["2019", "2014", "2009", "2004"]
+REGISTRO = "registro_descargas.csv"
+COLUMNAS_REGISTRO = ["archivo", "censo", "entidad", "url", "fecha_descarga", "bytes", "sha256"]
+INTENTOS = 3
+ESPERA_ENTRE_INTENTOS = 5     # segundos
+TIEMPO_LIMITE = 120           # segundos por archivo
+
+
+def nombre_archivo(clave, censo):
+    return f"conjunto_de_datos_ce_{clave}_{censo}_csv.zip"
+
+
+def lista_archivos(todo=False):
+    """Archivos por bajar: (clave, entidad, censo, nombre, url). Por omisión, el censo 2024
+    completo y el nacional de los históricos; con todo=True, también las entidades de los
+    históricos."""
+    salida = []
+    for censo in [CENSO_ACTUAL] + CENSOS_HISTORICOS:
+        for clave, entidad in ENTIDADES:
+            if censo != CENSO_ACTUAL and clave != "nac" and not todo:
+                continue
+            nombre = nombre_archivo(clave, censo)
+            salida.append((clave, entidad, censo, nombre, f"{BASE}/{nombre}"))
+    return salida
+
+
+def zip_valido(ruta, clave, censo):
+    """True si `ruta` es un ZIP que trae la tabla de datos que le corresponde."""
+    esperado = f"conjunto_de_datos/tr_ce_{clave}_{censo}.csv"
+    try:
+        with zipfile.ZipFile(ruta) as z:
+            return esperado in z.namelist()
+    except (zipfile.BadZipFile, OSError):
+        return False
+
+
+def huella(ruta):
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        for bloque in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloque)
+    return h.hexdigest()
+
+
+def descargar_url(url, ruta):
+    """Baja `url` a `ruta`, como lo haría el navegador. Lanza OSError si falla."""
+    pedido = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(pedido, timeout=TIEMPO_LIMITE) as resp, open(ruta, "wb") as f:
+        while True:
+            bloque = resp.read(1 << 20)
+            if not bloque:
+                break
+            f.write(bloque)
+
+
+def dentro_de(ruta, carpeta):
+    try:
+        ruta.resolve().relative_to(carpeta.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def leer_registro(destino):
+    ruta = destino / REGISTRO
+    if not ruta.exists():
+        return {}
+    with open(ruta, encoding="utf-8", newline="") as f:
+        return {fila["archivo"]: fila for fila in csv.DictReader(f)}
+
+
+def escribir_registro(destino, filas):
+    with open(destino / REGISTRO, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNAS_REGISTRO)
+        w.writeheader()
+        for nombre in sorted(filas):
+            w.writerow(filas[nombre])
+
+
+def bajar(destino, archivos, descargar=descargar_url, espera=ESPERA_ENTRE_INTENTOS):
+    """Baja `archivos` a `destino`. Devuelve (bajados, ya_estaban, fallas) y deja al día el
+    registro. `descargar` se puede sustituir en las pruebas."""
+    destino = Path(destino)
+    registro = leer_registro(destino)
+    bajados, ya_estaban, fallas = [], [], []
+    total = len(archivos)
+    for i, (clave, entidad, censo, nombre, url) in enumerate(archivos, 1):
+        carpeta = destino / censo
+        carpeta.mkdir(parents=True, exist_ok=True)
+        ruta = carpeta / nombre
+        etiqueta = f"{con.barra(i, total)}  {entidad}, censo {censo}"
+        if ruta.exists() and zip_valido(ruta, clave, censo):
+            ya_estaban.append(nombre)
+            if nombre not in registro:
+                registro[nombre] = {"archivo": nombre, "censo": censo, "entidad": entidad,
+                                    "url": url, "fecha_descarga": "anterior, sin registro",
+                                    "bytes": ruta.stat().st_size, "sha256": huella(ruta)}
+            continue
+        parcial = carpeta / (nombre + ".part")
+        motivo = ""
+        for intento in range(1, INTENTOS + 1):
+            try:
+                descargar(url, parcial)
+                if zip_valido(parcial, clave, censo):
+                    motivo = ""
+                    break
+                motivo = "el INEGI no devolvió un ZIP con la tabla de datos esperada"
+            except (OSError, urllib.error.URLError) as e:
+                motivo = f"no se pudo descargar ({e})"
+            if intento < INTENTOS:
+                time.sleep(espera)
+        if motivo:
+            if parcial.exists():
+                parcial.unlink()
+            fallas.append((nombre, motivo))
+            print(etiqueta)
+            con.error(f"{nombre}: {motivo}.")
+            continue
+        parcial.replace(ruta)
+        registro[nombre] = {"archivo": nombre, "censo": censo, "entidad": entidad, "url": url,
+                            "fecha_descarga": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                            "bytes": ruta.stat().st_size, "sha256": huella(ruta)}
+        bajados.append(nombre)
+        print(etiqueta)
+    escribir_registro(destino, registro)
+    return bajados, ya_estaban, fallas
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Baja los Datos Abiertos de los Censos Económicos del INEGI.")
+    ap.add_argument("--destino", help="carpeta donde se guardan (no puede estar en datos/)")
+    ap.add_argument("--todo", action="store_true",
+                    help="también las 32 entidades de los censos 2004 a 2019 (165 archivos)")
+    args = ap.parse_args(argv)
+
+    con.portada("Datos Abiertos de los Censos Económicos (INEGI)")
+    con.nota("Descarga pública, archivo por archivo; sin API, registro ni token.")
+    por_omision = Path.home() / "Datos_INEGI" / "CE_datos_abiertos"
+    destino = args.destino or con.pregunta(
+        f"   ¿En qué carpeta los guardo? [Enter = {por_omision}]: ", str(por_omision))
+    destino = Path(destino).expanduser()
+    if dentro_de(destino, RAIZ / "datos"):
+        con.error("No se guarda nada en datos/: ningún programa escribe ahí (CLAUDE.md). "
+                  "Elige otra carpeta; copiar a datos/ lo decide quien es dueño de esa carpeta.")
+        return 1
+
+    archivos = lista_archivos(args.todo)
+    con.paso(f"{len(archivos)} archivos: censo {CENSO_ACTUAL} (nacional y 32 entidades) y "
+             + ("los censos 2004 a 2019 completos." if args.todo
+                else "el nacional de los censos 2004 a 2019."))
+    con.nota(f"Carpeta: {destino}")
+    bajados, ya_estaban, fallas = bajar(destino, archivos)
+
+    print()
+    con.ok(f"Bajados ahora: {len(bajados)}.  Ya estaban: {len(ya_estaban)}.")
+    con.nota(f"Registro con dirección, fecha y huella SHA-256: {destino / REGISTRO}")
+    if fallas:
+        con.caja_alerta("Archivos que no se pudieron bajar",
+                        [f"{n}: {m}" for n, m in fallas]
+                        + ["", "Vuelve a correr el programa: solo intentará los que faltan."])
+        return 1
+    con.ok("Todos los archivos están completos.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,126 @@
+# -*- coding: utf-8 -*-
+"""Pruebas (unittest) de herramientas/bajar_datos_abiertos_ce.py.
+
+Sin internet: la descarga se sustituye por una función que escribe ZIP SINTÉTICOS (una tabla
+inventada con el nombre que usa el INEGI) o una página de error, en una carpeta temporal.
+Nada se escribe en datos/ ni en resultados/.
+
+Desde la raíz del proyecto:  python -m unittest pruebas.test_bajar_datos_abiertos_ce
+"""
+import csv
+import io
+import shutil
+import sys
+import tempfile
+import unittest
+import zipfile
+from contextlib import redirect_stdout
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "herramientas"))
+import bajar_datos_abiertos_ce as bd  # noqa: E402
+
+
+def zip_sintetico(ruta, clave, censo, con_tabla=True):
+    with zipfile.ZipFile(ruta, "w") as z:
+        z.writestr("catalogos/tc_estrato_ce2024.csv", "ID_ESTRATO,DESC_ESTRATO\n")
+        if con_tabla:
+            z.writestr(f"conjunto_de_datos/tr_ce_{clave}_{censo}.csv",
+                       "E03,E04,CODIGO,UE\n,,9999,1\n")   # cifra inventada
+
+
+def descarga_falsa(pedidas):
+    """Escribe un ZIP sintético con la tabla que corresponde al nombre de la URL."""
+    def descargar(url, ruta):
+        pedidas.append(url)
+        partes = url.rsplit("/", 1)[1].split("_")       # conjunto_de_datos_ce_<clave>_<censo>_csv.zip
+        zip_sintetico(ruta, partes[4], partes[5])
+    return descargar
+
+
+class ListaDeArchivos(unittest.TestCase):
+    def test_por_omision_censo_2024_completo_y_nacional_historico(self):
+        lista = bd.lista_archivos()
+        self.assertEqual(len(lista), 37)
+        self.assertEqual(sum(1 for x in lista if x[2] == "2024"), 33)
+        historicos = [x for x in lista if x[2] != "2024"]
+        self.assertEqual({x[2] for x in historicos}, {"2019", "2014", "2009", "2004"})
+        self.assertTrue(all(x[0] == "nac" for x in historicos))
+
+    def test_todo_son_165(self):
+        self.assertEqual(len(bd.lista_archivos(todo=True)), 165)
+
+    def test_direccion_con_el_patron_del_inegi(self):
+        clave, _, censo, nombre, url = bd.lista_archivos()[11]
+        self.assertEqual((clave, censo), ("gto", "2024"))
+        self.assertEqual(url, "https://www.inegi.org.mx/contenidos/programas/ce/2024/"
+                              "datosabiertos/conjunto_de_datos_ce_gto_2024_csv.zip")
+
+
+class Descarga(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def correr(self, archivos, descargar):
+        with redirect_stdout(io.StringIO()):
+            return bd.bajar(self.tmp, archivos, descargar=descargar, espera=0)
+
+    def test_baja_valida_y_registra_huella(self):
+        archivos = bd.lista_archivos()[:3]
+        pedidas = []
+        bajados, ya, fallas = self.correr(archivos, descarga_falsa(pedidas))
+        self.assertEqual((len(bajados), len(ya), fallas), (3, 0, []))
+        for _, _, censo, nombre, _ in archivos:
+            self.assertTrue((self.tmp / censo / nombre).exists())
+            self.assertFalse((self.tmp / censo / (nombre + ".part")).exists())
+        with open(self.tmp / bd.REGISTRO, encoding="utf-8") as f:
+            filas = list(csv.DictReader(f))
+        self.assertEqual(len(filas), 3)
+        self.assertTrue(all(len(f["sha256"]) == 64 and f["url"].startswith(bd.BASE) for f in filas))
+
+    def test_no_repite_los_que_ya_estan(self):
+        archivos = bd.lista_archivos()[:2]
+        self.correr(archivos, descarga_falsa([]))
+        pedidas = []
+        bajados, ya, fallas = self.correr(archivos, descarga_falsa(pedidas))
+        self.assertEqual((bajados, len(ya), fallas, pedidas), ([], 2, [], []))
+
+    def test_pagina_de_error_no_deja_archivo(self):
+        def html(url, ruta):
+            Path(ruta).write_text("<html>No encontrado</html>", encoding="utf-8")
+        archivos = bd.lista_archivos()[:1]
+        bajados, ya, fallas = self.correr(archivos, html)
+        self.assertEqual((bajados, ya, len(fallas)), ([], [], 1))
+        self.assertEqual(list((self.tmp / "2024").iterdir()), [])
+
+    def test_zip_sin_su_tabla_se_rechaza(self):
+        def sin_tabla(url, ruta):
+            zip_sintetico(ruta, "gto", "2024", con_tabla=False)
+        bajados, ya, fallas = self.correr(bd.lista_archivos()[:1], sin_tabla)
+        self.assertEqual(len(fallas), 1)
+        self.assertIn("tabla de datos", fallas[0][1])
+
+    def test_falla_de_red_se_reintenta_y_se_avisa(self):
+        intentos = []
+        def sin_red(url, ruta):
+            intentos.append(url)
+            raise OSError("sin conexión")
+        bajados, ya, fallas = self.correr(bd.lista_archivos()[:1], sin_red)
+        self.assertEqual(len(intentos), bd.INTENTOS)
+        self.assertIn("no se pudo descargar", fallas[0][1])
+
+
+class Destino(unittest.TestCase):
+    def test_rechaza_guardar_en_datos(self):
+        with redirect_stdout(io.StringIO()):
+            codigo = bd.main(["--destino", str(RAIZ / "datos" / "censos")])
+        self.assertEqual(codigo, 1)
+        self.assertFalse((RAIZ / "datos" / "censos").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
