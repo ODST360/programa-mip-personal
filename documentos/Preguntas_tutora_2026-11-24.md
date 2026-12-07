@@ -228,7 +228,8 @@ reglas: deja el dato fuera y lo anota como pendiente.
 
 ## G. Seguimiento de la reunión del 3 de diciembre
 
-Las respuestas del 3 dic se anotaron a mano durante la reunión. Antes de programarlas,
+Las respuestas del 3 dic se anotaron a mano durante la reunión, en el documento que se le
+presentó (`documentos/reuniones/2026-12-03_tutora/Avances_y_decisiones_2026-12-03.docx`). Antes de programarlas,
 confirmamos con usted estos detalles. Mientras tanto, el programa no aplica ninguna lectura
 dudosa.
 
