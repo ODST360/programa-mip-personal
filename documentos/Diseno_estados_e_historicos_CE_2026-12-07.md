@@ -1,8 +1,10 @@
 # Diseño: la industria en los estados y evoluciones históricas de los Censos
 
-7 de diciembre de 2026 · Lázaro (EQUIPO WORD) · **PROPUESTA** para revisar con Alejandro
-(EQUIPO EXCEL) y, en lo marcado, con la tutora. Nada de esto está programado. Pendiente
-9.67 de `PLAN_EQUIPO.md`.
+7 de diciembre de 2026 · Lázaro (EQUIPO WORD) · Pendiente 9.67 de `PLAN_EQUIPO.md`.
+**Revisado por Alejandro el 9 dic 2026 (#150):** aprueba las reglas de la sección 4 con cuatro
+observaciones, ya incorporadas (denominador cero, 4.2; los 11 estados, 3; DENUE, 6; renglones
+ausentes, 2) y decide A-1 a A-3 (sección 7). Lo marcado como pregunta T sigue esperando a la
+tutora.
 
 ## 1. Qué cubre
 
@@ -49,6 +51,16 @@ Variables: `UE` unidades económicas; `H001A` personal ocupado total; `H001B` ho
 una variable = el INEGI la suprimió por confidencialidad (nota de los metadatos: en renglones
 con una o dos unidades solo se publica `UE`, y hay supresión complementaria).
 
+**Renglones ausentes (observación de Alejandro, 9 dic).** La nota de confidencialidad de los
+Datos Abiertos dice: «Se muestran todos los renglones existentes en cada cuadro, tanto los que
+tienen problemas como los que no los tienen. En los renglones con una unidad económica, solo se
+muestra el número de unidades, no se presentan datos.» (INEGI, *Datos abiertos. Censos
+Económicos 2024*, nota «Confidencialidad de la información», p. 24 de
+`datos_abiertosce2024.pdf`). O sea: un renglón confidencial **sí aparece**, con sus unidades y
+las demás cifras en blanco («n.d.»); si una entidad **no tiene renglón** para un código, no
+tiene unidades de esa actividad («—» o se omite, como la maqueta). Es distinto de los tabulados
+de la tutora, donde un estrato ausente podía estar agrupado (decisión 3).
+
 El año de los datos es el anterior al del censo: censo 2024 = 2023, 2019 = 2018, 2014 = 2013,
 2009 = 2008, 2004 = 2003. Así lo escribe la maqueta.
 
@@ -93,6 +105,10 @@ programa deriva en lugar de leer van marcadas como tales.
 - **Participación** de la entidad = variable de la entidad / variable nacional × 100, con
   `A111A` (producción bruta) y `H001A` (personal ocupado). El denominador es el renglón del
   **archivo nacional**, no la suma de entidades (que tiene celdas en blanco).
+- **Denominador cero (decisión 5 de la tutora, «no se pone»):** celda vacía, sin marca. En
+  esta sección casi no ocurre: el denominador es el total nacional (nunca 0 si la industria
+  existe) o el personal de la unidad en un censo (`H001A`), que solo vale 0 si la unidad no
+  tuvo personal; entonces el % de mujeres queda vacío y se avisa en Validacion.
 - **Tabla:** «Total nacional 100.0» y las entidades con unidades, de mayor a menor; las
   confidenciales al final con «n.d.». Una entidad sin renglón no tiene unidades de esa
   actividad y no aparece (la maqueta omite Baja California Sur en Calzado).
@@ -170,7 +186,7 @@ Revisión del 7 dic con los 37 archivos, todas las unidades del catálogo
 
 ## 5. Propuesta de contrato
 
-- **Etapa 1 (EQUIPO EXCEL, o Lázaro con revisión de Alejandro, como `series_pib.py`):** un
+- **Etapa 1 (Lázaro, con revisión de las cifras de Alejandro; A-1, 9 dic):** un
   módulo nuevo `motores/estados_ce.py` que lee los ZIP sin descomprimirlos a disco y escribe
   `resultados/<Industria>/CE_Estados/CE_Estados_<Industria>_Resultados.xlsx` con:
   - `Estados_PB` y `Estados_PO`: un bloque por unidad (entidad, valor, %, marca);
@@ -186,8 +202,9 @@ Revisión del 7 dic con los 37 archivos, todas las unidades del catálogo
   15 y 18 («el Personal ocupado clase Personal ocupado de la clase…», «Estas entidades
   Guanajuato…» sin «fueron»): se usa el texto de las pp. 16, 17 y 19, que es el mismo sin la
   errata, o se pregunta (T-7).
-- **Insumos:** dónde viven los ZIP (`datos/censos_abiertos/`, colocados por Alejandro, o
-  fuera del repo con su ruta en un parámetro). Decisión del EQUIPO EXCEL.
+- **Insumos (A-2, 9 dic):** los ZIP viven **fuera del repositorio**; la carpeta se indica con
+  un parámetro (por omisión, la que usa `herramientas/bajar_datos_abiertos_ce.py`). Excel
+  independiente, como el de series (A-3, 9 dic).
 
 ## 6. DENUE (dato de 2025 de las pp. 44 a 46 y p. 20)
 
@@ -195,6 +212,14 @@ El dato de 2025 es el número de establecimientos del DENUE con el código de la
 también se descarga sin registro (Descarga masiva del INEGI, un archivo por sector), pero no
 se ha revisado todavía. Hasta entonces la gráfica llega a 2023 y la oración, que termina en
 2025, queda [PENDIENTE]. La p. 20 solo dice «DENUE»: pregunta T-5.
+
+**Comparabilidad (observación de Alejandro, 9 dic).** El DENUE no mide lo mismo que los
+Censos: es un directorio de establecimientos activos a una fecha de corte, que se actualiza
+por partes, mientras que el censo cuenta las unidades que operaron en el año de referencia con
+su propio levantamiento. Por eso el salto de 2023 (censo) a 2025 (DENUE) mezcla dos fuentes y
+no es una tasa de crecimiento. La maqueta los pone en la misma gráfica con la nota «El dato de
+2025 se obtuvo del Directorio Estadístico Nacional de Unidades Económicas (DENUE)». Propuesta:
+hacer lo mismo que la maqueta, con su nota, y preguntar a la tutora si lo quiere así (T-8).
 
 ## 7. Preguntas
 
@@ -214,9 +239,12 @@ se ha revisado todavía. Hasta entonces la gráfica llega a 2023 y la oración, 
 - T-6. En Química, Juguete y Automotriz, casi todos los estados son confidenciales. ¿Se
   presenta la sección con «n.d.», solo por clase, o se omite?
 - T-7. Erratas de las pp. 15 y 18: ¿usamos la redacción de las pp. 16, 17 y 19?
+- T-8. Las pp. 44 a 46 ponen en la misma gráfica los censos (2003 a 2023) y el DENUE (2025),
+  que no se levantan igual. ¿Lo dejamos como en su maqueta, con la nota, o la gráfica llega a
+  2023?
 
 **Para Alejandro**
 
-- A-1. ¿Quién programa `motores/estados_ce.py`? Propuesta: Lázaro, con tu revisión.
-- A-2. ¿Dónde viven los ZIP?
-- A-3. ¿Un Excel aparte (como el de series) o hojas nuevas en el Excel de Censos?
+- A-1. RESUELTA (9 dic): Lázaro programa `motores/estados_ce.py`; Alejandro revisa las cifras.
+- A-2. RESUELTA (9 dic): fuera del repositorio, con ruta configurable.
+- A-3. RESUELTA (9 dic): Excel independiente, como el de series.
