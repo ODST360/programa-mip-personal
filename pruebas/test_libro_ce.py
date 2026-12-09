@@ -63,6 +63,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "motores"))
 import tabulados_ce as tce  # noqa: E402
 import libro_ce as lce  # noqa: E402
+import catalogo_industrias as catalogo  # noqa: E402
 
 CARPETA_REAL = Path(os.environ.get("CE2024_TABULADOS", r"C:\INEGI\Industria_Grafica\archivos_censos"))
 LIBRO_GRAFICA = RAIZ / "documentos" / "industria_grafica" / "IndustriaGrafica_3231_etapa2_final.xlsx"
@@ -532,6 +533,462 @@ class FuenteGraficaReal(unittest.TestCase):
                 self.assertEqual(codigo, etiqueta_mas_fina(f, columnas_codigo), f"{hoja}, fila origen {k}")
                 self.assertEqual(num, numero_del_estrato(f[6]), f"{hoja}, fila origen {k}")
                 self.assertEqual((codigo, num), tuple(man_valores[k][1][col:col + 2]), f"{hoja}, fila origen {k}")
+
+
+# =========================================================================== Valores_Absolutos
+# Contrato (decisiones de Alejandro del 8 dic 2026; libro_ce.escribir_valores_absolutos): la hoja
+# del libro manual de Gráfica (filas 1 a 35), con el rango de Fuente_37 hasta su última fila real y
+# la regla del estrato ausente en la fórmula de «Disponible» (L). Python calcula las mismas cifras
+# a partir de los valores del lector; se comparan con esperado(v) en los dos lados.
+
+# Columnas del tabulado 37 (base 0) y la ruta de encabezado con que las localiza el lector.
+RUTAS_37 = [(8, "total de unidades economicas", "numero"),
+            (9, "caracteristicas principales > personal ocupado > total", "numero de personas"),
+            (10, "caracteristicas principales > personal ocupado > total > mujeres", "numero de personas"),
+            (11, "caracteristicas principales > personal ocupado > total > hombres", "numero de personas"),
+            (16, "caracteristicas principales > remuneraciones", "millones de pesos"),
+            (23, "caracteristicas principales > produccion bruta total", "millones de pesos")]
+ESTRATOS_VA = [("   Total de la actividad", 0, 0), ("   Hasta 2", 1, 1), ("   3 a 5", 2, 2),
+               ("   De 6 a 10", 3, 3), ("   De 11 a 50", 4, 7), ("   De 51 a 250", 8, 9),
+               ("   De 251 y más", 10, 12)]
+VARS_VA = "CDEFGH"                       # UE, PO, PBT, remuneraciones, mujeres, hombres
+FUENTE_DE = dict(zip(VARS_VA, "IJXQKL"))
+
+
+def rango_37(col, ultima):
+    return f"Fuente_37!${col}$7:${col}${ultima}"
+
+
+def formula_valor_va(letra, r, ultima, am="AM", an="AN"):
+    """Fórmula de C a H del libro manual (Valores_Absolutos!C2), con el rango hasta `ultima`."""
+    R = lambda c: rango_37(c, ultima)  # noqa: E731
+    return (f'=IF($L{r}="No","No disponible",SUMIFS({R(FUENTE_DE[letra])},{R(am)},$A{r},'
+            f'{R(an)},">="&$J{r},{R(an)},"<="&$K{r}))')
+
+
+def formula_l_va(r, ultima, am="AM", an="AN"):
+    """Fórmula de «Disponible» aprobada el 8 dic 2026, escrita aquí aparte del módulo: texto o vacía
+    en I, J, K, L, Q o X -> «No»; intervalo completo -> «Sí»; con agrupados -> «No»; si no, «Sí»
+    solo si los estratos 1 a 12 suman el Total en I, J y X con ROUND(…,3)."""
+    R = lambda c: rango_37(c, ultima)  # noqa: E731
+    crit = f'{R(am)},$A{r},{R(an)},">="&$J{r},{R(an)},"<="&$K{r}'
+    texto = "+".join(f'COUNTIFS({crit},{R(c)},"*")+COUNTIFS({crit},{R(c)},"")' for c in "IJKLQX")
+    cuadre = ",".join(f'ROUND(SUMIFS({R(c)},{R(am)},$A{r},{R(an)},">=1",{R(an)},"<=12"),3)='
+                      f'ROUND(SUMIFS({R(c)},{R(am)},$A{r},{R(an)},0),3)' for c in "IJX")
+    return (f'=IF({texto}>0,"No",IF(COUNTIFS({crit})=$K{r}-$J{r}+1,"Sí",'
+            f'IF(COUNTIFS({R(am)},$A{r},{R(an)},13)>0,"No",IF(AND({cuadre}),"Sí","No"))))')
+
+
+def cifras_37(ue, po, pbt):
+    """Cifras SINTÉTICAS de las columnas I a X de un renglón: mujeres + hombres = personal."""
+    v = [None] * 16
+    v[0], v[1], v[2], v[3], v[8], v[15] = ue, po, po // 2, po - po // 2, round(pbt / 10, 3), pbt
+    return v
+
+
+def unidad_37(etiqueta, fila0, estratos, agrupado=None, total=None):
+    """Unidad SINTÉTICA del tabulado 37. `estratos`: {núm. de estrato: (ue, po, pbt)}; el Total, si
+    no se da, es la suma de los estratos y del agrupado."""
+    partes = list(estratos.values()) + ([agrupado] if agrupado else [])
+    total = total or tuple(sum(p[i] for p in partes) for i in range(3))
+    renglones = [(fila0, None, cifras_37(*total))]
+    for i, (n, t) in enumerate(sorted(estratos.items()), 1):
+        renglones.append((fila0 + i, DOCE[n - 1], cifras_37(*t)))
+    if agrupado:
+        renglones.append((fila0 + len(renglones), "13) Estratos Agrupados", cifras_37(*agrupado)))
+    return (etiqueta, renglones)
+
+
+def cuadro_37(unidades):
+    cuadro = cuadro_sintetico("GENNCE24_02", unidades)
+    cuadro.variables = list(RUTAS_37)
+    cuadro.esquema = 12
+    return cuadro
+
+
+def generar_va(cuadro, codigos, carpeta):
+    """Fuente_37 y Valores_Absolutos con libro_ce; guarda el libro y devuelve (ruta, resultado)."""
+    libro = Workbook()
+    lce.escribir_fuente(libro, cuadro)
+    resultado = lce.escribir_valores_absolutos(libro, cuadro, codigos)
+    ruta = Path(carpeta) / "Libro_CE_VA_SINTETICO.xlsx"
+    libro.save(ruta)
+    return ruta, resultado
+
+
+def bloque_va(resultado, etiqueta):
+    """Los 7 renglones calculados en Python de un bloque, en orden."""
+    filas = [(r, f) for r, f in resultado["filas"].items() if f["A"] == etiqueta]
+    assert len(filas) == len(ESTRATOS_VA), (etiqueta, len(filas))
+    return [f for _, f in filas]
+
+
+DOCE_COMPLETOS = {n: (10 * n, 30 * n, 1.5 * n) for n in range(1, 13)}
+
+
+class ValoresAbsolutosSintetica(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def una_clase(self, unidad):
+        return cuadro_37([unidad]), [{"codigo": unidad[0].split()[1]}]
+
+    def test_celda_con_texto_o_vacia_en_un_renglon_presente(self):
+        etiqueta, renglones = unidad_37("Clase 999991", 20, DOCE_COMPLETOS)
+        renglones[1][2][2] = None          # K (mujeres) de «01) Hasta 2»: vacía
+        renglones[5][2][8] = "C"           # Q (remuneraciones) de «05) De 16 a 20»: confidencial
+        renglones[9][2][15] = ""           # X (producción) de «09) De 101 a 250»: texto vacío
+        cuadro, codigos = self.una_clase((etiqueta, renglones))
+        ruta, res = generar_va(cuadro, codigos, self.dir)
+        b = bloque_va(res, "Clase 999991")
+        self.assertEqual([f["L"] for f in b], ["Sí", "No", "Sí", "Sí", "No", "No", "Sí"])
+        self.assertTrue(all(f[v] == "No disponible" for f in (b[1], b[4], b[5]) for v in VARS_VA))
+        self.assertEqual(b[0]["C"], 780)
+        self.assertEqual(len(res["avisos"]), 3)
+        for aviso, estrato, celda_f in zip(res["avisos"], ("01) Hasta 2", "05) De  16 a 20", "09) De 101 a 250"),
+                                          ("Fuente_37!K8", "Fuente_37!Q12", "Fuente_37!X16")):
+            self.assertIn("Clase 999991", aviso)
+            self.assertIn(f"estrato «{estrato}»", aviso)
+            self.assertIn(celda_f, aviso)
+        ws = load_workbook(ruta)["Valores_Absolutos"]
+        self.assertEqual(ws["B9"].value, lce.SIN_COMPROBACION_NO_DISPONIBLES)
+        notas = [c.value for c in load_workbook(ruta)["Notas"]["A"]]
+        self.assertIn("Avisos de Valores_Absolutos:", notas)
+
+    def test_sin_agrupados_y_no_cuadra(self):
+        estratos = {n: t for n, t in DOCE_COMPLETOS.items() if n <= 10}
+        total = (sum(t[0] for t in estratos.values()) + 7,          # 7 unidades que no aparecen
+                 sum(t[1] for t in estratos.values()), sum(t[2] for t in estratos.values()))
+        cuadro, codigos = self.una_clase(unidad_37("Clase 999991", 20, estratos, total=total))
+        _, res = generar_va(cuadro, codigos, self.dir)
+        b = bloque_va(res, "Clase 999991")
+        self.assertEqual([f["L"] for f in b], ["Sí"] * 6 + ["No"])
+        self.assertEqual(b[6]["C"], "No disponible")
+        self.assertEqual(len(res["avisos"]), 1)
+        self.assertIn("Clase 999991", res["avisos"][0])
+        self.assertIn("11) de 501 a 1 000, 12) de 1 001 y mas", res["avisos"][0])
+        self.assertIn("Unidades económicas", res["avisos"][0])
+
+    def test_cuadra_en_unidades_pero_no_en_produccion(self):
+        estratos = {n: t for n, t in DOCE_COMPLETOS.items() if n <= 10}
+        total = (sum(t[0] for t in estratos.values()), sum(t[1] for t in estratos.values()),
+                 sum(t[2] for t in estratos.values()) + 0.002)
+        cuadro, codigos = self.una_clase(unidad_37("Clase 999991", 20, estratos, total=total))
+        _, res = generar_va(cuadro, codigos, self.dir)
+        b = bloque_va(res, "Clase 999991")
+        self.assertEqual(b[6]["L"], "No")
+        self.assertEqual(len(res["avisos"]), 1)
+        self.assertIn("Producción bruta total", res["avisos"][0])
+        self.assertNotIn("Unidades económicas", res["avisos"][0])
+
+    def test_sin_agrupados_y_cuadra_con_3_decimales_vale_cero(self):
+        # Las cifras de producción de 325130 (Química): su suma en binario es 15372.908000000001.
+        pbt = [4.135, 58.305, 21.609, 245.961, 100.204, 216.74, 447.979, 2765.294, 4186.581, 7326.1]
+        estratos = {n: (n, 10 * n, p) for n, p in enumerate(pbt, 1)}
+        total = (55, 550, 15372.908)
+        self.assertNotEqual(sum(pbt), 15372.908)
+        cuadro, codigos = self.una_clase(unidad_37("Clase 999991", 20, estratos, total=total))
+        ruta, res = generar_va(cuadro, codigos, self.dir)
+        b = bloque_va(res, "Clase 999991")
+        self.assertEqual([f["L"] for f in b], ["Sí"] * 7)
+        self.assertEqual((b[6]["C"], b[6]["D"], b[6]["E"]), (10, 100, 7326.1))
+        # Ningún aviso de unidades, personal ni producción. Las remuneraciones sintéticas
+        # (producción / 10, redondeada en cada renglón) no suman su Total: solo ese aviso.
+        self.assertEqual(len(res["avisos"]), 1)
+        self.assertIn("Remuneraciones (mdp)", res["avisos"][0])
+        self.assertEqual(load_workbook(ruta)["Valores_Absolutos"]["B9"].value, lce.COMPROBACION)
+
+    def test_remuneraciones_mujeres_u_hombres_que_no_cuadran_solo_avisan(self):
+        etiqueta, renglones = unidad_37("Clase 999991", 20, DOCE_COMPLETOS)
+        total = renglones[0][2]
+        total[2] += 1                      # K (mujeres) del Total: 1 más que sus estratos
+        total[8] = round(total[8] + 0.01, 3)   # Q (remuneraciones) del Total
+        agrupada = unidad_37("Clase 999992", 40, {n: DOCE_COMPLETOS[n] for n in (1, 2, 3)},
+                             agrupado=(5, 50, 2.5))
+        agrupada[1][0][2][2] += 1          # con agrupados no se compara: sin aviso
+        cuadro = cuadro_37([(etiqueta, renglones), agrupada])
+        ruta, res = generar_va(cuadro, [{"codigo": "999991"}, {"codigo": "999992"}], self.dir)
+        b = bloque_va(res, "Clase 999991")
+        self.assertEqual([f["L"] for f in b], ["Sí"] * 7, "El aviso no cambia «Disponible»")
+        self.assertEqual((b[0]["G"], b[0]["F"]), (total[2], total[8]), "Ni las cifras")
+        self.assertEqual(len(res["avisos"]), 2)
+        self.assertTrue(all(a.startswith("Clase 999991:") for a in res["avisos"]))
+        self.assertIn("Remuneraciones (mdp)", res["avisos"][0])
+        self.assertIn("Mujeres", res["avisos"][1])
+        self.assertFalse(any("Hombres" in a for a in res["avisos"]))
+        ws = load_workbook(ruta)["Valores_Absolutos"]
+        self.assertEqual(ws["B17"].value, lce.COMPROBACION)   # Clase 999991: filas 10 a 17
+        notas = [c.value for c in load_workbook(ruta)["Notas"]["A"]]
+        self.assertEqual(notas[-2:], [f"   {a}" for a in res["avisos"]])
+
+    def test_con_agrupados_regla_del_manual(self):
+        estratos = {n: DOCE_COMPLETOS[n] for n in (1, 2, 3, 4, 5, 9)}
+        cuadro, codigos = self.una_clase(unidad_37("Clase 999991", 20, estratos, agrupado=(4, 40, 9.5)))
+        ruta, res = generar_va(cuadro, codigos, self.dir)
+        b = bloque_va(res, "Clase 999991")
+        self.assertEqual([f["L"] for f in b], ["Sí", "Sí", "Sí", "Sí", "No", "No", "No"])
+        self.assertEqual(res["avisos"], [])
+        self.assertEqual(load_workbook(ruta)["Valores_Absolutos"]["B9"].value, lce.SIN_COMPROBACION_AGRUPADOS)
+
+    def test_formulas_y_encabezados(self):
+        cuadro, codigos = self.una_clase(unidad_37("Clase 999991", 20, DOCE_COMPLETOS))
+        ruta, _ = generar_va(cuadro, codigos, self.dir)
+        filas = filas_de(ruta, "Fuente_37")
+        am = get_column_letter(col_rotulo(filas, "Código"))
+        an = get_column_letter(col_rotulo(filas, "Núm. estrato"))
+        ultima = len(filas)
+        ws = load_workbook(ruta)["Valores_Absolutos"]
+        self.assertEqual([c.value for c in ws[1]],
+                         ["Código", "Estrato", "Unidades económicas", "Personal ocupado",
+                          "Producción bruta total (mdp)", "Remuneraciones (mdp)", "Mujeres", "Hombres",
+                          None, "Desde", "Hasta", "Disponible"])
+        for k, (texto, j, kk) in enumerate(ESTRATOS_VA):
+            r = 2 + k
+            self.assertEqual([ws[f"{c}{r}"].value for c in "ABJK"], ["Clase 999991", texto, j, kk])
+            for letra in VARS_VA:
+                self.assertEqual(ws[f"{letra}{r}"].value, formula_valor_va(letra, r, ultima, am, an))
+            self.assertEqual(ws[f"L{r}"].value, formula_l_va(r, ultima, am, an))
+        self.assertEqual([ws[f"{c}9"].value for c in "ABC"],
+                         ["Clase 999991", "Comprobación (suma de estratos − total)", "=SUM(C3:C8)-C2"])
+
+    def test_suma_sin_rector(self):
+        a = unidad_37("Clase 999991", 20, DOCE_COMPLETOS)
+        b = unidad_37("Clase 999992", 40, {n: DOCE_COMPLETOS[n] for n in (1, 2, 3, 12)}, agrupado=(5, 50, 2.5))
+        cuadro = cuadro_37([a, b])
+        ruta, res = generar_va(cuadro, [{"codigo": "999991"}, {"codigo": "999992"}], self.dir)
+        ws = load_workbook(ruta)["Valores_Absolutos"]
+        self.assertEqual(ws["A2"].value, "Suma de las 2 clases")
+        self.assertEqual(ws["C2"].value, '=IF($L2="No","No disponible",C10+C18)')
+        self.assertEqual(ws["L5"].value, '=IF(OR(L13="No",L21="No"),"No","Sí")')
+        self.assertEqual(ws["B9"].value, lce.SIN_COMPROBACION_AGRUPADOS)
+        self.assertEqual([ws[f"A{r}"].value for r in (10, 18)], ["Clase 999991", "Clase 999992"])
+        self.assertEqual(ws.max_row, 25, "Sin rector no hay comprobación «suma de clases − rector»")
+        s = bloque_va(res, "Suma de las 2 clases")
+        self.assertEqual([f["L"] for f in s], ["Sí", "Sí", "Sí", "Sí", "No", "No", "No"])
+        partes = [bloque_va(res, "Clase 999991"), bloque_va(res, "Clase 999992")]
+        for k in range(4):
+            for v in VARS_VA:
+                self.assertEqual(s[k][v], partes[0][k][v] + partes[1][k][v])
+
+    def test_rector_con_comprobacion_de_las_clases(self):
+        clase = unidad_37("Clase 999991", 40, DOCE_COMPLETOS)
+        rama = unidad_37("Rama 9999", 20, DOCE_COMPLETOS)
+        cuadro = cuadro_37([rama, clase])
+        ruta, _ = generar_va(cuadro, [{"codigo": "9999", "rol": "rector"},
+                                      {"codigo": "999991", "rol": "desglose"}], self.dir)
+        ws = load_workbook(ruta)["Valores_Absolutos"]
+        self.assertEqual([ws["A2"].value, ws["A10"].value], ["Rama 9999", "Clase 999991"])
+        self.assertTrue(all(ws.cell(row=18, column=c).value is None for c in range(1, 13)))
+        self.assertEqual([ws["B19"].value, ws["C19"].value],
+                         ["Comprobación: suma de las 1 clases − rama (total)", "=C10-C2"])
+
+    def test_unidad_sin_total_es_error_y_no_crea_la_hoja(self):
+        cuadro = cuadro_37([unidad_37("Clase 999991", 20, DOCE_COMPLETOS)])
+        libro = Workbook()
+        lce.escribir_fuente(libro, cuadro)
+        with self.assertRaises(tce.ErrorTabulados):
+            lce.escribir_valores_absolutos(libro, cuadro, [{"codigo": "999991"}, {"codigo": "999993"}])
+        self.assertNotIn("Valores_Absolutos", libro.sheetnames)
+        self.assertNotIn("Notas", libro.sheetnames)
+
+
+_FUENTES_37 = []
+
+
+def cuadro_37_real(clave):
+    """El tabulado 37 de la carpeta real leído para los códigos de una industria del catálogo. Los
+    archivos se localizan una vez por corrida; se excluyen los de universo parcial."""
+    if not _FUENTES_37:
+        candidatos, _ = tce.localizar_cuadros(CARPETA_REAL, OrderedDict([("GENNCE24_02", tce.CUADROS["GENNCE24_02"])]))
+        _FUENTES_37.extend(candidatos["GENNCE24_02"])
+    cuadros = [c for c in (tce.leer_cuadro(f, tce.codigos_de(clave)) for f in _FUENTES_37) if not c.universo_parcial]
+    assert len(cuadros) == 1, f"Hay {len(cuadros)} archivos con el cuadro GENNCE24_02"
+    return cuadros[0]
+
+
+def generar_va_real(clave, carpeta):
+    cuadro = cuadro_37_real(clave)
+    libro = Workbook()
+    lce.escribir_fuente(libro, cuadro)
+    resultado = lce.escribir_valores_absolutos(libro, cuadro, catalogo.obtener(clave)["codigos"])
+    ruta = Path(carpeta) / f"Libro_CE_VA_{clave}.xlsx"
+    libro.save(ruta)
+    return cuadro, ruta, resultado
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class ValoresAbsolutosGraficaReal(unittest.TestCase):
+    """Valores_Absolutos de Gráfica contra el libro manual: estructura, fórmulas (salvo el fin del
+    rango y la columna L) y las cifras que calcula Python contra las que guardó Excel."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.cuadro, cls.ruta, cls.res = generar_va_real("grafica", cls._tmp.name)
+        cls.gen = filas_de(cls.ruta, "Valores_Absolutos")
+        cls.man = filas_de(LIBRO_GRAFICA, "Valores_Absolutos")
+        cls.man_v = filas_de(LIBRO_GRAFICA, "Valores_Absolutos", data_only=True)
+        cls.ultima = len(filas_de(cls.ruta, "Fuente_37"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_libro_de_referencia_fijado(self):
+        self.assertEqual(hashlib.sha256(LIBRO_GRAFICA.read_bytes()).hexdigest(), SHA256_LIBRO_GRAFICA)
+
+    def test_fuente_37_termina_en_la_fila_51(self):
+        self.assertEqual(self.ultima, 51)              # 45 renglones del catálogo desde la fila 7
+
+    def test_estructura_igual_al_manual(self):
+        self.assertEqual(len(self.gen), len(self.man), "Otro número de filas")
+        self.assertEqual(len(self.gen), 35)
+        for r, (g, m) in enumerate(zip(self.gen, self.man), 1):
+            for c in "ABIJK":
+                i = ord(c) - ord("A")
+                self.assertEqual(celda(g, i), celda(m, i), f"{c}{r}")
+            if celda(m, 2) is None or not str(celda(m, 2)).startswith("="):
+                self.assertEqual(recortar(g), recortar(m), f"fila {r}")      # encabezado, 33 y 34
+
+    def test_formulas_de_C_a_H_iguales_salvo_el_fin_del_rango(self):
+        n = 0
+        for r, (g, m) in enumerate(zip(self.gen, self.man), 1):
+            for i in range(2, 8):
+                if isinstance(celda(m, i), str) and celda(m, i).startswith("="):
+                    self.assertEqual(celda(g, i), celda(m, i).replace("$72", f"${self.ultima}"),
+                                     f"{get_column_letter(i + 1)}{r}")
+                    n += 1
+        self.assertEqual(n, 28 * 6 + 3 * 6 + 6)       # 28 renglones, 3 comprobaciones, fila 35
+
+    def test_formula_de_L(self):
+        n = 0
+        for r, m in enumerate(self.man, 1):
+            if isinstance(celda(m, 11), str) and celda(m, 11).startswith("="):
+                self.assertEqual(self.gen[r - 1][11], formula_l_va(r, self.ultima), f"L{r}")
+                n += 1
+            else:
+                self.assertEqual(celda(self.gen[r - 1], 11), celda(m, 11), f"L{r}")
+        self.assertEqual(n, 28)
+
+    def test_cifras_de_python_contra_las_del_manual(self):
+        numeros, no_disp, eles = 0, 0, 0
+        for r, mv in enumerate(self.man_v, 1):
+            if r not in self.res["filas"]:
+                continue
+            py = self.res["filas"][r]
+            self.assertEqual(py["L"], mv[11], f"L{r}")
+            eles += 1
+            for i, letra in enumerate(VARS_VA, 2):
+                if isinstance(mv[i], str):
+                    self.assertEqual((py[letra], mv[i]), ("No disponible", "No disponible"), f"{letra}{r}")
+                    no_disp += 1
+                else:
+                    self.assertEqual(con_tipo([esperado(py[letra])]), con_tipo([esperado(mv[i])]), f"{letra}{r}")
+                    numeros += 1
+        self.assertEqual((numeros, no_disp, eles), (150, 18, 28))
+
+    def test_sin_avisos_y_con_la_nota(self):
+        self.assertEqual(self.res["avisos"], [])
+        notas = [c.value for c in load_workbook(self.ruta)["Notas"]["A"]]
+        self.assertEqual(notas, lce.NOTA_VALORES_ABSOLUTOS)
+
+    def test_mujeres_mas_hombres_igual_personal(self):
+        for r, f in self.res["filas"].items():
+            if f["L"] == "Sí":
+                self.assertEqual(f["G"] + f["H"], f["D"], f"fila {r}")
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class ValoresAbsolutosQuimicaReal(unittest.TestCase):
+    """Química (15 clases, sin rector): controles del Total, estratos de la suma y casos revisados a
+    mano el 8 dic 2026 (325110, 325120, 325130 y 325411)."""
+
+    CONTROLES = {"C": 3167, "D": 111457, "E": 648277.154, "F": 32099.54, "G": 27796, "H": 83661}
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.cuadro, cls.ruta, cls.res = generar_va_real("quimica", cls._tmp.name)
+        cls.ws = load_workbook(cls.ruta)["Valores_Absolutos"]
+        cls.ultima = len(filas_de(cls.ruta, "Fuente_37"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def b(self, codigo):
+        return bloque_va(self.res, f"Clase {codigo}")
+
+    def test_estructura(self):
+        codigos = [c["codigo"] for c in catalogo.obtener("quimica")["codigos"]]
+        self.assertEqual(len(codigos), 15)
+        self.assertEqual(self.ws.max_row, 1 + 16 * 8, "Sin rector: sin renglón «suma de clases − rector»")
+        self.assertEqual([self.ws[f"A{2 + 8 * i}"].value for i in range(16)],
+                         ["Suma de las 15 clases"] + [f"Clase {c}" for c in codigos])
+        self.assertEqual(self.ws["C2"].value,
+                         '=IF($L2="No","No disponible",' + "+".join(f"C{10 + 8 * i}" for i in range(15)) + ")")
+        self.assertEqual(self.ws["L10"].value, formula_l_va(10, self.ultima))
+        self.assertEqual(self.ws["B9"].value, lce.SIN_COMPROBACION_AGRUPADOS)
+
+    def test_controles_en_el_total_de_la_suma(self):
+        total = self.res["filas"][2]
+        self.assertEqual((total["A"], total["L"]), ("Suma de las 15 clases", "Sí"))
+        self.assertEqual({v: con_tipo([esperado(total[v])]) for v in VARS_VA},
+                         {v: con_tipo([esperado(x)]) for v, x in self.CONTROLES.items()})
+
+    def test_los_6_estratos_de_la_suma_no_disponibles(self):
+        for r in range(3, 9):
+            f = self.res["filas"][r]
+            self.assertEqual([f["L"]] + [f[v] for v in VARS_VA], ["No"] + ["No disponible"] * 6, f"fila {r}")
+
+    def test_325110(self):
+        b = self.b("325110")
+        self.assertEqual(b[0]["C"], 14)
+        agrupado = self.cuadro.unidades["325110"].agrupados[0]
+        self.assertEqual(agrupado.valores[8], 9)
+        self.assertEqual([f["L"] for f in b], ["Sí"] + ["No"] * 6)
+
+    def test_325120(self):
+        b = self.b("325120")
+        self.assertEqual(b[0]["C"], 67)
+        self.assertEqual((b[5]["L"], b[5]["C"], b[5]["D"]), ("Sí", 13, 1439))
+        self.assertEqual((b[4]["L"], b[6]["L"]), ("No", "No"))        # falta el 5; faltan 10 a 12
+
+    def test_325130_cuadra_con_3_decimales_y_no_en_float(self):
+        b = self.b("325130")
+        self.assertEqual((b[0]["C"], b[0]["D"]), (83, 4241))
+        self.assertEqual([f["L"] for f in b], ["Sí"] * 7)
+        self.assertEqual((b[6]["C"], b[6]["D"]), (3, 1277))
+        unidad = self.cuadro.unidades["325130"]
+        self.assertEqual(unidad.agrupados, [])
+        estratos = sum(r.valores[23] for r in unidad.estratos.values())
+        total = unidad.total.valores[23]
+        # Una comparación en float diría «No» y esta prueba fallaría.
+        self.assertNotEqual(estratos, total)
+        self.assertEqual(round(estratos, 3), round(total, 3))
+
+    def test_325411(self):
+        b = self.b("325411")
+        self.assertEqual((b[0]["C"], b[0]["D"]), (22, 3913))
+
+    def test_mujeres_mas_hombres_igual_personal(self):
+        n = 0
+        for r, f in self.res["filas"].items():
+            if f["L"] == "Sí":
+                self.assertEqual(f["G"] + f["H"], f["D"], f"fila {r}")
+                n += 1
+        self.assertGreater(n, 15)
+
+    def test_sin_avisos(self):
+        self.assertEqual(self.res["avisos"], [])
 
 
 if __name__ == "__main__":
