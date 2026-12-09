@@ -101,9 +101,10 @@ class EjecutarSeries(unittest.TestCase):
         self.assertEqual(sorted((p.name, p.stat().st_mtime) for p in comunes.iterdir()), antes)
         self.assertEqual(estado, "aviso")                       # S6 sigue sin datos
         self.assertIn("Sin datos: S6_EMIM_remuneraciones", texto)
-        self.assertIn("6 hojas con datos", texto)              # S4, S5, S9, S10, S1 y S2
+        self.assertIn("7 hojas con datos", texto)              # S4, S5, S9, S10, S1, S2 y S3
         self.assertIn("S1_PIB_trimestral", texto)
         self.assertIn("S2_PIB_manufacturas", texto)
+        self.assertIn("S3_Ranking_ramas", texto)                # 30 nov 2026, motores/series_scnm.py
         self.assertEqual(faltan, [])
         ruta = carpeta / "Series" / "Series_calzado_Resultados.xlsx"
         self.assertTrue(ruta.is_file())
@@ -117,9 +118,9 @@ class EjecutarSeries(unittest.TestCase):
         por_hoja = {}                     # el primer renglón de cada hoja: la tabla de arriba
         for f in filas:
             if f and f[0] in ("S9_INPC", "S10_INPP", "S4_EMIM_volumen", "S1_PIB_trimestral",
-                              "S2_PIB_manufacturas"):
+                              "S2_PIB_manufacturas", "S3_Ranking_ramas"):
                 por_hoja.setdefault(f[0], f)
-        for nombre in ("S9_INPC", "S10_INPP", "S1_PIB_trimestral", "S2_PIB_manufacturas"):
+        for nombre in ("S9_INPC", "S10_INPP", "S1_PIB_trimestral", "S2_PIB_manufacturas", "S3_Ranking_ramas"):
             self.assertTrue(str(por_hoja[nombre][j_copia]).endswith(".csv"), nombre)
             self.assertRegex(str(por_hoja[nombre][j_fecha]), r"^\d{4}-\d{2}-\d{2}$")
         self.assertTrue(por_hoja["S4_EMIM_volumen"][j_fecha])
