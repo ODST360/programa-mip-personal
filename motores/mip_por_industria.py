@@ -410,16 +410,26 @@ def mapa_resto_y_total(top, n=6):
 # lo decide la tutora (pregunta D-7); mientras tanto no se excluye.
 
 
+# Suministro de personal: nunca se marca como «Destacado» (decisión de la tutora del 3 dic
+# 2026, pregunta D-7: «Se excluye de la presentación»). Códigos con los que aparece en la MIP
+# 2018: la rama 5613 «Servicios de empleo» cuando se trabaja por rama, la subrama 56133 y la
+# clase 561330 «Suministro de personal permanente». Razón económica: es personal contratado a
+# través de otra empresa, no un insumo de la producción; que sea 100 % nacional no dice nada
+# de la cadena de proveeduría de la industria.
+SUMINISTRO_PERSONAL = ("5613", "56133", "561330")
+
+
 def destacados_origen(top):
     """Índices (dentro de `top`, en el orden de la tabla) de las actividades que llevan
     "Sí" en la columna "Destacado" de Origen: todas las filas del cuadro con código SCIAN
     cuya Nacional % vale 100.0 tal como se escribe en la columna D (ya redondeada a un
-    decimal por pct(), así que 100.0 equivale a 99.95 % o más). Sin máximo; una lista vacía
-    si ninguna vale 100.0 (el Word lo marca como pendiente, pregunta D-2). El Total ajustado
-    y el Resto no están en `top`, así que nunca se marcan. Una fila sin Nacional % (n.d.)
-    no se marca.
+    decimal por pct(), así que 100.0 equivale a 99.95 % o más), salvo el suministro de
+    personal (SUMINISTRO_PERSONAL). Sin máximo; una lista vacía si ninguna vale 100.0 (el
+    Word lo marca como pendiente, pregunta D-2). El Total ajustado y el Resto no están en
+    `top`, así que nunca se marcan. Una fila sin Nacional % (n.d.) no se marca.
     Lectura económica: qué insumos de la industria se abastecen por completo en el país."""
-    return [k for k, (c, _n, _v, nd, _ni) in enumerate(top) if c and nd == 100.0]
+    return [k for k, (c, _n, _v, nd, _ni) in enumerate(top)
+            if c and nd == 100.0 and str(c).strip() not in SUMINISTRO_PERSONAL]
 
 
 # ------------------- cálculo por unidad -------------------
@@ -998,8 +1008,8 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
           "ajustado ni el Resto) cuya Nacional % vale 100.0 tal como está escrita, en el orden "
           "de la tabla y sin máximo; ninguna si ninguna vale 100.0. Regla de la maqueta de la "
           "matriz de la tutora (24 nov 2026): muestra qué insumos se abastecen por completo "
-          "en el país. El suministro de personal (5613) no se excluye mientras la tutora no "
-          "lo decida (pregunta D-7).")
+          "en el país. Nunca se marca el suministro de personal (5613, 56133 y 561330): la "
+          "tutora decidió excluirlo el 3 dic 2026 (pregunta D-7).")
     linea("Origen — Top 10 y Resto",
           "Después de los diez proveedores principales se escribe 'Resto de las actividades'. "
           "Su Total es la suma de los montos de todos los proveedores restantes; Nacional % e "
