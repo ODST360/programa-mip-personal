@@ -242,6 +242,12 @@ hacer lo mismo que la maqueta, con su nota, y preguntar a la tutora si lo quiere
 - T-8. Las pp. 44 a 46 ponen en la misma gráfica los censos (2003 a 2023) y el DENUE (2025),
   que no se levantan igual. ¿Lo dejamos como en su maqueta, con la nota, o la gráfica llega a
   2023?
+- T-9. Empates: al contar unidades económicas por estado es común que el sexto y el séptimo
+  lugar tengan la misma cifra (p. ej. Cemento 327310: Nuevo León y Sinaloa). ¿Qué entidad va en
+  «seis entidades», las dos, o se omite la oración? Hoy se omite.
+- T-10. «Representaron el X %»: su maqueta de Cerveza25 (p. 20) suma los porcentajes ya
+  redondeados (16.7 + 10.3 + 7.1 + 5.8 + 5.8 + 5.8 = 51.5); con las cifras da 51.3. ¿Cuál
+  usamos? En Calzado las dos dan 97.6.
 
 **Para Alejandro**
 
