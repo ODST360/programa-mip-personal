@@ -88,6 +88,7 @@ RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(RAIZ))
 import catalogo_industrias as catalogo  # noqa: E402
+import graficas_estados  # noqa: E402
 
 CARPETA_POR_OMISION = Path.home() / "Datos_INEGI" / "CE_datos_abiertos"
 RESULTADOS = RAIZ / "resultados"
@@ -119,6 +120,7 @@ SEIS = 6
 HOJAS = ("Estados_PB", "Estados_PO", "Estados_UE", "Hist_UE", "Hist_Mujeres", "Mujeres_Sectores",
          "Oraciones", "Validacion")
 ENCABEZADOS_ORACIONES = ("Sección del Word", "Rótulo", "Valor", "Regla", "Origen")
+ENCABEZADOS_ESTADOS = ("Unidad", "Nombre de la unidad", "Clave", "Entidad federativa", "Valor", "%", "Estado")
 NEGRITA = Font(bold=True)
 
 
@@ -216,7 +218,8 @@ def unidades(clave_industria, fuente):
     rector = [d["codigo"] for d in ind["codigos"] if d.get("rol") == "rector"]
     desglose = [c for c in codigos if c not in rector]
     nombres = fuente.actividades()
-    nombre_ind = ind["nombre_editorial"]
+    # Sin nombre editorial en el catálogo (Tequila y Mezcal, 9.63): el nombre SCIAN de la unidad.
+    nombre_ind = ind.get("nombre_editorial") or nombres.get(codigos[0], codigos[0])
     if rector:
         total = (rector[0], nombre_ind, [rector[0]], "rector")
     elif len(codigos) == 1:
@@ -336,39 +339,31 @@ def generar(clave_industria, fuente, ruta):
                                       ("Estados_PO", "H001A", "Personal ocupado en los estados", "personal ocupado"),
                                       ("Estados_UE", "UE", "Unidades económicas en los estados",
                                        "unidades económicas")):
+        # Tabla plana (la lee word/estados.py por encabezado): una fila por unidad y entidad, con
+        # el «Total nacional» primero y las confidenciales al final, en el orden de la maqueta.
         ws = wb.create_sheet(hoja)
-        fila = 1
+        _encabezado(ws, 1, ENCABEZADOS_ESTADOS)
+        fila = 2
         for u in us:
             try:
                 t = estados(fuente, u[2], var)
             except ErrorEstados as e:
-                ws.cell(fila, 1, f"{u[0]} - {u[1]}: sin datos: {e}").font = NEGRITA
                 avisos.append(f"{hoja}, {u[0]}: sin datos: {e}")
-                fila += 2
+                ora(seccion, u, f"Seis entidades, {corto}", None, "", f"{hoja}; sin valor: {e}")
+                ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", None, "", f"{hoja}; sin valor: {e}")
                 continue
-            ws.cell(fila, 1, f"{u[0]} - {u[1]}" if u[3] != "suma" else f"Industria: {u[1]} (suma de "
-                    f"{', '.join(u[2])})").font = NEGRITA
-            _encabezado(ws, fila + 1, ("Clave", "Entidad federativa", NOMBRE_VARIABLE[var], "%", "Estado"))
-            ws.cell(fila + 2, 2, "Total nacional")
-            ws.cell(fila + 2, 3, t["nacional"])
-            ws.cell(fila + 2, 4, 100.0)
-            fila += 3
-            for f in t["filas"]:
-                ws.cell(fila, 1, f["clave"])
-                ws.cell(fila, 2, f["entidad"])
-                ws.cell(fila, 3, f["valor"])
-                ws.cell(fila, 4, None if f["pct"] is None else round(f["pct"], 4))
-                ws.cell(fila, 5, f["estado"])
+            for f in [{"clave": "nac", "entidad": "Total nacional", "valor": t["nacional"],
+                       "pct": 100.0, "estado": "publicado"}] + t["filas"]:
+                for j, v in enumerate((u[0], u[1], f["clave"], f["entidad"], f["valor"],
+                                       None if f["pct"] is None else round(f["pct"], 4), f["estado"]), 1):
+                    ws.cell(fila, j, v)
                 fila += 1
-            ws.cell(fila, 1, (f"Publicadas: {t['publicadas']}; confidenciales (n.d.): {t['confidenciales']}; "
-                              f"lo que pesan juntas las confidenciales (nacional − publicadas, cifra "
-                              f"derivada): {t['resto_pct']:.4f} %. Seis entidades "
-                              f"{'seguras' if t['seguro'] else 'NO seguras: ' + t['motivo']}."))
-            fila += 2
             regla = ("suma de las seis entidades con mayor valor publicado / total nacional × 100, un "
-                     "decimal; solo si lo que pesan juntas las confidenciales no alcanza al sexto lugar")
+                     "decimal; solo si lo que pesan juntas las confidenciales no alcanza al sexto lugar "
+                     "y no hay empate en el sexto")
             origen = (f"{hoja}; {nombre_zip('nac', CENSO_ACTUAL)} y los 32 de entidad, columna {var}, "
-                      f"renglón del código {', '.join(u[2])}")
+                      f"renglón del código {', '.join(u[2])}; publicadas {t['publicadas']}, "
+                      f"confidenciales {t['confidenciales']} (pesan juntas {t['resto_pct']:.4f} %, cifra derivada)")
             if t["seguro"]:
                 ora(seccion, u, f"Seis entidades, {corto}", "; ".join(t["seis"]), regla, origen)
                 ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", r1(t["seis_pct"]), regla, origen)
@@ -377,7 +372,7 @@ def generar(clave_industria, fuente, ruta):
                 ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", None, regla,
                     origen + "; sin valor: " + t["motivo"])
                 avisos.append(f"{hoja}, {u[0]}: sin la oración de las seis entidades: {t['motivo']}")
-        _anchos(ws, (8, 34, 22, 10, 14))
+        _anchos(ws, (10, 50, 8, 34, 22, 10, 14))
 
     # --- Históricos
     wsu, wsm = wb.create_sheet("Hist_UE"), wb.create_sheet("Hist_Mujeres")
@@ -517,7 +512,9 @@ def main(argv=None):
         ruta = Path(carpeta) / "CE_Estados" / f"CE_Estados_{clave}_Resultados.xlsx"
         try:
             avisos = generar(clave, fuente, ruta)
-            print(f"OK     {clave}: {ruta} ({len(avisos)} avisos)")
+            png, avisos_png = graficas_estados.generar_graficas_estados(ruta)
+            avisos += avisos_png
+            print(f"OK     {clave}: {ruta} ({len(png)} gráficas, {len(avisos)} avisos)")
             for a in avisos:
                 print(f"         aviso: {a}")
         except ErrorEstados as e:

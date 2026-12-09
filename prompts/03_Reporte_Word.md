@@ -219,6 +219,32 @@ Mensajería), la etapa 1 deja la hoja sin datos con el motivo y el Word pone [PE
 ese motivo. No se sustituye por el nivel que la contiene ni por otro total: es la decisión
 9.49 del plan.
 
+# Estados e históricos de los Censos (9.67, 9 dic 2026)
+
+Módulo `word/estados.py` (EQUIPO WORD). Lee `resultados/<Industria>/CE_Estados/CE_Estados_<industria>_Resultados.xlsx`
+(`motores/estados_ce.py`, Datos Abiertos de los Censos Económicos del INEGI; diseño en
+`documentos/Diseno_estados_e_historicos_CE_2026-12-07.md`) y sus PNG de `CE_Estados/graficas/`
+(`motores/graficas_estados.py`). Páginas de la maqueta VF de Calzado:
+
+| Páginas | Dónde va | Qué escribe | De dónde sale |
+|---|---|---|---|
+| 8 a 13 | Después del capítulo de Producción (p. 7) y antes de cadenas de valor; sustituye la página vacía de la p. 20 | «En 2023, la Producción bruta de <unidad> se concentró en seis entidades federativas, las cuales representaron el X% de la producción nacional. Estas entidades fueron …»; tabla «Entidad federativa / %» con «Total nacional» primero | Oraciones: «Porcentaje de las seis entidades, producción bruta (<código>)» y «Seis entidades, producción bruta (<código>)»; tabla: hoja Estados_PB |
+| 14 a 19 | Igual | «En 2023, el Personal ocupado de <unidad> se concentró en seis entidades federativas, las cuales representaron el X por ciento. Estas entidades fueron …» y su tabla | Rótulos «…, personal ocupado (<código>)»; hoja Estados_PO |
+| 20 | Igual | Solo la industria, con el texto de MaquetaCerveza25: «En 2023, las Unidades económicas de <industria> de las seis entidades federativas más relevantes representaron el X % del total nacional. Estas entidades fueron …» | Rótulos «…, unidades económicas (<código>)»; hoja Estados_UE |
+| 44 a 46 | Capítulo de Censos, después de su título y antes de «Tamaño según el personal ocupado» | «Número de unidades económicas»: la oración de 2003 a 2025 queda [PENDIENTE] (el dato de 2025 es del DENUE, pregunta T-8); gráficas `e44_<código>.png` | Hoja Hist_UE |
+| 78 | Capítulo de Censos, después de «Personal ocupado según sexo» (p. 77) | Título, [PENDIENTE] de la oración comparativa (criterio de la tutora, T-3) y gráfica `e78.png` | Hoja Mujeres_Sectores |
+| 79 a 81 | Después de la p. 78 | «De 2003 a 2023, la participación de las mujeres en el personal ocupado de <unidad> aumentó (disminuyó) de X% a Y por ciento.»; gráficas `e79_<código>.png` | Rótulos «Mujeres % 2003 (<código>)», «Mujeres % 2023 (<código>)» y «Verbo mujeres (<código>)»; hoja Hist_Mujeres |
+
+<unidad> es el nombre editorial de la industria o «la clase 316211 Fabricación…» (nivel por los dígitos del
+código; «la Clase» con mayúscula en las gráficas de las pp. 44 a 46, como la maqueta). Erratas de la maqueta
+(pp. 15, 18 y 79): se usa la redacción de las páginas hermanas (T-7). El Word no calcula ni ordena: si un rótulo
+no trae valor, [PENDIENTE] con el motivo que escribió la etapa 1 (regla de certeza, empate, menos de seis
+entidades, DENUE, criterio de la p. 78). Porcentajes de las tablas a un decimal; los menores de 0.1 con su
+primera cifra significativa, como la maqueta (T-4). Texto que no viene de la maqueta: la leyenda «n.d.: no
+disponible por confidencialidad; el INEGI no publica la cifra.» bajo las tablas que tienen entidades
+confidenciales (marcas aprobadas el 13 nov 2026). Sin libro de estados, cada tramo lleva su encabezado y un
+[PENDIENTE] que pide correr el motor. Prueba: `pruebas/test_word_estados.py`.
+
 # Diseño editorial
 
 - Carta vertical, márgenes de 0.5 pulgadas, fondo blanco, Arial 12 en todo el documento. Sin portada ni encabezado de página.

@@ -204,6 +204,7 @@ try:
     from word.clases import *     # noqa: F401,F403  (páginas por clase, W-D)
     from word.inicio import *     # noqa: F401,F403  (delimitación, importancia, clasificadores, W-F)
     from word.series import *     # noqa: F401,F403  (páginas de series del INEGI, W-C y W-E)
+    from word.estados import Estados  # estados e históricos de los Censos (9.67, 9 dic 2026)
     from word.textos_industria import texto_propio  # frases propias de la tutora (24 nov 2026)
 except ImportError as e:
     print(f"ERROR: falta un módulo del Word en la carpeta word/ junto a reporte_mip.py ({e}).")
@@ -695,11 +696,13 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     if se["excel"] is not None:
         incluidas += [f"Series: {s_}" for s_ in se["incluidas"]]
 
-    # 0c. Maqueta p. 20, "Unidades económicas en los estados" (DENUE): la maqueta solo trae el
-    # título y la fuente resaltada; se copia tal cual (5 nov 2026, word/inicio.py). Las pp. 8 a
-    # 19 de los estados esperan las bases del SAIC (PLAN_EQUIPO.md 9.51 g) y no se escriben.
-    avisos_inicio.append(pagina_sin_resolver_vf(doc, TITULO_P20, resaltado=NOTA_P20, pagina="p. 20"))
-    incluidas.append("Unidades económicas en los estados (sin datos, como la maqueta)")
+    # 0c. Maqueta pp. 8 a 20, la industria en los estados (9.67, 9 dic 2026): lee
+    # resultados/<Industria>/CE_Estados/ (motores/estados_ce.py, Datos Abiertos de los Censos).
+    # Sin ese libro, el tramo lleva su encabezado y un [PENDIENTE] (como las series, 9.62).
+    # Las pp. 44 a 46 y 78 a 81 van dentro del capítulo de Censos (capitulo_censos, estados=).
+    est = Estados(xls, IND)
+    est.paginas_estados(doc)
+    incluidas += [f"Estados: {s_}" for s_ in est.info["incluidas"]]
 
     # 1. Encadenamientos productivos + mapa de encadenamientos
     # TEXTOS DEL CAPÍTULO DE CADENAS DE VALOR (secciones 1 a 8): copiados palabra por palabra
@@ -1068,7 +1071,8 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
 
     # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word). Sus
     # PNG temporales ya se redibujaron, si faltaban, antes de la página 3.
-    ce = capitulo_censos(doc, xls, industria, IND)
+    ce = capitulo_censos(doc, xls, industria, IND, estados=est)
+    incluidas += [f"Estados: {s_}" for s_ in est.info["incluidas"] if s_ not in incluidas]
 
     # Series del INEGI, personal y precios (maqueta pp. 76, 91 a 95; W-E, 1 nov 2026).
     se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg)
@@ -1209,6 +1213,14 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         if otros_s:
             con.aviso("PENDIENTES de series: " + " | ".join(otros_s))
             problemas.append(f"{len(otros_s)} pendiente(s) de series")
+    if est.info["faltan_png"]:
+        con.aviso(f"Gráficas de estados NO insertadas ({len(est.info['faltan_png'])}; las dibuja "
+                  "motores/graficas_estados.py): " + ", ".join(est.info["faltan_png"]))
+        problemas.append(f"{len(est.info['faltan_png'])} PNG de estados")
+    otros_est = [p_ for p_ in est.info["pendientes"] if not p_.startswith("falta CE_Estados/graficas/")]
+    if otros_est:
+        con.aviso("PENDIENTES de estados e históricos: " + " | ".join(otros_est))
+        problemas.append(f"{len(otros_est)} pendiente(s) de estados e históricos")
     otros_ce = [p for p in ce["pendientes"] if not p.startswith("falta graficas/")]
     if otros_ce:
         con.aviso("PENDIENTES de Censos: " + " | ".join(otros_ce))
