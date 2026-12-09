@@ -27,7 +27,10 @@ Gráfica, documentos/industria_grafica/IndustriaGrafica_3231_etapa2_final.xlsx, 
 - Columna última + 1 vacía y en la última + 2 «Fila origen»: la fila del renglón en el tabulado,
   escrita como número (el libro manual usaba =AL7+1, que solo vale si los renglones son contiguos).
 - Solo Fuente_37 y Fuente_31: «Código» y «Núm. estrato» en las dos columnas siguientes, con las
-  fórmulas del libro manual ajustadas a cada fila. Son las columnas por las que buscan los SUMIFS
+  fórmulas del libro manual ajustadas a cada fila. «Código» toma la etiqueta más fina entre Clase,
+  Subrama y Rama (F, E y D); si el cuadro trae unidades de nivel Sector o Subsector, que solo
+  llenan B o B y C, toda la hoja usa la fórmula extendida que sigue con C y B (8 dic 2026; en
+  Gráfica y Química queda la del manual). Son las columnas por las que buscan los SUMIFS
   y COUNTIFS de Valores_Absolutos, Porcentajes, Valores_Informalidad, Porcentajes_Informalidad y
   Control_estratos_* del libro de Gráfica (unidades con clases y varios estratos); las otras
   cuatro hojas se leen con referencias directas a celdas y no las usan.
@@ -63,6 +66,9 @@ PRIMERA_FILA_DATOS = FILAS_ENCABEZADO + 1
 FILA_ORIGEN = "Fila origen"
 CODIGO = "Código"
 NUM_ESTRATO = "Núm. estrato"
+# Niveles que lee la fórmula de «Código», del más fino al más grueso (ver _niveles_codigo).
+NIVELES_CODIGO_MANUAL = ("Clase", "Subrama", "Rama")
+NIVELES_CODIGO_EXTENDIDA = NIVELES_CODIGO_MANUAL + ("Subsector", "Sector")
 
 
 def _trim_excel(v):
@@ -93,30 +99,44 @@ def _bloque_encabezado(cuadro):
     return bloque
 
 
-def _formulas_auxiliares(cuadro):
-    """Plantillas de las fórmulas de «Código» y «Núm. estrato» del libro manual (Fuente_37!AM7 y
-    AN7), con las columnas de Rama, Subrama, Clase y estrato que encontró el lector por su
-    encabezado (D, E, F y G en los tabulados 37 y 31)."""
-    faltan = [n for n in ("Rama", "Subrama", "Clase") if n not in cuadro.columnas_codigo]
+def _niveles_codigo(cuadro, renglones):
+    """Niveles que lee la fórmula de «Código», del más fino al más grueso. La del libro manual
+    lee Clase, Subrama y Rama. Si algún renglón del cuadro no trae ninguna de esas tres (unidad de
+    nivel Sector o Subsector: Construcción 23, Mensajería 492, Autotransporte 484), TODA la hoja
+    usa la fórmula extendida, que sigue con Subsector y Sector (rasgo detectado en los datos;
+    decisión de Alejandro del 8 dic 2026: una sola fórmula por hoja). Con Rama o más fino da lo
+    mismo que la del manual, que se conserva tal cual en Gráfica y Química."""
+    manual = [n for n in NIVELES_CODIGO_MANUAL if n in cuadro.columnas_codigo]
+    if any(not any(_trim_excel(_valor(r, cuadro.columnas_codigo[n])) for n in manual) for r in renglones):
+        return NIVELES_CODIGO_EXTENDIDA
+    return NIVELES_CODIGO_MANUAL
+
+
+def _formulas_auxiliares(cuadro, niveles):
+    """Plantillas de las fórmulas de «Código» y «Núm. estrato» (Fuente_37!AM7 y AN7 del libro
+    manual), con las columnas de código y de estrato que encontró el lector por su encabezado
+    (B a F y G en los tabulados 37 y 31). «Código» toma la etiqueta del primer nivel con texto,
+    del más fino al más grueso; con NIVELES_CODIGO_MANUAL es letra por letra la del manual."""
+    faltan = [n for n in niveles if n not in cuadro.columnas_codigo]
     if "estrato" not in cuadro.columnas:
         faltan.append("estrato")
     if faltan:
         raise tce.ErrorTabulados([f"{cuadro.ruta.name}: no tiene columna de {', '.join(faltan)}; "
                                   "no se pueden escribir las fórmulas de «Código» y «Núm. estrato»."])
-    d, e, f = (get_column_letter(cuadro.columnas_codigo[n] + 1) for n in ("Rama", "Subrama", "Clase"))
+    letras = [get_column_letter(cuadro.columnas_codigo[n] + 1) for n in niveles]
+    expresion = f"TRIM({letras[-1]}{{r}})"
+    for letra in reversed(letras[:-1]):
+        expresion = f'IF(TRIM({letra}{{r}})<>"",TRIM({letra}{{r}}),{expresion})'
     g = get_column_letter(cuadro.columnas["estrato"] + 1)
-    codigo = (f'=IF(TRIM({f}{{r}})<>"",TRIM({f}{{r}}),'
-              f'IF(TRIM({e}{{r}})<>"",TRIM({e}{{r}}),TRIM({d}{{r}})))')
     num_estrato = f"=IF(ISNUMBER(VALUE(LEFT({g}{{r}},2))),VALUE(LEFT({g}{{r}},2)),0)"
-    return codigo, num_estrato
+    return "=" + expresion, num_estrato
 
 
-def _codigo_vacio(cuadro, renglones):
-    """Renglones en los que la fórmula de «Código» daría vacío: sin texto en Clase, Subrama ni
-    Rama (unidades de nivel Sector o Subsector)."""
-    columnas = [cuadro.columnas_codigo[n] for n in ("Clase", "Subrama", "Rama")]
-    return [r for r in renglones
-            if not any(_trim_excel(r.valores[c] if c < len(r.valores) else None) for c in columnas)]
+def _codigo_vacio(cuadro, renglones, niveles):
+    """Renglones en los que la fórmula de «Código» daría vacío: sin texto en ninguno de los
+    niveles que lee."""
+    columnas = [cuadro.columnas_codigo[n] for n in niveles if n in cuadro.columnas_codigo]
+    return [r for r in renglones if not any(_trim_excel(_valor(r, c)) for c in columnas)]
 
 
 def _escribir(ws, fila, columna, valor):
@@ -141,14 +161,15 @@ def escribir_fuente(libro, cuadro):
     renglones = sorted((r for u in cuadro.unidades.values() for r in u.renglones()), key=lambda r: r.fila)
     formulas = None
     if cuadro.id in CON_AUXILIARES:
-        formulas = _formulas_auxiliares(cuadro)
-        vacios = _codigo_vacio(cuadro, renglones)
+        niveles = _niveles_codigo(cuadro, renglones)
+        formulas = _formulas_auxiliares(cuadro, niveles)
+        vacios = _codigo_vacio(cuadro, renglones, niveles)
         if vacios:
             raise tce.ErrorTabulados([
                 f"{cuadro.ruta.name}: en {len(vacios)} renglón(es) (filas {', '.join(str(r.fila) for r in vacios)}) "
-                "no hay etiqueta de Rama, Subrama ni Clase, y la fórmula de «Código» de la hoja "
-                f"{nombre} daría vacío (unidad de nivel Sector o Subsector). No se escribe la hoja: "
-                "las hojas que buscan por «Código» no encontrarían esos renglones."])
+                f"no hay etiqueta de {', '.join(niveles)}, y la fórmula de «Código» de la hoja "
+                f"{nombre} daría vacío. No se escribe la hoja: las hojas que buscan por «Código» "
+                "no encontrarían esos renglones."])
 
     # Última columna con contenido de los encabezados o de los datos; la siguiente queda vacía.
     ultima = max([c + 1 for f in encabezado for c, v in enumerate(f) if v is not None]
@@ -225,8 +246,11 @@ SI, NO, NO_DISPONIBLE = "Sí", "No", "No disponible"
 COMPROBACION = "Comprobación (suma de estratos − total)"
 SIN_COMPROBACION_AGRUPADOS = "Sin comprobación: estratos agrupados por confidencialidad"
 SIN_COMPROBACION_NO_DISPONIBLES = "Sin comprobación: estratos no disponibles (ver Notas)"
-PLURAL_NIVEL = {"Sector": "sectores", "Subsector": "subsectores", "Rama": "ramas",
-                "Subrama": "subramas", "Clase": "clases"}
+# Artículo y plural de cada nivel para «Suma de los 3 subsectores», «suma de las 2 ramas −
+# subsector (total)» (decisión de Alejandro del 8 dic 2026). Varios niveles: «las N unidades».
+PLURAL_NIVEL = {"Sector": ("los", "sectores"), "Subsector": ("los", "subsectores"),
+                "Rama": ("las", "ramas"), "Subrama": ("las", "subramas"), "Clase": ("las", "clases")}
+PLURAL_VARIOS_NIVELES = ("las", "unidades")
 ANCHOS_VALORES = {"A": 12.28515625, "B": 55.28515625, "C": 20.85546875, "D": 17.28515625,
                   "E": 27.0, "F": 22.0}             # los del libro manual
 
@@ -250,11 +274,14 @@ NOTA_VALORES_ABSOLUTOS = [
     "total (comparado con 3 decimales): entonces el estrato que falta no tiene unidades y vale 0. "
     "Si no suman, dice «No».",
     "   Nunca se resta el Total menos los estratos que se ven ni se suma un grupo incompleto. En el "
-    "bloque «Suma de las N …», un estrato dice «No» si cualquiera de las unidades sumadas dice «No» "
+    "bloque «Suma de …», un estrato dice «No» si cualquiera de las unidades sumadas dice «No» "
     "en ese estrato.",
     "   Remuneraciones, mujeres y hombres no deciden «Disponible». Si en un código sin renglón de "
     "agrupados sus estratos no suman el Total (con 3 decimales), se avisa abajo; eso no cambia "
     "ninguna cifra.",
+    "   Si la industria tiene rector y desglose, el renglón «Comprobación: suma de … − … (total)» "
+    "resta el Total del rector a la suma de los Totales del desglose. Si con 3 decimales no da "
+    "cero, se avisa abajo; no se detiene el libro ni cambia ninguna cifra.",
 ]
 
 
@@ -278,12 +305,14 @@ def _num_estrato_de_la_formula(valor):
 
 
 def _codigo_de_la_formula(cuadro, renglon):
-    """Lo que da la fórmula de «Código» (Clase, si no Subrama, si no Rama, con TRIM)."""
-    for nivel in ("Clase", "Subrama", "Rama"):
-        c = cuadro.columnas_codigo[nivel]
-        t = _trim_excel(renglon.valores[c] if c < len(renglon.valores) else None)
-        if t:
-            return t
+    """Lo que da la fórmula de «Código»: la etiqueta del primer nivel con texto, de Clase a Sector,
+    con TRIM. Vale para las dos fórmulas: la del manual solo se usa en hojas donde todo renglón
+    trae Rama o algo más fino, y ahí las dos dan lo mismo (_niveles_codigo)."""
+    for nivel in NIVELES_CODIGO_EXTENDIDA:
+        if nivel in cuadro.columnas_codigo:
+            t = _trim_excel(_valor(renglon, cuadro.columnas_codigo[nivel]))
+            if t:
+                return t
     return ""
 
 
@@ -479,7 +508,11 @@ def escribir_valores_absolutos(libro, cuadro, codigos):
       renglón agrupado) o «Sin comprobación: estratos no disponibles (ver Notas)».
     - C a H: SUMIFS de Fuente_37 por código y estratos, con un rango que termina en la última fila
       real de Fuente_37; en el bloque «Suma», la suma de los mismos renglones de cada unidad.
-    - Con rector: un renglón vacío y «Comprobación: suma de las N clases − rama (total)».
+    - Con rector: un renglón vacío y «Comprobación: suma de las N clases − rama (total)», con el
+      artículo y el plural del nivel del desglose («suma de los 3 subsectores − sector (total)»;
+      igual en «Suma de los N …»). Si los Totales del desglose no suman el del rector con 3
+      decimales, aviso en Notas; no se detiene el libro (el catálogo no dice si el desglose es
+      exhaustivo).
 
     La regla de la columna L («Disponible»), en palabras simples. Se revisa en este orden:
     1. Si algún renglón de Fuente_37 que entra en la suma trae texto (por ejemplo «C») o una celda
@@ -535,11 +568,13 @@ def escribir_valores_absolutos(libro, cuadro, codigos):
     suma = rector is None and len(bloques) > 1
 
     def plural(bs):
+        """«los 3 subsectores», «las 2 ramas», «las 15 clases»; «las N unidades» si son de varios niveles."""
         niveles = {b["nivel"] for b in bs}
-        return PLURAL_NIVEL[niveles.pop()] if len(niveles) == 1 else "unidades"
+        articulo, nombre = PLURAL_NIVEL[niveles.pop()] if len(niveles) == 1 else PLURAL_VARIOS_NIVELES
+        return f"{articulo} {len(bs)} {nombre}"
 
     # Primero se calcula todo en Python (fila de la hoja -> A, B, J, K, L y C a H); después se escribe.
-    bloque_suma = {"rol": "suma", "etiqueta": f"Suma de las {len(bloques)} {plural(bloques)}"}
+    bloque_suma = {"rol": "suma", "etiqueta": f"Suma de {plural(bloques)}"}
     orden = ([bloque_suma] if suma else []) + bloques
     inicio, fila = {}, 2
     for b in orden:
@@ -565,6 +600,24 @@ def escribir_valores_absolutos(libro, cuadro, codigos):
             for letra in columnas:
                 filas[fila_s][letra] = NO_DISPONIBLE if disp == NO else sum(p[letra] for p in partes)
     filas = OrderedDict(sorted(filas.items()))
+    # Identidad rector = desglose en los Totales (decisión de Alejandro del 8 dic 2026): solo se
+    # avisa si no da cero con DECIMALES_CUADRE decimales; el catálogo no dice si el desglose cubre
+    # todo el rector, así que no se detiene el libro ni cambia ninguna cifra.
+    desglose = [b for b in bloques if b["rol"] == "desglose"]
+    texto_rector = (f"suma de {plural(desglose)} − {rector['nivel'].lower()} (total)"
+                    if rector and desglose else None)
+    totales = [inicio[id(b)] for b in desglose]
+    rector_disponible = bool(texto_rector) and all(
+        filas[t]["L"] == SI for t in totales + [inicio[id(rector)]])
+    if rector_disponible:
+        for letra in columnas:
+            partes = sum(filas[t][letra] for t in totales)
+            total = filas[inicio[id(rector)]][letra]
+            if round(partes, DECIMALES_CUADRE) != round(total, DECIMALES_CUADRE):
+                avisos.append(f"Comprobación del desglose: {plural(desglose)} no suman el Total de "
+                              f"{rector['etiqueta']} en {VARIABLES_ABSOLUTAS[letra][0]} "
+                              f"({round(partes, DECIMALES_CUADRE)} contra {round(total, DECIMALES_CUADRE)}, "
+                              f"con {DECIMALES_CUADRE} decimales). Solo se avisa: no cambia ninguna cifra.")
 
     # Escritura.
     posicion = next((i for i, n in enumerate(libro.sheetnames) if n in HOJA_FUENTE.values()), None)
@@ -602,17 +655,14 @@ def escribir_valores_absolutos(libro, cuadro, codigos):
             agrupados = any(n == ESTRATO_AGRUPADOS for x in (bloques if es_suma else [b])
                             for _, _, n in x["filas"])
             ws[f"B{rc}"] = SIN_COMPROBACION_AGRUPADOS if agrupados else SIN_COMPROBACION_NO_DISPONIBLES
-    desglose = [b for b in bloques if b["rol"] == "desglose"]
-    if rector and desglose:
+    if texto_rector:
         rc = fila + 1                                    # un renglón vacío antes, como el manual
-        texto = (f"suma de las {len(desglose)} {plural(desglose)} − {rector['nivel'].lower()} (total)")
-        totales = [inicio[id(b)] for b in desglose]
-        if all(filas[t]["L"] == SI for t in totales + [inicio[id(rector)]]):
-            ws[f"B{rc}"] = f"Comprobación: {texto}"
+        if rector_disponible:
+            ws[f"B{rc}"] = f"Comprobación: {texto_rector}"
             for letra in columnas:
                 ws[f"{letra}{rc}"] = "=" + "+".join(f"{letra}{t}" for t in totales) + f"-{letra}{inicio[id(rector)]}"
         else:
-            ws[f"B{rc}"] = f"Sin comprobación: {texto}; algún total no disponible (ver Notas)"
+            ws[f"B{rc}"] = f"Sin comprobación: {texto_rector}; algún total no disponible (ver Notas)"
     for letra, ancho in ANCHOS_VALORES.items():
         ws.column_dimensions[letra].width = ancho
 

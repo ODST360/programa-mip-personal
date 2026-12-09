@@ -111,6 +111,21 @@ def formula_codigo(r):
     return f'=IF(TRIM(F{r})<>"",TRIM(F{r}),IF(TRIM(E{r})<>"",TRIM(E{r}),TRIM(D{r})))'
 
 
+def formula_codigo_extendida(r):
+    """Fórmula de «Código» extendida a Subsector y Sector (8 dic 2026): toda la hoja la usa si el
+    cuadro trae una unidad que solo llena B o B y C."""
+    return (f'=IF(TRIM(F{r})<>"",TRIM(F{r}),IF(TRIM(E{r})<>"",TRIM(E{r}),IF(TRIM(D{r})<>"",TRIM(D{r}),'
+            f'IF(TRIM(C{r})<>"",TRIM(C{r}),TRIM(B{r})))))')
+
+
+def codigo_de_la_formula_extendida(fila):
+    for c in (5, 4, 3, 2, 1):                     # F, E, D, C, B (base 0)
+        t = trim_excel(fila[c] if c < len(fila) else None)
+        if t:
+            return t
+    return ""
+
+
 def formula_num_estrato(r):
     """Fórmula de «Núm. estrato» del libro manual (Fuente_37!AN7 y Fuente_31!CR7), en la fila r."""
     return f"=IF(ISNUMBER(VALUE(LEFT(G{r},2))),VALUE(LEFT(G{r},2)),0)"
@@ -311,13 +326,41 @@ class FuenteSintetica(unittest.TestCase):
             lce.escribir_fuente(libro, cuadro)
         self.assertNotIn("Fuente_37", libro.sheetnames, "Quedó una hoja a medias")
 
-    def test_codigo_vacio_en_37_o_31_es_error_y_no_crea_la_hoja(self):
-        # Sector o Subsector no tienen etiqueta en D, E ni F: la fórmula de «Código» daría vacío.
+    def test_sector_o_subsector_usan_la_formula_extendida_en_toda_la_hoja(self):
+        # Un Sector o Subsector solo llena B o B y C: con la fórmula del manual «Código» daría vacío.
+        # Si el cuadro trae uno, toda la hoja usa la extendida (también los renglones de la rama).
         for cid, etiqueta in (("GENNCE24_02", "Subsector 999"), ("FORINCE24_01", "Sector 99")):
+            with self.subTest(cid=cid):
+                estratos = DOCE if cid == "GENNCE24_02" else CUATRO
+                cuadro = cuadro_sintetico(cid, [(etiqueta, [(20, None, CIFRAS[0]), (21, estratos[0], CIFRAS[1])]),
+                                                ("Rama 9999", [(30, None, CIFRAS[0])])])
+                carpeta = self.dir / cid
+                carpeta.mkdir()
+                filas = filas_de(generar([cuadro], carpeta), HOJAS[cid])
+                col = col_rotulo(filas, "Fila origen")
+                datos = list(enumerate(filas[PRIMERA_FILA_DATOS - 1:], PRIMERA_FILA_DATOS))
+                self.assertEqual([f[col] for _, f in datos], [formula_codigo_extendida(r) for r, _ in datos])
+                self.assertEqual([codigo_de_la_formula_extendida(f) for _, f in datos],
+                                 [etiqueta, etiqueta, "Rama 9999"])
+                self.assertEqual([codigo_de_la_formula(f) for _, f in datos], ["", "", "Rama 9999"],
+                                 "Con la fórmula del manual los dos primeros quedarían vacíos")
+
+    def test_rama_y_clase_conservan_la_formula_del_manual(self):
+        cuadro = cuadro_sintetico("GENNCE24_02", self.rama_y_clase(DOCE))
+        filas = filas_de(generar([cuadro], self.dir), "Fuente_37")
+        col = col_rotulo(filas, "Fila origen")
+        for r, f in enumerate(filas[PRIMERA_FILA_DATOS - 1:], PRIMERA_FILA_DATOS):
+            self.assertEqual(f[col], formula_codigo(r))
+
+    def test_codigo_vacio_en_37_o_31_es_error_y_no_crea_la_hoja(self):
+        # Sin etiqueta en ninguna columna de código (B a F), ni la fórmula extendida da algo.
+        for cid in ("GENNCE24_02", "FORINCE24_01"):
             estratos = DOCE if cid == "GENNCE24_02" else CUATRO
-            cuadro = cuadro_sintetico(cid, [(etiqueta, [(20, None, CIFRAS[0]), (21, estratos[0], CIFRAS[1])])])
+            cuadro = cuadro_sintetico(cid, [("Rama 9999", [(20, None, CIFRAS[0]), (21, estratos[0], CIFRAS[1])])])
+            renglon = cuadro.unidades["9999"].estratos[tce.normalizar_estrato(estratos[0])]
+            renglon.valores = renglon.valores[:1] + (None,) * 5 + renglon.valores[6:]
             libro = Workbook()
-            with self.assertRaises(tce.ErrorTabulados, msg=f"{cid} {etiqueta}"):
+            with self.assertRaises(tce.ErrorTabulados, msg=cid):
                 lce.escribir_fuente(libro, cuadro)
             self.assertNotIn(HOJAS[cid], libro.sheetnames, "Quedó una hoja a medias")
         # En los cuadros sin columnas auxiliares no hay «Código»: un Subsector se escribe.
@@ -786,6 +829,65 @@ class ValoresAbsolutosSintetica(unittest.TestCase):
         self.assertEqual([ws["B19"].value, ws["C19"].value],
                          ["Comprobación: suma de las 1 clases − rama (total)", "=C10-C2"])
 
+    def test_rector_subsector_con_dos_ramas(self):
+        dobles = {n: tuple(2 * x for x in v) for n, v in DOCE_COMPLETOS.items()}
+        cuadro = cuadro_37([unidad_37("Subsector 999", 20, dobles), unidad_37("Rama 9991", 40, DOCE_COMPLETOS),
+                            unidad_37("Rama 9992", 60, DOCE_COMPLETOS)])
+        ruta, res = generar_va(cuadro, [{"codigo": "999", "rol": "rector"}, {"codigo": "9991", "rol": "desglose"},
+                                        {"codigo": "9992", "rol": "desglose"}], self.dir)
+        fuente = filas_de(ruta, "Fuente_37")
+        col = col_rotulo(fuente, "Código")
+        self.assertTrue(all(f[col - 1] == formula_codigo_extendida(r)
+                            for r, f in enumerate(fuente[PRIMERA_FILA_DATOS - 1:], PRIMERA_FILA_DATOS)))
+        ws = load_workbook(ruta)["Valores_Absolutos"]
+        self.assertEqual([ws[f"A{r}"].value for r in (2, 10, 18)], ["Subsector 999", "Rama 9991", "Rama 9992"])
+        self.assertEqual([ws["B27"].value, ws["C27"].value],
+                         ["Comprobación: suma de las 2 ramas − subsector (total)", "=C10+C18-C2"])
+        self.assertEqual(res["avisos"], [])
+
+    def test_rector_sector_con_tres_subsectores_y_aviso_si_no_suman(self):
+        triples = {n: tuple(3 * x for x in v) for n, v in DOCE_COMPLETOS.items()}
+        total = tuple(sum(v[i] for v in triples.values()) for i in range(3))
+        sector = unidad_37("Sector 99", 20, triples, total=(total[0] + 1, total[1], total[2]))
+        sector[1][1][2][0] += 1           # el estrato «01) Hasta 2» también: el sector cuadra solo
+        subs = [unidad_37(f"Subsector 99{k}", 40 + 20 * k, DOCE_COMPLETOS) for k in (1, 2, 3)]
+        cuadro = cuadro_37([sector] + subs)
+        codigos = [{"codigo": "99", "rol": "rector"}] + [{"codigo": f"99{k}", "rol": "desglose"} for k in (1, 2, 3)]
+        ruta, res = generar_va(cuadro, codigos, self.dir)
+        ws = load_workbook(ruta)["Valores_Absolutos"]
+        self.assertEqual([ws["B35"].value, ws["C35"].value],
+                         ["Comprobación: suma de los 3 subsectores − sector (total)", "=C10+C18+C26-C2"])
+        self.assertEqual(len(res["avisos"]), 1, res["avisos"])
+        self.assertIn("los 3 subsectores no suman el Total de Sector 99 en Unidades económicas",
+                      res["avisos"][0])
+        self.assertEqual(res["filas"][2]["C"], total[0] + 1, "El aviso no cambia ninguna cifra")
+
+    def test_suma_sin_rector_con_articulo_del_nivel(self):
+        cuadro = cuadro_37([unidad_37("Subsector 991", 20, DOCE_COMPLETOS),
+                            unidad_37("Subsector 992", 40, DOCE_COMPLETOS)])
+        ruta, _ = generar_va(cuadro, [{"codigo": "991"}, {"codigo": "992"}], self.dir)
+        self.assertEqual(load_workbook(ruta)["Valores_Absolutos"]["A2"].value, "Suma de los 2 subsectores")
+
+    def test_el_revisor_del_145_reconoce_el_bloque_suma_con_los_dos_articulos(self):
+        # revisar_variables_ce.leer_hoja (EQUIPO WORD; se usa sin cambios) identifica la unidad por
+        # las dos primeras palabras de la denominación del renglón «Total de la actividad».
+        sys.path.insert(0, str(RAIZ))
+        import revisar_variables_ce as rv
+        for denominacion in ("Suma de los 3 subsectores", "Suma de las 15 clases"):
+            with self.subTest(denominacion=denominacion):
+                wb = Workbook()
+                ws = wb.active
+                ws["B3"], ws["C3"] = "Denominación", "Estrato"
+                ws["B4"], ws["C4"] = denominacion, "Total de la actividad"
+                for i, estrato in enumerate(rv.ce.STRATA, 5):
+                    ws[f"C{i}"] = estrato
+                ws["B11"], ws["C11"] = "Subsector 236", "Total de la actividad"
+                hoja = rv.leer_hoja(ws, ws)
+                unidades = {u for u, _ in hoja["renglones"]}
+                self.assertEqual(unidades, {"Suma de", "Subsector 236"})
+                self.assertEqual(sorted(e for u, e in hoja["renglones"] if u == "Suma de"),
+                                 sorted(["Total de la actividad"] + list(rv.ce.STRATA)))
+
     def test_unidad_sin_total_es_error_y_no_crea_la_hoja(self):
         cuadro = cuadro_37([unidad_37("Clase 999991", 20, DOCE_COMPLETOS)])
         libro = Workbook()
@@ -796,18 +898,27 @@ class ValoresAbsolutosSintetica(unittest.TestCase):
         self.assertNotIn("Notas", libro.sheetnames)
 
 
-_FUENTES_37 = []
+_FUENTES_REALES = {}
+
+
+def cuadros_reales(clave, ids):
+    """Los cuadros `ids` de la carpeta real leídos para los códigos de una industria del catálogo.
+    Los archivos de los seis cuadros se localizan una vez por corrida; se excluyen los de universo
+    parcial y tiene que quedar uno por cuadro."""
+    if not _FUENTES_REALES:
+        candidatos, _ = tce.localizar_cuadros(CARPETA_REAL)
+        _FUENTES_REALES.update(candidatos)
+    leidos = OrderedDict()
+    for cid in ids:
+        cuadros = [c for c in (tce.leer_cuadro(f, tce.codigos_de(clave)) for f in _FUENTES_REALES[cid])
+                   if not c.universo_parcial]
+        assert len(cuadros) == 1, f"Hay {len(cuadros)} archivos con el cuadro {cid}"
+        leidos[cid] = cuadros[0]
+    return leidos
 
 
 def cuadro_37_real(clave):
-    """El tabulado 37 de la carpeta real leído para los códigos de una industria del catálogo. Los
-    archivos se localizan una vez por corrida; se excluyen los de universo parcial."""
-    if not _FUENTES_37:
-        candidatos, _ = tce.localizar_cuadros(CARPETA_REAL, OrderedDict([("GENNCE24_02", tce.CUADROS["GENNCE24_02"])]))
-        _FUENTES_37.extend(candidatos["GENNCE24_02"])
-    cuadros = [c for c in (tce.leer_cuadro(f, tce.codigos_de(clave)) for f in _FUENTES_37) if not c.universo_parcial]
-    assert len(cuadros) == 1, f"Hay {len(cuadros)} archivos con el cuadro GENNCE24_02"
-    return cuadros[0]
+    return cuadros_reales(clave, ["GENNCE24_02"])["GENNCE24_02"]
 
 
 def generar_va_real(clave, carpeta):
@@ -989,6 +1100,144 @@ class ValoresAbsolutosQuimicaReal(unittest.TestCase):
 
     def test_sin_avisos(self):
         self.assertEqual(self.res["avisos"], [])
+
+
+class _RectorSectorOSubsectorReal:
+    """Pruebas comunes de las industrias con rector de nivel Sector o Subsector (8 dic 2026):
+    Fuente_37 y Fuente_31 con la fórmula extendida de «Código», Valores_Absolutos con el rector
+    primero, su comprobación con el artículo del nivel y la identidad rector = desglose. Cada
+    subclase da CLAVE, IDS, ETIQUETAS, TEXTO_RECTOR, FORMULA_RECTOR y TOTALES (Total del rector)."""
+
+    IDS = ("GENNCE24_02", "FORINCE24_01")
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.cuadros = cuadros_reales(cls.CLAVE, cls.IDS)
+        libro = Workbook()
+        for cid in cls.IDS:
+            lce.escribir_fuente(libro, cls.cuadros[cid])
+        cls.res = lce.escribir_valores_absolutos(libro, cls.cuadros["GENNCE24_02"],
+                                                 catalogo.obtener(cls.CLAVE)["codigos"])
+        cls.ruta = Path(cls._tmp.name) / f"Libro_CE_{cls.CLAVE}.xlsx"
+        libro.save(cls.ruta)
+        cls.ws = load_workbook(cls.ruta)["Valores_Absolutos"]
+        cls.fuentes = {HOJAS[cid]: filas_de(cls.ruta, HOJAS[cid]) for cid in cls.IDS}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_fuente_37_y_31_con_la_formula_extendida(self):
+        for cid in ("GENNCE24_02", "FORINCE24_01"):
+            hoja = HOJAS[cid]
+            filas = self.fuentes[hoja]
+            col = col_rotulo(filas, "Código")
+            columnas_codigo = self.cuadros[cid].columnas_codigo.values()
+            for r, f in enumerate(filas[PRIMERA_FILA_DATOS - 1:], PRIMERA_FILA_DATOS):
+                self.assertEqual(f[col - 1], formula_codigo_extendida(r), f"{hoja} fila {r}")
+                self.assertEqual(codigo_de_la_formula_extendida(f), etiqueta_mas_fina(f, columnas_codigo),
+                                 f"{hoja} fila {r}")
+            self.assertEqual(len(filas) - FILAS_ENCABEZADO, self.RENGLONES[hoja], hoja)
+
+    def test_bloques_en_el_orden_del_catalogo_con_el_rector_primero(self):
+        self.assertEqual([self.ws[f"A{2 + 8 * i}"].value for i in range(len(self.ETIQUETAS))], self.ETIQUETAS)
+
+    def test_comprobacion_del_rector(self):
+        r = 2 + 8 * len(self.ETIQUETAS) + 1
+        self.assertTrue(all(self.ws.cell(row=r - 1, column=c).value is None for c in range(1, 13)))
+        self.assertEqual([self.ws[f"B{r}"].value, self.ws[f"C{r}"].value], [self.TEXTO_RECTOR, self.FORMULA_RECTOR])
+        self.assertEqual(self.ws.max_row, r)
+
+    def test_total_del_rector_y_desglose_que_lo_suma(self):
+        total = self.res["filas"][2]
+        self.assertEqual(total["L"], "Sí")
+        self.assertEqual({v: con_tipo([esperado(total[v])]) for v in VARS_VA},
+                         {v: con_tipo([esperado(x)]) for v, x in self.TOTALES.items()})
+        for v in VARS_VA:
+            partes = sum(self.res["filas"][2 + 8 * i][v] for i in range(1, len(self.ETIQUETAS)))
+            self.assertEqual(round(partes, 3), round(total[v], 3), v)
+
+    def test_sin_avisos(self):
+        self.assertEqual(self.res["avisos"], [])
+
+    def test_mujeres_mas_hombres_igual_personal(self):
+        for r, f in self.res["filas"].items():
+            if f["L"] == "Sí":
+                self.assertEqual(f["G"] + f["H"], f["D"], f"fila {r}")
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class ConstruccionReal(_RectorSectorOSubsectorReal, unittest.TestCase):
+    """Construcción: Sector 23 rector y subsectores 236, 237 y 238; los seis cuadros, para revisar
+    en el libro las 14 cifras de control del 1 dic (pruebas/test_tabulados_ce.py)."""
+
+    CLAVE = "construccion"
+    IDS = tuple(HOJAS)
+    RENGLONES = {"Fuente_37": 4 * 13, "Fuente_31": 4 * 5}
+    ETIQUETAS = ["Sector 23", "Subsector 236", "Subsector 237", "Subsector 238"]
+    TEXTO_RECTOR = "Comprobación: suma de los 3 subsectores − sector (total)"
+    FORMULA_RECTOR = "=C10+C18+C26-C2"
+    TOTALES = {"C": 17438, "D": 711553, "E": 973332.76, "F": 98447.458, "G": 102775, "H": 608778}
+
+    def test_todos_los_estratos_disponibles_y_con_comprobacion(self):
+        self.assertTrue(all(f["L"] == "Sí" for f in self.res["filas"].values()))
+        self.assertEqual([self.ws[f"B{9 + 8 * i}"].value for i in range(4)], [lce.COMPROBACION] * 4)
+
+    def test_las_14_cifras_de_control_en_el_libro(self):
+        from pruebas.test_tabulados_ce import CONTROL_SECTOR_23
+        self.assertEqual(len(CONTROL_SECTOR_23), 14)
+        for nombre, cid, ruta, valor, celda_tab in CONTROL_SECTOR_23:
+            with self.subTest(nombre):
+                cuadro = self.cuadros[cid]
+                columna = next(c for c, r, _ in cuadro.variables if r == ruta)
+                total = cuadro.unidades["23"].total
+                filas = self.fuentes[HOJAS[cid]]
+                origen = col_rotulo(filas, "Fila origen")
+                fila = next(f for f in filas[PRIMERA_FILA_DATOS - 1:] if f[origen - 1] == total.fila)
+                self.assertEqual(f"{get_column_letter(columna + 1)}{total.fila}", celda_tab)
+                self.assertEqual(con_tipo([celda(fila, columna)]), con_tipo([esperado(valor)]))
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class MensajeriaReal(_RectorSectorOSubsectorReal, unittest.TestCase):
+    """Mensajería: Subsector 492 rector y ramas 4921 y 4922; 4922 con estratos agrupados."""
+
+    CLAVE = "mensajeria"
+    RENGLONES = {"Fuente_37": 13 + 13 + 10, "Fuente_31": 5 + 5 + 2}
+    ETIQUETAS = ["Subsector 492", "Rama 4921", "Rama 4922"]
+    TEXTO_RECTOR = "Comprobación: suma de las 2 ramas − subsector (total)"
+    FORMULA_RECTOR = "=C10+C18-C2"
+    TOTALES = {"C": 2066, "D": 98959, "E": 35593.532, "F": 10578.275, "G": 20380, "H": 78579}
+
+    def test_4922_con_agrupados(self):
+        self.assertEqual([f["L"] for f in bloque_va(self.res, "Rama 4922")], ["Sí"] * 5 + ["No"] * 2)
+        self.assertEqual(self.ws["B25"].value, lce.SIN_COMPROBACION_AGRUPADOS)
+        filas_31 = [f for f in self.fuentes["Fuente_31"][PRIMERA_FILA_DATOS - 1:]
+                    if codigo_de_la_formula_extendida(f) == "Rama 4922"]
+        self.assertEqual([str(f[6]).strip() for f in filas_31], ["", "99) Todos"])
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class AutotransporteReal(_RectorSectorOSubsectorReal, unittest.TestCase):
+    """Autotransporte de carga: Subsector 484 rector y ramas 4841 y 4842 (toda la rama 4842,
+    según la Planeación); 4841 + 4842 = 484, con 7 595 unidades económicas."""
+
+    CLAVE = "autotransporte_de_carga"
+    RENGLONES = {"Fuente_37": 3 * 13, "Fuente_31": 3 * 5}
+    ETIQUETAS = ["Subsector 484", "Rama 4841", "Rama 4842"]
+    TEXTO_RECTOR = "Comprobación: suma de las 2 ramas − subsector (total)"
+    FORMULA_RECTOR = "=C10+C18-C2"
+    TOTALES = {"C": 7595, "D": 447044, "E": 286665.581, "F": 57683.988, "G": 44204, "H": 402840}
+
+    def test_todos_los_estratos_disponibles(self):
+        self.assertTrue(all(f["L"] == "Sí" for f in self.res["filas"].values()))
 
 
 if __name__ == "__main__":
