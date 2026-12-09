@@ -77,6 +77,34 @@ Qué hace el programa con él: participación del PIB de la industria en el de
   las manufacturas, trimestre por trimestre (página 6 de la maqueta;
   motores/series_pib.py).
 
+## Valor agregado anual por rama manufacturera, ranking (Banco de Indicadores)
+
+Archivo: S3_vab_anual_ramas_*.iqy
+Qué es: valor agregado bruto en valores básicos, a precios corrientes, en
+  millones de pesos, del año 2024: el total 31-33 Industrias manufactureras,
+  sus 21 subsectores y sus 86 ramas (108 series, claves 780967 a 781074). Es
+  la misma consulta para todas las industrias manufactureras. Se movió aquí
+  desde datos/series/calzado/ el 30 nov 2026, con su copia del 26 oct.
+Herramienta: Banco de Indicadores del INEGI (inegi.org.mx, menú Datos, Banco
+  de Indicadores).
+Cómo se descarga:
+  1) En el Banco de Indicadores entra al tema Cuentas nacionales, Cuentas de
+     bienes y servicios, base 2018, A precios corrientes, Valor agregado bruto
+     en valores básicos, por rama de actividad.
+  2) Marca 31-33 Industrias manufactureras completo: el total, todos sus
+     subsectores y todas sus ramas (el Banco admite hasta 500 series).
+  3) En el periodo pide de 2024 a 2024: la página 7 de la maqueta es FIJA en
+     ese año.
+  4) Exportar, formato IQY. El Banco escribe siempre aamax=9999 aunque elijas
+     otro año final: abre el IQY con el Bloc de notas y cambia aamax=9999 por
+     aamax=2024 (el INEGI lo respeta y devuelve solo 2024). Guarda el archivo
+     aquí con el nombre que indica el patrón de arriba.
+Cada cuánto: una sola vez, mientras la página 7 siga fija en 2024.
+Qué hace el programa con él: lugar de la industria entre las ramas
+  manufactureras por su participación en el valor agregado del total 31-33,
+  y número de ramas (página 7 de la maqueta; motores/series_scnm.py). Solo
+  aplica a industrias cuyo código es una rama manufacturera.
+
 ## INPC general y por genérico (herramienta de índices de precios)
 
 Archivo: S9_inpc_*.iqy
