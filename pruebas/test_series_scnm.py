@@ -1,0 +1,204 @@
+# -*- coding: utf-8 -*-
+"""Pruebas de S3, el ranking de las ramas manufactureras (motores/series_scnm.py; página 7 de
+la maqueta VF de Calzado; prompt 07, «Ranking de ramas»).
+
+1. Con tablas SINTÉTICAS en memoria (montos inventados, con la forma de la tabla del núcleo
+   series_inegi.py): orden, lugar y participación; empate por código; y que NO calcula
+   cuando algo no cuadra (subsector distinto de la suma de sus ramas, total distinto de la
+   suma de todas, rama sin su subsector o fuera de su ruta, rama sin dato, unidades
+   distintas, dos totales). También los rasgos por los que el ranking no aplica (sin rector,
+   no manufacturera, clase, subsector) y «Resto de las ramas».
+2. Con la copia CSV REAL del 26 oct 2026 (datos/series/comunes/S3_vab_anual_ramas_corrientes_
+   2026-10-26.csv, sin consultar al INEGI): Calzado da 0.3 % y el lugar 59 de 86 en 2024,
+   como la maqueta VF (p. 7); las 86 ramas cuadran con sus subsectores y con el total; el
+   libro que escribe motores/excel_series.py trae la hoja S3_Ranking_ramas con sus columnas y
+   las cuatro cifras de Oraciones que lee el Word (word/series.py, sin cambiarlo); y cada
+   industria del catálogo sale con ranking o con su motivo.
+
+No consulta al INEGI ni escribe en datos/ (el libro va a una carpeta temporal).
+
+Desde la raíz del proyecto:
+    python -m unittest pruebas.test_series_scnm
+"""
+import sys
+import tempfile
+import unittest
+from decimal import Decimal
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ))
+sys.path.insert(0, str(RAIZ / "motores"))
+import catalogo_industrias as catalogo  # noqa: E402
+import excel_series as es  # noqa: E402
+import series_inegi as nucleo  # noqa: E402
+import series_scnm as ss  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
+from word.series import hoja_sin_datos, leer_oraciones_series  # noqa: E402
+
+UNIDAD = "Millones de pesos a precios corrientes"
+SEP = nucleo.SEPARADOR_RUTA
+RAIZ_RUTA = f"Cuentas nacionales{SEP}31-33 Industrias manufactureras"
+
+
+def serie(nombre, padre, columna, unidad=UNIDAD):
+    return {"nombre": nombre, "unidad": unidad, "frecuencia": "Anual", "columna": columna,
+            "encabezado": f"{RAIZ_RUTA}{SEP}{padre}{SEP}{nombre} ({unidad}) Anual" if padre
+            else f"{RAIZ_RUTA}{SEP}{nombre} ({unidad}) Anual"}
+
+
+def fuente_sintetica(montos, extra=None):
+    """Fuente con la forma del núcleo: total 31-33, subsectores 311 y 316, y las ramas de
+    `montos` ({código: texto}). Los totales se calculan de las ramas salvo que `extra` los
+    cambie ({nombre de serie: texto}). SINTÉTICA: montos inventados."""
+    subs = {"311": "311 Industria alimentaria", "316": "316 Curtido y acabado de cuero"}
+    series, valores = [], []
+    total = sum(Decimal(v) for v in montos.values())
+    series.append(serie("Total sector 31-33", "", 3))
+    valores.append(str(total))
+    for c, padre in subs.items():
+        series.append(serie(f"Total subsector {c}", padre, len(series) + 3))
+        valores.append(str(sum(Decimal(v) for k, v in montos.items() if k.startswith(c))))
+    for c, v in montos.items():
+        series.append(serie(f"{c} Rama sintética {c}", subs[c[:3]], len(series) + 3))
+        valores.append(v)
+    for nombre, v in (extra or {}).items():
+        k = next(i for i, s in enumerate(series) if s["nombre"] == nombre)
+        valores[k] = v
+    return {"iqy": "S3_prueba.iqy", "avisos": [], "notas": [], "estado": "sintético",
+            "tabla": {"series": series, "filas": [["2024", "", "00 Nacional"] + valores],
+                      "encabezados": [], "notas": [], "avisos": []}}
+
+
+MONTOS = {"3111": "50.000", "3112": "30.000", "3161": "15.000", "3162": "5.000"}
+
+
+class RankingSintetico(unittest.TestCase):
+    def test_orden_lugar_y_participacion(self):
+        r = ss.ranking_ramas(fuente_sintetica(MONTOS))
+        self.assertEqual(r["problemas"], [])
+        self.assertEqual([x["codigo"] for x in r["ranking"]], ["3111", "3112", "3161", "3162"])
+        self.assertEqual([x["participacion_1d"] for x in r["ranking"]], [50.0, 30.0, 15.0, 5.0])
+        self.assertEqual(r["periodo"], "2024")
+
+    def test_empate_por_codigo_con_aviso(self):
+        r = ss.ranking_ramas(fuente_sintetica({"3111": "40.000", "3112": "40.000", "3162": "20.000"}))
+        self.assertEqual([x["codigo"] for x in r["ranking"]], ["3111", "3112", "3162"])
+        self.assertTrue(any("mismo monto" in a for a in r["avisos"]))
+
+    def _no_calcula(self, fuente, texto):
+        r = ss.ranking_ramas(fuente)
+        self.assertEqual(r["ranking"], [])
+        self.assertTrue(any(texto in p for p in r["problemas"]), r["problemas"])
+
+    def test_subsector_distinto_de_sus_ramas(self):
+        self._no_calcula(fuente_sintetica(MONTOS, {"Total subsector 316": "21.000"}), "no cuadran")
+
+    def test_total_distinto_de_todas_las_ramas(self):
+        self._no_calcula(fuente_sintetica(MONTOS, {"Total sector 31-33": "99.000"}), "no cuadran")
+
+    def test_rama_sin_dato(self):
+        self._no_calcula(fuente_sintetica(MONTOS, {"3162 Rama sintética 3162": "ND"}), "no tienen dato")
+
+    def test_rama_sin_su_subsector(self):
+        f = fuente_sintetica(MONTOS)
+        f["tabla"]["series"] = [s for s in f["tabla"]["series"] if s["nombre"] != "Total subsector 316"]
+        self._no_calcula(f, "sin el total de su subsector")
+
+    def test_rama_fuera_de_su_ruta(self):
+        f = fuente_sintetica(MONTOS)
+        s = next(x for x in f["tabla"]["series"] if x["nombre"].startswith("3162"))
+        s["encabezado"] = s["encabezado"].replace("316 Curtido", "311 Industria")
+        self._no_calcula(f, "no cuelgan de su subsector")
+
+    def test_unidades_distintas(self):
+        f = fuente_sintetica(MONTOS)
+        f["tabla"]["series"][-1]["unidad"] = "Millones de pesos a precios de 2018"
+        self._no_calcula(f, "misma unidad")
+
+    def test_dos_totales(self):
+        f = fuente_sintetica(MONTOS)
+        f["tabla"]["series"][1] = dict(f["tabla"]["series"][1], nombre="Total sector 31-33")
+        self._no_calcula(f, "se esperaba una serie")
+
+    def test_resto_de_las_ramas(self):
+        r = ss.ranking_ramas(fuente_sintetica(MONTOS))
+        resto = ss.resto_de_las_ramas(r["ranking"], 2, r["total"]["monto"])
+        self.assertEqual((resto["participacion_1d"], resto["numero_ramas"]), (20.0, 2))
+        self.assertIsNone(ss.resto_de_las_ramas(r["ranking"], 4, r["total"]["monto"]))
+
+
+class RasgosNoAplica(unittest.TestCase):
+    def test_rasgos(self):
+        self.assertEqual(ss.motivo_no_aplica("3162", ""), "")
+        self.assertEqual(ss.motivo_no_aplica(None, "motivo 9.42"), "motivo 9.42")
+        self.assertIn("no es una de ellas", ss.motivo_no_aplica("722", ""))
+        self.assertIn("no es una de ellas", ss.motivo_no_aplica("23", ""))
+        self.assertIn("clase 312120", ss.motivo_no_aplica("312120", ""))
+        self.assertIn("9.49", ss.motivo_no_aplica("312120", ""))
+        self.assertIn("subsector 315", ss.motivo_no_aplica("315", ""))
+
+    def test_rama_que_no_esta_en_la_consulta(self):
+        tabla, oraciones, _fila, _av, motivo = ss.hoja_ranking(fuente_sintetica(MONTOS), "3399", "", "x.iqy")
+        self.assertIsNone(tabla)
+        self.assertIn("3399 no está entre las 4 ramas", motivo)
+        self.assertTrue(all(o["valor"] is None for o in oraciones))
+
+
+class CopiaReal(unittest.TestCase):
+    """Copia CSV del 26 oct 2026 en datos/series/comunes/ (sin consultar al INEGI)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.calzado = ss.series_scnm("calzado", solo_copias=True)
+
+    def test_calzado_como_la_maqueta(self):
+        valores = {o["rotulo"]: o["valor"] for o in self.calzado["oraciones"]}
+        self.assertEqual(valores, {ss.R_ANIO: "2024", ss.R_PARTICIPACION: 0.3, ss.R_LUGAR: 59,
+                                   ss.R_RAMAS: 86})
+        tabla = self.calzado["hojas"][ss.HOJA_S3]["tabla"]
+        self.assertEqual(tabla["encabezados"], ["Lugar", "Código", "Rama", f"PIB 2024 ({UNIDAD})",
+                                                "Participación %", "Industria"])
+        self.assertEqual([f for f in tabla["filas"] if f[5] == "Sí"][0][:2], [59, "3162"])
+        self.assertEqual(len(tabla["filas"]), 86)
+
+    def test_comprobaciones_cuadran(self):
+        notas = self.calzado["validacion"][0]["notas"]
+        comprobaciones = [n for n in notas if n.startswith("Comprobación:")]
+        self.assertEqual(len(comprobaciones), 1 + 21 + 1)       # total, 21 subsectores, redondeo
+
+    def test_el_word_lee_el_libro(self):
+        r = dict(self.calzado, clases=[], familias=["motores/series_scnm.py"])
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = es.escribir(r, Path(tmp) / "Series_calzado_Resultados.xlsx")
+            wb = load_workbook(ruta, data_only=True)
+            self.assertEqual(hoja_sin_datos(wb, ss.HOJA_S3), "")
+            ws = wb[ss.HOJA_S3]
+            self.assertEqual([c.value for c in ws[1]][:3], ["Lugar", "Código", "Rama"])
+            campos, motivo = leer_oraciones_series(wb)
+            self.assertEqual(motivo, "")
+            self.assertEqual({k: campos[k][0] for k in (ss.R_ANIO, ss.R_PARTICIPACION, ss.R_LUGAR, ss.R_RAMAS)},
+                             {ss.R_ANIO: "2024", ss.R_PARTICIPACION: 0.3, ss.R_LUGAR: 59, ss.R_RAMAS: 86})
+            wb.close()
+
+    def test_cada_industria_con_ranking_o_motivo(self):
+        for clave in catalogo.CATALOGO:
+            r = ss.series_scnm(clave, solo_copias=True)
+            hoja = r["hojas"][ss.HOJA_S3]
+            with self.subTest(industria=clave):
+                if hoja["tabla"] is None:
+                    self.assertTrue(hoja["motivo"])
+                    self.assertTrue(all(o["valor"] is None for o in r["oraciones"]))
+                else:
+                    self.assertEqual(len(r["codigo_industria"]), 4)
+                    self.assertTrue(all(o["valor"] is not None for o in r["oraciones"]))
+
+    def test_sin_el_iqy_la_hoja_dice_que_falta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = ss.series_scnm("calzado", carpeta_comunes=tmp, solo_copias=True)
+        self.assertIn(ss.PATRON_S3, r["archivos_faltantes"])
+        self.assertIn("falta", r["hojas"][ss.HOJA_S3]["motivo"])
+
+
+if __name__ == "__main__":
+    unittest.main()
