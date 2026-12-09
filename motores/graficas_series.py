@@ -9,6 +9,7 @@ Nombres y carpeta, los que busca el Word (word/series.py, IMAGENES_SERIES):
     PNG                         Hoja del Excel           Qué dibuja                    Página VF
     s01_pib_trimestral.png      S1_PIB_trimestral        PIB a precios de 2018, barras 4
     s02_participacion.png       S2_PIB_manufacturas      participación (%), línea       6
+    s03_ranking.png             S3_Ranking_ramas         tabla del ranking de ramas    7
     s04_emim_volumen.png        S4_EMIM_volumen          índices, toda la serie        5
     s05_emim_personal.png       S5_EMIM_personal         índices, toda la serie        76
     s06_emim_remuneraciones.png S6_EMIM_remuneraciones   (hoy "Sin datos": no se dibuja) 91
@@ -35,6 +36,15 @@ separados por coma; la p. 6 en línea naranja con la columna derivada "Participa
 <código> en 31-33 (%)" que escribe motores/series_pib.py (cuatro decimales; aquí solo se
 dibuja). Las dos llevan una sola serie y van sin leyenda: el título del Word la nombra.
 s01 y s02 las escribió el EQUIPO WORD con revisión del EQUIPO EXCEL (acuerdo del 3 nov 2026).
+
+s03 (8 dic 2026) no es una gráfica sino la TABLA de la p. 7, que en las maquetas es una imagen:
+el total de las manufacturas (100.0), los lugares 1 al de la industria, con su renglón en
+amarillo, y «Resto de las ramas». Lee la hoja S3_Ranking_ramas que escribe motores/series_
+scnm.py: los renglones hasta el marcado en «Industria» y su pie (total y Resto); no calcula,
+no ordena ni redondea; solo da formato de un decimal a las participaciones, que ya vienen con
+un decimal. Mide 6.5" de ancho (el Word la inserta a ese ancho) y renglones de 0.15"; si no
+cabe en 6.8" de alto, se achican los renglones y la letra. Pasado el lugar 59 (lo más largo
+que muestra la VF) se dibuja igual, con aviso: la tabla puede quedar poco legible.
 """
 from pathlib import Path
 
@@ -43,6 +53,30 @@ from openpyxl import load_workbook
 import excel_series as es
 import series_mensuales as sm
 import series_pib as sp
+import series_scnm as ss
+
+# --- Tabla del ranking de las ramas (s03_ranking.png, VF p. 7). Estilo que indicó Alejandro el
+# 8 dic 2026 a partir del modelo estético de la tutora (ModeloMaqueta_2_1.docx): Arial, encabezado
+# #94DCF8 con borde negro y sin líneas entre renglones. De la VF se conservan el amarillo del
+# renglón de la industria (desde «Concepto», como la VF) y el orden: total de las manufacturas,
+# lugares 1 al de la industria y «Resto de las ramas». El EQUIPO WORD puede ajustar estas
+# constantes sin tocar el código que dibuja.
+LETRA_TABLA = "Arial"
+COLOR_ENCABEZADO_TABLA = "#94DCF8"
+COLOR_BORDE_TABLA = "#000000"
+GROSOR_BORDE_TABLA = 0.75                 # puntos
+COLOR_INDUSTRIA_TABLA = "#FFFF00"
+COLOR_TEXTO_TABLA = "#000000"
+PESO_ENCABEZADO_TABLA = "normal"          # la VF no pone el encabezado en negrita
+ENCABEZADOS_TABLA = ("Lugar", "Concepto", "%")
+ANCHO_TABLA = 6.5                         # pulgadas: el ancho con que el Word inserta los PNG de series
+COLUMNAS_TABLA = (0.07, 0.85, 0.08)       # fracción del ancho: Lugar, Concepto, %
+ALTO_RENGLON_TABLA = 0.15                 # pulgadas, como las tablas de Cemento26 y Hule26
+ALTO_MAXIMO_TABLA = 6.8                   # pulgadas: el alto de la tabla en la p. 7 de la VF
+LETRA_POR_RENGLON = 0.62                  # tamaño de la letra (puntos) = alto del renglón × 72 × esto
+MARGEN_CELDA = 0.05                       # pulgadas a cada lado del texto
+LUGAR_MAXIMO_VF = 59                      # la tabla más larga que muestra la VF (Calzado)
+PNG_RANKING = "s03_ranking.png"
 
 COLORES = ("#156082", "#E97132", "#196B24", "#0F9ED5", "#A02B93", "#4EA72E")
 FUENTE = ["Arial", "Liberation Sans", "DejaVu Sans"]
@@ -166,6 +200,134 @@ def _dibujar(ruta, periodos, series, formato, cada, leyenda, linea_cero, aspecto
     plt.close(fig)
 
 
+def _vacio(v):
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
+def leer_ranking(ws):
+    """(datos, "") de la hoja S3_Ranking_ramas, o (None, motivo) si está "Sin datos" o no trae lo
+    que necesita la tabla. Columnas por su encabezado. datos: renglones [(lugar, concepto, %,
+    es_industria)] del 1 al de la industria, total (concepto, %), resto (concepto, %) o None."""
+    filas = [list(f) for f in ws.iter_rows(values_only=True)]
+    primera = str(filas[0][0]) if filas and filas[0] and filas[0][0] is not None else ""
+    if not filas or primera.startswith(es.PREFIJO_SIN_DATOS.strip()):
+        return None, primera or "hoja vacía"
+    encabezados = [str(e).strip() if e is not None else "" for e in filas[0]]
+    necesarios = ("Lugar", "Código", "Rama", "Participación %", "Industria")
+    faltan = [n for n in necesarios if n not in encabezados]
+    if faltan:
+        return None, f"la hoja no trae las columnas {faltan}"
+    j = {n: encabezados.index(n) for n in necesarios}
+
+    def celda(f, n):
+        return f[j[n]] if j[n] < len(f) else None
+
+    cuerpo, pie, en_pie = [], [], False
+    for f in filas[1:]:
+        if all(_vacio(v) for v in f):
+            if cuerpo and not en_pie:
+                en_pie = True
+                continue
+            break                                   # después del pie viene la nota de origen
+        (pie if en_pie else cuerpo).append(f)
+    pie = [f for f in pie if not _vacio(celda(f, "Rama"))]       # la nota solo ocupa la columna A
+    marcadas = [i for i, f in enumerate(cuerpo) if celda(f, "Industria") == ss.MARCA_INDUSTRIA]
+    if len(marcadas) != 1:
+        return None, f"la hoja marca {len(marcadas)} ramas como la industria; tiene que marcar una"
+    renglones = [(celda(f, "Lugar"), f"{celda(f, 'Código')} - {celda(f, 'Rama')}", celda(f, "Participación %"),
+                  i == marcadas[0]) for i, f in enumerate(cuerpo[:marcadas[0] + 1])]
+    total = next((f for f in pie if celda(f, "Código") == ss.TOTAL_MANUFACTURAS), None)
+    if total is None:
+        return None, f"la hoja no trae en su pie el total {ss.TOTAL_MANUFACTURAS}"
+    resto = next((f for f in pie if celda(f, "Rama") == ss.RESTO), None)
+    return {"renglones": renglones,
+            "total": (f"{celda(total, 'Código')} - {celda(total, 'Rama')}", celda(total, "Participación %")),
+            "resto": (ss.RESTO, celda(resto, "Participación %")) if resto else None,
+            "lugar": renglones[-1][0]}, ""
+
+
+def _familia_tabla():
+    """LETRA_TABLA si está instalada; si no, la primera de FUENTE que lo esté (una sola, para que
+    matplotlib no avise en cada texto por las que faltan)."""
+    from matplotlib import font_manager
+    instaladas = {f.name for f in font_manager.fontManager.ttflist}
+    return next((n for n in [LETRA_TABLA] + FUENTE if n in instaladas), "sans-serif")
+
+
+def _partir(texto, ancho, tamano, fig, familia):
+    """Líneas del texto que caben en `ancho` pulgadas con la letra de la tabla."""
+    renderer = fig.canvas.get_renderer()
+    lineas, actual = [], ""
+    for palabra in str(texto).split():
+        prueba = f"{actual} {palabra}".strip()
+        t = fig.text(0, 0, prueba, fontsize=tamano, family=familia)
+        cabe = t.get_window_extent(renderer).width / fig.dpi <= ancho
+        t.remove()
+        if cabe or not actual:
+            actual = prueba
+        else:
+            lineas.append(actual)
+            actual = palabra
+    return lineas + [actual]
+
+
+def _dibujar_ranking(ruta, datos):
+    """Dibuja la tabla de la p. 7. Devuelve (alto en pulgadas, alto del renglón, tamaño de letra)."""
+    plt = _plt()
+    from matplotlib.patches import Rectangle
+    filas = [("encabezado",) + ENCABEZADOS_TABLA, ("total", "") + tuple(datos["total"])]
+    filas += [("industria" if es_ind else "rama", str(lugar), concepto, pct)
+              for lugar, concepto, pct, es_ind in datos["renglones"]]
+    if datos["resto"]:
+        filas.append(("resto", "") + tuple(datos["resto"]))
+    x0, x1 = COLUMNAS_TABLA[0] * ANCHO_TABLA, (COLUMNAS_TABLA[0] + COLUMNAS_TABLA[1]) * ANCHO_TABLA
+    fig = plt.figure(figsize=(ANCHO_TABLA, 1), dpi=DPI)
+    familia = _familia_tabla()
+    alto_renglon = ALTO_RENGLON_TABLA
+    for _vuelta in range(4):        # renglones más bajos → letra más chica → menos líneas
+        tamano = alto_renglon * 72 * LETRA_POR_RENGLON
+        lineas = [_partir(f[2], x1 - x0 - 2 * MARGEN_CELDA, tamano, fig, familia) for f in filas]
+        alto = sum(len(l) for l in lineas) * alto_renglon
+        if alto <= ALTO_MAXIMO_TABLA + 1e-9:
+            break
+        alto_renglon = ALTO_MAXIMO_TABLA / sum(len(l) for l in lineas)
+    fig.set_size_inches(ANCHO_TABLA, alto)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, ANCHO_TABLA)
+    ax.set_ylim(alto, 0)
+    ax.axis("off")
+    letra = {"fontsize": tamano, "family": familia, "color": COLOR_TEXTO_TABLA, "va": "center"}
+    y = 0.0
+    for (tipo, lugar, concepto, pct), partes in zip(filas, lineas):
+        h = len(partes) * alto_renglon
+        if tipo == "encabezado":
+            ax.add_patch(Rectangle((0, y), ANCHO_TABLA, h, facecolor=COLOR_ENCABEZADO_TABLA,
+                                   edgecolor=COLOR_BORDE_TABLA, linewidth=GROSOR_BORDE_TABLA))
+            for x in (x0, x1):
+                ax.plot([x, x], [y, y + h], color=COLOR_BORDE_TABLA, linewidth=GROSOR_BORDE_TABLA)
+        elif tipo == "industria":
+            ax.add_patch(Rectangle((x0, y), ANCHO_TABLA - x0, h, facecolor=COLOR_INDUSTRIA_TABLA,
+                                   edgecolor="none"))
+        peso = PESO_ENCABEZADO_TABLA if tipo == "encabezado" else "normal"
+        centro = y + h / 2
+        ax.text(x0 / 2, centro, lugar, ha="center", fontweight=peso, **letra)
+        texto_pct = pct if isinstance(pct, str) else f"{pct:.1f}"
+        if tipo == "encabezado":
+            ax.text(ANCHO_TABLA - (ANCHO_TABLA - x1) / 2, centro, texto_pct, ha="center", fontweight=peso, **letra)
+        else:
+            ax.text(ANCHO_TABLA - MARGEN_CELDA, centro, texto_pct, ha="right", **letra)
+        for k, linea in enumerate(partes):
+            yk = y + (k + 0.5) * alto_renglon
+            if tipo in ("encabezado", "total"):          # la VF centra el encabezado y el total
+                ax.text((x0 + x1) / 2, yk, linea, ha="center", fontweight=peso, **letra)
+            else:
+                ax.text(x0 + MARGEN_CELDA, yk, linea, ha="left", **letra)
+        y += h
+    fig.savefig(ruta, dpi=DPI, facecolor="white")
+    plt.close(fig)
+    return alto, alto_renglon, tamano
+
+
 def generar_graficas_series(ruta_excel, carpeta=None, cortes=None):
     """Dibuja los PNG de la familia mensual a partir del Excel de series. carpeta: por
     omisión `graficas/` junto al Excel. cortes: {nombre del PNG: último periodo} para
@@ -177,7 +339,7 @@ def generar_graficas_series(ruta_excel, carpeta=None, cortes=None):
     ruta_excel = Path(ruta_excel)
     destino = Path(carpeta) if carpeta else ruta_excel.parent / "graficas"
     destino.mkdir(parents=True, exist_ok=True)
-    for png, *_ in GRAFICAS:                     # nunca dejar un PNG de otra corrida
+    for png in [g[0] for g in GRAFICAS] + [PNG_RANKING]:     # nunca dejar un PNG de otra corrida
         (destino / png).unlink(missing_ok=True)
     cortes = cortes or {}
     generados, avisos, datos = [], [], {}
@@ -203,6 +365,22 @@ def generar_graficas_series(ruta_excel, carpeta=None, cortes=None):
             generados.append(png)
             datos[png] = {"hoja": hoja, "series": [n for n, _ in series], "primer": periodos[0],
                           "ultimo": periodos[-1], "ultimos": {n: v[-1] for n, v in series}}
+        # s03: la tabla del ranking de las ramas (p. 7).
+        if ss.HOJA_S3 not in wb.sheetnames:
+            avisos.append(f"{PNG_RANKING} no se generó: el Excel no trae la hoja {ss.HOJA_S3}")
+        else:
+            ranking, motivo = leer_ranking(wb[ss.HOJA_S3])
+            if ranking is None:
+                avisos.append(f"{PNG_RANKING} no se generó: {ss.HOJA_S3}: {motivo}")
+            else:
+                if ranking["lugar"] > LUGAR_MAXIMO_VF:
+                    avisos.append(f"{PNG_RANKING}: la industria está en el lugar {ranking['lugar']}; la tabla "
+                                  f"lista todos los lugares hasta ella (regla de la VF) y pasa del lugar "
+                                  f"{LUGAR_MAXIMO_VF}, lo más largo que muestra la VF: revisar que se lea")
+                alto, alto_renglon, tamano = _dibujar_ranking(destino / PNG_RANKING, ranking)
+                generados.append(PNG_RANKING)
+                datos[PNG_RANKING] = dict(ranking, hoja=ss.HOJA_S3, series=[c for _l, c, _p, _i in ranking["renglones"]],
+                                          alto=alto, alto_renglon=alto_renglon, tamano_letra=tamano)
     finally:
         wb.close()
     return generados, avisos, datos

@@ -94,8 +94,11 @@ Un libro por industria. Mientras el EQUIPO EXCEL no lo confirme, el Word no lo l
 - `S3_Ranking_ramas`: columnas `Lugar`, `Código`, `Rama`, `PIB <año> (<unidad>)` (hoy
   `PIB 2024 (Millones de pesos a precios corrientes)`, la unidad tal como la publica el
   INEGI), `Participación %` (un decimal); la fila de la industria se marca en una columna
-  `Industria` con "Sí". Las 86 ramas, de mayor a menor, y la nota de origen dos renglones
-  abajo. No es serie de tiempo: `motores/excel_series.py` la escribe tal cual ("tipo":
+  `Industria` con "Sí". Las 86 ramas, de mayor a menor; después de un renglón vacío, el pie
+  (8 dic 2026): el total («31-33», «Industrias manufactureras», nombre tomado de la ruta del
+  Banco, su monto y 100.0) y «Resto de las ramas» (suma de los montos de las ramas que siguen
+  a la industria / total × 100, un decimal; no va si la industria es la última); y la nota de
+  origen dos renglones abajo del último. No es serie de tiempo: `motores/excel_series.py` la escribe tal cual ("tipo":
   "tabla"). Si el ranking no aplica (sin rector, 9.42; no manufacturera; clase, subrama o
   subsector, 9.49) o no se puede calcular, la hoja va "Sin datos: <motivo>". Implementado
   el 30 nov 2026 en `motores/series_scnm.py`; las cuatro cifras de la página 7 van en
@@ -122,7 +125,7 @@ sin título dentro de la imagen (el título y la línea de unidades los pone el 
 |---|---|---|
 | `s01_pib_trimestral.png` | Barras, una por trimestre, etiquetas de año y trimestre | 4 |
 | `s02_participacion.png` | Línea, participación por trimestre | 6 |
-| `s03_ranking.png` | Tabla de las 86 ramas con lugar, concepto y %, la industria resaltada | 7 |
+| `s03_ranking.png` | Tabla como la de la VF (p. 7): el total 31-33 (100.0), los lugares 1 al de la industria (su renglón en amarillo) y «Resto de las ramas»; columnas Lugar, Concepto y %. Estilo del modelo estético de la tutora (Arial, encabezado #94DCF8 con borde negro, sin líneas entre renglones), en constantes al inicio de `graficas_series.py`. 6.5" de ancho, renglones de 0.15" y a lo más 6.8" de alto; pasado el lugar 59 se dibuja con aviso (8 dic 2026) | 7 |
 | `s04_emim_volumen.png` | Líneas, una por serie (31-33, rama, clases) | 5 |
 | `s05_emim_personal.png` | Líneas | 76 |
 | `s06_emim_remuneraciones.png` | Líneas | 91 |
@@ -303,7 +306,21 @@ fuentes.
   p1 (Calzado 0.28 %, lugar 61), que no se usa por ser página fija. La tabla de la maqueta
   no lista las 86 ramas: va del lugar 1 al de la industria y cierra con "Resto de las
   ramas", mientras la sección "Gráficas" dice "tabla de las 86 ramas" (a revisar con el
-  EQUIPO WORD en S-C).
+  EQUIPO WORD en S-C). RESUELTO el 8 dic 2026 por la VF: la tabla va del lugar 1 al de la
+  industria y cierra con "Resto de las ramas" (sección "Gráficas" corregida).
+- 2026-12-08 (Alejandro, tabla de la p. 7 y versión de los datos). En la VF de Calzado y en
+  las maquetas Cemento26 y Hule26 (`C:\INEGI\referencias\`) la tabla es una imagen (metarchivo),
+  no una tabla de Word: Arial, encabezado Lugar | Concepto | % (Hule: «Denominación»), el
+  total, los lugares 1 al de la industria con su renglón en amarillo #FFFF00 y «Resto de las
+  ramas». Las maquetas usan DOS versiones distintas de 2024: la VF y Cemento26 (3361 12.0 %,
+  3116 6.1 %, 3273 1.8 %) y Hule26 (3361 11.8 %, 3314 2.2 %, 3273 1.7 %). La consulta vigente
+  (descargada el 8 dic a una carpeta temporal, no a `datos/`) es idéntica a la copia del 26
+  oct (0 de 86 ramas distintas) y no coincide con ninguna: contra la VF difieren 17 de 58
+  renglones leídos, contra Cemento26 4 de 14 y contra Hule26 6 de 41. Coinciden el lugar, la
+  participación y el Resto de Calzado (59, 0.3 %, 4.3), el lugar de Cemento (15) y el de Hule
+  (41, 0.6 %); Cemento sale 1.7 % (su maqueta, 1.8 %) con Resto 40.5 (40.6) y Hule con Resto
+  12.2 (12.3). Pregunta S-12 para la tutora. También: el Banco nombra «3327 - Maquinado de
+  piezas…» con guion; `series_scnm.py` lo quita del nombre.
 - 2026-10-25 (Alejandro, IQY `S7_S8_puestos_y_remuneracion_media_3162.iqy`, claves 785434,
   785803 y 786172, 2003 a 2025 p1; carpeta Cuentas de bienes y servicios, base 2018 ›
   Insumos de mano de obra). S7: los puestos de la maqueta (p. 75) son los remunerados
@@ -403,3 +420,10 @@ fuentes.
   (S3, 2024), pero no la 75 ni la 90 (S7 y S8, también anuales del SCNM). Hoy sus IQY van
   sin tope y traen 2025 p1. Confirmar con la tutora si se actualizan al último año, como
   las series mensuales y trimestrales, o se quedan en 2024 (9.45).
+- **S-12. Versión de los datos de la página 7 (8 dic 2026).** La página es FIJA en 2024, pero
+  sus maquetas usan dos versiones distintas de los datos de 2024 (VF y Cemento26; Hule26) y
+  la que publica hoy el INEGI es una tercera (hallazgo del 8 dic). El lugar de Calzado (59),
+  Cemento (15) y Hule (41) es el mismo en todas, pero Cemento da 1.7 % en lugar del 1.8 % de
+  su maqueta y cambian algunos lugares intermedios de la tabla. Preguntar a la tutora qué
+  fecha de consulta usamos; mientras tanto, el programa usa la copia del 26 oct, igual a la
+  vigente. Tampoco se ha visto con ella una tabla de más de 59 lugares (se dibuja con aviso).
