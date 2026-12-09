@@ -17,6 +17,8 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    (subsector 484). ¿Nos entrega los tabulados de los Censos 2024 de cada una, como hizo con
    la industria gráfica? Para terminarlas antes del 18 de diciembre las necesitamos antes del
    1 de diciembre.
+   **RESUELTA (30 nov 2026):** Alejandro ya tiene los tabulados de las cinco en su carpeta
+   local (inventarios del 25 y 27 nov); no hace falta preguntarla.
 2. **Formato de los Excel.** Usted describió dos Excel por industria: uno para auditar (datos
    absolutos y fórmulas) y otro de resultados (porcentajes y gráficas, sin fórmulas), que es
    el que usa el Word. Hoy cada indicador de Censos es un archivo con las dos partes en hojas
@@ -27,11 +29,16 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    (tequila) ni 312145 (mezcal), así que no tienen capítulo de cadenas de valor ni Word. El
    nivel publicado que las contiene es la rama 3121 (industria de las bebidas). ¿Usamos ese
    nivel con una nota, o el Word sale solo con Censos y series?
-4. **Industrias que no son manufacturas.** La tabla de tamaños (micro hasta 10 personas,
-   pequeñas de 11 a 50, medianas de 51 a 250, grandes de 251 y más) es la de la manufactura;
-   para comercio y servicios el acuerdo del Diario Oficial de 2009 usa otros cortes. Aplica a
-   Restaurantes y Lavanderías, y ahora a Construcción, Mensajería y Autotransporte. ¿Se usa
-   la misma tabla, se ajusta por sector o se omite?
+4. **Nombres de los tamaños en las industrias que no son manufacturas.** Los Censos publican
+   los mismos cortes de personal ocupado en todos los sectores (12 estratos en el tabulado 37 y
+   4 en los temáticos; Alejandro lo comprobó el 1 dic en Construcción 23, Mensajería 492 y
+   Autotransporte 484), así que la base y los cálculos usan los mismos estratos en todas las
+   industrias. Lo que cambia es el NOMBRE de cada tamaño en el Word: hoy decimos micro (hasta 10
+   personas), pequeñas (11 a 50), medianas (51 a 250) y grandes (251 y más), que es la tabla de
+   la manufactura; para comercio y servicios el acuerdo del Diario Oficial de 2009 usa otros
+   cortes. Aplica a Restaurantes y Lavanderías, y ahora a Construcción, Mensajería y
+   Autotransporte. ¿Usamos esos mismos nombres en todas, los ajustamos por sector (con qué
+   rangos) o nombramos solo el rango de personal ocupado?
 5. **Código rector de las industrias formadas por varias unidades** (9.42). Automotriz,
    Chocolate y Confitería, Juguete, Química y Textil y Confección no tienen un código superior
    que las contenga en el catálogo. Por eso no tienen PIB trimestral ni participación en las
@@ -49,12 +56,12 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    realidad es un cero: esa clase no tiene unidades grandes. Le sugerimos que la base traiga 0 en
    todo ese renglón en lugar del blanco; así el programa lo lee como estrato sin unidades y las
    oraciones vuelven, sin que tengamos que rellenar nada. ¿Le parece?
-8. **Marcas de los datos que faltan.** Proponemos una marca por significado, igual en Censos y
-   en la Matriz, cada una con su leyenda al pie: `0` cero real (con la aclaración del INEGI:
-   puede ser menos de 0.5 millones de pesos, porque las cifras van en millones); `n.d.`
-   confidencial; `n.p.` no se publica con ese desglose (solo agregado); `n.a.` estrato sin
-   unidades. El INEGI no usa siglas: deja la celda vacía con una nota (Metodología de los
-   Censos Económicos 2024, p. 36). ¿Las aprueba?
+8. **Marcas de los datos que faltan.** **RESUELTA (13 nov 2026; PLAN_EQUIPO.md 9.52 k):**
+   usted aprobó una marca por significado: `0` cero real; `n.d.` confidencial; `n.p.` dato que
+   solo se publica agregado; `—` estrato sin unidades económicas; un faltante sin explicación no
+   se publica y bloquea el indicador que depende de él. No hace falta preguntarla. (La versión
+   anterior de esta pregunta proponía `n.a.` para el estrato sin unidades; vale la `—` que usted
+   aprobó.) Solo queda abierta la marca del porcentaje con denominador cero (F-3).
 
 ## B. Series del INEGI que siguen abiertas
 
@@ -134,3 +141,56 @@ No los preguntamos ahora; quedan anotados para cuando el motor esté cerrado:
 - Comercio exterior (página 96): fracciones arancelarias y tablas.
 - PowerPoint: plantilla institucional y selección de gráficas por industria.
 - Dashboard.
+
+## F. Programa que arma las bases de Censos (agregadas el 1 de diciembre)
+
+Salen del diseño del programa que arma las bases de las industrias que faltan (PR #141 y
+`documentos/arquitectura/Diseno_generar_libro_ce_2026-11-30.md`) y de la guía de la industria
+gráfica de Alejandro. Mientras usted no responda, el programa no aplica ninguna de estas
+reglas: deja el dato fuera y lo anota como pendiente.
+
+1. **Tequila y Mezcal en los Censos** (9.63). Son dos cosas distintas:
+   - *La equivalencia de las claves (un hecho del INEGI).* Los Censos 2024 usan el SCIAN 2023 y
+     no publican la clase 312142 que pide su Planeación; la publican dividida en 312144
+     (tequila) y 312145 (mezcal). Según las tablas comparativas del INEGI (Tabla comparativa I,
+     p. 2, y Tabla comparativa II, p. 20), las dos juntas equivalen exactamente a 312142.
+   - *La autorización para sumarlas (una decisión de método, que es suya).* Su Planeación dice
+     que esos dos códigos «son referencias informativas y no se suman» y que se usa
+     «exclusivamente la clase 312142».
+
+   ¿Nos autoriza a sumar 312144 y 312145 para tener 312142 en los Censos, o esa industria se
+   queda sin datos de Censos? Esta decisión no detiene a las demás industrias ni al piloto de
+   Química.
+2. **Química: temas que solo se publican por rama.** Los tabulados de uso de tecnología digital
+   (80), ventas por internet (25), financiamiento (18) y contratación de personal con
+   discapacidad (22) publican esos temas por rama, no por clase. La industria química de su
+   Planeación es una suma de 15 clases de varias ramas, y esas ramas incluyen clases que no son
+   de la industria (por ejemplo, la rama 3254 incluye la 325412, que su Planeación asigna solo a
+   Farmacéutica). Por eso proponemos no presentar esos cuatro temas para el total de la
+   industria química. ¿Está de acuerdo?
+3. **Porcentajes con denominador cero.** En la industria gráfica hay 250 celdas cuyo
+   denominador es 0 en estratos que sí tienen unidades económicas; por ejemplo, ninguna unidad
+   del estrato obtuvo financiamiento, así que no se puede calcular de qué fuente vino. Ese
+   porcentaje no existe (está indefinido) y es distinto de los otros casos que ya marcamos: un
+   cero real (`0`), un dato confidencial (`n.d.`) y un dato que solo se publica agregado
+   (`n.p.`). ¿Cómo lo representamos en el Excel, en las gráficas y en el Word: con «—», con la
+   celda vacía o con otra marca?
+4. **Personal informal por sexo (lámina 26).** Hay dos formas de calcularlo:
+   - *Reparto:*
+     mujeres (u hombres) que trabajan en la informalidad entre el total del personal informal (tabulado 31).
+     Mujeres y hombres suman 100; en la industria gráfica dan 35.4 % y 64.6 %.
+   - *Tasa:* mujeres que trabajan en la informalidad (tabulado 31) entre el total de mujeres
+     ocupadas en la industria (tabulado 37), y lo mismo para los hombres. No suman 100.
+
+   ¿Cuál quiere? En la maqueta de Lavanderías, la economía nacional y las manufacturas suman
+   100, pero la industria no.
+5. **Cuándo se usa la marca «—» (estrato sin unidades económicas).** Usted aprobó la marca el 13
+   de noviembre; falta autorizar la regla para aplicarla. A veces el INEGI no publica el renglón
+   de un estrato. Proponemos marcarlo con «—» (no hay unidades de ese tamaño) solo cuando los
+   estratos que sí se publican suman exactamente las unidades económicas del Total, la unidad no
+   trae un renglón de «Estratos Agrupados» y no hay otra inconsistencia. Por ejemplo, en la clase
+   323111 los diez estratos publicados suman las 432 unidades del Total, así que el estrato «De
+   501 y más» lleva «—». Si no suman, o si hay renglón agrupado (como en 4922, donde los estratos
+   publicados suman 1 617, el grupo agrupado tiene 4 y el Total es 1 621), el estrato queda como
+   no disponible y no se escribe ningún cero. Es la misma regla que ya usa el Word en las
+   oraciones por unidad (PR #108). ¿La autoriza?

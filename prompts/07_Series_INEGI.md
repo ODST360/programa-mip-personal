@@ -91,9 +91,16 @@ Un libro por industria. Mientras el EQUIPO EXCEL no lo confirme, el Word no lo l
   (por ejemplo `3162 - Fabricación de calzado`, `31-33 - Industrias manufactureras`) y, al
   final, `Unidad`. Las series deflactadas llevan además la columna original en pesos
   corrientes para que el cálculo se pueda comprobar.
-- `S3_Ranking_ramas`: columnas `Lugar`, `Código`, `Rama`, `PIB 2024 (millones de pesos
-  corrientes)`, `Participación %`; la fila de la industria se marca en una columna
-  `Industria` con "Sí".
+- `S3_Ranking_ramas`: columnas `Lugar`, `Código`, `Rama`, `PIB <año> (<unidad>)` (hoy
+  `PIB 2024 (Millones de pesos a precios corrientes)`, la unidad tal como la publica el
+  INEGI), `Participación %` (un decimal); la fila de la industria se marca en una columna
+  `Industria` con "Sí". Las 86 ramas, de mayor a menor, y la nota de origen dos renglones
+  abajo. No es serie de tiempo: `motores/excel_series.py` la escribe tal cual ("tipo":
+  "tabla"). Si el ranking no aplica (sin rector, 9.42; no manufacturera; clase, subrama o
+  subsector, 9.49) o no se puede calcular, la hoja va "Sin datos: <motivo>". Implementado
+  el 30 nov 2026 en `motores/series_scnm.py`; las cuatro cifras de la página 7 van en
+  Oraciones: «Año del ranking», «Participación en manufacturas, año del ranking», «Lugar en
+  el ranking» y «Número de ramas».
 - Hoja `Oraciones`: columnas `Sección del Word`, `Rótulo`, `Valor`, `Regla`,
   `Origen (serie, periodo)`, como la hoja Oraciones de Censos (5.6). Rótulos exactos, uno por
   cifra del texto automático: "Variación anual PIB, último trimestre", "Periodo PIB",
