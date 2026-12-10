@@ -21,6 +21,11 @@
 3. Desde el 3 nov 2026 (acuerdo: s01 y s02 los escribe el EQUIPO WORD con revisión del EQUIPO
    EXCEL), también el PIB trimestral (p. 4, variación del 4T 2025 en el texto) y la
    participación en las manufacturas (p. 6, último punto: 0.3).
+4. Desde el 8 dic 2026, s03_ranking.png, la tabla de la p. 7 (TablaDelRanking): Calzado con el
+   total, los lugares 1 a 59, 3162 resaltada con 0.3 y «Resto de las ramas» 4.3, como la VF;
+   el Word la encuentra; colores y tamaño de las constantes de graficas_series.py; Cemento con
+   renglones de 0.15"; Química «Sin datos» sin PNG; y con hojas SINTÉTICAS, el aviso pasado el
+   lugar 59 y que sin total en el pie no se dibuja.
 
     python -m unittest pruebas.test_graficas_series
 """
@@ -40,6 +45,7 @@ import excel_series as es  # noqa: E402
 import graficas_series as gs  # noqa: E402
 import series_mensuales as sm  # noqa: E402
 import series_pib as sp  # noqa: E402
+import series_scnm as ss  # noqa: E402
 import ejecutar_series as ej  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 from word.series import IMAGENES_SERIES, imagen_series  # noqa: E402
@@ -194,6 +200,105 @@ class GraficasDeSeries(unittest.TestCase):
                         diferencias[(png, clave)] = (vf, programa[clave])
         self.assertEqual(set(diferencias), set(DIFERENCIAS_CONOCIDAS),
                          f"diferencias contra la VF distintas de las conocidas: {diferencias}")
+
+
+def colores_png(ruta):
+    """Colores (r, g, b) exactos de un PNG, como conjunto."""
+    import matplotlib.image as mpimg
+    pixeles = (mpimg.imread(ruta)[:, :, :3] * 255).round().astype(int).reshape(-1, 3)
+    return {tuple(p) for p in pixeles.tolist()}, mpimg.imread(ruta).shape
+
+
+def hex_rgb(color):
+    return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+
+
+class TablaDelRanking(unittest.TestCase):
+    """s03_ranking.png (8 dic 2026): la tabla de la p. 7 leída de la hoja S3_Ranking_ramas que
+    escribe motores/series_scnm.py con la copia CSV del 26 oct (sin internet)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="tabla_ranking_"))
+        cls.corridas = {}
+        for clave in ("calzado", "cemento", "quimica"):
+            r = dict(ss.series_scnm(clave, solo_copias=True), clases=[], familias=["motores/series_scnm.py"])
+            ruta = es.escribir(r, cls.tmp / clave / "Series" / es.nombre_archivo(clave))
+            cls.corridas[clave] = (ruta, gs.generar_graficas_series(ruta))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_calzado_como_la_vf(self):
+        ruta, (generados, avisos, datos) = self.corridas["calzado"]
+        self.assertIn(gs.PNG_RANKING, generados)
+        self.assertEqual([a for a in avisos if gs.PNG_RANKING in a], [])
+        d = datos[gs.PNG_RANKING]
+        self.assertEqual(d["total"], ("31-33 - Industrias manufactureras", 100))
+        self.assertEqual([x[0] for x in d["renglones"]], list(range(1, 60)))
+        self.assertEqual(d["renglones"][-1], (59, "3162 - Fabricación de calzado", 0.3, True))
+        self.assertFalse(any(x[3] for x in d["renglones"][:-1]), "solo la industria va resaltada")
+        self.assertEqual(d["resto"], (ss.RESTO, 4.3))
+        self.assertIn("3327 - Maquinado de piezas y fabricación de tornillos", d["series"])
+
+    def test_el_word_la_encuentra(self):
+        # La misma condición con la que word/series.py quita el [PENDIENTE] de la p. 7.
+        ruta, _ = self.corridas["calzado"]
+        self.assertEqual(IMAGENES_SERIES["s03"], gs.PNG_RANKING)
+        self.assertIsNotNone(imagen_series(ruta.parent, "s03"))
+
+    def test_colores_y_tamano(self):
+        ruta, _ = self.corridas["calzado"]
+        colores, forma = colores_png(ruta.parent / "graficas" / gs.PNG_RANKING)
+        self.assertIn(hex_rgb(gs.COLOR_INDUSTRIA_TABLA), colores)
+        self.assertIn(hex_rgb(gs.COLOR_ENCABEZADO_TABLA), colores)
+        self.assertEqual(forma[1], round(gs.ANCHO_TABLA * gs.DPI))
+        self.assertLessEqual(forma[0], round(gs.ALTO_MAXIMO_TABLA * gs.DPI))
+
+    def test_tabla_corta_con_renglones_de_015(self):
+        _r, (_g, _a, datos) = self.corridas["cemento"]
+        d = datos[gs.PNG_RANKING]
+        self.assertEqual((d["lugar"], d["renglones"][-1][2], d["resto"]), (15, 1.7, (ss.RESTO, 40.5)))
+        self.assertEqual(d["alto_renglon"], gs.ALTO_RENGLON_TABLA)
+
+    def test_hoja_sin_datos_no_se_dibuja(self):
+        ruta, (generados, avisos, _d) = self.corridas["quimica"]
+        self.assertNotIn(gs.PNG_RANKING, generados)
+        self.assertTrue([a for a in avisos if a.startswith(gs.PNG_RANKING) and "Sin datos" in a])
+        self.assertIsNone(imagen_series(ruta.parent, "s03"))
+
+    def _hoja_sintetica(self, lugar, pie=True):
+        """Libro SINTÉTICO con la forma de la hoja S3: 86 ramas inventadas, la industria en `lugar`."""
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.title = ss.HOJA_S3
+        ws.append(["Lugar", "Código", "Rama", "PIB 2024 (x)", "Participación %", "Industria"])
+        for k in range(1, 87):
+            ws.append([k, f"3{k:03d}", f"Rama sintética {k}", 1.0, 1.2, "Sí" if k == lugar else ""])
+        ws.append([])
+        if pie:
+            ws.append(["", "31-33", "Industrias manufactureras", 86.0, 100.0, ""])
+            ws.append(["", "", ss.RESTO, 6.0, 7.0, ""])
+        ws.append([])
+        ws.append(["Nota sintética"])
+        ruta = self.tmp / f"sintetico_{lugar}_{pie}" / "Series_Sintetico.xlsx"
+        ruta.parent.mkdir(parents=True)
+        wb.save(ruta)
+        return ruta
+
+    def test_lugar_alto_con_aviso_y_cabe_en_la_pagina(self):
+        generados, avisos, datos = gs.generar_graficas_series(self._hoja_sintetica(80))
+        self.assertIn(gs.PNG_RANKING, generados)
+        self.assertTrue([a for a in avisos if "lugar 80" in a and str(gs.LUGAR_MAXIMO_VF) in a])
+        self.assertEqual(len(datos[gs.PNG_RANKING]["renglones"]), 80)
+        self.assertLessEqual(datos[gs.PNG_RANKING]["alto"], gs.ALTO_MAXIMO_TABLA + 1e-9)
+
+    def test_sin_total_en_el_pie_no_se_dibuja(self):
+        generados, avisos, _d = gs.generar_graficas_series(self._hoja_sintetica(10, pie=False))
+        self.assertNotIn(gs.PNG_RANKING, generados)
+        self.assertTrue([a for a in avisos if "no trae en su pie el total" in a])
 
 
 if __name__ == "__main__":

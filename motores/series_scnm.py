@@ -55,11 +55,13 @@ QUÉ RAMA ES LA INDUSTRIA (por rasgo, nunca por el nombre de la industria)
         dice cuál rama la contiene, pero no se usa en su lugar (decisión pendiente, 9.49);
       - la rama no está entre las que trae la consulta.
 
-CIFRA DERIVADA
-    «Resto de las ramas» (suma de los montos de las ramas que siguen a la industria / total ×
-    100) queda calculada en `ranking_ramas` para la tabla de la página 7, pero no se escribe
-    todavía: falta decidir si la tabla lleva las 86 ramas o llega hasta la industria con
-    «Resto» (pregunta S-C), y el PNG s03_ranking.png está pendiente.
+CIFRA DERIVADA Y PIE DE LA HOJA (8 dic 2026)
+    «Resto de las ramas» = suma de los montos de las ramas que siguen a la industria / total ×
+    100, un decimal (`resto_de_las_ramas`). Va en el pie de la hoja S3, bajo las 86 ramas y un
+    renglón vacío, con el total de las manufacturas (100.0), cuyo nombre sale de la ruta del
+    Banco. Es lo que muestra la tabla de la p. 7 de la VF: el total, los lugares 1 al de la
+    industria y «Resto de las ramas» (pregunta S-C, resuelta por la VF). El PNG s03_ranking.png
+    lo dibuja motores/graficas_series.py leyendo esta hoja; aquí no se dibuja nada.
 """
 import re
 from decimal import Decimal
@@ -93,7 +95,10 @@ REGLA_RAMAS = "número de ramas manufactureras que trae la consulta (sin el tota
 
 # Cómo nombra el Banco cada columna de la consulta (comprobado el 26 oct 2026 en las 108
 # series: 86 ramas, 21 subsectores y el total, sin excepciones).
-PATRON_RAMA = re.compile(r"^(\d{4})\s+(.+)$")                        # "3162 Fabricación de calzado"
+# "3162 Fabricación de calzado". El Banco nombra una rama con guion: «3327 - Maquinado de piezas
+# y fabricación de tornillos»; el guion separa código y nombre, no es parte del nombre (sin
+# quitarlo, la tabla de la p. 7 decía «3327 - - Maquinado…»; comprobado el 8 dic 2026).
+PATRON_RAMA = re.compile(r"^(\d{4})\s+(?:-\s+)?(.+)$")
 PATRON_SUBSECTOR = re.compile(r"^Total subsector (\d{3})$")           # "Total subsector 316"
 PATRON_TOTAL = re.compile(rf"^Total sector {TOTAL_MANUFACTURAS}$")    # "Total sector 31-33"
 # El INEGI publica los montos con tres decimales (millones de pesos): cada monto sumado y el
@@ -104,6 +109,12 @@ TOLERANCIA_POR_MONTO = Decimal("0.0005")
 MEDIO_DECIMAL = Decimal("0.05")
 
 ENCABEZADOS_RANKING = ("Lugar", "Código", "Rama", "PIB {anio} ({unidad})", "Participación %", "Industria")
+# Pie de la hoja S3 (decisión de Alejandro del 8 dic 2026), lo que la tabla de la p. 7 de la VF
+# pone además de los lugares: el total de las manufacturas (100.0) arriba y «Resto de las ramas»
+# al final. Van bajo las 86 ramas, separados por un renglón vacío; las 86 se conservan completas
+# para la auditoría. graficas_series.py los reconoce por estos textos.
+RESTO = "Resto de las ramas"
+MARCA_INDUSTRIA = "Sí"
 
 
 # ------------------------------------------------------------------- columnas de la consulta
@@ -316,13 +327,29 @@ def hoja_ranking(fuente, industria, motivo_ind, archivo):
     periodo, marca, total = r["periodo"], r["marca"], r["total"]
     anio = sm.periodo_en_texto(periodo, "Anual")
     unidad = total["unidad"]
+    nota = (f"Valor agregado bruto en valores básicos, a precios corrientes, {anio}"
+            f"{' ' + marca if marca else ''}; participación = monto de la rama / "
+            f"«{total['nombre']}» ({float(total['monto']):,.3f}) × 100, un decimal.")
+    # Pie. El nombre del total sale de la ruta del Banco («31-33 Industrias manufactureras >
+    # Total sector 31-33»), no se escribe a mano.
+    nombre_total = sp.con_nombre_scian({"nombre": total["nombre"], "encabezado": total["encabezado"]})["nombre"]
+    m_total = re.match(rf"^{re.escape(TOTAL_MANUFACTURAS)}\s+(.+)$", nombre_total)
+    pie = [["", TOTAL_MANUFACTURAS, m_total.group(1) if m_total else total["nombre"], float(total["monto"]),
+            100.0, ""]]
+    resto = resto_de_las_ramas(r["ranking"], ind["lugar"], total["monto"])
+    if resto is not None:
+        pie.append(["", "", RESTO, float(resto["monto"]), resto["participacion_1d"], ""])
+        nota += (f" Pie: «{RESTO}» = suma de los montos de las {resto['numero_ramas']} ramas de los lugares "
+                 f"{ind['lugar'] + 1} a {len(r['ranking'])} / total × 100, un decimal (no 100 menos los "
+                 "porcentajes ya redondeados).")
+    else:
+        nota += f" Pie: sin «{RESTO}»: la industria es la última rama del ranking."
     tabla = {"tipo": "tabla",
              "encabezados": [h.format(anio=anio, unidad=unidad) for h in ENCABEZADOS_RANKING],
              "filas": [[x["lugar"], x["codigo"], x["rama"], float(x["monto"]), x["participacion_1d"],
-                        "Sí" if x["codigo"] == industria else ""] for x in r["ranking"]],
-             "nota": (f"Valor agregado bruto en valores básicos, a precios corrientes, {anio}"
-                      f"{' ' + marca if marca else ''}; participación = monto de la rama / "
-                      f"«{total['nombre']}» ({float(total['monto']):,.3f}) × 100, un decimal.")}
+                        MARCA_INDUSTRIA if x["codigo"] == industria else ""] for x in r["ranking"]],
+             "pie": pie,
+             "nota": nota}
     origen = (f"{HOJA_S3}: {len(r['ranking'])} ramas de «{total['nombre']}» ({unidad}), periodo "
               f"{periodo}{' ' + marca if marca else ''}; {archivo}")
     valores = {R_ANIO: anio, R_PARTICIPACION: ind["participacion_1d"], R_LUGAR: ind["lugar"],

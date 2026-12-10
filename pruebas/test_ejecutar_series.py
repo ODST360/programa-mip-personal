@@ -109,9 +109,10 @@ class EjecutarSeries(unittest.TestCase):
         ruta = carpeta / "Series" / "Series_calzado_Resultados.xlsx"
         self.assertTrue(ruta.is_file())
         pngs = sorted(p.name for p in (carpeta / "Series" / "graficas").glob("s*.png"))
-        self.assertEqual(len(pngs), 8)                          # 6 de la familia mensual + s01 y s02
+        self.assertEqual(len(pngs), 9)            # 6 de la familia mensual + s01, s02 y s03 (8 dic 2026)
         self.assertIn("s01_pib_trimestral.png", pngs)
         self.assertIn("s02_participacion.png", pngs)
+        self.assertIn("s03_ranking.png", pngs)
         filas = [f for f in load_workbook(ruta, data_only=True)["Validacion"].iter_rows(values_only=True)]
         encabezado = next(f for f in filas if f and f[0] == "Hoja")
         j_copia, j_fecha = encabezado.index("Copia CSV usada"), encabezado.index("Fecha de los datos")
