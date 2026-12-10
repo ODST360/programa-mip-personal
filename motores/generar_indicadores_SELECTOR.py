@@ -521,16 +521,28 @@ def first_activity_label(block):
 # otros cinco estratos sumando las 53 unidades del Total. Respuesta de la tutora: «Se pone
 # cero dentro del programa, no hay unidades de ese tamaño». La base NO se toca (datos/ es de
 # solo lectura); el 0 lo pone el programa al leerla y es una CIFRA DERIVADA.
-# Razón económica: si los estratos que sí traen cifras ya suman exactamente el Total en
-# unidades económicas, personal ocupado y producción bruta, no queda ninguna unidad, persona
+# Razón económica: si los estratos que sí traen cifras ya suman el Total en unidades
+# económicas, personal ocupado y producción bruta (con los decimales que publica el INEGI,
+# ver DECIMALES_CUADRE_ESTRATO_VACIO), no queda ninguna unidad, persona
 # ni peso para el renglón vacío; sus cifras solo pueden ser 0. Es el mismo caso que las bases
 # que ya traen el renglón en ceros (Calzado 316214 y 316219, Cemento 327399, Mezcal 312145).
 # Si una sola condición falla, el renglón sigue como faltante (MARCA_FALTANTE) y bloquea lo
 # que lo usa: un renglón vacío sin esa prueba puede ser confidencialidad o un error de captura.
 # ============================================================
-# Variables que deben cuadrar EXACTAMENTE (decisión D2): las tres que publica el tabulado 37
-# para cada estrato y que suman el Total.
+# Variables que deben cuadrar (decisión D2): las tres que publica el tabulado 37 para cada
+# estrato y que suman el Total.
 CAMPOS_CUADRE_ESTRATO_VACIO = ("ue", "personal", "prod")
+# Cómo se comparan (D2 ajustada por Alejandro el 9 dic 2026, la misma regla que el generador
+# del libro de Censos, #151, y la auditoría de Excel contra Python): suma de los estratos y
+# Total se redondean los dos a 3 decimales antes de compararlos, round(suma, 3) == round(total,
+# 3). Razón: el INEGI publica la producción bruta en millones de pesos con 3 decimales y las
+# unidades y el personal en enteros (a los que el redondeo no les cambia nada). Comparar en
+# float rechazaría cuadres verdaderos por el error de la última cifra binaria: en Construcción,
+# subsector 237, «De 11 a 50», 7434.759 + 5923.308 + 22438.782 + 19556.092 da 55352.941 en
+# decimal y 55352.941000000006 sumando en float una por una (como Excel o el sum() de Python
+# anterior a 3.12; el de 3.12 o posterior compensa ese caso, no todos). Una diferencia
+# publicada de 0.001 sigue sin cuadrar: el redondeo no oculta diferencias verdaderas.
+DECIMALES_CUADRE_ESTRATO_VACIO = 3
 _ETIQUETAS_CUADRE = {"ue": "unidades económicas", "personal": "personal ocupado",
                      "prod": "producción bruta"}
 
@@ -556,7 +568,8 @@ def completar_estratos_vacios(b):
     en todas sus variables si se cumple TODO lo siguiente:
       1. el Total de la actividad trae unidades económicas, personal ocupado y producción bruta;
       2. todos los demás estratos (los que no vienen vacíos) traen esas tres cifras;
-      3. esos estratos suman EXACTAMENTE el Total en las tres (sin tolerancia: comparación ==);
+      3. esos estratos suman el Total en las tres, con suma y Total redondeados los dos a 3
+         decimales, los que publica el INEGI (sin otra tolerancia; DECIMALES_CUADRE_ESTRATO_VACIO);
       4. el bloque no trae un renglón «Estratos Agrupados» ni «99) Todos».
     Con dos o más renglones vacíos se ponen todos en 0 (decisión D1): si los demás ya suman el
     Total, ninguna cifra puede ser negativa y todos valen 0. Un estrato SIN renglón (la base
@@ -588,9 +601,13 @@ def completar_estratos_vacios(b):
                 motivo = f"el Total no trae {etiqueta}"
             elif any(not _es_cifra(r[k]) for r in otros):
                 motivo = f"otro estrato no trae {etiqueta}"
-            elif sum(r[k] for r in otros) != total[k]:
-                motivo = (f"los demás estratos suman {_cifra_texto(sum(r[k] for r in otros))} de "
-                          f"{etiqueta} y el Total es {_cifra_texto(total[k])}")
+            else:
+                suma = round(sum(r[k] for r in otros), DECIMALES_CUADRE_ESTRATO_VACIO)
+                tot = round(total[k], DECIMALES_CUADRE_ESTRATO_VACIO)
+                if suma != tot:
+                    motivo = (f"los demás estratos suman {_cifra_texto(suma)} de {etiqueta} y el Total "
+                              f"es {_cifra_texto(tot)} (comparados con "
+                              f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales)")
             if motivo:
                 break
     if motivo:
@@ -614,8 +631,9 @@ def nota_estratos_vacios_cero(b):
         sumas = ", ".join(f"{_ETIQUETAS_CUADRE[k]} ({_cifra_texto(v)})" for k, v in cuadre.items())
         textos.append(
             f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}', fila {fila} de la base): el renglón "
-            f"viene vacío en la base y los demás estratos suman exactamente el Total en {sumas}, sin "
-            f"estratos agrupados. El programa lo toma como estrato sin unidades económicas: todas sus "
+            f"viene vacío en la base y los demás estratos suman el Total en {sumas} (comparados con "
+            f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales, los que publica el INEGI), sin estratos "
+            f"agrupados. El programa lo toma como estrato sin unidades económicas: todas sus "
             f"variables valen 0 (cifra derivada) y sus porcentajes llevan «{MARCA_NO_APLICABLE}». "
             f"Decisión 6 de la tutora, 3 dic 2026. La base no se modifica.")
     return textos

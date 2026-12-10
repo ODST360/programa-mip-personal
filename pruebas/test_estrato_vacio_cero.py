@@ -5,8 +5,10 @@
 Decisión 6 de la tutora (3 dic 2026): en Hule, clase 326212, el renglón «De 251 y más» viene
 vacío en la base y los demás estratos suman las 53 unidades del Total; «se pone cero dentro
 del programa, no hay unidades de ese tamaño». Decisiones de Alejandro (7 dic 2026): D1, con
-dos o más renglones vacíos todos valen 0; D2, además de las unidades deben cuadrar exactamente
-el personal ocupado y la producción bruta; D3, un estrato SIN renglón queda fuera.
+dos o más renglones vacíos todos valen 0; D2, además de las unidades deben cuadrar el personal
+ocupado y la producción bruta (desde el 9 dic 2026, suma y Total redondeados los dos a 3
+decimales, los que publica el INEGI; una diferencia de 0.001 sigue sin cuadrar); D3, un estrato
+SIN renglón queda fuera.
 
 Casos SINTÉTICOS: hojas armadas en memoria con openpyxl (códigos 9999…, cifras inventadas).
 Casos con datos REALES: leen las bases VariablesCE de datos/ sin escribir nada (se comprueba
@@ -36,6 +38,10 @@ UE = {"Hasta 2": 10, "3 a 5": 9, "De 6 a 10": 8, "De 11 a 50": 20, "De 51 a 250"
 PERSONAL = {"Hasta 2": 12, "3 a 5": 30, "De 6 a 10": 55, "De 11 a 50": 600, "De 51 a 250": 250}
 PROD = {"Hasta 2": 3000, "3 a 5": 20000, "De 6 a 10": 50000, "De 11 a 50": 1200000,
         "De 51 a 250": 300000}
+# Producción con 3 decimales (como la publica el INEGI, millones de pesos) cuya suma decimal es
+# 48083.823 y en float da 48083.823000000004 (D2 con round(x, 3), 9 dic 2026).
+PROD_RUIDO = {"Hasta 2": 11832.129, "3 a 5": 12029.467, "De 6 a 10": 3195.759,
+              "De 11 a 50": 19065.258, "De 51 a 250": 1961.21}
 
 
 def cifras(ue, personal, prod):
@@ -158,6 +164,39 @@ class EstratoVacioSintetico(unittest.TestCase):
     def test_produccion_no_cuadra_D2(self):
         b = leer([("Clase 999995 Sintética E", [(TOTAL, total_de(prod=1573001))] + estratos_hule_sintetico())])[0]
         self._sin_cambio(b, "producción bruta y el Total es 1573001")
+
+    def _con_produccion(self, prod_total):
+        """Bloque con la producción de los cinco estratos con cifras en PROD_RUIDO (suma
+        decimal 48083.823) y el Total de producción `prod_total`; unidades y personal cuadran."""
+        filas = [(e, None) if e == GRANDES else (e, cifras(UE[e], PERSONAL[e], PROD_RUIDO[e]))
+                 for e in motor.STRATA]
+        return leer([("Clase 999988 Sintética L", [(TOTAL, total_de(prod=prod_total))] + filas)])[0]
+
+    def test_produccion_con_ruido_de_float_cuadra_D2(self):
+        """D2 con 3 decimales (9 dic 2026): los cinco estratos suman 48083.823 en decimal, pero
+        en float dan 48083.823000000004 (el mismo tipo de ruido que Construcción 237, «De 11 a
+        50»: 55352.941000000006). Comparando en float no cuadraría; con round(x, 3) en los dos
+        lados cuadra y el renglón vacío vale 0."""
+        valores = list(PROD_RUIDO.values())
+        self.assertNotEqual(sum(valores), 48083.823, "el caso debe fallar si se compara en float")
+        acumulado = 0.0
+        for v in valores:                        # como suma Excel o Python anterior a 3.12
+            acumulado += v
+        self.assertNotEqual(acumulado, 48083.823, "el caso debe fallar si se compara en float")
+        self.assertEqual(round(sum(valores), 3), 48083.823)
+        b = self._con_produccion(48083.823)
+        self.assertTrue(todo_cero(renglon(b, GRANDES)))
+        self.assertEqual(b["vacios"], [])
+        self.assertNotIn("estratos_vacios_sin_cero", b)
+        self.assertEqual(b["estratos_vacios_cero"][0][2]["prod"], 48083.823)
+
+    def test_descuadre_real_de_0001_no_se_oculta_D2(self):
+        """El redondeo no oculta diferencias verdaderas: con el Total 0.001 arriba o abajo de la
+        suma publicada, el renglón sigue vacío (faltante) y el motivo da las dos cifras."""
+        for prod_total, texto in ((48083.824, "suman 48083.823 de producción bruta y el Total es 48083.824"),
+                                  (48083.822, "suman 48083.823 de producción bruta y el Total es 48083.822")):
+            with self.subTest(total=prod_total):
+                self._sin_cambio(self._con_produccion(prod_total), texto)
 
     def test_total_sin_unidades(self):
         tot = total_de()
