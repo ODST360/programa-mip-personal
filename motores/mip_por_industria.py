@@ -413,9 +413,9 @@ def mapa_resto_y_total(top, n=6):
 # Suministro de personal: nunca se marca como «Destacado» (decisión de la tutora del 3 dic
 # 2026, pregunta D-7: «Se excluye de la presentación»). Códigos con los que aparece en la MIP
 # 2018: la rama 5613 «Servicios de empleo» cuando se trabaja por rama, la subrama 56133 y la
-# clase 561330 «Suministro de personal permanente». Razón económica: es personal contratado a
-# través de otra empresa, no un insumo de la producción; que sea 100 % nacional no dice nada
-# de la cadena de proveeduría de la industria.
+# clase 561330 «Suministro de personal permanente». La exclusión es solo de la presentación:
+# la actividad sigue en el cuadro de Origen y en todos los cálculos; solo deja de citarse entre
+# las actividades destacadas.
 SUMINISTRO_PERSONAL = ("5613", "56133", "561330")
 
 
