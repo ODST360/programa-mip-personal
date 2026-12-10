@@ -12,7 +12,7 @@ Nombres y carpeta, los que busca el Word (word/series.py, IMAGENES_SERIES):
     s03_ranking.png             S3_Ranking_ramas         tabla del ranking de ramas    7
     s04_emim_volumen.png        S4_EMIM_volumen          índices, toda la serie        5
     s05_emim_personal.png       S5_EMIM_personal         índices, toda la serie        76
-    s06_emim_remuneraciones.png S6_EMIM_remuneraciones   (hoy "Sin datos": no se dibuja) 91
+    s06_emim_remuneraciones.png S6_EMIM_remuneraciones   medias reales, líneas          91
     s07_puestos.png             S7_Puestos               total de puestos, barras       75
     s08_remuneraciones_anuales.png S8_Remuneraciones_anuales  remuneración media mensual
                                                          a pesos de 2018, barras        90
@@ -118,6 +118,10 @@ ASPECTO = {
     "s01_pib_trimestral.png": {"tipo": "barras", "color": COLORES[0], "miles": True},
     # Una participación se lee desde cero (la maqueta va de 0.0 a 1.4): así no exagera la caída.
     "s02_participacion.png": {"tipo": "lineas", "color": COLORES[1], "desde_cero": True},
+    # S6, p. 91 (9 dic 2026; comparada con la VF de Calzado y la maqueta de Cemento): líneas con los
+    # colores en orden, miles con coma y sin rejilla; eje automático de Excel (Cemento 0 a 70,000 de
+    # 10,000, como su maqueta). Los meses, como la VF ("2018 Ene"), igual que s04 y s05.
+    "s06_emim_remuneraciones.png": {"tipo": "lineas", "miles": True, "sin_rejilla": True, "eje": "excel"},
     # VF p. 75 (comparada el 9 dic 2026): columnas azules con la cifra arriba, miles con coma, eje desde
     # 0, años a 45 grados, sin rejilla.
     "s07_puestos.png": {"tipo": "barras", "color": COLORES[0], "miles": True, "etiquetas": True,
