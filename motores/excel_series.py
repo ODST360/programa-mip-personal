@@ -39,9 +39,11 @@ FORMA DEL LIBRO (lo que lee word/series.py; no cambiar sin avisar al EQUIPO WORD
         A1; el Word la reconoce por ese prefijo y pone el motivo en su [PENDIENTE].
     Hoja de tabla (no es serie de tiempo; hoy S3_Ranking_ramas, motores/series_scnm.py): la
         familia la entrega con "tipo": "tabla", sus encabezados (Lugar, Código, Rama, PIB del
-        año, Participación %, Industria) y sus renglones; se escribe tal cual, con la nota de
-        origen dos renglones abajo. El Word solo lee de ella si dice "Sin datos:" en A1; sus
-        cifras las toma de Oraciones.
+        año, Participación %, Industria) y sus renglones; se escribe tal cual. Si trae "pie"
+        (S3: el total de las manufacturas y «Resto de las ramas», 8 dic 2026), va después de
+        un renglón vacío, y la nota de origen dos renglones abajo del último. El Word solo lee
+        de ella si dice "Sin datos:" en A1; sus cifras las toma de Oraciones. El PNG de la p. 7
+        lo dibuja motores/graficas_series.py leyendo esta hoja.
     Oraciones: encabezados `Sección del Word`, `Rótulo`, `Valor`, `Regla` y `Origen`, este
         último EXACTO (decisión del 2 nov 2026): word/series.py solo lee la columna si se
         llama así. Valor vacío = no se pudo calcular; Origen dice por qué.
@@ -168,14 +170,20 @@ def _hoja_serie(wb, hoja, datos):
 
 def _hoja_tabla(ws, tabla):
     """Hoja que no es serie de tiempo (S3, ranking de las ramas): encabezados y renglones tal
-    como los arma su familia, y la nota de origen dos renglones abajo. Aquí no se calcula ni
-    se reordena nada."""
+    como los arma su familia; el pie, si lo trae, después de un renglón vacío; y la nota de
+    origen dos renglones abajo del último. Aquí no se calcula ni se reordena nada."""
     _encabezado(ws, 1, tabla["encabezados"])
+    ultima = 1
     for r, fila in enumerate(tabla["filas"], 2):
         for c, v in enumerate(fila, 1):
             ws.cell(r, c, v)
+        ultima = r
+    for r, fila in enumerate(tabla.get("pie") or [], ultima + 2):
+        for c, v in enumerate(fila, 1):
+            ws.cell(r, c, v)
+        ultima = r
     if tabla.get("nota"):
-        ws.cell(len(tabla["filas"]) + 3, 1, tabla["nota"])
+        ws.cell(ultima + 2, 1, tabla["nota"])
     _anchos(ws, [8, 10, 60, 22, 16, 10][:len(tabla["encabezados"])])
 
 
