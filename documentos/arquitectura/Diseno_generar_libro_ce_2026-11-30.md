@@ -57,7 +57,7 @@ El mismo libro que se hizo para Gráfica, más dos hojas nuevas:
 |---|---|
 | `Fuente_37`, `_31`, `_22`, `_80`, `_25`, `_18` | Los renglones nacionales de la industria, copiados sin cambios, con una columna de fila de origen |
 | `Valores_*` y `Porcentajes_*` | Las mismas siete parejas que en Gráfica |
-| `Plantilla_<identificador>` y `Plantilla_<identificador>_Porcentajes` | El acomodo de Calzado para manufactura: 6 estratos y el renglón extra «0 a 10». El identificador es el código del rector o la clave del catálogo si no hay rector. Los cortes de otros sectores y las marcas definitivas están pendientes (punto 7). |
+| `Plantilla_<identificador>` y `Plantilla_<identificador>_Porcentajes` | El acomodo de Calzado para manufactura: 6 estratos y el renglón extra «0 a 10». El identificador es el código del rector o la clave del catálogo si no hay rector. Fuera de la manufactura los cortes ya están decididos: los mismos 6 estratos (acuerdo del 2 dic, punto 7); solo queda pendiente el nombre de los tamaños en el Word (A-4). Las marcas definitivas siguen pendientes. |
 | `Control_estratos_*` y `Notas` | Las comprobaciones y las notas, escritas por el programa |
 | **`Origen`** (nueva) | Una fila por cada celda de datos de `Valores_*`, `Porcentajes_*`, `Plantilla_*` y `Plantilla_*_Porcentajes`: hoja y celda de destino, unidad SCIAN o agregado, estrato, variable, unidad de medida, valor o estado del dato, archivo, cuadro, SHA-256, hoja y todas las celdas fuente, y fórmula o regla exacta aplicada. Para porcentajes, identificar numerador y denominador con sus valores y referencias. |
 | **`Pendientes`** (nueva) | Lo que el programa no decide y queda para una persona (punto 9 d) |
@@ -91,9 +91,13 @@ para la comparación con la referencia. Propuesta pendiente de confirmar entre a
 6. Copiar los renglones a la hoja Fuente.
 7. Hojas Valores:
    - Para manufactura, de 12 estratos a 6: 11 a 50 = estratos 4 a 7; 51 a 250 = 8 y 9;
-     251 y más = 10 a 12. Fuera de manufactura, conservar los estratos publicados en Fuente
-     y no generar una clasificación definitiva hasta contar con los cortes de A-4; registrar
-     el pendiente. Los temas publicados en cuatro estratos no se desagregan por estimación.
+     251 y más = 10 a 12. Fuera de la manufactura se conservan los mismos 6 estratos, con los
+     mismos cortes: los Censos usan los mismos cortes de personal ocupado en todos los sectores
+     (comprobado en 23, 492 y 484) y la base conserva los mismos estratos; A-4 queda solo para
+     el nombre de los tamaños en el Word. Acuerdo de Alejandro y Lázaro del 2 dic 2026
+     (PLAN_EQUIPO.md, bitácora, anotación del 2 dic en la fila del 2026-12-01 del EQUIPO WORD,
+     rama `revisor-sector-np`). Los temas publicados en cuatro estratos no se desagregan por
+     estimación.
    - Sumar solo variables absolutas aditivas de grupos con componentes disponibles y
      compatibles; los porcentajes se calculan después, con los totales correspondientes.
    - Si falta algún componente y la unidad tiene renglón agrupado, el grupo queda «No disponible».
@@ -149,7 +153,7 @@ industria.
 
 | Rasgo | Cómo se maneja |
 |---|---|
-| **Sector o subsector** (23, 484, 492) | Admitir los niveles SCIAN de 2 a 6 dígitos y los sectores compuestos «31-33», «48-49» como texto, sin inferir el nivel por una búsqueda de números sueltos. Alcance de integración pendiente: `generar_base_limpia.py` (hoy 4 a 6 dígitos: `PATRON_HOJA_PLANTILLA` y `PATRON_CODIGO`), `ejecutar.py` (revisar `codigos_por_nivel`, incluido Sector), motor CE y gráficas (EQUIPO EXCEL). DEPENDENCIA EQUIPO WORD: comprobar y adaptar `revisar_variables_ce.py` y lectores posteriores. Probar la cadena completa; no se presupone soporte actual. |
+| **Sector o subsector** (23, 484, 492) | Admitir los niveles SCIAN de 2 a 6 dígitos y los sectores compuestos «31-33», «48-49» como texto, sin inferir el nivel por una búsqueda de números sueltos. Alcance de integración pendiente: `generar_base_limpia.py` (4 a 6 dígitos, verificado en `main` el 9 dic 2026: `PATRON_HOJA_PLANTILLA` y `PATRON_CODIGO` con `\d{4,6}`), `ejecutar.py` (revisar `codigos_por_nivel`, incluido Sector), motor CE y gráficas (EQUIPO EXCEL). DEPENDENCIA EQUIPO WORD: comprobar y adaptar `revisar_variables_ce.py` y lectores posteriores. Probar la cadena completa; no se presupone soporte actual. |
 | **Industria «suma» sin rector** (Química, 15 clases) | Contrato propuesto: `Plantilla_<clave_catalogo>` y su pareja `_Porcentajes`; para Química, `Plantilla_quimica`. Primer bloque «Suma de las N clases», con N obtenido del catálogo (15 en Química); luego las clases en su orden (como el precedente «Suma de las tres ramas» de Automotriz). El agregado se identifica por separado de las unidades SCIAN y no se vuelve a sumar como componente. Sumar cada variable absoluta aditiva por estrato solo si todos sus componentes tienen valor disponible (incluido cero comprobado) y unidad y universo compatibles; si no, dejar el agregado no disponible. Calcular los porcentajes sobre los absolutos agregados, no sumar porcentajes. Registrar la suma en Origen. El enfoque de nombrar por clave tiene visto bueno de Lázaro; el contrato completo requiere confirmación de ambos equipos y pruebas del generador de base y del revisor. |
 | | **Efecto en Química:** casi todos los estratos de la suma quedan no disponibles por confidencialidad de 325110 (tabulado 37: «De 1 001 y más» y «Estratos Agrupados»), 325411 y 325920. Según el inventario, las 15 clases publican su total en el tabulado 37; esto permite calcular los totales de las variables disponibles de ese cuadro, no implica cobertura de todos los temas. No completar faltantes con diferencias respecto del total. |
 | **Clases de dos versiones del SCIAN** (Tequila y Mezcal) | La tabla comparativa identifica la correspondencia de 312142 (2018) con 312144 y 312145 (2023): Tabla comparativa I, p. 2 («p 1/2» y «p 2/2»), Tabla comparativa II, p. 20 (sin «p»); bitácora del 30 nov, #140. La equivalencia de clasificación no autoriza por sí sola la suma estadística. La Planeación dice que las dos claves nuevas son referencias informativas y no se suman. No construir ni publicar un agregado 312142 con estas clases hasta que la tutora resuelva F-1/9.63; registrar el caso en Pendientes. Si se autoriza, exigir cobertura exacta, no solapamiento, mismo universo y datos disponibles para cada suma, con trazabilidad. Las equivalencias parciales siguen pendientes. Esta decisión afecta a Tequila y Mezcal, no al piloto de Química ni a otras industrias. |
@@ -180,7 +184,9 @@ compatibilidad con los lectores. No cambiar las convenciones vigentes por una et
    55 352.941 en Python y 55 352.941000000006 en Excel (una unidad en la última cifra binaria,
    por cómo acumula SUMAR.SI.CONJUNTO), y una tolerancia fija de 1e-12 no lo absorbe. Una
    diferencia en la última cifra publicada sí cuenta. Los porcentajes, que calcula el
-   programa, siguen con la tolerancia del revisor (1e-12) mientras no se acuerde otra cosa.
+   programa, se comparan de dos formas: el valor exacto, con la tolerancia del revisor
+   (1e-12), y además el porcentaje publicado (un decimal, con el ROUND de Excel, mitad hacia
+   arriba; 9.29), que debe ser idéntico entre Excel y Python.
    Textos idénticos; se excluyen las columnas de control (BA a BE). Esperado: 0 diferencias.
    Se propone fijar como
    referencia reproducible la copia versionada del repo (prefijo SHA-256 `c512e0db…`), no la
@@ -207,7 +213,8 @@ compatibilidad con los lectores. No cambiar las convenciones vigentes por una et
    - equivalencia SCIAN exacta sin autorización de suma y equivalencia parcial → Pendientes;
      prueba de suma condicionada a autorización explícita;
    - denominador cero, insumo ausente y numerador cero con denominador positivo: estados distintos;
-   - ausencia de total de la unidad y cortes no autorizados: no producir agregados definitivos;
+   - ausencia de total de la unidad y cortes distintos de los 6 estratos acordados: no producir
+     agregados definitivos;
    - trazabilidad de varias fuentes, fórmula y unidad de medida hasta cada celda de destino;
    - universo parcial excluido;
    - errores: falta un cuadro; cuadro repetido; el total de unidades del 37 no coincide con el del
@@ -223,7 +230,7 @@ compatibilidad con los lectores. No cambiar las convenciones vigentes por una et
 | 2 | Nombre de hoja y bloque «Suma»; generador de base y revisor | Enfoque por clave con visto bueno de Lázaro; contrato completo y pruebas pendientes de ambos equipos |
 | 3 | Texto o marca para no publicación a nivel requerido | Precisar alcance de `n.p.` reportado como aprobado por Lázaro; A-8 |
 | 4 | Química: omisión provisional de cuatro temas del agregado (F-2) | Tutora |
-| 5 | Cortes exactos y agrupación fuera de manufactura (A-4) | Tutora; no aplicar clasificación manufacturera definitiva mientras tanto |
+| 5 | Nombre de los tamaños fuera de la manufactura (A-4) | Tutora; no bloquea la clasificación: los 6 estratos ya están acordados (2 dic, punto 7) |
 | 6 | Porcentajes indefinidos y marcas de faltantes (A-8/F-3); recuento reportado de 250 celdas pendiente de evidencia reproducible | Tutora decide presentación; los equipos documentan el estado y comprueban el recuento |
 | 7 | Clases que conservan su código pero cambian de contenido entre SCIAN 2018 y 2023 (236221 y 236222, 325310 y 325320, y algunas de Textil, según la tabla comparativa) | No afecta a este programa; sí a la comparación con la MIP 2018. Va como nota |
 | 8 | Autorizar o no la suma de Tequila y Mezcal (F-1/9.63) | Tutora; bloquea solo esa decisión de la industria |
@@ -257,10 +264,12 @@ estratos por tema cuando existan) de la revisión visual posterior del Word. Qui
 base no revisa su propia industria; acordar autor y revisor del piloto en §6.6, sin confundir
 la autoría del generador con la de cada base. La revisión del Word no sustituye la de la base.
 Si en la fecha que fije el calendario (§6.6) no se completa el piloto, informar a la tutora y
-acordar el plan alternativo; no
-mover automáticamente toda la semana por una decisión que solo afecte a Tequila y Mezcal.
-El soporte para Construcción, Autotransporte y Mensajería depende además de A-4 y de las
-pruebas de integración de niveles. No se da por completado por el mero soporte del lector.
+acordar el plan alternativo. Una decisión que solo afecte a Tequila y Mezcal no detiene el
+piloto ni las demás tareas.
+El soporte para Construcción, Autotransporte y Mensajería ya no depende de los cortes de A-4
+(usan los mismos 6 estratos, acuerdo del 2 dic, punto 7); de A-4 solo depende el nombre de los
+tamaños en el Word. Depende además de las pruebas de integración de niveles. No se da por
+completado por el mero soporte del lector.
 
 ## 9. La Planeación como regla base
 
@@ -270,7 +279,8 @@ El alcance de cada industria lo define la Planeación de la tutora
 - **a) Industrias solo del catálogo, y el catálogo copia la Planeación.** Se agrega a cada entrada
   del catálogo `"planeacion": {"id": 12, "tipo": "suma"}`. Hace falta porque los nombres no se
   pueden emparejar con las claves: «Lavanderías y Tintorerías» es `lavanderias`, «Mensajería y
-  Paquetería» es `mensajeria`, y Tequila y Mezcal hoy son dos claves.
+  Paquetería» es `mensajeria`, y Tequila y Mezcal hoy son dos claves (depende de 9.63: si la
+  tutora resuelve otra cosa, cambia).
 - **b) Prueba `pruebas/test_catalogo_planeacion.py`.** Para cada industria con `incluir_calculo =
   SI` compara: los mismos códigos en el mismo orden; los roles («componente» en la Planeación
   equivale a sin rol en el catálogo); y el tipo («suma» equivale a sin rector). Comprueba también el
@@ -279,10 +289,14 @@ El alcance de cada industria lo define la Planeación de la tutora
     tabla comparativa (312142 ↔ 312144 + 312145, con su página) para documentar la equivalencia
     de clasificación. No confundir esta comparación del catálogo (#140) con permiso para sumar
     datos CE; la agregación de Tequila y Mezcal queda condicionada a F-1/9.63.
-  - Hoy quedarían dos diferencias: Cerveza y Lavanderías tienen rol rector en la Planeación y en el
-    catálogo no (agregarlo cambia el texto y el agregado de Validacion; bitácora del 30 nov). Van en
-    una lista `DIFERENCIAS_APROBADAS`, cada una con su motivo y su referencia en el plan. Cualquier
-    otra diferencia falla, y también falla una diferencia aprobada que ya no exista, para que la
+  - Con el #140 (fusionado) la prueba trae tres diferencias aprobadas en
+    `DIFERENCIAS_APROBADAS`, cada una con su motivo y su referencia en el plan:
+    Cerveza (312120) y Lavanderías (8122) tienen rol rector en la Planeación y en el catálogo no
+    (agregarlo cambia el texto y el agregado de la hoja Validacion del Excel MIP; bitácora del
+    30 nov); y Tequila y Mezcal: la Planeación pide una industria con la clase 312142 (SCIAN
+    2018), los Censos 2024 publican 312144 y 312145 (SCIAN 2023) y el catálogo las tiene como
+    dos entradas (pendiente 9.63; tabla comparativa SCIAN, bitácora del 30 nov). Cualquier otra
+    diferencia falla, y también falla una diferencia aprobada que ya no exista, para que la
     lista no se quede vieja.
 - **c) Una clase puede pertenecer a varias industrias.** Cada industria se arma por separado; no hay
   un mapa global de «a qué industria pertenece cada clase». La prueba comprueba que 325411 está en
