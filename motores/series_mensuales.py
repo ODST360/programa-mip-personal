@@ -52,10 +52,10 @@ CÁLCULOS (prompt 07, "Cálculos derivados"; cada uno con su razón económica)
         el INPC en su base original (2a quincena de julio de 2018 = 100); para series anuales,
         el INPC promedio de los 12 meses del año. Es la regla escrita en el prompt 07 (D-6,
         resuelta para S8 el 25 oct: reproduce la página 90). Se escribe aquí una sola vez y
-        `series_scnm.py` la reutiliza. NO se aplica todavía a S6 (remuneraciones medias EMIM,
-        página 91): ninguna construcción reproduce la maqueta (documento de exploración,
-        sección 10) y la fórmula se preguntó a la tutora (S-3, S-9); la hoja S6 queda sin
-        datos con ese motivo y sus rótulos vacíos.
+        `series_scnm.py` la reutiliza. S6 (remuneraciones medias EMIM, página 91) ya no se
+        arma aquí: desde el 9 dic 2026 la calcula motores/series_s6.py con el método de Cemento
+        que decidió la tutora (media mensual por persona dependiente / INPC del mes); este
+        módulo ya no escribe su hoja vacía ni sus rótulos (MOTIVO_S6 queda solo como texto).
 
 QUÉ SERIE ES "LA INDUSTRIA" Y CUÁLES SON "LAS CLASES"
     Industria = el código con rol "rector" del catálogo; si no hay rector y la industria
@@ -659,14 +659,6 @@ def series_mensuales(clave_industria, carpeta_comunes=None, carpeta_copias=None,
             salida["oraciones"].extend(oraciones)
             salida["validacion"].append(fila)
             salida["avisos"].extend(avisos)
-
-    # S6: remuneraciones medias EMIM a pesos de 2018 (página 91): sin fórmula confirmada.
-    salida["hojas"][HOJA_S6] = {"tabla": None, "fuente": None, "motivo": MOTIVO_S6}
-    seccion_s6 = "Remuneraciones EMIM (página 91)"
-    for rotulo in ["Variación anual remuneraciones EMIM, industria"] + \
-            [f"Variación anual remuneraciones EMIM, clase {c}" for c in clases]:
-        salida["oraciones"].append(_oracion(seccion_s6, rotulo, None, REGLA_VARIACION, f"{HOJA_S6}: {MOTIVO_S6}"))
-    salida["avisos"].append(f"{HOJA_S6}: {MOTIVO_S6}")
 
     # S9: INPC general y genérico.
     ruta_inpc = ultimo_archivo(PATRON_INPC, comunes, salida["avisos"])

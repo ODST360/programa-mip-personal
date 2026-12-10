@@ -28,7 +28,9 @@
    lugar 59 y que sin total en el pie no se dibuja.
 5. Desde el 9 dic 2026, el libro de la parte 1 lleva también S7 y S8 (s07_puestos.png y
    s08_remuneraciones_anuales.png): el Word encuentra sus PNG o la hoja va «Sin datos» con un
-   motivo legítimo (clase o clases que el SCNM no publica por rama, sin rector).
+   motivo legítimo (clase o clases que el SCNM no publica por rama, sin rector). Desde la misma
+   fecha también S6 (motores/series_s6.py, s06_emim_remuneraciones.png): líneas mensuales de la
+   rama y sus clases publicadas desde 2018/01, sin 31-33.
 
     python -m unittest pruebas.test_graficas_series
 """
@@ -49,6 +51,7 @@ import graficas_series as gs  # noqa: E402
 import series_mensuales as sm  # noqa: E402
 import series_pib as sp  # noqa: E402
 import series_scnm as ss  # noqa: E402
+import series_s6 as s6  # noqa: E402
 import ejecutar_series as ej  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 from word.series import IMAGENES_SERIES, imagen_series  # noqa: E402
@@ -64,7 +67,7 @@ DIBUJA = {g[0] for g in gs.GRAFICAS}     # los PNG que dibuja hoy graficas_serie
 MOTIVOS_VALIDOS = re.compile(r"no publica el código|ningún código rector|no es manufacturera|"
                              r"la EMIM cubre solo la industria manufacturera|fórmula de la remuneración media|"
                              r"el SCNM publica los puestos de trabajo y las remuneraciones por rama|"
-                             r"no trae la unidad")
+                             r"no trae la unidad|la EMIM no publica ninguno de los códigos pedidos")
 PDF_VF = RAIZ / "prompts" / "referencias" / "MaquetaCalzado26_VF.pdf"
 
 # PNG: (página, corte, primer mes del eje, cifra del texto, {serie de la leyenda: cifra}).
@@ -138,8 +141,10 @@ class GraficasDeSeries(unittest.TestCase):
             # ejecutar_series.py; S3 tiene su propia clase de pruebas (TablaDelRanking).
             resultado = ej.juntar([sm.series_mensuales(clave, solo_copias=True),
                                    sp.series_pib(clave, solo_copias=True),
-                                   ss.series_puestos_remuneraciones(clave, solo_copias=True)],
-                                  ["motores/series_mensuales.py", "motores/series_pib.py", "motores/series_scnm.py"])
+                                   ss.series_puestos_remuneraciones(clave, solo_copias=True),
+                                   s6.series_s6(clave, solo_copias=True)],
+                                  ["motores/series_mensuales.py", "motores/series_pib.py", "motores/series_scnm.py",
+                                   "motores/series_s6.py"])
             ruta = es.escribir(resultado, cls.tmp / carpeta / "Series" / es.nombre_archivo(carpeta.lower()))
             cls.corridas[carpeta] = (ruta, gs.generar_graficas_series(ruta))
         ruta = cls.corridas["Calzado"][0]
