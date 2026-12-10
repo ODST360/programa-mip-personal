@@ -326,6 +326,19 @@ def _armar_tabla(crudo, filas_crudas, notas):
             "notas": notas, "avisos": avisos}
 
 
+def _es_numero(texto):
+    """True si la celda trae una cifra ("125104.0000000000", "-3.5"); False si está vacía o
+    trae "ND", "-" u otro texto. Solo la usa quitar_repetidas; aquí no se convierte nada."""
+    t = str(texto).strip().replace(",", "") if texto is not None else ""
+    if t.lower() in ("nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"):
+        return False
+    try:
+        float(t)
+    except ValueError:
+        return False
+    return True
+
+
 def claves_distintas(parametros):
     """Claves de serie del parámetro cveser= del IQY, sin repetir y en su orden. Un IQY
     puede pedir dos veces la misma clave (S4_S5_S6 trae 702139 y 702145 dos veces, una
@@ -345,33 +358,43 @@ def quitar_repetidas(tabla, n_claves=None):
     Al final compara cuántas series quedan con n_claves: si no coincide lo anota en los
     avisos con las dos cifras. No detiene la lectura; Validacion lo registra.
 
-    REGLA (prompt 07, "Cómo lee un IQY", 25 oct 2026): una columna es la misma serie que
-    otra ya conservada SOLO si coinciden las DOS cosas:
-      1. el nombre con su unidad del último tramo del encabezado ("nombre SCIAN (unidad)",
-         sin frecuencia ni llamadas, describir_encabezado), y
+    REGLA (decisión de Alejandro del 9 dic 2026; la anterior, del 25 oct 2026, comparaba
+    solo el nombre del último tramo): una columna es la misma serie que otra ya conservada
+    SOLO si coinciden las DOS cosas:
+      1. el ENCABEZADO COMPLETO: la ruta entera en el árbol del Banco, con su unidad,
+         frecuencia y llamadas, y
       2. todos sus valores, periodo por periodo.
-    Pasa cuando una serie cuelga de dos carpetas del árbol del Banco: llega dos veces, con
-    rutas distintas, mismo último tramo y mismos valores; se deja la primera.
-    Los dos casos que justifican exigir las dos condiciones:
-      - S7_S8: dos series DISTINTAS con el mismo nombre y unidad, "3162 Fabricación de
-        calzado (Número de unidades)", pero valores distintos: se conservan las dos.
-      - S3 y S4_S5_S6: series DISTINTAS con valores iguales y nombres distintos: un
-        subsector de una sola rama y esa rama (323 y 3231, 324 y 3241 en S3) o una rama de
-        una sola clase y esa clase (3161 y 316110 en la EMIM): se conservan. La semilla
-        pruebas/prueba_iqy.py quitaba por valores iguales y perdía 3231, 3241 y 316110 sin
-        nombrarlos."""
+    Además, una columna SIN NINGÚN NÚMERO (todo "ND", vacía o "-") nunca cuenta como
+    repetida: no trae ninguna cifra que pruebe que es la misma serie, y quitarla borraría la
+    evidencia de que el INEGI no la publica.
+    Los casos que justifican la regla:
+      - S7 (puestos de trabajo): la serie de "dependientes" y la de "no dependientes" de una
+        rama tienen el MISMO último tramo ("4842 Autotransporte de carga especializado
+        (Número de unidades)"); cambian en un tramo anterior de la ruta. En 2381, 2382, 2383,
+        4842 y 4922 las dos vienen todas en "ND": con la regla del 25 oct se perdían las
+        cinco de "no dependientes" y quedaban 95 series de 100 claves (comprobado el 9 dic
+        2026 con la consulta común de S7).
+      - S3, S4_S5_S6 y S7: series DISTINTAS con valores iguales y nombres distintos: un
+        subsector de una sola rama y esa rama (323 y 3231 en S3), una rama de una sola clase
+        y esa clase (3161 y 316110 en la EMIM), o una rama que iguala a su subsector (3152 y
+        Total 315, no dependientes de 2025: 2,168; 2389 y Total 238, dependientes): se
+        conservan. La semilla pruebas/prueba_iqy.py quitaba por valores iguales y perdía
+        3231, 3241 y 316110 sin nombrarlos."""
     encab = tabla["encabezados"]
     filas = tabla["filas"]
-    conservadas = {}                   # (nombre, unidad, valores) -> encabezado conservado
+    conservadas = {}                   # (encabezado completo, valores) -> encabezado conservado
     quitar, columnas_quitadas, avisos = set(), [], list(tabla["avisos"])
     for info in tabla["series"]:
         j = info["columna"]
-        llave = (info["nombre"], info["unidad"], tuple(f[j] for f in filas))
+        valores = tuple(f[j] for f in filas)
+        if not any(_es_numero(v) for v in valores):
+            continue                   # sin cifras no hay con qué probar que es la misma serie
+        llave = (encab[j].strip(), valores)
         if llave in conservadas:
             quitar.add(j)
             columnas_quitadas.append({"encabezado": encab[j], "se_conserva": conservadas[llave]})
-            avisos.append(f"Columna repetida quitada: «{encab[j]}» (mismo nombre, unidad y "
-                          f"valores que «{conservadas[llave]}», que se conserva).")
+            avisos.append(f"Columna repetida quitada: «{encab[j]}» (mismo encabezado completo y "
+                          "mismos valores que otra columna, que se conserva).")
         else:
             conservadas[llave] = encab[j]
     quedan = [j for j in range(len(encab)) if j not in quitar]

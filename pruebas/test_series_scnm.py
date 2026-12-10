@@ -127,6 +127,24 @@ class RankingSintetico(unittest.TestCase):
         self.assertEqual((resto["participacion_1d"], resto["numero_ramas"]), (20.0, 2))
         self.assertIsNone(ss.resto_de_las_ramas(r["ranking"], 4, r["total"]["monto"]))
 
+    def test_pie_con_total_y_resto(self):
+        # 8 dic 2026: el total (nombre de la ruta del Banco, 100.0) y «Resto de las ramas».
+        tabla, *_ = ss.hoja_ranking(fuente_sintetica(MONTOS), "3112", "", "x.iqy")
+        self.assertEqual(len(tabla["filas"]), 4, "las ramas siguen completas")
+        self.assertEqual(tabla["pie"], [["", "31-33", "Industrias manufactureras", 100.0, 100.0, ""],
+                                        ["", "", ss.RESTO, 20.0, 20.0, ""]])
+        self.assertIn("de los lugares 3 a 4", tabla["nota"])
+
+    def test_sin_resto_si_la_industria_es_la_ultima(self):
+        tabla, *_ = ss.hoja_ranking(fuente_sintetica(MONTOS), "3162", "", "x.iqy")
+        self.assertEqual([f[2] for f in tabla["pie"]], ["Industrias manufactureras"])
+        self.assertIn("la industria es la última rama", tabla["nota"])
+
+    def test_nombre_de_rama_con_guion(self):
+        # El Banco nombra «3327 - Maquinado de piezas y fabricación de tornillos».
+        _t, _s, ramas, _o = ss.clasificar_columnas([serie("3327 - Maquinado sintético", "332 X", 3)])
+        self.assertEqual((ramas[0]["codigo"], ramas[0]["concepto"]), ("3327", "Maquinado sintético"))
+
 
 class RasgosNoAplica(unittest.TestCase):
     def test_rasgos(self):
@@ -161,6 +179,12 @@ class CopiaReal(unittest.TestCase):
                                                 "Participación %", "Industria"])
         self.assertEqual([f for f in tabla["filas"] if f[5] == "Sí"][0][:2], [59, "3162"])
         self.assertEqual(len(tabla["filas"]), 86)
+        # Pie (8 dic 2026), como la tabla de la VF: el total y «Resto de las ramas» 4.3.
+        self.assertEqual([f[1:3] + [f[4]] for f in tabla["pie"]],
+                         [["31-33", "Industrias manufactureras", 100.0], ["", ss.RESTO, 4.3]])
+        self.assertIn("las 27 ramas de los lugares 60 a 86", tabla["nota"])
+        self.assertEqual(next(f[2] for f in tabla["filas"] if f[1] == "3327"),
+                         "Maquinado de piezas y fabricación de tornillos")
 
     def test_comprobaciones_cuadran(self):
         notas = self.calzado["validacion"][0]["notas"]
@@ -175,6 +199,10 @@ class CopiaReal(unittest.TestCase):
             self.assertEqual(hoja_sin_datos(wb, ss.HOJA_S3), "")
             ws = wb[ss.HOJA_S3]
             self.assertEqual([c.value for c in ws[1]][:3], ["Lugar", "Código", "Rama"])
+            # 86 ramas (filas 2 a 87), un renglón vacío, el pie (89 y 90) y la nota en la 92.
+            self.assertTrue(all(c.value in (None, "") for c in ws[88]))
+            self.assertEqual([ws.cell(89, 3).value, ws.cell(90, 3).value], ["Industrias manufactureras", ss.RESTO])
+            self.assertTrue(str(ws.cell(92, 1).value).startswith("Valor agregado bruto"))
             campos, motivo = leer_oraciones_series(wb)
             self.assertEqual(motivo, "")
             self.assertEqual({k: campos[k][0] for k in (ss.R_ANIO, ss.R_PARTICIPACION, ss.R_LUGAR, ss.R_RAMAS)},
