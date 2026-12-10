@@ -97,11 +97,15 @@ para la comparación con la referencia. Propuesta pendiente de confirmar entre a
    - Sumar solo variables absolutas aditivas de grupos con componentes disponibles y
      compatibles; los porcentajes se calculan después, con los totales correspondientes.
    - Si falta algún componente y la unidad tiene renglón agrupado, el grupo queda «No disponible».
-   - Un cero explícitamente publicado es cero real. Si un estrato no tiene renglón, solo se
-     trata como cero cuando la documentación del tabulado permite esa interpretación para la
-     variable y el universo correspondientes; se registra la evidencia en Origen. Sin esa
-     evidencia, queda no disponible y se registra el motivo en Pendientes, aunque no exista
-     renglón agrupado. Un grupo con algún componente no disponible no se suma parcialmente.
+   - Un cero explícitamente publicado es cero real. Si un estrato no tiene renglón y la unidad
+     no trae «Estratos Agrupados» ni «99) Todos», vale 0 solo si los estratos presentes suman
+     el Total de la unidad en unidades económicas, personal ocupado y producción bruta total,
+     con suma y Total redondeados los dos a 3 decimales (`round(suma, 3) == round(total, 3)`):
+     el INEGI publica la producción en millones de pesos con 3 decimales y los conteos en
+     enteros. Es la misma regla que las hojas Valores del generador (#151) y el estrato vacío
+     de la base (#152). El 0 es una cifra derivada y su cuadre se registra en Origen. Si no
+     cuadra, el estrato queda no disponible, con aviso (unidad, estratos y variable) y el
+     motivo en Pendientes. Un grupo con algún componente no disponible no se suma parcialmente.
    - Nunca se resta el total menos los estratos visibles.
 8. Determinar, para cada tema y cada unidad, el nivel y los estratos efectivamente publicados.
    Registrar el motivo de no disponibilidad sin atribuir valores de niveles superiores a sus
@@ -168,8 +172,17 @@ compatibilidad con los lectores. No cambiar las convenciones vigentes por una et
    y comparar `Plantilla_3231` y `Plantilla_3231_Porcentajes` celda por celda, emparejando por
    unidad, estrato y columna, contra `documentos/industria_grafica/IndustriaGrafica_3231_etapa2_final.xlsx`;
    también las hojas Valores (comparar los resultados recalculados de las fórmulas en la
-   revisión de auditoría, no leer cachés inexistentes). Números con la tolerancia del revisor (1e-12), textos idénticos; se
-   excluyen las columnas de control (BA a BE). Esperado: 0 diferencias. Se propone fijar como
+   revisión de auditoría, no leer cachés inexistentes). Las cifras absolutas, también al
+   comparar lo que Excel recalcula contra lo que da Python, se comparan redondeadas a los
+   decimales que publica el INEGI: 3 en millones de pesos (producción bruta total y
+   remuneraciones) y enteros en unidades económicas, personal ocupado, mujeres y hombres.
+   Motivo: en Construcción, subsector 237, «De 11 a 50», la producción bruta total da
+   55 352.941 en Python y 55 352.941000000006 en Excel (una unidad en la última cifra binaria,
+   por cómo acumula SUMAR.SI.CONJUNTO), y una tolerancia fija de 1e-12 no lo absorbe. Una
+   diferencia en la última cifra publicada sí cuenta. Los porcentajes, que calcula el
+   programa, siguen con la tolerancia del revisor (1e-12) mientras no se acuerde otra cosa.
+   Textos idénticos; se excluyen las columnas de control (BA a BE). Esperado: 0 diferencias.
+   Se propone fijar como
    referencia reproducible la copia versionada del repo (prefijo SHA-256 `c512e0db…`), no la
    copia local `C:\INEGI\…\etapa2\IndustriaGrafica_3231_etapa2_final_NO_EDITAR.xlsx`
    (`37f8b6ce…`). Registrar el SHA-256 completo y el commit de la copia elegida antes de ejecutar
@@ -182,7 +195,8 @@ compatibilidad con los lectores. No cambiar las convenciones vigentes por una et
 3. Estas dos pruebas necesitan los tabulados, que están fuera del repo: la ruta se pasa como
    parámetro. Si no está, la prueba sale como OMITIDA y lo dice; no puede pasar sin correr.
 4. **Casos sintéticos** (`pruebas/test_libro_ce.py`, tabulados mínimos marcados como SINTÉTICOS):
-   - cero publicado y ausencia con evidencia documental de cero frente a ausencia sin evidencia,
+   - cero publicado; estrato ausente que cuadra con 3 decimales (incluido un caso que en float
+     no cuadra, del tipo 48 083.823000000004) frente a uno que no cuadra por 0.001;
      «Estratos Agrupados» y «99) Todos»; comprobar que no se producen ceros ni sumas parciales
      a partir de componentes no disponibles;
    - tema solo por rama; tema solo en 4 estratos;
@@ -225,24 +239,25 @@ Otros riesgos:
 - `buscar_industria.py`, que menciona la guía (27 nov), no está en el repo ni en las carpetas de
   trabajo; este programa lo reemplaza.
 
-## 8. Orden de trabajo y condiciones del piloto (1 al 5 dic, objetivo propuesto)
+## 8. Orden de trabajo y condiciones del piloto
 
-El calendario definitivo se coordina en PLAN_EQUIPO.md (§6.6, PR #139). Las fechas de abajo
-son objetivos de trabajo, no entregas realizadas ni acuerdos nuevos.
+Las fechas las fija el calendario de PLAN_EQUIPO.md (§6.6, PR #139); este diseño no lleva
+fechas propias. Aquí solo va el orden de las tareas y la condición para pasar a la siguiente.
 
-| Día objetivo | Trabajo | Condición para seguir |
+| Orden | Trabajo | Condición para seguir |
 |---|---|---|
-| 1 dic | Cerrar observaciones al diseño; revisión del lector (#142) y del catálogo (#140) | Contratos técnicos documentados, pendientes humanos identificados |
-| 2 dic | Consultas a la tutora (#144); avanzar en Fuente, Valores, Porcentajes, Plantilla, Origen y comprobaciones | No aplicar decisiones metodológicas sin autorización |
-| 3 dic | Prueba de Gráfica y de punta a punta | Resolver diferencias con evidencia antes del piloto de Química |
-| 3 y 4 dic | Industria sin rector; adaptar `generar_base_limpia.py`; DEPENDENCIA EQUIPO WORD: adaptar `revisar_variables_ce.py` | Contrato de intercambio confirmado y probado |
-| 5 dic | Piloto de Química, revisión independiente de base y muestra contra tabulados; bitácora | Base aprobada antes de incorporarla manualmente a `datos/` |
+| 1 | Cerrar observaciones al diseño; revisión del lector (#142) y del catálogo (#140) | Contratos técnicos documentados, pendientes humanos identificados |
+| 2 | Consultas a la tutora (#144); avanzar en Fuente, Valores, Porcentajes, Plantilla, Origen y comprobaciones | No aplicar decisiones metodológicas sin autorización |
+| 3 | Prueba de Gráfica y de punta a punta | Resolver diferencias con evidencia antes del piloto de Química |
+| 4 | Industria sin rector; adaptar `generar_base_limpia.py`; DEPENDENCIA EQUIPO WORD: adaptar `revisar_variables_ce.py` | Contrato de intercambio confirmado y probado |
+| 5 | Piloto de Química, revisión independiente de base y muestra contra tabulados; bitácora | Base aprobada antes de incorporarla manualmente a `datos/` |
 
 Separar la revisión de la base (revisor independiente y muestra manual de total y al menos dos
 estratos por tema cuando existan) de la revisión visual posterior del Word. Quien arma una
 base no revisa su propia industria; acordar autor y revisor del piloto en §6.6, sin confundir
 la autoría del generador con la de cada base. La revisión del Word no sustituye la de la base.
-Si al 5 dic no se completa el piloto, informar a la tutora y acordar el plan alternativo; no
+Si en la fecha que fije el calendario (§6.6) no se completa el piloto, informar a la tutora y
+acordar el plan alternativo; no
 mover automáticamente toda la semana por una decisión que solo afecte a Tequila y Mezcal.
 El soporte para Construcción, Autotransporte y Mensajería depende además de A-4 y de las
 pruebas de integración de niveles. No se da por completado por el mero soporte del lector.
