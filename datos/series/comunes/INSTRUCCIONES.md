@@ -214,9 +214,19 @@ Qué hace el programa con él: índice y variación anual del INPP de la industr
 
 Archivo: EMIM_indices_*.xlsx
 Qué es: Encuesta Mensual de la Industria Manufacturera, índices base 2018 por
-  sector, subsector, rama y clase (314 códigos): volumen físico de la
-  producción, personal ocupado total, horas trabajadas y remuneraciones medias
-  reales, con su variación anual. Desde enero de 2007.
+  sector, subsector, rama y clase (314 códigos SCIAN), desde enero de 2007. Cada
+  código trae un renglón "Dato" (el índice) y otro "Variación anual
+  (Porcentaje)". Son cuatro variables; en la columna Variable se publican así,
+  con el guion al principio:
+    -Índice de personal ocupado total (Índice Base 2018 = 100)
+    -Índice de volumen físico de la producción (Índice Base 2018 = 100)
+    -Índice de volumen físico de ventas (Índice Base 2018 = 100)
+    -Índice de remuneraciones medias reales del personal ocupado remunerado
+     (Índice Base 2018 = 100)
+  Archivo vigente: EMIM_indices_2007_2026-12-09.xlsx (consulta del 9 dic 2026,
+  de enero de 2007 a septiembre de 2026). Sustituyó al del 29 oct 2026, que
+  llegaba a agosto de 2026 y traía solo "Dato"; en los 236 meses que comparten
+  no cambió ninguna cifra.
 Herramienta: Tabulados interactivos del INEGI (inegi.org.mx, menú Datos,
   Programas, Encuesta Mensual de la Industria Manufacturera, Tabulados),
   cuadro "EMIM_NACIONAL_50" (índices).
@@ -224,14 +234,14 @@ Cómo se descarga:
   1) Abre el tabulado de índices y en los filtros deja todas las variables,
      todos los códigos SCIAN, todos los meses disponibles y los dos tipos de
      dato ("Dato" y "Variación anual"): la variación publicada sirve para
-     comprobar la que calcula el programa (el archivo del 29 oct 2026 trae
-     solo "Dato").
+     comprobar la que calcula el programa.
   2) Descargar en formato XLSX. El INEGI pide un correo electrónico y envía el
      archivo a ese correo; no es un registro ni una clave, solo su forma de
      entregar archivos grandes.
-  3) Guarda el archivo aquí como EMIM_indices_2007_AAAA-MM-DD.xlsx, con la fecha
-     del día en que lo bajaste. No borres el anterior hasta que el nuevo haya
-     corrido bien; el programa usa siempre el más reciente.
+  3) Nómbralo EMIM_indices_2007_AAAA-MM-DD.xlsx, con la fecha del día en que lo
+     bajaste, y revísalo fuera de esta carpeta. Después pon el nuevo aquí y
+     quita el anterior: aquí solo puede haber un archivo de índices, porque con
+     dos ejecutar_series.py se detiene y pide dejar solo el vigente.
 Cada cuánto: cada mes, después del día 10, cuando el INEGI publica el mes
   anterior. Se baja el periodo completo otra vez, no se pega al archivo viejo:
   el INEGI revisa hacia atrás los últimos meses.
