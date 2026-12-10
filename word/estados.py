@@ -31,6 +31,7 @@ significativa (0.06, 0.003), como la maqueta, que usa más decimales para los mu
 (pregunta T-4; es solo cómo se escribe la cifra del Excel).
 """
 import math
+import sys
 from pathlib import Path
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -56,15 +57,39 @@ def carpeta_estados(xls):
     return c if c.is_dir() else None
 
 
+def clave_catalogo(carpeta_industria):
+    """Clave del catálogo de la industria de resultados/<Industria>/, con la misma regla con que
+    motores/estados_ce.py nombra el libro (catalogo.clave y sus ALIASES: «Chocolate» →
+    «chocolate_y_confiteria»)."""
+    motores = str(Path(__file__).resolve().parent.parent / "motores")
+    if motores not in sys.path:
+        sys.path.insert(0, motores)
+    import catalogo_industrias as catalogo
+    k = catalogo.clave(Path(carpeta_industria).name)
+    return catalogo.ALIASES.get(k, k)
+
+
 def excel_estados(carpeta):
+    """(libro de la industria o None, motivo). Se toma el que lleva la clave de la industria de esa
+    carpeta, nunca «el más reciente»: un libro de otra industria copiado ahí no se usa."""
     if carpeta is None:
-        return None
-    archivos = sorted(Path(carpeta).glob("CE_Estados_*_Resultados.xlsx"), key=lambda p: p.stat().st_mtime)
-    return archivos[-1] if archivos else None
+        return None, None
+    esperado = Path(carpeta) / f"CE_Estados_{clave_catalogo(Path(carpeta).parent)}_Resultados.xlsx"
+    if esperado.is_file():
+        return esperado, None
+    otros = sorted(p.name for p in Path(carpeta).glob("CE_Estados_*_Resultados.xlsx"))
+    if otros:
+        return None, (f"en {carpeta} no está {esperado.name}; hay {', '.join(otros)}, que no es de esta "
+                      "industria y no se usa")
+    return None, None
 
 
 def pct_tabla(v):
-    """Cómo se escribe un porcentaje de la tabla (ver docstring del módulo)."""
+    """Cómo se escribe un porcentaje de la tabla (ver docstring del módulo). Un porcentaje vacío
+    (sin denominador, decisión 5) se deja en blanco: «n.d.» es solo para la cifra que el INEGI no
+    publica, y eso lo dice la columna Estado, no este valor."""
+    if v is None or v == "":
+        return ""
     if not es_num(v):
         return ESTADO_ND
     if v >= 0.1 or v == 0:
@@ -90,10 +115,10 @@ class Estados:
         self.IND = IND
         self.info = {"excel": None, "incluidas": [], "pendientes": [], "faltan_png": []}
         self.carpeta = carpeta_estados(xls)
-        ruta = excel_estados(self.carpeta)
+        ruta, motivo = excel_estados(self.carpeta)
         self.ok = ruta is not None
-        self.motivo = ("no hay libro de estados en resultados/<Industria>/CE_Estados/; falta correr "
-                       "python3 motores/estados_ce.py --datos <carpeta de los Datos Abiertos>")
+        self.motivo = motivo or ("no hay libro de estados en resultados/<Industria>/CE_Estados/; falta "
+                                 "correr python3 motores/estados_ce.py --datos <carpeta de los Datos Abiertos>")
         if not self.ok:
             return
         self.info["excel"] = ruta

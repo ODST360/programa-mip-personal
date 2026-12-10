@@ -1072,7 +1072,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word). Sus
     # PNG temporales ya se redibujaron, si faltaban, antes de la página 3.
     ce = capitulo_censos(doc, xls, industria, IND, estados=est)
-    incluidas += [f"Estados: {s_}" for s_ in est.info["incluidas"] if s_ not in incluidas]
+    # Solo las secciones de estados que se agregaron dentro del capítulo de Censos: las de las
+    # pp. 8 a 20 ya se anotaron arriba (antes se comparaba sin el prefijo y salían repetidas).
+    incluidas += [f"Estados: {s_}" for s_ in est.info["incluidas"] if f"Estados: {s_}" not in incluidas]
 
     # Series del INEGI, personal y precios (maqueta pp. 76, 91 a 95; W-E, 1 nov 2026).
     se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg)

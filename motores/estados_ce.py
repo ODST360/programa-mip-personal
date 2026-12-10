@@ -57,7 +57,16 @@ REGLAS (sección 4 del diseño; cifras DERIVADAS marcadas así)
     Participación de mujeres = H001C / H001A × 100; de hombres = H001B / H001A × 100. Verbo de la
         p. 79: «aumentó» o «disminuyó» comparando las dos cifras ya redondeadas a un decimal
         (CÁLCULO de esta etapa); iguales = sin valor.
-    Denominador cero (decisión 5 de la tutora, «no se pone»): celda vacía, sin marca.
+    Resto negativo: si las entidades publicadas suman más que el nacional, hasta el redondeo de
+        lo publicado (MEDIA_UNIDAD por entidad) se toma como 0; más allá, datos inconsistentes: la
+        oración queda sin valor y se pregunta a la tutora.
+    Agregados nacionales completos: una suma nacional (industria sin rector, grupos de la p. 78,
+        históricos) exige el renglón de todas sus partes; si falta alguno es «incompleto» y no se
+        suman las presentes, salvo la parte que una clase dividida trae dentro (INCLUYE_ANTES).
+    Denominador cero o total nacional confidencial (decisión 5 de la tutora, «no se pone»): la
+        tabla conserva las cifras absolutas y el porcentaje queda vacío, sin «n.d.» en el %.
+    Origen de cada renglón: columna Origen de Estados_*, Hist_UE e Hist_Mujeres (archivo, columna
+        y código; la suma de unidades y los porcentajes van marcados CIFRA DERIVADA).
     p. 78, grupos de la economía: TOTAL DE SECTOR; 31-33; comercios = 43 + 46; servicios = 48-49
         + 51 a 56 + 61 + 62 + 71 + 72 + 81 (INFERENCIA: única suma que da el 45.0 de la maqueta;
         pregunta T-3). La oración de esa página («similar a… menor a…») espera el criterio de la
@@ -72,7 +81,6 @@ import argparse
 import csv
 import hashlib
 import io
-import os
 import sys
 import zipfile
 from datetime import datetime
@@ -115,12 +123,20 @@ GRUPOS_P78 = (   # (rótulo de la maqueta, códigos que se suman)
 # 2018-2023 del INEGI (bitácora del 30 nov 2026) y los Datos Abiertos (312145 no existe antes de
 # 2024; 312144 pasa de 779 unidades en 2018 a 179 en 2023).
 CLASES_DIVIDIDAS = {"312144": "312142 (tequila y mezcal, SCIAN 2018)"}
+# La otra parte que esa clase trae dentro en los censos anteriores a 2024 (312145, mezcal, no tiene
+# renglón propio antes de 2024 porque está en 312144). Sirve para la regla de agregados completos.
+INCLUYE_ANTES = {"312144": ("312145",)}
 SEIS = 6
+# Redondeo con que el INEGI publica cada variable: media unidad del último decimal, por entidad,
+# es lo más que puede descuadrar una suma de cifras publicadas (A111A en millones con 3 decimales;
+# unidades y personal, enteros). Más allá de eso un resto negativo es una inconsistencia.
+MEDIA_UNIDAD = {"A111A": 0.0005, "UE": 0.0, "H001A": 0.0, "H001B": 0.0, "H001C": 0.0}
 
 HOJAS = ("Estados_PB", "Estados_PO", "Estados_UE", "Hist_UE", "Hist_Mujeres", "Mujeres_Sectores",
          "Oraciones", "Validacion")
 ENCABEZADOS_ORACIONES = ("Sección del Word", "Rótulo", "Valor", "Regla", "Origen")
-ENCABEZADOS_ESTADOS = ("Unidad", "Nombre de la unidad", "Clave", "Entidad federativa", "Valor", "%", "Estado")
+ENCABEZADOS_ESTADOS = ("Unidad", "Nombre de la unidad", "Clave", "Entidad federativa", "Valor", "%", "Estado",
+                       "Origen")
 NEGRITA = Font(bold=True)
 
 
@@ -229,12 +245,21 @@ def unidades(clave_industria, fuente):
     return [total] + [(c, nombres.get(c, ""), [c], "unidad") for c in desglose]
 
 
-def valor(tabla, codigos, variable):
-    """(cifra, estado): estado «publicado», «n.d.» (alguna parte en blanco) o «sin unidades»
-    (ningún código tiene renglón). Con varios códigos es una suma (CIFRA DERIVADA)."""
+def valor(tabla, codigos, variable, completo=False, cubiertos=()):
+    """(cifra, estado): estado «publicado», «n.d.» (alguna parte en blanco), «sin unidades»
+    (ningún código tiene renglón) o «incompleto». Con varios códigos es una suma (CIFRA DERIVADA).
+
+    En una ENTIDAD, un código sin renglón no tiene unidades ahí (nota de los Datos Abiertos) y la
+    suma de los demás es correcta. En un agregado NACIONAL (completo=True) eso no basta: si falta
+    el renglón de alguna parte, la suma de las presentes no es el agregado y el estado es
+    «incompleto», salvo que esa parte esté dentro de otra presente (`cubiertos`: clase dividida,
+    INCLUYE_ANTES, en los censos anteriores a 2024)."""
     presentes = [tabla[c] for c in codigos if c in tabla]
     if not presentes:
         return None, "sin unidades"
+    faltan = [c for c in codigos if c not in tabla and c not in cubiertos]
+    if completo and faltan:
+        return None, f"incompleto (sin renglón de {', '.join(faltan)})"
     if any(r[variable] is None for r in presentes):
         return None, "n.d."
     return sum(r[variable] for r in presentes), "publicado"
@@ -261,21 +286,35 @@ def y_lista(nombres):
 # ------------------------------------------------------------------ estados
 def estados(fuente, codigos, variable):
     """Tabla de una unidad por entidad con la regla de certeza (ver docstring del módulo)."""
-    nac, estado_nac = valor(fuente.tabla("nac", CENSO_ACTUAL), codigos, variable)
-    if estado_nac != "publicado" or not nac:
-        raise ErrorEstados(f"el total nacional de {', '.join(codigos)} ({variable}) es «{estado_nac}»")
+    nac, estado_nac = valor(fuente.tabla("nac", CENSO_ACTUAL), codigos, variable, completo=True)
+    if estado_nac == "sin unidades":
+        raise ErrorEstados(f"el archivo nacional no trae el renglón de {', '.join(codigos)}")
+    # Denominador (decisión 5 de la tutora): sin total nacional publicado, o con total 0, la tabla
+    # conserva las cifras absolutas y el porcentaje queda vacío; no se marca «n.d.» en el %.
+    den = nac if estado_nac == "publicado" and nac else None
     filas = []
     for clave, nombre in fuente.entidades().items():
         v, e = valor(fuente.tabla(clave, CENSO_ACTUAL), codigos, variable)
         if e != "sin unidades":
-            filas.append({"clave": clave, "entidad": nombre, "valor": v, "estado": e, "pct": pct(v, nac)})
+            filas.append({"clave": clave, "entidad": nombre, "valor": v, "estado": e, "pct": pct(v, den)})
     pub = sorted((f for f in filas if f["estado"] == "publicado"), key=lambda f: -f["valor"])
     nd = sorted((f for f in filas if f["estado"] == "n.d."), key=lambda f: f["entidad"])
-    resto = nac - sum(f["valor"] for f in pub)                     # CIFRA DERIVADA
-    if abs(resto) < 1e-6 * max(1.0, abs(nac)):
-        resto = 0.0
     seis = pub[:SEIS]
-    if len(pub) < SEIS:
+    resto = None
+    if den is not None:
+        resto = den - sum(f["valor"] for f in pub)                 # CIFRA DERIVADA
+        tolerancia = MEDIA_UNIDAD.get(variable, 0.0) * len(pub) + 1e-6 * max(1.0, abs(den))
+        if abs(resto) < 1e-6 * max(1.0, abs(den)) or -tolerancia <= resto < 0:
+            resto = 0.0                                            # redondeo de lo publicado
+    if den is None:
+        seguro, motivo = False, (f"el total nacional es «{estado_nac if estado_nac != 'publicado' else 0}»: "
+                                 "sin denominador no hay participaciones; la tabla lleva las cifras "
+                                 "absolutas y el porcentaje vacío (decisión 5)")
+    elif resto < 0:
+        seguro, motivo = False, (f"las entidades publicadas suman más que el total nacional (diferencia "
+                                 f"{-resto:,.3f}, más que el redondeo de las cifras publicadas): datos "
+                                 "inconsistentes; se pregunta a la tutora")
+    elif len(pub) < SEIS:
         seguro, motivo = False, (f"solo {len(pub)} entidades publican la cifra; la oración de la "
                                  "maqueta habla de seis")
     elif len(pub) > SEIS and pub[SEIS]["valor"] == seis[-1]["valor"]:
@@ -288,9 +327,10 @@ def estados(fuente, codigos, variable):
                                  "(regla de certeza; pregunta T-2)")
     else:
         seguro, motivo = True, ""
-    return {"nacional": nac, "filas": pub + nd, "publicadas": len(pub), "confidenciales": len(nd),
-            "resto": resto, "resto_pct": pct(resto, nac), "seguro": seguro, "motivo": motivo,
-            "seis": [f["entidad"] for f in seis], "seis_pct": pct(sum(f["valor"] for f in seis), nac)}
+    return {"nacional": nac, "estado_nacional": estado_nac, "denominador": den, "filas": pub + nd,
+            "publicadas": len(pub), "confidenciales": len(nd), "resto": resto,
+            "resto_pct": pct(resto, den), "seguro": seguro, "motivo": motivo,
+            "seis": [f["entidad"] for f in seis], "seis_pct": pct(sum(f["valor"] for f in seis), den)}
 
 
 # ------------------------------------------------------------------ históricos
@@ -299,8 +339,10 @@ def historicos(fuente, codigos):
     serie = {}
     for censo, anio in CENSOS.items():
         t = fuente.tabla("nac", censo)
-        fila = {v: valor(t, codigos, v)[0] for v in VARIABLES}
-        fila["estado"] = valor(t, codigos, "UE")[1]
+        cubiertos = (() if censo == CENSO_ACTUAL else
+                     tuple(x for c in codigos if c in t for x in INCLUYE_ANTES.get(c, ())))
+        fila = {v: valor(t, codigos, v, completo=True, cubiertos=cubiertos)[0] for v in VARIABLES}
+        fila["estado"] = valor(t, codigos, "UE", completo=True, cubiertos=cubiertos)[1]
         serie[anio] = fila
     return serie
 
@@ -352,18 +394,33 @@ def generar(clave_industria, fuente, ruta):
                 ora(seccion, u, f"Seis entidades, {corto}", None, "", f"{hoja}; sin valor: {e}")
                 ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", None, "", f"{hoja}; sin valor: {e}")
                 continue
-            for f in [{"clave": "nac", "entidad": "Total nacional", "valor": t["nacional"],
-                       "pct": 100.0, "estado": "publicado"}] + t["filas"]:
+            # Origen de cada renglón (archivo, columna, código); lo que el programa deriva en
+            # lugar de leer va marcado como CIFRA DERIVADA: la suma de unidades de una industria
+            # sin rector y el porcentaje.
+            suma = f"; suma de {' + '.join(u[2])} (CIFRA DERIVADA)" if len(u[2]) > 1 else ""
+            de_pct = "; % = valor / total nacional × 100 (CIFRA DERIVADA)" if t["denominador"] else ""
+            nacional = {"clave": "nac", "entidad": "Total nacional", "valor": t["nacional"],
+                        "pct": 100.0 if t["denominador"] else None, "estado": t["estado_nacional"]}
+            for f in [nacional] + t["filas"]:
+                origen_fila = (f"{nombre_zip(f['clave'], CENSO_ACTUAL)}, columna {var}, renglón "
+                               f"{', '.join(u[2])}{suma}" + (de_pct if f["pct"] is not None else ""))
                 for j, v in enumerate((u[0], u[1], f["clave"], f["entidad"], f["valor"],
-                                       None if f["pct"] is None else round(f["pct"], 4), f["estado"]), 1):
+                                       None if f["pct"] is None else round(f["pct"], 4), f["estado"],
+                                       origen_fila), 1):
                     ws.cell(fila, j, v)
                 fila += 1
-            regla = ("suma de las seis entidades con mayor valor publicado / total nacional × 100, un "
-                     "decimal; solo si lo que pesan juntas las confidenciales no alcanza al sexto lugar "
-                     "y no hay empate en el sexto")
+            regla = ("suma de los VALORES de las seis entidades con mayor valor publicado / total nacional "
+                     "× 100, un decimal (la maqueta de Cerveza suma los porcentajes ya redondeados: "
+                     "pregunta T-10); solo si lo que pesan juntas las confidenciales no alcanza al sexto "
+                     "lugar, no hay empate en el sexto y lo publicado no pasa del total nacional")
+            pesan = ("sin denominador" if t["resto_pct"] is None
+                     else f"pesan juntas {t['resto_pct']:.4f} %, cifra derivada")
             origen = (f"{hoja}; {nombre_zip('nac', CENSO_ACTUAL)} y los 32 de entidad, columna {var}, "
                       f"renglón del código {', '.join(u[2])}; publicadas {t['publicadas']}, "
-                      f"confidenciales {t['confidenciales']} (pesan juntas {t['resto_pct']:.4f} %, cifra derivada)")
+                      f"confidenciales {t['confidenciales']} ({pesan})")
+            if hoja == "Estados_UE":
+                origen += ("; p. 20 con los Censos y no con el DENUE, como dice MaquetaCerveza25 "
+                           "(fuente por confirmar: pregunta T-5)")
             if t["seguro"]:
                 ora(seccion, u, f"Seis entidades, {corto}", "; ".join(t["seis"]), regla, origen)
                 ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", r1(t["seis_pct"]), regla, origen)
@@ -372,14 +429,15 @@ def generar(clave_industria, fuente, ruta):
                 ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", None, regla,
                     origen + "; sin valor: " + t["motivo"])
                 avisos.append(f"{hoja}, {u[0]}: sin la oración de las seis entidades: {t['motivo']}")
-        _anchos(ws, (10, 50, 8, 34, 22, 10, 14))
+        _anchos(ws, (10, 50, 8, 34, 22, 10, 14, 90))
 
     # --- Históricos
     wsu, wsm = wb.create_sheet("Hist_UE"), wb.create_sheet("Hist_Mujeres")
     anios = sorted(CENSOS.values())
-    _encabezado(wsu, 1, ("Código", "Unidad") + tuple(str(a) for a in anios) + ("2025 (DENUE)",))
+    _encabezado(wsu, 1, ("Código", "Unidad") + tuple(str(a) for a in anios) + ("2025 (DENUE)", "Origen"))
     _encabezado(wsm, 1, ("Código", "Unidad", "Año", "Personal ocupado", "Mujeres", "Hombres",
-                         "% Mujeres", "% Hombres"))
+                         "% Mujeres", "% Hombres", "Origen"))
+    censo_de = {a: c for c, a in CENSOS.items()}
     fu, fm = 2, 2
     for u in us:
         h = historicos(fuente, u[2])
@@ -393,16 +451,28 @@ def generar(clave_industria, fuente, ruta):
         wsu.cell(fu, 2, u[1])
         for j, a in enumerate(anios, 3):
             wsu.cell(fu, j, h[a]["UE"])
+        suma = f"; suma de {' + '.join(u[2])} (CIFRA DERIVADA)" if len(u[2]) > 1 else ""
+        estados_raros = {a: h[a]["estado"] for a in anios if h[a]["estado"] not in ("publicado",)}
+        wsu.cell(fu, len(anios) + 4,
+                 f"columna UE del archivo nacional de cada censo ({nombre_zip('nac', '<censo>')}), renglón "
+                 f"{', '.join(u[2])}{suma}"
+                 + ("; sin cifra: " + ", ".join(f"{a} {e}" for a, e in estados_raros.items()) if estados_raros else ""))
         fu += 1
         for a in anios:
             f = h[a]
             pm, ph = pct(f["H001C"], f["H001A"]), pct(f["H001B"], f["H001A"])
+            origen_m = (f"{nombre_zip('nac', censo_de[a])}, columnas H001A, H001C y H001B, renglón "
+                        f"{', '.join(u[2])}{suma}; % = H001C (o H001B) / H001A × 100, un decimal (CIFRA DERIVADA)"
+                        + (f"; sin cifra: {f['estado']}" if f["estado"] != "publicado" else ""))
             for j, v in enumerate((u[0], u[1], a, f["H001A"], f["H001C"], f["H001B"],
-                                   r1(pm), r1(ph)), 1):
+                                   r1(pm), r1(ph), origen_m), 1):
                 wsm.cell(fm, j, v)
             fm += 1
             if f["H001A"] is not None and f["H001C"] is None:
                 avisos.append(f"Hist_Mujeres, {u[0]}, {a}: el INEGI no publica las mujeres (celda en blanco)")
+            if f["H001A"] == 0:
+                avisos.append(f"Hist_Mujeres, {u[0]}, {a}: personal ocupado 0; los porcentajes quedan "
+                              "vacíos (decisión 5)")
         a0, a1 = anios[0], anios[-1]
         origen = f"Hist_UE; columna UE de {', '.join(nombre_zip('nac', c) for c in CENSOS)}"
         regla = "unidades económicas del archivo nacional de cada censo (año de los datos = censo − 1)"
@@ -422,8 +492,8 @@ def generar(clave_industria, fuente, ruta):
         ora("Evolución del personal ocupado según sexo", u, "Verbo mujeres", verbo,
             "«aumentó» si la cifra de 2023 es mayor que la de 2003 ya redondeadas; «disminuyó» si es "
             "menor", origen_m + nota)
-    _anchos(wsu, (10, 50) + (10,) * (len(anios) + 1))
-    _anchos(wsm, (10, 50, 8, 16, 12, 12, 11, 11))
+    _anchos(wsu, (10, 50) + (10,) * (len(anios) + 1) + (90,))
+    _anchos(wsm, (10, 50, 8, 16, 12, 12, 11, 11, 90))
 
     # --- p. 78: mujeres en la economía total y otros sectores
     ws = wb.create_sheet("Mujeres_Sectores")
@@ -432,7 +502,8 @@ def generar(clave_industria, fuente, ruta):
     nac = fuente.tabla("nac", CENSO_ACTUAL)
     grupos = list(GRUPOS_P78) + [(us[0][1], tuple(us[0][2]))]
     for i, (g, cods) in enumerate(grupos, 2):
-        po, mu, ho = (valor(nac, cods, v)[0] for v in ("H001A", "H001C", "H001B"))
+        # agregado nacional: si falta el renglón de alguna parte no se suman las presentes
+        po, mu, ho = (valor(nac, cods, v, completo=True)[0] for v in ("H001A", "H001C", "H001B"))
         for j, v in enumerate((g, " + ".join(cods), po, mu, ho, r1(pct(mu, po)), r1(pct(ho, po))), 1):
             ws.cell(i, j, v)
     ws.cell(len(grupos) + 3, 1, "«Servicios» = 48-49 + 51 a 56 + 61 + 62 + 71 + 72 + 81 es una INFERENCIA: es "
@@ -475,9 +546,11 @@ def generar(clave_industria, fuente, ruta):
     _anchos(ws, (12, 8, 70, 40, 66))
 
     ruta = Path(ruta)
-    dentro = os.path.commonpath([str(ruta.resolve()), str(fuente.carpeta.resolve())]) == str(fuente.carpeta.resolve())
-    if ruta.suffix.lower() != ".xlsx" or dentro:
-        raise ErrorEstados(f"no se escribe {ruta}: el libro debe ser .xlsx y no puede ir en la carpeta de los ZIP")
+    if ruta.suffix.lower() != ".xlsx":
+        raise ErrorEstados(f"no se escribe {ruta}: el libro debe ser .xlsx")
+    prohibida = graficas_estados.ruta_prohibida(ruta, fuente.carpeta)
+    if prohibida:
+        raise ErrorEstados(f"no se escribe {ruta}: {prohibida}")
     ruta.parent.mkdir(parents=True, exist_ok=True)
     wb.save(ruta)
     return avisos

@@ -36,16 +36,27 @@ def textos(doc):
 class ConLibro(unittest.TestCase):
     def setUp(self):
         self.datos = caso_base()
-        self.res = Path(tempfile.mkdtemp())
-        (self.res / "MIP").mkdir()
-        self.xls = self.res / "MIP" / "MIP_x_Resultados.xlsx"
+        self.tmp = Path(tempfile.mkdtemp())
+        self.res = self.tmp / "Calzado"                        # resultados/<Industria>/
+        (self.res / "MIP").mkdir(parents=True)
+        self.xls = self.res / "MIP" / "MIP_calzado_Resultados.xlsx"
         with mock.patch.object(ec, "unidades", return_value=[("999991", IND, ["999991"], "única")]):
             ec.generar("calzado", self.datos.fuente,
-                       self.res / "CE_Estados" / "CE_Estados_x_Resultados.xlsx")
+                       self.res / "CE_Estados" / "CE_Estados_calzado_Resultados.xlsx")
 
     def tearDown(self):
         self.datos.borrar()
-        shutil.rmtree(self.res)
+        shutil.rmtree(self.tmp)
+
+    def test_libro_de_otra_industria_no_se_usa(self):
+        # solo está el libro de otra industria (y es el más reciente): no se usa, y se dice por qué
+        carpeta = self.res / "CE_Estados"
+        (carpeta / "CE_Estados_calzado_Resultados.xlsx").rename(carpeta / "CE_Estados_hule_Resultados.xlsx")
+        doc = Document()
+        est = we.Estados(self.xls, IND)
+        self.assertFalse(est.ok)
+        self.assertIn("CE_Estados_hule_Resultados.xlsx", est.motivo)
+        self.assertIn("no es de esta industria", est.motivo)
 
     def test_oracion_tabla_y_leyenda(self):
         doc = Document()
@@ -99,7 +110,8 @@ class Formato(unittest.TestCase):
         self.assertEqual(we.pct_tabla(83.1546), "83.2")
         self.assertEqual(we.pct_tabla(0.06), "0.06")
         self.assertEqual(we.pct_tabla(0.0003), "0.0003")
-        self.assertEqual(we.pct_tabla(None), "n.d.")
+        self.assertEqual(we.pct_tabla(None), "")        # % vacío (decisión 5): en blanco, no «n.d.»
+        self.assertEqual(we.pct_tabla("n.d."), "n.d.")
 
 
 if __name__ == "__main__":

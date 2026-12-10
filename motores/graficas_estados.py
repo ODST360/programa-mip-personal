@@ -26,6 +26,38 @@ from openpyxl import load_workbook
 
 import graficas_series as gs
 
+RAIZ = Path(__file__).resolve().parent.parent
+# Marcas de la carpeta de los ZIP de los Datos Abiertos (herramientas/bajar_datos_abiertos_ce.py):
+# su registro y los ZIP con el nombre del INEGI. Sirven para reconocerla aunque no se pase su ruta.
+MARCA_REGISTRO = "registro_descargas.csv"
+PATRON_ZIP = "conjunto_de_datos_ce_*_csv.zip"
+
+
+def dentro_de(ruta, carpeta):
+    """True si `ruta` queda dentro de `carpeta` (enlaces y `..` resueltos). En Windows, dos
+    unidades distintas nunca están una dentro de la otra: relative_to lanza ValueError y la
+    respuesta es False (os.path.commonpath, en cambio, lanzaría un error con C: y D:)."""
+    try:
+        Path(ruta).resolve().relative_to(Path(carpeta).resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def ruta_prohibida(ruta, carpeta_zip=None):
+    """Motivo por el que no se puede escribir (ni borrar) en `ruta`, o None. Prohibido: datos/ del
+    repositorio (CLAUDE.md), la carpeta de los ZIP que se pasa y cualquier carpeta que parezca la
+    de los ZIP (tiene su registro o ZIP del INEGI) en `ruta` o en una carpeta de arriba."""
+    ruta = Path(ruta).resolve()
+    if dentro_de(ruta, RAIZ / "datos"):
+        return "está en datos/, donde ningún programa escribe (CLAUDE.md)"
+    if carpeta_zip is not None and dentro_de(ruta, carpeta_zip):
+        return "está en la carpeta de los ZIP de los Datos Abiertos"
+    for c in [ruta] + list(ruta.parents):
+        if c.is_dir() and ((c / MARCA_REGISTRO).is_file() or any(c.glob(PATRON_ZIP))):
+            return f"está en {c}, que parece la carpeta de los ZIP de los Datos Abiertos"
+    return None
+
 AZUL, NARANJA = gs.COLORES[0], gs.COLORES[1]
 ANCHO, ALTO, DPI = 6.5, 3.2, gs.DPI
 
@@ -115,6 +147,10 @@ def generar_graficas_estados(ruta_excel, carpeta=None):
     """Dibuja los PNG del libro. Devuelve (generados, avisos). Borra antes los PNG de otra corrida."""
     ruta_excel = Path(ruta_excel)
     destino = Path(carpeta) if carpeta else ruta_excel.parent / "graficas"
+    prohibida = ruta_prohibida(destino)
+    if prohibida:
+        # no se crea, no se borra y no se escribe nada ahí
+        return [], [f"no se dibujaron las gráficas en {destino}: {prohibida}"]
     destino.mkdir(parents=True, exist_ok=True)
     for viejo in list(destino.glob("e44_*.png")) + list(destino.glob("e79_*.png")) + [destino / "e78.png"]:
         viejo.unlink(missing_ok=True)
@@ -139,21 +175,35 @@ def generar_graficas_estados(ruta_excel, carpeta=None):
         por_unidad.setdefault(f[j["Código"]], []).append((f[j["Año"]], f[j["% Hombres"]], f[j["% Mujeres"]]))
     for unidad, datos in por_unidad.items():
         datos.sort()
-        if all(m is None for _a, _h, m in datos):
+        if all(m is None and h is None for _a, h, m in datos):
             avisos.append(f"{nombre_png('e79', unidad)} no se generó: la unidad {unidad} no tiene cifras")
             continue
+        # Un año con hombres y sin mujeres (el INEGI no publica la cifra) lleva solo su barra de
+        # hombres: no se dibuja una barra en 0 ni se quita el año.
+        solo_h = [a for a, h, m in datos if h is not None and m is None]
+        if solo_h:
+            avisos.append(f"{nombre_png('e79', unidad)}: {', '.join(map(str, solo_h))} sin el % de mujeres "
+                          "(no publicado); solo va la barra de hombres")
         dibujar_sexo_anios(destino / nombre_png("e79", unidad), [a for a, _h, _m in datos],
                            [h for _a, h, _m in datos], [m for _a, _h, m in datos])
         generados.append(nombre_png("e79", unidad))
 
     enc, filas = _filas(wb["Mujeres_Sectores"])
-    j = {n: enc.index(n) for n in ("Grupo", "% Mujeres", "% Hombres")}
+    j = {n: enc.index(n) for n in ("Grupo", "Códigos que se suman", "% Mujeres", "% Hombres")}
+    # Solo los renglones de grupos (traen sus códigos); la nota de abajo de la hoja no es un grupo.
+    filas = [f for f in filas if f[j["Códigos que se suman"]]]
+    # La industria es el ÚLTIMO renglón de la hoja (así la escribe motores/estados_ce.py); se toma
+    # antes de quitar nada, para que un grupo sin cifra no ocupe su lugar.
+    industria = filas[-1][j["Grupo"]] if filas else None
     grupos = [(f[j["Grupo"]], f[j["% Mujeres"]], f[j["% Hombres"]]) for f in filas
-              if f[j["% Mujeres"]] is not None]
+              if f[j["% Mujeres"]] is not None or f[j["% Hombres"]] is not None]
+    for g, m, h in grupos:
+        if m is None or h is None:
+            avisos.append(f"e78.png: «{g}» sin el % de {'mujeres' if m is None else 'hombres'}; "
+                          "va solo con la otra barra y al final")
     # Orden de la maqueta (p. 78): de mayor a menor participación de mujeres; en un empate, la
-    # industria (último renglón de la hoja) antes que el grupo de la economía.
-    industria = grupos[-1][0] if grupos else None
-    grupos.sort(key=lambda g: (-g[1], g[0] != industria))
+    # industria antes que el grupo de la economía; los grupos sin % de mujeres, al final.
+    grupos.sort(key=lambda g: (g[1] is None, -(g[1] or 0), g[0] != industria))
     if grupos:
         dibujar_sectores(destino / nombre_png("e78"), [(g[0][:1].upper() + g[0][1:], g[1], g[2]) for g in grupos])
         generados.append(nombre_png("e78"))

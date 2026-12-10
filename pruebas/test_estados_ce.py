@@ -140,6 +140,58 @@ class Estados(unittest.TestCase):
         finally:
             d.borrar()
 
+    def test_resto_negativo_mayor_que_el_redondeo_no_es_seguro(self):
+        # las publicadas suman 520 y el nacional dice 400: inconsistencia, no «seguro»
+        d = Datos((41, 500, 400), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None)}))
+        try:
+            t = ec.estados(d.fuente, ["999991"], "A111A")
+            self.assertFalse(t["seguro"])
+            self.assertIn("suman más que el total nacional", t["motivo"])
+        finally:
+            d.borrar()
+
+    def test_resto_negativo_de_redondeo_cuenta_como_cero(self):
+        # 8 publicadas suman 520 y el nacional publica 519.999: 0.001 cabe en el redondeo (8 × 0.0005)
+        d = Datos((41, 500, 519.999), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None)}))
+        try:
+            t = ec.estados(d.fuente, ["999991"], "A111A")
+            self.assertEqual(t["resto"], 0.0)
+            self.assertTrue(t["seguro"])
+        finally:
+            d.borrar()
+
+    def test_total_nacional_cero_conserva_absolutos_y_deja_el_porcentaje_vacio(self):
+        d = Datos((41, 500, 0), caso_base_dict())
+        try:
+            t = ec.estados(d.fuente, ["999991"], "A111A")
+            self.assertIsNone(t["denominador"])
+            self.assertEqual([f["valor"] for f in t["filas"]][:2], [100, 90])
+            self.assertTrue(all(f["pct"] is None for f in t["filas"]))
+            self.assertFalse(t["seguro"])
+            self.assertIn("decisión 5", t["motivo"])
+            with mock.patch.object(ec, "unidades", return_value=[("999991", "Clase sintética uno",
+                                                                    ["999991"], "única")]):
+                ruta = d.dir.parent / f"{d.dir.name}_cero.xlsx"
+                ec.generar("calzado", d.fuente, ruta)
+                filas = list(load_workbook(ruta)["Estados_PB"].iter_rows(min_row=2, values_only=True))
+                ruta.unlink()
+            self.assertEqual(filas[0][3:7], ("Total nacional", 0, None, "publicado"))
+            self.assertEqual(filas[1][4:7], (100, None, "publicado"))     # absoluto sí, % vacío, sin n.d.
+        finally:
+            d.borrar()
+
+
+class AgregadoNacional(unittest.TestCase):
+    def test_no_suma_solo_las_partes_presentes(self):
+        t = {"1": {"H001A": 10}, "2": {"H001A": 5}}
+        self.assertEqual(ec.valor(t, ["1", "2", "3"], "H001A"), (15, "publicado"))      # entidad
+        v, e = ec.valor(t, ["1", "2", "3"], "H001A", completo=True)                      # nacional
+        self.assertIsNone(v)
+        self.assertIn("incompleto", e)
+        self.assertIn("3", e)
+        # la parte que una clase dividida trae dentro (INCLUYE_ANTES) no cuenta como faltante
+        self.assertEqual(ec.valor(t, ["1", "3"], "H001A", completo=True, cubiertos=("3",)), (10, "publicado"))
+
 
 def caso_base_dict():
     return dict(zip(ec.CLAVES_ENTIDAD[:8], [(5, 50, v) for v in (100, 90, 80, 70, 60, 50, 40, 30)]))
@@ -201,6 +253,76 @@ class Libro(unittest.TestCase):
             with self.assertRaises(ec.ErrorEstados):
                 ec.generar("calzado", self.d.fuente, destino)
         self.assertEqual(self.huellas(), antes)
+
+    def test_candado_reconoce_la_carpeta_de_los_zip_y_datos(self):
+        import graficas_estados as ge
+        self.assertIn("datos/", ge.ruta_prohibida(RAIZ / "datos" / "x" / "libro.xlsx"))
+        # sin pasarle la carpeta: la reconoce por sus ZIP del INEGI
+        self.assertIsNotNone(ge.ruta_prohibida(self.d.dir / "2024" / "graficas"))
+        otra = Path(tempfile.mkdtemp())
+        try:
+            self.assertIsNone(ge.ruta_prohibida(otra / "CE_Estados" / "libro.xlsx"))
+            self.assertFalse(ge.dentro_de(otra, self.d.dir))
+        finally:
+            shutil.rmtree(otra)
+
+    def test_graficas_no_escriben_ni_borran_en_la_carpeta_de_los_zip(self):
+        import graficas_estados as ge
+        antes = self.huellas()
+        generados, avisos = ge.generar_graficas_estados(self.d.dir / "2024" / "libro.xlsx")
+        self.assertEqual(generados, [])
+        self.assertIn("parece la carpeta de los ZIP", avisos[0])
+        self.assertFalse((self.d.dir / "2024" / "graficas").exists())
+        self.assertEqual(self.huellas(), antes)
+
+
+class GraficaP78(unittest.TestCase):
+    """Orden de la p. 78 y barras sin una de las dos cifras (observación de Alejandro, 10 dic)."""
+
+    def setUp(self):
+        from openpyxl import Workbook
+        self.dir = Path(tempfile.mkdtemp())
+        wb = Workbook()
+        wb.remove(wb.active)
+        ws = wb.create_sheet("Hist_UE")
+        ws.append(("Código", "Unidad", "2003", "2023", "2025 (DENUE)", "Origen"))
+        ws.append(("999991", "Clase", 10, 12, None, "x"))
+        ws = wb.create_sheet("Hist_Mujeres")
+        ws.append(("Código", "Unidad", "Año", "Personal ocupado", "Mujeres", "Hombres", "% Mujeres",
+                   "% Hombres", "Origen"))
+        ws.append(("999991", "Clase", 2003, 100, None, 70, None, 70.0, "x"))   # sin mujeres publicadas
+        ws.append(("999991", "Clase", 2023, 100, 40, 60, 40.0, 60.0, "x"))
+        ws = wb.create_sheet("Mujeres_Sectores")
+        ws.append(("Grupo", "Códigos que se suman", "Personal ocupado", "Mujeres", "Hombres", "% Mujeres",
+                   "% Hombres"))
+        ws.append(("Economía total", "TOTAL DE SECTOR", 100, 43, 57, 43.0, 57.0))
+        ws.append(("Industrias manufactureras", "31-33", 100, 39, 61, 39.0, 61.0))
+        ws.append(("la industria sintética", "999991", 100, None, 60, None, 60.0))   # sin % mujeres
+        ws.append((None,))
+        ws.append(("«Servicios» = … nota de la hoja, no es un grupo",))
+        self.libro = self.dir / "CE_Estados" / "libro.xlsx"
+        self.libro.parent.mkdir()
+        wb.save(self.libro)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def test_orden_y_barras_incompletas(self):
+        import graficas_estados as ge
+        dibujados = {}
+        with mock.patch.object(ge, "dibujar_sectores", lambda ruta, g: dibujados.setdefault("e78", g)), \
+                mock.patch.object(ge, "dibujar_sexo_anios", lambda ruta, a, h, m: dibujados.setdefault("e79", (h, m))), \
+                mock.patch.object(ge, "dibujar_ue", lambda *x: None):
+            generados, avisos = ge.generar_graficas_estados(self.libro)
+        # la industria sin % de mujeres no se pierde ni cede su lugar a un grupo: va al final, con su
+        # barra de hombres; la nota de la hoja no es un grupo
+        self.assertEqual([g for g, _m, _h in dibujados["e78"]],
+                         ["Economía total", "Industrias manufactureras", "La industria sintética"])
+        self.assertEqual(dibujados["e78"][-1][1:], (None, 60.0))
+        # 2003 con hombres y sin mujeres: la gráfica se dibuja y ese año lleva solo hombres
+        self.assertEqual(dibujados["e79"], ([70.0, 60.0], [None, 40.0]))
+        self.assertIn("e79_999991.png", generados)
+        self.assertTrue(any("sin el % de mujeres" in a for a in avisos))
 
 
 CARPETA_REAL = Path(os.environ.get("CE_DATOS_ABIERTOS", ec.CARPETA_POR_OMISION))
