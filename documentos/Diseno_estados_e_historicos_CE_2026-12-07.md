@@ -80,8 +80,8 @@ Con los archivos bajados el 7 dic, rama 3162 y sus cinco clases:
 **Diferencia:** la maqueta trae cifra para **todos** los estados de sus tablas, y el INEGI
 publica en blanco la producción bruta de la rama 3162 en **11**: Aguascalientes, Baja
 California, Chiapas, Coahuila, Querétaro, Quintana Roo, San Luis Potosí, Tabasco, Tamaulipas,
-Tlaxcala y Zacatecas. En las clases pasa lo mismo (12 o 13 estados por clase). La tutora usó
-datos que no son públicos. Con lo público, esas celdas llevan «n.d.» (marcas aprobadas el 13
+Tlaxcala y Zacatecas. En las clases pasa lo mismo (12 o 13 estados por clase). Inferencia, por
+confirmar con la tutora (T-1): sus tablas parecen venir de datos que no son públicos. Con lo público, esas celdas llevan «n.d.» (marcas aprobadas el 13
 nov). Pregunta T-1.
 
 ## 4. Cálculos (etapa 1; el Word no calcula)
@@ -120,8 +120,19 @@ programa deriva en lugar de leer van marcadas como tales.
   las seis y la oración se escribe. Si no, la oración no se puede afirmar con datos públicos.
   Comprobación con Calzado: en los 6 casos donde la regla dice «seguro», la oración de la
   maqueta coincide exacta (producción de 3162, 316211 y 316213; personal de 3162, 316211 y
-  316213); en los 6 donde dice «no se puede», la maqueta usa datos confidenciales (p. ej. la
-  p. 12 cuenta a Querétaro, que el INEGI publica en blanco). Pregunta T-2.
+  316213); en los 6 donde dice «no se puede», la maqueta trae cifras que el INEGI publica en
+  blanco (p. ej. la p. 12 cuenta a Querétaro; inferencia: datos no públicos, T-1). Pregunta T-2.
+- **Resto negativo** (observación de Alejandro, 10 dic): si las entidades publicadas suman más
+  que el total nacional, el resto sale negativo. Hasta el redondeo de las cifras publicadas
+  (media unidad de su último decimal por entidad: 0.0005 millones de pesos en la producción;
+  0 en unidades y personal, que son enteros) se toma como 0. Más allá de eso es una
+  inconsistencia de los datos: la oración no se escribe, va [PENDIENTE] con el motivo y se
+  pregunta a la tutora; nunca se toma como «seguro» solo porque un negativo sea menor que el
+  sexto lugar.
+- **Total nacional en cero o confidencial** (decisión 5 de la tutora): la tabla se escribe con
+  las cifras absolutas de cada entidad y la columna de porcentaje vacía, sin «n.d.» en el
+  porcentaje (el «n.d.» es solo para la cifra que el INEGI publica en blanco). Sin denominador
+  no hay «seis entidades»: la oración va [PENDIENTE] con el motivo.
 - **Decimales:** la maqueta usa uno para los grandes y hasta cuatro para los muy chicos (0.21,
   0.003, 0.0003), sin una regla visible. Pregunta T-4.
 
@@ -162,6 +173,9 @@ Revisión del 7 dic con los 37 archivos, todas las unidades del catálogo
     comparable (779 en 2018, 962 en 2023).
   - Tequila sola no tiene serie comparable, y mezcal no tiene historia. Se declara en el
     catálogo (no se puede detectar solo con los datos, porque 312144 sí tiene cifras viejas).
+  - La integración de Tequila y Mezcal como una sola industria se mantiene para el final, como
+    se acordó: aquí solo se registra que su serie sí sería comparable. Mientras, el motor usa
+    las claves que tenga el catálogo.
 - **Confidencialidad por industria** (producción bruta, total de la industria por entidad):
 
 | Industria | Total | Estados con unidades | Estados «n.d.» | Peso de lo confidencial en la PB nacional |

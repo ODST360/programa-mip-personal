@@ -113,6 +113,33 @@ class Descarga(unittest.TestCase):
         self.assertEqual(len(intentos), bd.INTENTOS)
         self.assertIn("no se pudo descargar", fallas[0][1])
 
+    def test_zip_danado_no_pasa_la_prueba_crc(self):
+        # el índice del ZIP se lee y la tabla está, pero un byte de su contenido cambió
+        def danado(url, ruta):
+            zip_sintetico(ruta, "gto", "2024")
+            datos = Path(ruta).read_bytes()
+            Path(ruta).write_bytes(datos.replace(b",,9999,1", b",,9998,1"))
+        bajados, ya, fallas = self.correr(bd.lista_archivos()[:1], danado)
+        self.assertEqual((bajados, ya, len(fallas)), ([], [], 1))
+
+    def test_zip_sustituido_a_mano_actualiza_la_huella(self):
+        archivos = bd.lista_archivos()[:1]
+        _, _, censo, nombre, _ = archivos[0]
+        self.correr(archivos, descarga_falsa([]))
+        with open(self.tmp / bd.REGISTRO, encoding="utf-8") as f:
+            antes = next(csv.DictReader(f))
+        ruta = self.tmp / censo / nombre                   # otro ZIP válido, otro contenido
+        with zipfile.ZipFile(ruta, "w") as z:
+            z.writestr(f"conjunto_de_datos/tr_ce_{archivos[0][0]}_{censo}.csv", "E03,CODIGO,UE\n,9999,2\n")
+        pedidas = []
+        bajados, ya, fallas = self.correr(archivos, descarga_falsa(pedidas))
+        self.assertEqual((bajados, len(ya), fallas, pedidas), ([], 1, [], []))
+        with open(self.tmp / bd.REGISTRO, encoding="utf-8") as f:
+            despues = next(csv.DictReader(f))
+        self.assertNotEqual(antes["sha256"], despues["sha256"])
+        self.assertEqual(despues["sha256"], bd.huella(ruta))
+        self.assertIn("sustituido a mano", despues["fecha_descarga"])
+
 
 class Destino(unittest.TestCase):
     def test_rechaza_guardar_en_datos(self):
@@ -120,6 +147,27 @@ class Destino(unittest.TestCase):
             codigo = bd.main(["--destino", str(RAIZ / "datos" / "censos")])
         self.assertEqual(codigo, 1)
         self.assertFalse((RAIZ / "datos" / "censos").exists())
+
+    def test_bajar_directo_tampoco_escribe_en_datos_ni_en_el_repo(self):
+        # el candado vive en bajar(), no solo en main(): llamarla directo tampoco escribe
+        for destino in (RAIZ / "datos" / "censos", RAIZ / "Datos_INEGI_prueba"):
+            with self.assertRaises(bd.ErrorDestino):
+                bd.bajar(destino, bd.lista_archivos()[:1], descargar=descarga_falsa([]), espera=0)
+            self.assertFalse(destino.exists())
+
+    def test_main_rechaza_una_carpeta_dentro_del_repo(self):
+        with redirect_stdout(io.StringIO()):
+            codigo = bd.main(["--destino", str(RAIZ / "Datos_INEGI_prueba")])
+        self.assertEqual(codigo, 1)
+        self.assertFalse((RAIZ / "Datos_INEGI_prueba").exists())
+
+    def test_fuera_del_repo_si_se_acepta(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            bd.revisar_destino(tmp / "zips")                 # no lanza
+            self.assertFalse(bd.dentro_de(tmp, RAIZ))
+        finally:
+            shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":

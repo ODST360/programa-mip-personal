@@ -25,14 +25,19 @@ Dónde los deja
     En la carpeta que se le indique, con una subcarpeta por censo (2024/, 2019/, ...), y un
     registro `registro_descargas.csv` con la dirección, la fecha de descarga, el tamaño y la
     huella SHA-256 de cada archivo, para rastrear de qué descarga sale cada cifra.
-    NUNCA escribe en datos/ (CLAUDE.md: ningún programa escribe en datos/); colocar ahí una
-    copia es una decisión de la persona dueña de esa carpeta.
+    La carpeta va FUERA del repositorio (acuerdo A-2 del diseño): el programa rechaza cualquier
+    carpeta dentro de él, y con eso nunca escribe en datos/ (CLAUDE.md). El candado está en
+    bajar(), así que vale también si se llama sin pasar por el menú.
 
 Comprobaciones
     - Un archivo que ya está y es un ZIP válido no se vuelve a bajar.
     - Cada descarga se guarda primero como .part y solo se da por buena si es un ZIP que
       trae su tabla de datos (conjunto_de_datos/tr_ce_<entidad>_<censo>.csv). Si el INEGI
       responde con una página de error, se avisa y no queda ningún archivo a medias.
+    - Válido quiere decir: trae su tabla y todos sus archivos pasan la prueba CRC del ZIP
+      (una descarga cortada o un archivo dañado no pasa).
+    - Si un archivo que ya estaba no tiene la huella SHA-256 del registro (alguien lo sustituyó
+      a mano), se avisa y el registro pasa a describir el archivo actual.
     - Termina con código 1 si algún archivo no se pudo bajar.
 
 Uso, desde la raíz del proyecto:
@@ -98,13 +103,19 @@ def lista_archivos(todo=False):
     return salida
 
 
+class ErrorDestino(Exception):
+    """La carpeta de destino está dentro del repositorio (y por tanto también si es datos/)."""
+
+
 def zip_valido(ruta, clave, censo):
-    """True si `ruta` es un ZIP que trae la tabla de datos que le corresponde."""
+    """True si `ruta` es un ZIP íntegro que trae la tabla de datos que le corresponde: el nombre
+    de la tabla está y todos sus archivos pasan la prueba CRC del propio ZIP (`testzip`), así
+    que una descarga cortada o un archivo dañado no pasa aunque el índice del ZIP se lea."""
     esperado = f"conjunto_de_datos/tr_ce_{clave}_{censo}.csv"
     try:
         with zipfile.ZipFile(ruta) as z:
-            return esperado in z.namelist()
-    except (zipfile.BadZipFile, OSError):
+            return esperado in z.namelist() and z.testzip() is None
+    except (zipfile.BadZipFile, OSError, EOFError, ValueError):
         return False
 
 
@@ -128,11 +139,25 @@ def descargar_url(url, ruta):
 
 
 def dentro_de(ruta, carpeta):
+    """True si `ruta` queda dentro de `carpeta`, ya resueltos los enlaces y `..`. En Windows,
+    dos unidades distintas (C: y D:) nunca están una dentro de la otra: relative_to lanza
+    ValueError y la respuesta es False, que es lo correcto."""
     try:
-        ruta.resolve().relative_to(carpeta.resolve())
+        Path(ruta).resolve().relative_to(Path(carpeta).resolve())
         return True
     except ValueError:
         return False
+
+
+def revisar_destino(destino):
+    """Lanza ErrorDestino si `destino` está dentro del repositorio. Así los ZIP quedan fuera
+    del repo (acuerdo A-2 del diseño: no se versionan ni viajan en el paquete) y nunca se
+    escribe en datos/ (CLAUDE.md), aunque se llame a bajar() sin pasar por main()."""
+    if dentro_de(destino, RAIZ):
+        motivo = ("es datos/, donde ningún programa escribe (CLAUDE.md)"
+                  if dentro_de(destino, RAIZ / "datos") else "está dentro del repositorio")
+        raise ErrorDestino(f"La carpeta {destino} {motivo}. Los ZIP van fuera del repositorio, "
+                           f"por ejemplo en {Path.home() / 'Datos_INEGI' / 'CE_datos_abiertos'}.")
 
 
 def leer_registro(destino):
@@ -155,6 +180,7 @@ def bajar(destino, archivos, descargar=descargar_url, espera=ESPERA_ENTRE_INTENT
     """Baja `archivos` a `destino`. Devuelve (bajados, ya_estaban, fallas) y deja al día el
     registro. `descargar` se puede sustituir en las pruebas."""
     destino = Path(destino)
+    revisar_destino(destino)
     registro = leer_registro(destino)
     bajados, ya_estaban, fallas = [], [], []
     total = len(archivos)
@@ -165,10 +191,22 @@ def bajar(destino, archivos, descargar=descargar_url, espera=ESPERA_ENTRE_INTENT
         etiqueta = f"{con.barra(i, total)}  {entidad}, censo {censo}"
         if ruta.exists() and zip_valido(ruta, clave, censo):
             ya_estaban.append(nombre)
-            if nombre not in registro:
-                registro[nombre] = {"archivo": nombre, "censo": censo, "entidad": entidad,
-                                    "url": url, "fecha_descarga": "anterior, sin registro",
-                                    "bytes": ruta.stat().st_size, "sha256": huella(ruta)}
+            # La huella del registro debe ser la del archivo que está hoy en la carpeta: si
+            # alguien lo sustituyó a mano, se avisa y el registro pasa a describir el actual
+            # (con la fecha en que se notó), en lugar de quedarse con la del original.
+            actual = huella(ruta)
+            previa = registro.get(nombre, {}).get("sha256")
+            if previa is None:
+                fecha = "anterior, sin registro"
+            elif previa != actual:
+                fecha = f"sustituido a mano; visto el {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+                con.aviso(f"{nombre}: el archivo no es el que se bajó (su huella SHA-256 cambió). "
+                          "El ZIP es válido y se conserva; el registro ahora describe el actual.")
+            else:
+                continue
+            registro[nombre] = {"archivo": nombre, "censo": censo, "entidad": entidad,
+                                "url": url, "fecha_descarga": fecha,
+                                "bytes": ruta.stat().st_size, "sha256": actual}
             continue
         parcial = carpeta / (nombre + ".part")
         motivo = ""
@@ -203,7 +241,7 @@ def bajar(destino, archivos, descargar=descargar_url, espera=ESPERA_ENTRE_INTENT
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Baja los Datos Abiertos de los Censos Económicos del INEGI.")
-    ap.add_argument("--destino", help="carpeta donde se guardan (no puede estar en datos/)")
+    ap.add_argument("--destino", help="carpeta donde se guardan (fuera del repositorio)")
     ap.add_argument("--todo", action="store_true",
                     help="también las 32 entidades de los censos 2004 a 2019 (165 archivos)")
     args = ap.parse_args(argv)
@@ -214,9 +252,10 @@ def main(argv=None):
     destino = args.destino or con.pregunta(
         f"   ¿En qué carpeta los guardo? [Enter = {por_omision}]: ", str(por_omision))
     destino = Path(destino).expanduser()
-    if dentro_de(destino, RAIZ / "datos"):
-        con.error("No se guarda nada en datos/: ningún programa escribe ahí (CLAUDE.md). "
-                  "Elige otra carpeta; copiar a datos/ lo decide quien es dueño de esa carpeta.")
+    try:
+        revisar_destino(destino)
+    except ErrorDestino as e:
+        con.error(str(e))
         return 1
 
     archivos = lista_archivos(args.todo)
