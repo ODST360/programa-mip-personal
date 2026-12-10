@@ -148,7 +148,10 @@ STRATA_0A10 = [ESTRATO_0A10] + STRATA[3:]
 # (generar_base_limpia.py, regla b), así que "n.d." y "n.p." no se escriben todavía; se
 # escribirán cuando la causa viaje en la base (rama aparte, acordada con el EQUIPO WORD).
 # "no_aplicable" lo llevan los porcentajes de un estrato sin unidades económicas en las
-# hojas finales (pct_estrato).
+# hojas finales (pct_estrato). Es el ÚNICO lugar del motor donde se define su marca: si la
+# tutora pide otra (por ejemplo, celda vacía; decisión 3, por confirmar), se cambia aquí y
+# graficas_ce.py la toma de aquí. Ojo: el Word tiene su propia copia (word/censos.py,
+# RAYA_NO_APLICA, EQUIPO WORD), y una celda vacía (None) se confundiría con "faltante".
 # ============================================================
 MARCAS_ESTATUS = {
     "cero_real": 0,           # el INEGI publica 0: se publica 0
@@ -344,7 +347,8 @@ def pct_value(num, den):
 def pct_estrato(rec, num, den):
     """Porcentaje de un renglón de estrato en una hoja FINAL. Rasgo "estrato sin unidades
     económicas" (tutora, 3 nov 2026; marca aprobada en la nota del PR #118, pregunta 3): si
-    las UE absolutas del renglón son 0 (cero real publicado por el INEGI), el porcentaje no
+    las UE absolutas del renglón son 0 (cero real publicado por el INEGI, o el 0 que pone
+    completar_estratos_vacios a un renglón vacío; decisión 6, 3 dic 2026), el porcentaje no
     tiene universo y lleva MARCA_NO_APLICABLE. Razón económica: no es 0 % (nadie dejó de
     vender ni de usar tecnología) ni un dato que falte; el estrato no existe en la unidad.
     Si UE falta (None) o es mayor que 0, pct_value. No se usa en el 01: ahí el % es la
@@ -511,6 +515,130 @@ def first_activity_label(block):
     return block["denom_source"]
 
 # ============================================================
+# 3-bis. RASGO «ESTRATO VACÍO SIN UNIDADES» (decisión 6 de la tutora, 3 dic 2026; decisiones
+# D1 y D2 de Alejandro, 7 dic 2026)
+# Caso que lo originó: Hule, clase 326212, renglón "De 251 y más" vacío en la base, con los
+# otros cinco estratos sumando las 53 unidades del Total. Respuesta de la tutora: «Se pone
+# cero dentro del programa, no hay unidades de ese tamaño». La base NO se toca (datos/ es de
+# solo lectura); el 0 lo pone el programa al leerla y es una CIFRA DERIVADA.
+# Razón económica: si los estratos que sí traen cifras ya suman el Total en unidades
+# económicas, personal ocupado y producción bruta (con los decimales que publica el INEGI,
+# ver DECIMALES_CUADRE_ESTRATO_VACIO), no queda ninguna unidad, persona
+# ni peso para el renglón vacío; sus cifras solo pueden ser 0. Es el mismo caso que las bases
+# que ya traen el renglón en ceros (Calzado 316214 y 316219, Cemento 327399, Mezcal 312145).
+# Si una sola condición falla, el renglón sigue como faltante (MARCA_FALTANTE) y bloquea lo
+# que lo usa: un renglón vacío sin esa prueba puede ser confidencialidad o un error de captura.
+# ============================================================
+# Variables que deben cuadrar (decisión D2): las tres que publica el tabulado 37 para cada
+# estrato y que suman el Total.
+CAMPOS_CUADRE_ESTRATO_VACIO = ("ue", "personal", "prod")
+# Cómo se comparan (D2 ajustada por Alejandro el 9 dic 2026, la misma regla que el generador
+# del libro de Censos, #151, y la auditoría de Excel contra Python): suma de los estratos y
+# Total se redondean los dos a 3 decimales antes de compararlos, round(suma, 3) == round(total,
+# 3). Razón: el INEGI publica la producción bruta en millones de pesos con 3 decimales y las
+# unidades y el personal en enteros (a los que el redondeo no les cambia nada). Comparar en
+# float rechazaría cuadres verdaderos por el error de la última cifra binaria: en Construcción,
+# subsector 237, «De 11 a 50», 7434.759 + 5923.308 + 22438.782 + 19556.092 da 55352.941 en
+# decimal y 55352.941000000006 sumando en float una por una (como Excel o el sum() de Python
+# anterior a 3.12; el de 3.12 o posterior compensa ese caso, no todos). Una diferencia
+# publicada de 0.001 sigue sin cuadrar: el redondeo no oculta diferencias verdaderas.
+DECIMALES_CUADRE_ESTRATO_VACIO = 3
+_ETIQUETAS_CUADRE = {"ue": "unidades económicas", "personal": "personal ocupado",
+                     "prod": "producción bruta"}
+
+
+def _es_cifra(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _cifra_texto(v):
+    """Cifra de la base tal cual para un mensaje: entera sin decimales, decimal completa."""
+    return str(int(v)) if float(v).is_integer() else repr(v)
+
+
+def _renglon_vacio(rec):
+    """True si TODAS las columnas que lee el motor (COLUMNAS_LEIDAS) vienen vacías."""
+    return (all(rec[k] is None for k in CAMPOS_ABSOLUTOS)
+            and all(v is None for v in rec["tech"]) and all(v is None for v in rec["sources"]))
+
+
+def completar_estratos_vacios(b):
+    """Aplica el rasgo «estrato vacío sin unidades» a UN bloque recién leído. Un renglón de
+    estrato (de b["rows"]; nunca el Total ni "0 a 10") con todas sus columnas vacías pasa a 0
+    en todas sus variables si se cumple TODO lo siguiente:
+      1. el Total de la actividad trae unidades económicas, personal ocupado y producción bruta;
+      2. todos los demás estratos (los que no vienen vacíos) traen esas tres cifras;
+      3. esos estratos suman el Total en las tres, con suma y Total redondeados los dos a 3
+         decimales, los que publica el INEGI (sin otra tolerancia; DECIMALES_CUADRE_ESTRATO_VACIO);
+      4. el bloque no trae un renglón «Estratos Agrupados» ni «99) Todos».
+    Con dos o más renglones vacíos se ponen todos en 0 (decisión D1): si los demás ya suman el
+    Total, ninguna cifra puede ser negativa y todos valen 0. Un estrato SIN renglón (la base
+    no lo trae) no entra aquí (decisión D3, pendiente en la bitácora).
+    Si aplica: escribe los 0, quita sus celdas de b["vacios"] (ya no son faltantes) y deja en
+    b["estratos_vacios_cero"] (estrato, fila de la base, cuadre) para la hoja Fuente y la
+    validación. Si hay renglones vacíos y no aplica, deja el motivo en
+    b["estratos_vacios_sin_cero"] y los renglones siguen como faltantes. Devuelve el bloque."""
+    rows = b["rows"]
+    if not rows or norm(rows[0]["estrato"]) != "Total de la actividad":
+        return b
+    vacios = [r for r in rows[1:] if _renglon_vacio(r)]
+    if not vacios:
+        return b
+    nombres = [norm(r["estrato"]) for r in vacios]
+    filas = {}
+    for celda, _var, e in b.get("vacios", []):
+        filas.setdefault(e, int(re.sub(r"\D", "", celda)))
+    total, otros = rows[0], [r for r in rows[1:] if not _renglon_vacio(r)]
+    motivo = None
+    agrupados = [t for _c, t in b.get("no_reconocidos", [])
+                 if "agrupad" in t.lower() or "todos" in t.lower()]
+    if agrupados:
+        motivo = f"el bloque trae el renglón «{agrupados[0]}» (estratos agrupados por confidencialidad)"
+    else:
+        for k in CAMPOS_CUADRE_ESTRATO_VACIO:
+            etiqueta = _ETIQUETAS_CUADRE[k]
+            if not _es_cifra(total[k]):
+                motivo = f"el Total no trae {etiqueta}"
+            elif any(not _es_cifra(r[k]) for r in otros):
+                motivo = f"otro estrato no trae {etiqueta}"
+            else:
+                suma = round(sum(r[k] for r in otros), DECIMALES_CUADRE_ESTRATO_VACIO)
+                tot = round(total[k], DECIMALES_CUADRE_ESTRATO_VACIO)
+                if suma != tot:
+                    motivo = (f"los demás estratos suman {_cifra_texto(suma)} de {etiqueta} y el Total "
+                              f"es {_cifra_texto(tot)} (comparados con "
+                              f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales)")
+            if motivo:
+                break
+    if motivo:
+        b["estratos_vacios_sin_cero"] = [(e, filas.get(e), motivo) for e in nombres]
+        return b
+    cuadre = {k: total[k] for k in CAMPOS_CUADRE_ESTRATO_VACIO}
+    for r in vacios:
+        for k in CAMPOS_ABSOLUTOS:
+            r[k] = 0
+        r["tech"] = [0] * len(r["tech"])
+        r["sources"] = [0] * len(r["sources"])
+    b["vacios"] = [v for v in b.get("vacios", []) if v[2] not in nombres]
+    b["estratos_vacios_cero"] = [(e, filas.get(e), cuadre) for e in nombres]
+    return b
+
+
+def nota_estratos_vacios_cero(b):
+    """Texto de una línea por renglón al que se aplicó el rasgo (hoja Fuente y validación)."""
+    textos = []
+    for e, fila, cuadre in b.get("estratos_vacios_cero", []):
+        sumas = ", ".join(f"{_ETIQUETAS_CUADRE[k]} ({_cifra_texto(v)})" for k, v in cuadre.items())
+        textos.append(
+            f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}', fila {fila} de la base): el renglón "
+            f"viene vacío en la base y los demás estratos suman el Total en {sumas} (comparados con "
+            f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales, los que publica el INEGI), sin estratos "
+            f"agrupados. El programa lo toma como estrato sin unidades económicas: todas sus "
+            f"variables valen 0 (cifra derivada) y sus porcentajes llevan «{MARCA_NO_APLICABLE}». "
+            f"Decisión 6 de la tutora, 3 dic 2026. La base no se modifica.")
+    return textos
+
+# ============================================================
 # 4. LECTURA DEL ARCHIVO BASE
 # ============================================================
 def read_blocks_ws(ws, sheetname, single_sheet=False):
@@ -525,6 +653,8 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
     guarda aparte, en b["cero_a_diez"], y NO entra a b["rows"]: solo lo usan los temas
     que lo piden (filas_tema). Sus celdas vacías no se registran como faltantes: ese
     renglón solo trae las cifras que el INEGI publica en "0 a 10".
+    Al cerrar cada bloque se aplica el rasgo «estrato vacío sin unidades»
+    (completar_estratos_vacios, sección 3-bis).
     """
     industry = str(ws.cell(1, 2).value or sheetname or "Industria").strip()
     # Con una sola hoja se respeta INDUSTRIA_CORTA; con varias, manda la pestaña.
@@ -537,7 +667,7 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
         estrato = ws.cell(r, C["estrato"]).value
         if norm(denom) and norm(estrato) == "Total de la actividad":
             if current:
-                blocks.append(current)
+                blocks.append(completar_estratos_vacios(current))
             d = norm(denom)
             # "vacios" y "no_reconocidos": metadatos para verificar_ce (CE7). Una celda
             # vacía se lee como None (MARCA_FALTANTE), NUNCA como 0: el cero real llega
@@ -589,7 +719,7 @@ def read_blocks_ws(ws, sheetname, single_sheet=False):
             current["rows"].append(rec)
 
     if current:
-        blocks.append(current)
+        blocks.append(completar_estratos_vacios(current))
     return industry, short, blocks
 
 # ============================================================
@@ -1751,6 +1881,19 @@ def verificar_ce(blocks, files):
             dat(f"Hoja '{b.get('hoja')}' {celda}: celda vacía, sin dato; los porcentajes que la usan "
                 f"no se publican ({var}; '{b['title']}', {estrato})")
 
+    # --- 2-bis. Rasgo «estrato vacío sin unidades» (sección 3-bis; decisión 6, 3 dic 2026).
+    # Aplicado: aviso metodológico (cifra derivada). Renglón vacío completo sin aplicar: aviso
+    # de datos con la condición que falló; sus celdas ya se avisaron arriba como faltantes.
+    res["controles"].append("Renglón de estrato vacío completo: se toma como estrato sin unidades (0) solo "
+                            "si los demás estratos suman exactamente el Total en unidades económicas, "
+                            "personal ocupado y producción bruta, sin estratos agrupados")
+    for b in blocks:
+        res["metodologicos"].extend(nota_estratos_vacios_cero(b))
+        for e, fila, motivo in b.get("estratos_vacios_sin_cero", []):
+            dat(f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}', fila {fila} de la base): el "
+                f"renglón viene vacío y NO se toma como estrato sin unidades porque {motivo}; sus "
+                f"celdas siguen como faltantes")
+
     # --- 3. Identidades de la base: H + M = Personal; mujeres + hombres informales = personal informal
     # Con un faltante la identidad no se puede comprobar: se avisa cuál falta, no se salta en silencio.
     res["controles"].append("Base: Hombres + Mujeres = Personal ocupado; Mujeres + Hombres informales = Personal informal")
@@ -2008,10 +2151,13 @@ FICHAS = {
 INDICADORES_0A10 = ("02", "03", "04", "06", "07", "08", "11")
 
 
-def agregar_hoja_fuente(filename, hoja_base, con_0a10=False, con_inf_total=False):
+def agregar_hoja_fuente(filename, hoja_base, con_0a10=False, con_inf_total=False,
+                        notas_estrato_vacio=()):
     """Agrega al final del Excel la hoja 'Fuente': fuente, ficha del indicador y cómo
     leerlo. Con `con_0a10` (algún bloque trae el renglón "0 a 10"), los indicadores de
-    INDICADORES_0A10 llevan además la nota de ese estrato. Es una hoja nueva: no cambia ninguna hoja final ni de cálculo, que son las
+    INDICADORES_0A10 llevan además la nota de ese estrato. `notas_estrato_vacio`: una nota por
+    renglón al que se aplicó el rasgo «estrato vacío sin unidades» (sección 3-bis); va en los
+    12 Excel, porque el 0 entra a todos. Es una hoja nueva: no cambia ninguna hoja final ni de cálculo, que son las
     que leen el Word, las gráficas y verificar_ce."""
     indicador, numerador, denominador, nota = FICHAS[Path(filename).name[:2]]
     wb = load_workbook(filename)
@@ -2033,6 +2179,8 @@ def agregar_hoja_fuente(filename, hoja_base, con_0a10=False, con_inf_total=False
                       "(de 0 a 10 personas), la tabla trae el estrato «0 a 10» en lugar de Hasta 2, "
                       "3 a 5 y De 6 a 10; con él, «0 a 10» + De 11 a 50 + De 51 a 250 + De 251 y más "
                       "= Total de la actividad.", False))
+    for nota in notas_estrato_vacio:
+        filas.append((f"Estrato vacío sin unidades: {nota}", False))
     filas += [("Porcentajes con un decimal. Celda vacía en una hoja final = sin universo "
                "(denominador 0): no aplica, no es 0 %.", False),
               ("Las hojas de cálculo conservan las fórmulas ROUND(numerador/denominador*100,1).", False)]
@@ -2071,8 +2219,9 @@ def procesar_industria(blocks, industry, short):
     hoja_base = ", ".join(sorted({b.get("hoja") for b in blocks if b.get("hoja")})) or "(no registrada)"
     con_0a10 = any(b.get("cero_a_diez") for b in blocks)
     con_inf_total = any(informalidad_solo_en_total(b) for b in blocks)
+    notas_vacio = [n for b in blocks for n in nota_estratos_vacios_cero(b)]
     for f in output_files:
-        agregar_hoja_fuente(f, hoja_base, con_0a10, con_inf_total)
+        agregar_hoja_fuente(f, hoja_base, con_0a10, con_inf_total, notas_vacio)
     report = validate_workbooks(output_files)
     verif = verificar_ce(blocks, output_files)
     print(f"[CE VERIF] {short}: {len(verif['errores'])} errores, {len(verif['datos'])} avisos de datos, "

@@ -37,6 +37,13 @@ FORMA DEL LIBRO (lo que lee word/series.py; no cambiar sin avisar al EQUIPO WORD
         derivadas "Variación anual (%): <encabezado de la serie>"; empiezan con texto, así
         que el Word no las toma por clases. Hoja sin datos: solo "Sin datos: <motivo>" en
         A1; el Word la reconoce por ese prefijo y pone el motivo en su [PENDIENTE].
+    Hoja de tabla (no es serie de tiempo; hoy S3_Ranking_ramas, motores/series_scnm.py): la
+        familia la entrega con "tipo": "tabla", sus encabezados (Lugar, Código, Rama, PIB del
+        año, Participación %, Industria) y sus renglones; se escribe tal cual. Si trae "pie"
+        (S3: el total de las manufacturas y «Resto de las ramas», 8 dic 2026), va después de
+        un renglón vacío, y la nota de origen dos renglones abajo del último. El Word solo lee
+        de ella si dice "Sin datos:" en A1; sus cifras las toma de Oraciones. El PNG de la p. 7
+        lo dibuja motores/graficas_series.py leyendo esta hoja.
     Oraciones: encabezados `Sección del Word`, `Rótulo`, `Valor`, `Regla` y `Origen`, este
         último EXACTO (decisión del 2 nov 2026): word/series.py solo lee la columna si se
         llama así. Valor vacío = no se pudo calcular; Origen dice por qué.
@@ -139,6 +146,9 @@ def _hoja_serie(wb, hoja, datos):
         motivo = (datos or {}).get("motivo") or "la etapa 1b no devolvió datos para esta hoja"
         ws.cell(1, 1, PREFIJO_SIN_DATOS + motivo)
         return
+    if tabla.get("tipo") == "tabla":
+        _hoja_tabla(ws, tabla)
+        return
     series = tabla["series"]
     unidad = "; ".join(sorted({s["unidad"] for s in series if s.get("unidad")}))
     nombres = [encabezado_serie(s, hoja) for s in series]
@@ -156,6 +166,25 @@ def _hoja_serie(wb, hoja, datos):
             for k, v in enumerate(valores):
                 ws.cell(r, len(series) + 4 + k, variacion_del_periodo(v, f[0]))
     _anchos(ws, [10, 7] + [22] * len(series) + [24] + ([22] * len(series) if derivadas else []))
+
+
+def _hoja_tabla(ws, tabla):
+    """Hoja que no es serie de tiempo (S3, ranking de las ramas): encabezados y renglones tal
+    como los arma su familia; el pie, si lo trae, después de un renglón vacío; y la nota de
+    origen dos renglones abajo del último. Aquí no se calcula ni se reordena nada."""
+    _encabezado(ws, 1, tabla["encabezados"])
+    ultima = 1
+    for r, fila in enumerate(tabla["filas"], 2):
+        for c, v in enumerate(fila, 1):
+            ws.cell(r, c, v)
+        ultima = r
+    for r, fila in enumerate(tabla.get("pie") or [], ultima + 2):
+        for c, v in enumerate(fila, 1):
+            ws.cell(r, c, v)
+        ultima = r
+    if tabla.get("nota"):
+        ws.cell(ultima + 2, 1, tabla["nota"])
+    _anchos(ws, [8, 10, 60, 22, 16, 10][:len(tabla["encabezados"])])
 
 
 def _hoja_oraciones(wb, oraciones):

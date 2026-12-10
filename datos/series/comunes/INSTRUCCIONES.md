@@ -77,6 +77,88 @@ Qué hace el programa con él: participación del PIB de la industria en el de
   las manufacturas, trimestre por trimestre (página 6 de la maqueta;
   motores/series_pib.py).
 
+## Valor agregado anual por rama manufacturera, ranking (Banco de Indicadores)
+
+Archivo: S3_vab_anual_ramas_*.iqy
+Qué es: valor agregado bruto en valores básicos, a precios corrientes, en
+  millones de pesos, del año 2024: el total 31-33 Industrias manufactureras,
+  sus 21 subsectores y sus 86 ramas (108 series, claves 780967 a 781074). Es
+  la misma consulta para todas las industrias manufactureras. Se movió aquí
+  desde datos/series/calzado/ el 30 nov 2026, con su copia del 26 oct.
+Herramienta: Banco de Indicadores del INEGI (inegi.org.mx, menú Datos, Banco
+  de Indicadores).
+Cómo se descarga:
+  1) En el Banco de Indicadores entra al tema Cuentas nacionales, Cuentas de
+     bienes y servicios, base 2018, A precios corrientes, Valor agregado bruto
+     en valores básicos, por rama de actividad.
+  2) Marca 31-33 Industrias manufactureras completo: el total, todos sus
+     subsectores y todas sus ramas (el Banco admite hasta 500 series).
+  3) En el periodo pide de 2024 a 2024: la página 7 de la maqueta es FIJA en
+     ese año.
+  4) Exportar, formato IQY. El Banco escribe siempre aamax=9999 aunque elijas
+     otro año final: abre el IQY con el Bloc de notas y cambia aamax=9999 por
+     aamax=2024 (el INEGI lo respeta y devuelve solo 2024). Guarda el archivo
+     aquí con el nombre que indica el patrón de arriba.
+Cada cuánto: una sola vez, mientras la página 7 siga fija en 2024.
+Qué hace el programa con él: lugar de la industria entre las ramas
+  manufactureras por su participación en el valor agregado del total 31-33,
+  y número de ramas (página 7 de la maqueta; motores/series_scnm.py). Solo
+  aplica a industrias cuyo código es una rama manufacturera.
+
+## Puestos de trabajo dependientes y no dependientes, S7 (Banco de Indicadores)
+
+Archivo: S7_puestos_*.iqy
+Qué es: puestos de trabajo ocupados remunerados DEPENDIENTES de la razón social
+  y puestos NO DEPENDIENTES de la razón social (los que contrata otra empresa),
+  en número de puestos, anual desde 2003: 50 unidades de cada uno (100 claves),
+  las de todas las industrias del catálogo que el Banco publica (manufacturas por
+  rama y subsector, 23 Construcción con sus subsectores y ramas, y las ramas de
+  servicios 4841, 4842, 4921, 4922, 7223, 7224, 7225 y 8122). Se armó el 9 dic
+  2026 juntando, sin repetir, las claves de las seis descargas definitivas del
+  respaldo BIE_S7_S8_INPC_09dic2026_v3 (sin la clave 785487, que era 3339 y no
+  3399). Cada clave se comprobó pidiéndola sola al Banco.
+Herramienta: Banco de Indicadores del INEGI (inegi.org.mx, menú Datos, Banco
+  de Indicadores).
+Cómo se descarga:
+  1) En el Banco de Indicadores entra al tema Cuentas nacionales, Cuentas de
+     bienes y servicios, base 2018, Insumos de mano de obra.
+  2) En "Puestos de trabajo ocupados remunerados, dependientes de la razón
+     social" y en "Puestos de trabajo no dependientes de la razón social" marca
+     las MISMAS unidades en las dos carpetas: las ramas, subsectores o sectores
+     de las industrias del catálogo.
+  3) En el periodo pide desde 2003 hasta el último año (aamax=9999).
+  4) Exportar, formato IQY. Guarda el archivo aquí con el nombre que indica el
+     patrón de arriba. El Banco acepta las 100 claves en una sola consulta.
+Cada cuánto: una sola vez; se agregan unidades cuando entra una industria nueva
+  al catálogo. El INEGI publica las cuentas de bienes y servicios una vez al año;
+  el último año llega como preliminar (p1).
+Qué hace el programa con él: puestos de trabajo de la industria = dependientes +
+  no dependientes, y su variación anual (página 75 de la maqueta;
+  motores/series_scnm.py). Un "ND" del INEGI queda vacío, nunca en 0.
+
+## Remuneración media anual por puesto, S8 (Banco de Indicadores)
+
+Archivo: S8_remuneracion_media_*.iqy
+Qué es: remuneración media anual de los puestos de trabajo ocupados,
+  dependientes de la razón social, en pesos corrientes por puesto, anual desde
+  2003: las mismas 50 unidades de S7 (50 claves). Se armó el 9 dic 2026 con las
+  cuatro descargas definitivas del respaldo BIE_S7_S8_INPC_09dic2026_v3.
+Herramienta: Banco de Indicadores del INEGI (inegi.org.mx, menú Datos, Banco
+  de Indicadores).
+Cómo se descarga:
+  1) En el Banco de Indicadores entra al tema Cuentas nacionales, Cuentas de
+     bienes y servicios, base 2018, Insumos de mano de obra, "Remuneraciones
+     medias de los puestos de trabajo ocupados, dependientes de la razón social".
+  2) Marca las mismas unidades que en el archivo de S7.
+  3) En el periodo pide desde 2003 hasta el último año (aamax=9999).
+  4) Exportar, formato IQY. Guarda el archivo aquí con el nombre que indica el
+     patrón de arriba.
+Cada cuánto: una sola vez, como el de S7.
+Qué hace el programa con él: remuneración media mensual a pesos de 2018 =
+  (remuneración media anual / 12) / (INPC general promedio del año / 100), con
+  el INPC del archivo S9_inpc_*.iqy de esta carpeta (página 90 de la maqueta;
+  motores/series_scnm.py). No hace falta otro archivo del INPC.
+
 ## INPC general y por genérico (herramienta de índices de precios)
 
 Archivo: S9_inpc_*.iqy
@@ -103,7 +185,8 @@ Cómo se descarga:
 Cada cuánto: una sola vez; se agregan genéricos cuando entra una industria
   nueva al catálogo. El INPC se publica el día 9 de cada mes, aproximadamente.
 Qué hace el programa con él: variación anual del INPC del genérico frente al
-  general (páginas 92 y 93 de la maqueta) y deflactor de las remuneraciones.
+  general (páginas 92 y 93 de la maqueta) y deflactor de las remuneraciones
+  (el índice general, promedio de los 12 meses de cada año, para S8, página 90).
 
 ## INPP por rama y clase (herramienta de índices de precios)
 
@@ -153,8 +236,9 @@ Cada cuánto: cada mes, después del día 10, cuando el INEGI publica el mes
   anterior. Se baja el periodo completo otra vez, no se pega al archivo viejo:
   el INEGI revisa hacia atrás los últimos meses.
 Qué hace el programa con él: variación anual del volumen físico y del personal
-  ocupado de la industria, sus clases y las manufacturas (páginas 5, 75 y 76 de
-  la maqueta). Las clases que la EMIM no publica se omiten con una nota.
+  ocupado de la industria, sus clases y las manufacturas (páginas 5 y 76 de la
+  maqueta; la 75 sale del archivo S7 de arriba). Las clases que la EMIM no
+  publica se omiten con una nota.
 
 ## EMIM, cifras absolutas (tabulados interactivos)
 
@@ -170,9 +254,9 @@ Cómo se descarga:
   2) Descargar en XLSX; el INEGI lo envía al correo que le indiques.
   3) Guarda el archivo aquí como EMIM_absolutos_2018_AAAA-MM-DD.xlsx.
 Cada cuánto: cada mes, junto con el de índices.
-Qué hace el programa con él: puestos de trabajo y remuneración media de la
-  industria (páginas 90 y 91 de la maqueta; la fórmula de la página 91 está
-  pendiente con la tutora, prompt 03 P-24).
+Qué hace el programa con él: remuneración media de la industria de la página
+  91 de la maqueta (la fórmula está pendiente con la tutora, prompt 03 P-24).
+  Las páginas 75 y 90 no salen de aquí: salen de los archivos S7 y S8 de arriba.
 
 ## Copias CSV con fecha
 
