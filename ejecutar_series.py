@@ -3,8 +3,9 @@
 """
 ejecutar_series.py — PASO 1b: series del INEGI por industria (EQUIPO EXCEL)
 ==========================================================================
-Dos familias: la mensual (EMIM, INPC e INPP, páginas 5, 76 y 91 a 95 de la maqueta VF de
-Calzado; 2 nov 2026) y el PIB trimestral (S1 y S2, páginas 4 y 6). Se llama
+Tres familias: la mensual (EMIM, INPC e INPP, páginas 5, 76 y 91 a 95 de la maqueta VF de
+Calzado; 2 nov 2026), el PIB trimestral (S1 y S2, páginas 4 y 6) y el ranking de las ramas
+manufactureras (S3, página 7; 30 nov 2026). Se llama
 ejecutar_series.py (decisión del 3 nov 2026): no series_inegi.py, que al importar chocaría
 con el núcleo motores/series_inegi.py.
 
@@ -13,6 +14,7 @@ Indicadores_CE/`), corre:
     motores/series_mensuales.py   recorta los archivos comunes de datos/series/comunes/ a la
                                   industria y calcula las cifras de las oraciones
     motores/series_pib.py         lo mismo para el PIB trimestral (S1 y S2)
+    motores/series_scnm.py        el ranking de las ramas manufactureras (S3)
     motores/excel_series.py       escribe resultados/<Industria>/Series/
                                   Series_<industria>_Resultados.xlsx (lo lee el Word)
     motores/graficas_series.py    dibuja los PNG en resultados/<Industria>/Series/graficas/
@@ -47,13 +49,14 @@ import excel_series as es  # noqa: E402
 import graficas_series as gs  # noqa: E402
 import series_mensuales as sm  # noqa: E402
 import series_pib as sp  # noqa: E402
+import series_scnm as ss  # noqa: E402
 
 RESULTADOS = AQUI / "resultados"
 DESCARGAS = RESULTADOS / "series_descargas"
-# Patrones de los archivos comunes que leen las familias (series_mensuales.py y series_pib.py;
-# las dos leen de la misma carpeta, datos/series/comunes/).
+# Patrones de los archivos comunes que leen las familias (series_mensuales.py, series_pib.py y
+# series_scnm.py; todas leen de la misma carpeta, datos/series/comunes/).
 PATRONES_COMUNES = (sm.PATRON_EMIM_INDICES, sm.PATRON_INPC, sm.PATRON_INPP,
-                    sp.PATRON_PIB_CONSTANTES, sp.PATRON_PIB_CORRIENTES)
+                    sp.PATRON_PIB_CONSTANTES, sp.PATRON_PIB_CORRIENTES, ss.PATRON_S3)
 
 
 def familia_mensual(clave, carpeta_copias, solo_copias):
@@ -64,19 +67,25 @@ def familia_pib(clave, carpeta_copias, solo_copias):
     return sp.series_pib(clave, carpeta_copias=carpeta_copias, solo_copias=solo_copias)
 
 
+def familia_ranking(clave, carpeta_copias, solo_copias):
+    return ss.series_scnm(clave, carpeta_copias=carpeta_copias, solo_copias=solo_copias)
+
+
 # PUNTO DE EXTENSIÓN. Cada familia es (nombre para la consola, módulo, función). La función
 # recibe la clave del catálogo, la carpeta de copias y solo_copias, y devuelve un diccionario
 # con la forma de series_mensuales.series_mensuales: industria, nombre_editorial,
 # codigo_industria, clases, hojas, oraciones, validacion, avisos y archivos_faltantes.
 # La familia mensual va primero: juntar() toma de la primera los datos de la industria
-# (nombre, código y clases), y series_pib no devuelve clases. Falta agregar S3, ranking de
-# las ramas (y después S7 y S8), en motores/series_scnm.py (EQUIPO EXCEL).
+# (nombre, código y clases), y series_pib y series_scnm no devuelven clases. S3, ranking de
+# las ramas, está en motores/series_scnm.py desde el 30 nov 2026; faltan S7 y S8, que irán en
+# ese mismo módulo (EQUIPO EXCEL).
 # juntar() suma sus hojas, oraciones, Validacion y avisos, y excel_series.escribir pone las
 # hojas en el orden del contrato (excel_series.ORDEN_HOJAS). Si una familia también necesita
 # archivos comunes, sus patrones se agregan a PATRONES_COMUNES.
 FAMILIAS = (
     ("familia mensual (EMIM, INPC e INPP)", "motores/series_mensuales.py", familia_mensual),
     ("PIB trimestral (S1 y S2)", "motores/series_pib.py", familia_pib),
+    ("ranking de las ramas manufactureras (S3)", "motores/series_scnm.py", familia_ranking),
 )
 
 
