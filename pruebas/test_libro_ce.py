@@ -38,6 +38,10 @@ libro_ce.escribir_fuente(libro, cuadro) a partir del Cuadro que entrega motores/
    Carpeta: variable de entorno CE2024_TABULADOS o C:\\INEGI\\Industria_Grafica\\archivos_censos.
    Leer los seis cuadros toma unos 5 minutos.
 
+Más abajo, las pruebas de Valores_Absolutos (8 dic 2026) y de Valores_Informalidad (9 dic 2026),
+cada una con su contrato al principio de su sección. Cada cuadro real se lee una sola vez por
+industria y por corrida (cuadros_reales).
+
 No escribe en datos/, en la carpeta de tabulados ni en el libro de referencia: el libro generado
 va a una carpeta temporal que se borra al terminar.
 
@@ -899,21 +903,25 @@ class ValoresAbsolutosSintetica(unittest.TestCase):
 
 
 _FUENTES_REALES = {}
+_CUADROS_REALES = {}
 
 
 def cuadros_reales(clave, ids):
     """Los cuadros `ids` de la carpeta real leídos para los códigos de una industria del catálogo.
     Los archivos de los seis cuadros se localizan una vez por corrida; se excluyen los de universo
-    parcial y tiene que quedar uno por cuadro."""
+    parcial y tiene que quedar uno por cuadro. Cada cuadro se lee una sola vez por industria y por
+    corrida (leer el 37 o el 31 toma minutos); las hojas no modifican los cuadros."""
     if not _FUENTES_REALES:
         candidatos, _ = tce.localizar_cuadros(CARPETA_REAL)
         _FUENTES_REALES.update(candidatos)
     leidos = OrderedDict()
     for cid in ids:
-        cuadros = [c for c in (tce.leer_cuadro(f, tce.codigos_de(clave)) for f in _FUENTES_REALES[cid])
-                   if not c.universo_parcial]
-        assert len(cuadros) == 1, f"Hay {len(cuadros)} archivos con el cuadro {cid}"
-        leidos[cid] = cuadros[0]
+        if (clave, cid) not in _CUADROS_REALES:
+            cuadros = [c for c in (tce.leer_cuadro(f, tce.codigos_de(clave)) for f in _FUENTES_REALES[cid])
+                       if not c.universo_parcial]
+            assert len(cuadros) == 1, f"Hay {len(cuadros)} archivos con el cuadro {cid}"
+            _CUADROS_REALES[(clave, cid)] = cuadros[0]
+        leidos[cid] = _CUADROS_REALES[(clave, cid)]
     return leidos
 
 
@@ -1238,6 +1246,522 @@ class AutotransporteReal(_RectorSectorOSubsectorReal, unittest.TestCase):
 
     def test_todos_los_estratos_disponibles(self):
         self.assertTrue(all(f["L"] == "Sí" for f in self.res["filas"].values()))
+
+
+# =========================================================================== Valores_Informalidad
+# Contrato (propuesta del paso A aprobada por Alejandro el 9 dic 2026;
+# libro_ce.escribir_valores_informalidad): la hoja del libro manual de Gráfica (filas 1 a 27), con el
+# rango de Fuente_31 hasta su última fila real, los 4 estratos del tabulado 31 uno por uno, la regla
+# de Valores_Absolutos en «Disponible» (J) con «99) Todos» y el Total de UE y personal del 31, sin la
+# celda suelta G9 del manual (única diferencia aprobada), y alto si el Total de UE del 31 no es el
+# del 37.
+
+# Columnas del tabulado 31 (base 0), con la ruta de encabezado y la unidad que arma el lector (las
+# mismas del tabulado real, I a T).
+RUTAS_31 = [(8 + i, ruta, medida) for i, (ruta, medida) in enumerate([
+    ("unidades economicas > total", "numero"), ("unidades economicas > formales", "numero"),
+    ("unidades economicas > informales", "numero")] + [
+    (f"caracteristicas principales > personal ocupado > {g}{t}", "numero de personas")
+    for g in ("", "mujeres > ", "hombres > ") for t in ("total", "formales", "informales")])]
+ESTRATOS_VI = [("Total de la actividad", 0, 0), ("0 a 10", 1, 1), ("De 11 a 50", 2, 2),
+               ("De 51 a 250", 3, 3), ("De 251 y más", 4, 4)]
+VARS_VI = "CDEF"                         # UE, personal, mujeres y hombres informales
+FUENTE_VI = dict(zip(VARS_VI, "KNQT"))
+ENCABEZADO_VI = ["Código", "Estrato", "UE informales", "Personal ocupado informal", "Mujeres informales",
+                 "Hombres informales", None, "Desde", "Hasta", "Disponible"]
+ANCHOS_MANUAL_VI = {"A": 12.28515625, "B": 54.28515625, "C": 13.28515625, "D": 25.42578125,
+                    "E": 18.140625, "F": 19.140625, "G": 19.140625}
+
+
+def rango_31(col, ultima):
+    return f"Fuente_31!${col}$7:${col}${ultima}"
+
+
+def formula_valor_vi(letra, r, ultima, am="CQ", an="CR"):
+    """Fórmula de C a F del libro manual (Valores_Informalidad!C2), con el rango hasta `ultima`."""
+    R = lambda c: rango_31(c, ultima)  # noqa: E731
+    return (f'=IF($J{r}="No","No disponible",SUMIFS({R(FUENTE_VI[letra])},{R(am)},$A{r},'
+            f'{R(an)},">="&$H{r},{R(an)},"<="&$I{r}))')
+
+
+def formula_j_vi(r, ultima, am="CQ", an="CR"):
+    """Fórmula de «Disponible» aprobada el 9 dic 2026, escrita aquí aparte del módulo: texto o vacía
+    en K, N, Q o T -> «No»; intervalo completo -> «Sí»; con «99) Todos» -> «No»; si no, «Sí» solo si
+    los estratos 1 a 4 suman el Total en I y L con ROUND(…,3)."""
+    R = lambda c: rango_31(c, ultima)  # noqa: E731
+    crit = f'{R(am)},$A{r},{R(an)},">="&$H{r},{R(an)},"<="&$I{r}'
+    texto = "+".join(f'COUNTIFS({crit},{R(c)},"*")+COUNTIFS({crit},{R(c)},"")' for c in "KNQT")
+    cuadre = ",".join(f'ROUND(SUMIFS({R(c)},{R(am)},$A{r},{R(an)},">=1",{R(an)},"<=4"),3)='
+                      f'ROUND(SUMIFS({R(c)},{R(am)},$A{r},{R(an)},0),3)' for c in "IL")
+    return (f'=IF({texto}>0,"No",IF(COUNTIFS({crit})=$I{r}-$H{r}+1,"Sí",'
+            f'IF(COUNTIFS({R(am)},$A{r},{R(an)},99)>0,"No",IF(AND({cuadre}),"Sí","No"))))')
+
+
+def cifras_31(ue, ue_inf, po, po_inf, muj_inf):
+    """Cifras SINTÉTICAS de las columnas I a T de un renglón del 31 (formales = total − informales;
+    hombres informales = personal informal − mujeres informales)."""
+    muj = po // 2
+    return [ue, ue - ue_inf, ue_inf, po, po - po_inf, po_inf, muj, muj - muj_inf, muj_inf,
+            po - muj, po - muj - (po_inf - muj_inf), po_inf - muj_inf]
+
+
+def unidad_31(etiqueta, fila0, estratos, todos=None, total=None):
+    """Unidad SINTÉTICA del tabulado 31. `estratos`: {núm. de estrato (1 a 4): (ue, ue_inf, po,
+    po_inf, muj_inf)}; `todos`, el renglón «99) Todos». El Total, si no se da, es el de «99) Todos»
+    o la suma de los estratos."""
+    partes = [todos] if todos else list(estratos.values())
+    total = total or tuple(sum(p[i] for p in partes) for i in range(5))
+    renglones = [(fila0, None, cifras_31(*total))]
+    for i, (n, t) in enumerate(sorted(estratos.items()), 1):
+        renglones.append((fila0 + i, CUATRO[n - 1], cifras_31(*t)))
+    if todos:
+        renglones.append((fila0 + len(renglones), "99) Todos", cifras_31(*todos)))
+    return (etiqueta, renglones)
+
+
+def cuadro_31(unidades):
+    cuadro = cuadro_sintetico("FORINCE24_01", unidades)
+    cuadro.variables = list(RUTAS_31)
+    cuadro.esquema = 4
+    return cuadro
+
+
+def cuadro_37_de(unidades_31, cambios=None, sin=()):
+    """Cuadro 37 SINTÉTICO con el mismo Total de UE que cada unidad del 31 (más `cambios[etiqueta]`);
+    las unidades de `sin` no se incluyen. Solo sirve para la comprobación del Total de UE."""
+    cambios = cambios or {}
+    unidades = [unidad_37(e, 100 + 20 * i, {1: (r[0][2][0] + cambios.get(e, 0), 1, 1.0)})
+                for i, (e, r) in enumerate(unidades_31) if e not in sin]
+    return cuadro_37(unidades)
+
+
+def generar_vi(unidades, codigos, carpeta, cuadro37=None):
+    """Fuente_31 y Valores_Informalidad con libro_ce; guarda el libro y devuelve (ruta, resultado)."""
+    cuadro = cuadro_31(unidades)
+    libro = Workbook()
+    lce.escribir_fuente(libro, cuadro)
+    resultado = lce.escribir_valores_informalidad(libro, cuadro, codigos, cuadro37 or cuadro_37_de(unidades))
+    ruta = Path(carpeta) / "Libro_CE_VI_SINTETICO.xlsx"
+    libro.save(ruta)
+    return ruta, resultado
+
+
+def bloque_vi(resultado, etiqueta):
+    """Los 5 renglones calculados en Python de un bloque, en orden."""
+    filas = [f for f in resultado["filas"].values() if f["A"] == etiqueta]
+    assert len(filas) == len(ESTRATOS_VI), (etiqueta, len(filas))
+    return filas
+
+
+# (ue, ue_inf, po, po_inf, muj_inf): la informalidad solo en «0 a 10» y ceros publicados en los demás.
+CUATRO_COMPLETOS = {1: (50, 20, 120, 30, 10), 2: (10, 0, 200, 0, 0), 3: (3, 0, 300, 0, 0),
+                    4: (1, 0, 500, 0, 0)}
+
+
+class ValoresInformalidadSintetica(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def una(self, unidad, cuadro37=None):
+        return generar_vi([unidad], [{"codigo": unidad[0].split()[1]}], self.dir, cuadro37)
+
+    def test_formulas_encabezados_y_anchos(self):
+        ruta, _ = self.una(unidad_31("Clase 999991", 20, CUATRO_COMPLETOS))
+        filas = filas_de(ruta, "Fuente_31")
+        am = get_column_letter(col_rotulo(filas, "Código"))
+        an = get_column_letter(col_rotulo(filas, "Núm. estrato"))
+        ultima = len(filas)
+        ws = load_workbook(ruta)["Valores_Informalidad"]
+        self.assertEqual([c.value for c in ws[1]], ENCABEZADO_VI)
+        for k, (texto, h, i) in enumerate(ESTRATOS_VI):
+            r = 2 + k
+            self.assertEqual([ws[f"{c}{r}"].value for c in "ABGHI"], ["Clase 999991", texto, None, h, i])
+            for letra in VARS_VI:
+                self.assertEqual(ws[f"{letra}{r}"].value, formula_valor_vi(letra, r, ultima, am, an))
+            self.assertEqual(ws[f"J{r}"].value, formula_j_vi(r, ultima, am, an))
+        self.assertEqual([ws[f"{c}7"].value for c in "ABCF"],
+                         ["Clase 999991", lce.COMPROBACION, "=SUM(C3:C6)-C2", "=SUM(F3:F6)-F2"])
+        self.assertEqual(ws.max_row, 7)
+        self.assertEqual({c: ws.column_dimensions[c].width for c in ANCHOS_MANUAL_VI}, ANCHOS_MANUAL_VI)
+
+    def test_ceros_publicados_son_cero(self):
+        _, res = self.una(unidad_31("Clase 999991", 20, CUATRO_COMPLETOS))
+        b = bloque_vi(res, "Clase 999991")
+        self.assertEqual([f["J"] for f in b], ["Sí"] * 5)
+        self.assertEqual([b[0][v] for v in VARS_VI], [20, 30, 10, 20])
+        self.assertEqual([b[1][v] for v in VARS_VI], [20, 30, 10, 20])
+        for f in b[2:]:
+            self.assertEqual(con_tipo([f[v] for v in VARS_VI]), con_tipo([0, 0, 0, 0]), f["B"])
+        self.assertEqual(res["avisos"], [])
+
+    def test_99_todos_deja_los_4_estratos_no_disponibles(self):
+        ruta, res = self.una(unidad_31("Clase 999991", 20, {}, todos=(64, 20, 1120, 30, 10)))
+        b = bloque_vi(res, "Clase 999991")
+        self.assertEqual([f["J"] for f in b], ["Sí", "No", "No", "No", "No"])
+        self.assertEqual([b[0][v] for v in VARS_VI], [20, 30, 10, 20])
+        self.assertTrue(all(f[v] == "No disponible" for f in b[1:] for v in VARS_VI))
+        self.assertEqual(load_workbook(ruta)["Valores_Informalidad"]["B7"].value, lce.SIN_COMPROBACION_AGRUPADOS)
+        self.assertEqual(res["avisos"], [])
+
+    def test_estrato_ausente_sin_99_que_cuadra_vale_cero(self):
+        ruta, res = self.una(unidad_31("Clase 999991", 20, {n: CUATRO_COMPLETOS[n] for n in (1, 2)}))
+        b = bloque_vi(res, "Clase 999991")
+        self.assertEqual([f["J"] for f in b], ["Sí"] * 5)
+        self.assertEqual(con_tipo([b[3][v] for v in VARS_VI] + [b[4][v] for v in VARS_VI]), con_tipo([0] * 8))
+        self.assertEqual(load_workbook(ruta)["Valores_Informalidad"]["B7"].value, lce.COMPROBACION)
+        self.assertEqual(res["avisos"], [])
+
+    def test_estrato_ausente_sin_99_que_no_cuadra(self):
+        estratos = {n: CUATRO_COMPLETOS[n] for n in (1, 2)}
+        total = (61, 20, 320, 30, 10)              # una unidad económica que no aparece en los estratos
+        ruta, res = self.una(unidad_31("Clase 999991", 20, estratos, total=total))
+        b = bloque_vi(res, "Clase 999991")
+        self.assertEqual([f["J"] for f in b], ["Sí", "Sí", "Sí", "No", "No"])
+        self.assertTrue(all(f[v] == "No disponible" for f in b[3:] for v in VARS_VI))
+        self.assertEqual(len(res["avisos"]), 1, res["avisos"])
+        self.assertIn("Clase 999991: faltan los estratos 03) 51 a 250, 04) 251 y mas", res["avisos"][0])
+        self.assertIn("Unidades económicas (total) (60 contra 61", res["avisos"][0])
+        self.assertEqual(load_workbook(ruta)["Valores_Informalidad"]["B7"].value,
+                         lce.SIN_COMPROBACION_NO_DISPONIBLES)
+
+    def test_texto_en_las_columnas_de_informales(self):
+        etiqueta, renglones = unidad_31("Clase 999991", 20, CUATRO_COMPLETOS)
+        renglones[2][2][2] = "C"                    # K (UE informales) de «02) 11 a 50»
+        ruta, res = self.una((etiqueta, renglones))
+        b = bloque_vi(res, "Clase 999991")
+        self.assertEqual([f["J"] for f in b], ["Sí", "Sí", "No", "Sí", "Sí"])
+        self.assertEqual(len(res["avisos"]), 1, res["avisos"])
+        self.assertIn("Fuente_31!K9, UE informales): texto «C»", res["avisos"][0])
+        notas = [c.value for c in load_workbook(ruta)["Notas"]["A"]]
+        self.assertEqual(notas, lce.NOTA_VALORES_INFORMALIDAD + ["Avisos de Valores_Informalidad:",
+                                                                f"   {res['avisos'][0]}"])
+
+    def test_informales_que_no_cuadran_solo_avisan(self):
+        etiqueta, renglones = unidad_31("Clase 999991", 20, CUATRO_COMPLETOS)
+        renglones[0][2][5] += 1                    # N (personal informal) del Total
+        renglones[0][2][11] += 1                   # T (hombres informales) del Total, para que M + H = P
+        _, res = self.una((etiqueta, renglones))
+        b = bloque_vi(res, "Clase 999991")
+        self.assertEqual([f["J"] for f in b], ["Sí"] * 5, "El aviso no cambia «Disponible»")
+        self.assertEqual((b[0]["D"], b[0]["F"]), (31, 21), "Ni las cifras")
+        self.assertEqual(len(res["avisos"]), 2, res["avisos"])
+        self.assertIn("Personal ocupado informal (30 contra 31", res["avisos"][0])
+        self.assertIn("Hombres informales (20 contra 21", res["avisos"][1])
+
+    def test_mujeres_mas_hombres_distinto_del_personal_informal_solo_avisa(self):
+        estratos = dict(CUATRO_COMPLETOS)
+        etiqueta, renglones = unidad_31("Clase 999991", 20, estratos)
+        for r in (renglones[0], renglones[1]):     # Total y «0 a 10»: un hombre informal de más
+            r[2][11] += 1
+        _, res = self.una((etiqueta, renglones))
+        b = bloque_vi(res, "Clase 999991")
+        self.assertEqual([f["J"] for f in b], ["Sí"] * 5)
+        self.assertEqual(len(res["avisos"]), 2, res["avisos"])
+        self.assertTrue(res["avisos"][0].startswith("Clase 999991, Total de la actividad: mujeres más hombres "
+                                                    "informales (31) no dan el personal ocupado informal (30)"))
+        self.assertTrue(res["avisos"][1].startswith("Clase 999991, 0 a 10: mujeres más hombres"))
+
+    def test_total_de_ue_del_31_distinto_del_37_detiene_el_libro(self):
+        unidades = [unidad_31("Clase 999991", 20, CUATRO_COMPLETOS)]
+        cuadro = cuadro_31(unidades)
+        libro = Workbook()
+        lce.escribir_fuente(libro, cuadro)
+        with self.assertRaises(tce.ErrorTabulados) as error:
+            lce.escribir_valores_informalidad(libro, cuadro, [{"codigo": "999991"}],
+                                              cuadro_37_de(unidades, {"Clase 999991": 1}))
+        texto = str(error.exception)
+        self.assertIn("Clase 999991: el Total de unidades económicas es 64 en el tabulado 31 "
+                      "(FORINCE24_01_SINTETICO.xlsx | forince24_01!I20) y 65 en el tabulado 37 "
+                      "(GENNCE24_02_SINTETICO.xlsx | gennce24_02!I100); difieren en -1.", texto)
+        self.assertIn("No se escribe la hoja Valores_Informalidad.", texto)
+        self.assertNotIn("Valores_Informalidad", libro.sheetnames)
+        self.assertNotIn("Notas", libro.sheetnames)
+
+    def test_unidad_sin_total_en_el_37_detiene_el_libro(self):
+        unidades = [unidad_31("Clase 999991", 20, CUATRO_COMPLETOS), unidad_31("Clase 999992", 40, CUATRO_COMPLETOS)]
+        cuadro = cuadro_31(unidades)
+        libro = Workbook()
+        lce.escribir_fuente(libro, cuadro)
+        with self.assertRaises(tce.ErrorTabulados) as error:
+            lce.escribir_valores_informalidad(libro, cuadro, [{"codigo": "999991"}, {"codigo": "999992"}],
+                                              cuadro_37_de(unidades, sin=("Clase 999992",)))
+        self.assertIn("Clase 999992: no tiene renglón Total en el tabulado 37", str(error.exception))
+        self.assertNotIn("Valores_Informalidad", libro.sheetnames)
+
+    def test_suma_sin_rector_con_una_clase_99(self):
+        unidades = [unidad_31("Clase 999991", 20, CUATRO_COMPLETOS),
+                    unidad_31("Clase 999992", 40, {}, todos=(64, 5, 1120, 9, 3))]
+        ruta, res = generar_vi(unidades, [{"codigo": "999991"}, {"codigo": "999992"}], self.dir)
+        ws = load_workbook(ruta)["Valores_Informalidad"]
+        self.assertEqual([ws[f"A{r}"].value for r in (2, 8, 14)],
+                         ["Suma de las 2 clases", "Clase 999991", "Clase 999992"])
+        self.assertEqual(ws["C2"].value, '=IF($J2="No","No disponible",C8+C14)')
+        self.assertEqual(ws["J5"].value, '=IF(OR(J11="No",J17="No"),"No","Sí")')
+        self.assertEqual(ws["B7"].value, lce.SIN_COMPROBACION_AGRUPADOS)
+        self.assertEqual(ws.max_row, 19, "Sin rector no hay comprobación «suma de clases − rector»")
+        s = bloque_vi(res, "Suma de las 2 clases")
+        self.assertEqual([f["J"] for f in s], ["Sí", "No", "No", "No", "No"])
+        self.assertEqual([s[0][v] for v in VARS_VI], [25, 39, 13, 26])
+        self.assertTrue(all(f[v] == "No disponible" for f in s[1:] for v in VARS_VI))
+
+    def test_rector_con_comprobacion_de_las_clases(self):
+        clases = [unidad_31("Clase 999991", 40, CUATRO_COMPLETOS), unidad_31("Clase 999992", 60, CUATRO_COMPLETOS)]
+        dobles = {n: tuple(2 * x for x in t) for n, t in CUATRO_COMPLETOS.items()}
+        unidades = [unidad_31("Rama 9999", 20, dobles)] + clases
+        codigos = [{"codigo": "9999", "rol": "rector"}, {"codigo": "999991", "rol": "desglose"},
+                   {"codigo": "999992", "rol": "desglose"}]
+        ruta, res = generar_vi(unidades, codigos, self.dir)
+        ws = load_workbook(ruta)["Valores_Informalidad"]
+        self.assertEqual([ws[f"A{r}"].value for r in (2, 8, 14)], ["Rama 9999", "Clase 999991", "Clase 999992"])
+        self.assertTrue(all(ws.cell(row=20, column=c).value is None for c in range(1, 11)))
+        self.assertEqual([ws["B21"].value, ws["C21"].value],
+                         ["Comprobación: suma de las 2 clases − rama (total)", "=C8+C14-C2"])
+        self.assertEqual(res["avisos"], [])
+
+    def test_va_e_informalidad_en_el_orden_del_manual_y_las_dos_notas(self):
+        u37 = unidad_37("Clase 999991", 20, DOCE_COMPLETOS)
+        u31 = unidad_31("Clase 999991", 20, {}, todos=(780, 20, 2340, 30, 10))
+        c37, c31 = cuadro_37([u37]), cuadro_31([u31])
+        libro = Workbook()
+        lce.escribir_fuente(libro, c37)
+        lce.escribir_fuente(libro, c31)
+        lce.escribir_valores_absolutos(libro, c37, [{"codigo": "999991"}])
+        lce.escribir_valores_informalidad(libro, c31, [{"codigo": "999991"}], c37)
+        nombres = libro.sheetnames
+        self.assertLess(nombres.index("Valores_Absolutos"), nombres.index("Valores_Informalidad"))
+        self.assertLess(nombres.index("Valores_Informalidad"), nombres.index("Fuente_37"))
+        notas = [c.value for c in libro["Notas"]["A"]]
+        self.assertEqual(notas, lce.NOTA_VALORES_ABSOLUTOS + [None] + lce.NOTA_VALORES_INFORMALIDAD)
+
+
+def generar_vi_real(clave, carpeta, con_va=False):
+    """Fuente_31 (y, con `con_va`, Fuente_37 y Valores_Absolutos) y Valores_Informalidad de una
+    industria real; guarda el libro y devuelve (cuadros, ruta, resultado de Valores_Informalidad)."""
+    cuadros = cuadros_reales(clave, ["GENNCE24_02", "FORINCE24_01"])
+    codigos = catalogo.obtener(clave)["codigos"]
+    libro = Workbook()
+    if con_va:
+        lce.escribir_fuente(libro, cuadros["GENNCE24_02"])
+    lce.escribir_fuente(libro, cuadros["FORINCE24_01"])
+    if con_va:
+        lce.escribir_valores_absolutos(libro, cuadros["GENNCE24_02"], codigos)
+    resultado = lce.escribir_valores_informalidad(libro, cuadros["FORINCE24_01"], codigos, cuadros["GENNCE24_02"])
+    ruta = Path(carpeta) / f"Libro_CE_VI_{clave}.xlsx"
+    libro.save(ruta)
+    return cuadros, ruta, resultado
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class ValoresInformalidadGraficaReal(unittest.TestCase):
+    """Valores_Informalidad de Gráfica contra el libro manual, celda por celda: lo único distinto
+    es el fin del rango de Fuente_31 ($30 -> $23, sin las subramas), la fórmula de J (se compara
+    su resultado) y la celda suelta G9 del manual."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.cuadros, cls.ruta, cls.res = generar_vi_real("grafica", cls._tmp.name, con_va=True)
+        cls.gen = filas_de(cls.ruta, "Valores_Informalidad")
+        cls.man = filas_de(LIBRO_GRAFICA, "Valores_Informalidad")
+        cls.man_v = filas_de(LIBRO_GRAFICA, "Valores_Informalidad", data_only=True)
+        cls.ultima = len(filas_de(cls.ruta, "Fuente_31"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_libro_de_referencia_fijado(self):
+        self.assertEqual(hashlib.sha256(LIBRO_GRAFICA.read_bytes()).hexdigest(), SHA256_LIBRO_GRAFICA)
+
+    def test_fuente_31_termina_en_la_fila_23(self):
+        self.assertEqual(self.ultima, 23)              # 17 renglones del catálogo desde la fila 7
+
+    def test_celda_por_celda_contra_el_manual(self):
+        filas = max(len(self.gen), len(self.man))
+        columnas = max(len(f) for f in self.gen + self.man)
+        diferencias, formulas_j = [], 0
+        for r in range(1, filas + 1):
+            g_fila = self.gen[r - 1] if r <= len(self.gen) else []
+            m_fila = self.man[r - 1] if r <= len(self.man) else []
+            for i in range(columnas):
+                g, m = celda(g_fila, i), celda(m_fila, i)
+                es_formula = isinstance(m, str) and m.startswith("=")
+                if i == 9 and es_formula:
+                    formulas_j += 1                     # J: se compara su resultado (otra prueba)
+                    continue
+                if es_formula:
+                    m = m.replace("$30", f"${self.ultima}")
+                if g != m:
+                    diferencias.append((f"{get_column_letter(i + 1)}{r}", g, m))
+        self.assertEqual(diferencias, [("G9", None, 1)], "La única diferencia aprobada es la celda suelta G9")
+        self.assertEqual((filas, formulas_j), (27, 20))
+
+    def test_formula_de_j(self):
+        for r, f in self.res["filas"].items():
+            self.assertEqual(self.gen[r - 1][9], formula_j_vi(r, self.ultima), f"J{r}")
+
+    def test_cifras_y_disponible_de_python_contra_las_del_manual(self):
+        numeros, no_disp, jotas = 0, 0, 0
+        for r, py in self.res["filas"].items():
+            mv = self.man_v[r - 1]
+            self.assertEqual(py["J"], mv[9], f"J{r}")
+            jotas += 1
+            for i, letra in enumerate(VARS_VI, 2):
+                if isinstance(mv[i], str):
+                    self.assertEqual((py[letra], mv[i]), ("No disponible", "No disponible"), f"{letra}{r}")
+                    no_disp += 1
+                else:
+                    self.assertEqual(con_tipo([esperado(py[letra])]), con_tipo([esperado(mv[i])]), f"{letra}{r}")
+                    numeros += 1
+        self.assertEqual((numeros, no_disp, jotas), (64, 16, 20))
+
+    def test_anchos_del_manual(self):
+        ws = load_workbook(self.ruta)["Valores_Informalidad"]
+        man = load_workbook(LIBRO_GRAFICA)["Valores_Informalidad"]
+        self.assertEqual({c: ws.column_dimensions[c].width for c in "ABCDEFG"},
+                         {c: man.column_dimensions[c].width for c in "ABCDEFG"})
+
+    def test_sin_avisos_y_las_dos_notas(self):
+        self.assertEqual(self.res["avisos"], [])
+        notas = [c.value for c in load_workbook(self.ruta)["Notas"]["A"]]
+        self.assertEqual(notas, lce.NOTA_VALORES_ABSOLUTOS + [None] + lce.NOTA_VALORES_INFORMALIDAD)
+
+    def test_orden_de_las_hojas(self):
+        wb = load_workbook(self.ruta, read_only=True)
+        try:
+            nombres = wb.sheetnames
+        finally:
+            wb.close()                             # en Windows, un libro abierto no deja borrar la carpeta
+        self.assertEqual(nombres, ["Notas", "Sheet", "Valores_Absolutos", "Valores_Informalidad",
+                                   "Fuente_37", "Fuente_31"])
+
+
+class _InformalidadReal:
+    """Pruebas comunes de Valores_Informalidad con datos reales de las industrias nuevas. Cada
+    subclase da CLAVE, ETIQUETAS (primer renglón de cada bloque), TOTAL (UE, personal, mujeres y
+    hombres informales del primer bloque, según la muestra del 1 dic 2026,
+    C:\\INEGI\\muestra_tutora_2026-12-02), CON_TODOS (unidades con «99) Todos») y FINAL (texto y
+    fórmula de la comprobación del rector, o None sin rector)."""
+
+    CON_TODOS = ()
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.cuadros, cls.ruta, cls.res = generar_vi_real(cls.CLAVE, cls._tmp.name)
+        cls.ws = load_workbook(cls.ruta)["Valores_Informalidad"]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_bloques_en_el_orden_de_la_hoja(self):
+        self.assertEqual([self.ws[f"A{2 + 6 * i}"].value for i in range(len(self.ETIQUETAS))], self.ETIQUETAS)
+
+    def test_total_del_primer_bloque(self):
+        total = self.res["filas"][2]
+        self.assertEqual(total["J"], "Sí")
+        self.assertEqual(con_tipo([total[v] for v in VARS_VI]), con_tipo(list(self.TOTAL)))
+
+    def test_99_todos_no_disponible_y_ceros_publicados(self):
+        suma = self.ETIQUETAS[0].startswith("Suma de")
+        for etiqueta in self.ETIQUETAS[1 if suma else 0:]:
+            b = bloque_vi(self.res, etiqueta)
+            if etiqueta in self.CON_TODOS:
+                self.assertEqual([f["J"] for f in b], ["Sí", "No", "No", "No", "No"], etiqueta)
+            else:
+                self.assertEqual([f["J"] for f in b], ["Sí"] * 5, etiqueta)
+                for f in b[2:]:                    # 11 a 50 y más: ceros publicados por el INEGI
+                    self.assertEqual(con_tipo([f[v] for v in VARS_VI]), con_tipo([0] * 4), f"{etiqueta}, {f['B']}")
+        if suma:
+            esperado_j = ["Sí"] + (["No"] * 4 if self.CON_TODOS else ["Sí"] * 4)
+            self.assertEqual([f["J"] for f in bloque_vi(self.res, self.ETIQUETAS[0])], esperado_j)
+
+    def test_comprobacion_final(self):
+        ultima_fila = 1 + 6 * len(self.ETIQUETAS)
+        if self.FINAL is None:
+            self.assertEqual(self.ws.max_row, ultima_fila)
+        else:
+            self.assertEqual([self.ws[f"B{ultima_fila + 2}"].value, self.ws[f"C{ultima_fila + 2}"].value],
+                             list(self.FINAL))
+            self.assertEqual(self.ws.max_row, ultima_fila + 2)
+
+    def test_sin_avisos(self):
+        self.assertEqual(self.res["avisos"], [])
+
+    def test_mujeres_mas_hombres_igual_personal_informal(self):
+        for r, f in self.res["filas"].items():
+            if f["J"] == "Sí":
+                self.assertEqual(f["E"] + f["F"], f["D"], f"fila {r}")
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class InformalidadQuimicaReal(_InformalidadReal, unittest.TestCase):
+    """Química (15 clases, sin rector): 325110, 325212 y 325920 traen «99) Todos», así que los 4
+    estratos de «Suma de las 15 clases» quedan «No disponible»; su Total es la suma de los 15."""
+
+    CLAVE = "quimica"
+    ETIQUETAS = ["Suma de las 15 clases"] + [f"Clase {c['codigo']}" for c in catalogo.obtener("quimica")["codigos"]]
+    TOTAL = (1053, 2390, 621, 1769)
+    CON_TODOS = ("Clase 325110", "Clase 325212", "Clase 325920")
+    FINAL = None
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class InformalidadFarmaceuticaReal(_InformalidadReal, unittest.TestCase):
+    """Farmacéutica: Rama 3254 rector y clases 325411 (también en Química) y 325412."""
+
+    CLAVE = "farmaceutica"
+    ETIQUETAS = ["Rama 3254", "Clase 325411", "Clase 325412"]
+    TOTAL = (133, 264, 129, 135)
+    FINAL = ("Comprobación: suma de las 2 clases − rama (total)", "=C8+C14-C2")
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class InformalidadConstruccionReal(_InformalidadReal, unittest.TestCase):
+    """Construcción: Sector 23 rector y subsectores 236, 237 y 238 (fórmula extendida de «Código»)."""
+
+    CLAVE = "construccion"
+    ETIQUETAS = ["Sector 23", "Subsector 236", "Subsector 237", "Subsector 238"]
+    TOTAL = (2280, 4110, 490, 3620)
+    FINAL = ("Comprobación: suma de los 3 subsectores − sector (total)", "=C8+C14+C20-C2")
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class InformalidadMensajeriaReal(_InformalidadReal, unittest.TestCase):
+    """Mensajería: Subsector 492 rector y ramas 4921 y 4922; 4922 trae «99) Todos»."""
+
+    CLAVE = "mensajeria"
+    ETIQUETAS = ["Subsector 492", "Rama 4921", "Rama 4922"]
+    TOTAL = (934, 1995, 900, 1095)
+    CON_TODOS = ("Rama 4922",)
+    FINAL = ("Comprobación: suma de las 2 ramas − subsector (total)", "=C8+C14-C2")
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class InformalidadAutotransporteReal(_InformalidadReal, unittest.TestCase):
+    """Autotransporte de carga: Subsector 484 rector y ramas 4841 y 4842."""
+
+    CLAVE = "autotransporte_de_carga"
+    ETIQUETAS = ["Subsector 484", "Rama 4841", "Rama 4842"]
+    TOTAL = (422, 947, 75, 872)
+    FINAL = ("Comprobación: suma de las 2 ramas − subsector (total)", "=C8+C14-C2")
 
 
 if __name__ == "__main__":

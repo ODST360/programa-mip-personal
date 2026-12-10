@@ -2,8 +2,9 @@
 
 Por ahora arma las hojas Fuente (diseño §3 «Salida» y §4 paso 6 «Copiar los renglones a la
 hoja Fuente»): una hoja por cuadro con los renglones nacionales que entrega el lector
-(motores/tabulados_ce.py) para los códigos del catálogo, copiados sin cambios; y la hoja
-Valores_Absolutos (§4 paso 7), con su nota en la hoja Notas (ver escribir_valores_absolutos). Las
+(motores/tabulados_ce.py) para los códigos del catálogo, copiados sin cambios; y las hojas
+Valores_Absolutos (§4 paso 7) y Valores_Informalidad, con su nota en la hoja Notas (ver
+escribir_valores_absolutos y escribir_valores_informalidad; las dos comparten _hoja_valores). Las
 otras hojas Valores, Porcentajes, Plantilla, Origen y Pendientes vendrán después.
 
 Contrato de cada hoja Fuente (PASO 45.2 y 45.3, 2 dic 2026; diagnóstico del libro manual de
@@ -196,12 +197,62 @@ def escribir_fuente(libro, cuadro):
     return ws
 
 
-# =========================================================================== Valores_Absolutos
+# =========================================================================== hojas Valores
+# Valores_Absolutos (tabulado 37) y Valores_Informalidad (tabulado 31) son la misma hoja con otro
+# cuadro: un bloque por unidad con su Total y sus estratos, SUMIFS sobre la hoja Fuente por
+# «Código» y «Núm. estrato», y la columna «Disponible» con la regla del estrato ausente. Lo que
+# cambia de una a otra se describe con una HojaValores; el cálculo y la escritura son los mismos
+# (_hoja_valores).
+HOJA_NOTAS = "Notas"
+DECIMALES_CUADRE = 3          # se compara round(x, 3): el INEGI publica los millones con 3 decimales
+ESTRATO_TOTAL = 0              # «Núm. estrato» del renglón Total (sin texto de estrato)
+SI, NO, NO_DISPONIBLE = "Sí", "No", "No disponible"
+COMPROBACION = "Comprobación (suma de estratos − total)"
+SIN_COMPROBACION_AGRUPADOS = "Sin comprobación: estratos agrupados por confidencialidad"
+SIN_COMPROBACION_NO_DISPONIBLES = "Sin comprobación: estratos no disponibles (ver Notas)"
+# Artículo y plural de cada nivel para «Suma de los 3 subsectores», «suma de las 2 ramas −
+# subsector (total)» (decisión de Alejandro del 8 dic 2026). Varios niveles: «las N unidades».
+PLURAL_NIVEL = {"Sector": ("los", "sectores"), "Subsector": ("los", "subsectores"),
+                "Rama": ("las", "ramas"), "Subrama": ("las", "subramas"), "Clase": ("las", "clases")}
+PLURAL_VARIOS_NIVELES = ("las", "unidades")
+ANCHO_NOTAS = 248.140625       # la del libro manual
+
+
+class HojaValores:
+    """Lo que distingue una hoja Valores de otra.
+
+    - nombre y cuadro: la hoja y el ID del cuadro del que sale (su hoja Fuente).
+    - esquema y agrupados: 12 o 4 estratos del INEGI, y el «Núm. estrato» del renglón agrupado
+      por confidencialidad («13) Estratos Agrupados» en el 37; «99) Todos» en los temáticos).
+    - variables: {letra de la hoja: (encabezado, ruta del encabezado en el tabulado, unidad de
+      medida)}; las columnas del tabulado se localizan por la ruta y la unidad, no por su letra.
+    - cuadre: [(nombre, ruta, unidad)] de las variables con las que se decide si un estrato sin
+      renglón tiene unidades (regla 4 de «Disponible»). Pueden no estar en la hoja.
+    - solo_aviso: letras de la hoja cuyas cifras, si no cuadran, solo dan un aviso.
+    - estratos: [(texto de la columna B, desde, hasta)], con los números de estrato del INEGI.
+    - anchos y nota: anchos de columna del libro manual y la nota para la hoja Notas.
+
+    Las columnas «Desde», «Hasta» y «Disponible» van después de las variables y de una columna
+    vacía, como en el libro manual (J, K y L en Valores_Absolutos; H, I y J en
+    Valores_Informalidad)."""
+
+    def __init__(self, nombre, cuadro, esquema, agrupados, variables, cuadre, solo_aviso, estratos,
+                 anchos, nota):
+        self.nombre, self.cuadro, self.esquema, self.agrupados = nombre, cuadro, esquema, agrupados
+        self.variables, self.cuadre, self.solo_aviso = variables, cuadre, solo_aviso
+        self.estratos, self.anchos, self.nota = estratos, anchos, nota
+        self.lista = tce.ESTRATOS_12 if esquema == 12 else tce.ESTRATOS_4
+        n = len(variables)
+        self.desde, self.hasta, self.disp = (get_column_letter(n + 4), get_column_letter(n + 5),
+                                             get_column_letter(n + 6))
+        self.filas_por_bloque = len(estratos) + 1     # los renglones y el de comprobación
+
+
+# --------------------------------------------------------------------------- Valores_Absolutos
 # Decisiones de Alejandro del 8 dic 2026 (diagnóstico del libro manual de Gráfica, hoja
 # Valores_Absolutos, filas 1 a 35, y acuerdo del #141): misma hoja que el libro manual, con la
 # regla del estrato ausente escrita en la fórmula de «Disponible» (columna L).
 HOJA_VALORES_ABSOLUTOS = "Valores_Absolutos"
-HOJA_NOTAS = "Notas"
 CUADRO_VALORES_ABSOLUTOS = "GENNCE24_02"       # tabulado 37: la única fuente de esta hoja
 
 # Columnas C a H de la hoja: encabezado del libro manual, ruta del encabezado en el tabulado 37 tal
@@ -226,8 +277,6 @@ VARIABLES_CUADRE = ("C", "D", "E")
 # Remuneraciones, mujeres y hombres: si no cuadran solo se avisa (decisión del 8 dic, ajuste a la
 # 2); no cambian «Disponible» ni ninguna cifra.
 VARIABLES_SOLO_AVISO = ("F", "G", "H")
-DECIMALES_CUADRE = 3          # se compara round(x, 3): el INEGI publica los millones con 3 decimales
-ESTRATO_TOTAL = 0              # «Núm. estrato» del renglón Total (sin texto de estrato)
 ESTRATO_AGRUPADOS = 13         # «13) Estratos Agrupados» del tabulado 37
 # Los 6 estratos de la plantilla y el Total, con los números de estrato del INEGI que suma cada uno
 # (diseño del #141, paso 7: 11 a 50 = 4 a 7; 51 a 250 = 8 y 9; 251 y más = 10 a 12). Los textos,
@@ -242,15 +291,6 @@ ESTRATOS_VALORES = [
     ("   De 251 y más", 10, 12),
 ]
 FILAS_POR_BLOQUE = len(ESTRATOS_VALORES) + 1   # los 7 renglones y el de comprobación
-SI, NO, NO_DISPONIBLE = "Sí", "No", "No disponible"
-COMPROBACION = "Comprobación (suma de estratos − total)"
-SIN_COMPROBACION_AGRUPADOS = "Sin comprobación: estratos agrupados por confidencialidad"
-SIN_COMPROBACION_NO_DISPONIBLES = "Sin comprobación: estratos no disponibles (ver Notas)"
-# Artículo y plural de cada nivel para «Suma de los 3 subsectores», «suma de las 2 ramas −
-# subsector (total)» (decisión de Alejandro del 8 dic 2026). Varios niveles: «las N unidades».
-PLURAL_NIVEL = {"Sector": ("los", "sectores"), "Subsector": ("los", "subsectores"),
-                "Rama": ("las", "ramas"), "Subrama": ("las", "subramas"), "Clase": ("las", "clases")}
-PLURAL_VARIOS_NIVELES = ("las", "unidades")
 ANCHOS_VALORES = {"A": 12.28515625, "B": 55.28515625, "C": 20.85546875, "D": 17.28515625,
                   "E": 27.0, "F": 22.0}             # los del libro manual
 
@@ -284,7 +324,81 @@ NOTA_VALORES_ABSOLUTOS = [
     "cero, se avisa abajo; no se detiene el libro ni cambia ninguna cifra.",
 ]
 
+HOJA_VA = HojaValores(
+    HOJA_VALORES_ABSOLUTOS, CUADRO_VALORES_ABSOLUTOS, 12, ESTRATO_AGRUPADOS, VARIABLES_ABSOLUTAS,
+    [VARIABLES_ABSOLUTAS[letra] for letra in VARIABLES_CUADRE], VARIABLES_SOLO_AVISO,
+    ESTRATOS_VALORES, ANCHOS_VALORES, NOTA_VALORES_ABSOLUTOS)
 
+
+# --------------------------------------------------------------------------- Valores_Informalidad
+# Propuesta del paso A aprobada por Alejandro el 9 dic 2026: la hoja del libro manual de Gráfica
+# (filas 1 a 27) con la misma regla de «Disponible» que Valores_Absolutos, aplicada a los 4
+# estratos del tabulado 31.
+HOJA_VALORES_INFORMALIDAD = "Valores_Informalidad"
+CUADRO_VALORES_INFORMALIDAD = "FORINCE24_01"   # tabulado 31: unidades formales e informales
+
+# Columnas C a F: encabezado del libro manual, ruta del encabezado en el tabulado 31 y unidad de
+# medida. En Gráfica son las columnas K, N, Q y T del tabulado (las «Informales» de unidades,
+# personal ocupado, mujeres y hombres).
+VARIABLES_INFORMALIDAD = OrderedDict([
+    ("C", ("UE informales", "unidades economicas > informales", "numero")),
+    ("D", ("Personal ocupado informal", "caracteristicas principales > personal ocupado > informales",
+           "numero de personas")),
+    ("E", ("Mujeres informales", "caracteristicas principales > personal ocupado > mujeres > informales",
+           "numero de personas")),
+    ("F", ("Hombres informales", "caracteristicas principales > personal ocupado > hombres > informales",
+           "numero de personas")),
+])
+# Regla 4 de «Disponible» en el 31: el estrato sin renglón vale 0 solo si los estratos presentes
+# suman el Total de TODAS las unidades económicas y de TODO el personal ocupado (formales más
+# informales; columnas I y L en Gráfica). Son las que dicen si un estrato tiene unidades: la
+# informalidad de un estrato puede ser cero aunque el estrato tenga unidades.
+CUADRE_INFORMALIDAD = [
+    ("Unidades económicas (total)", "unidades economicas > total", "numero"),
+    ("Personal ocupado (total)", "caracteristicas principales > personal ocupado > total",
+     "numero de personas"),
+]
+ESTRATO_TODOS = 99             # «99) Todos» de los tabulados temáticos: estratos agrupados
+# El Total y los 4 estratos del tabulado 31, uno por uno: Hasta 2, 3 a 5 y 6 a 10 no existen en
+# este tabulado («0 a 10» los trae juntos) y no se reparten. Textos del libro manual.
+ESTRATOS_INFORMALIDAD = [
+    ("Total de la actividad", 0, 0),
+    ("0 a 10", 1, 1),
+    ("De 11 a 50", 2, 2),
+    ("De 51 a 250", 3, 3),
+    ("De 251 y más", 4, 4),
+]
+ANCHOS_INFORMALIDAD = {"A": 12.28515625, "B": 54.28515625, "C": 13.28515625, "D": 25.42578125,
+                       "E": 18.140625, "F": 19.140625, "G": 19.140625}   # los del libro manual
+
+NOTA_VALORES_INFORMALIDAD = [
+    "Valores_Informalidad: unidades económicas, personal ocupado, mujeres y hombres informales del "
+    "tabulado 31 (cuadro FORINCE24_01). Cada cifra es una suma con fórmula visible "
+    "(SUMAR.SI.CONJUNTO) de los renglones de Fuente_31 del mismo código y estrato. No hay cifras "
+    "escritas a mano.",
+    "   Estratos: los 4 que publica el INEGI en este tabulado (0 a 10, 11 a 50, 51 a 250 y 251 y "
+    "más), uno por uno. Hasta 2, 3 a 5 y 6 a 10 no se pueden separar: vienen juntos en «0 a 10» y "
+    "no se reparten. Un cero que publica el INEGI se escribe como 0.",
+    "   Columna «Disponible»: la misma regla que en Valores_Absolutos. 1. Texto o celda vacía en "
+    "las cuatro columnas de informales: «No». 2. Están todos los estratos que forman el renglón: "
+    "«Sí». 3. Falta alguno y el código trae «99) Todos» (estratos agrupados por "
+    "confidencialidad): «No». 4. Falta alguno y no hay «99) Todos»: «Sí» solo si los estratos "
+    "presentes suman el Total de todas las unidades económicas y de todo el personal ocupado "
+    "(formales más informales), con 3 decimales; entonces el estrato que falta no tiene unidades "
+    "y vale 0. Si no, «No». Con «No», las cuatro cifras quedan «No disponible».",
+    "   Antes de escribir la hoja se comprueba que el Total de unidades económicas de cada código "
+    "sea el mismo en el tabulado 31 y en el 37; si no, el libro no se escribe.",
+    "   Si mujeres más hombres informales no dan el personal ocupado informal, se avisa abajo; no "
+    "cambia ninguna cifra.",
+]
+
+HOJA_VI = HojaValores(
+    HOJA_VALORES_INFORMALIDAD, CUADRO_VALORES_INFORMALIDAD, 4, ESTRATO_TODOS, VARIABLES_INFORMALIDAD,
+    CUADRE_INFORMALIDAD, tuple(VARIABLES_INFORMALIDAD), ESTRATOS_INFORMALIDAD, ANCHOS_INFORMALIDAD,
+    NOTA_VALORES_INFORMALIDAD)
+
+
+# --------------------------------------------------------------------------- cálculo común
 def _es_cifra(v):
     """Lo que SUMIFS de Excel suma: un número (no un booleano ni un texto)."""
     return isinstance(v, (int, float)) and not isinstance(v, bool) and not (
@@ -316,31 +430,32 @@ def _codigo_de_la_formula(cuadro, renglon):
     return ""
 
 
-def _num_estrato_del_lector(unidad, renglon):
-    """Número de estrato según la clasificación del lector: 0 el Total, 1 a 12 los estratos del
-    esquema de 12 y 13 los agrupados."""
+def _num_estrato_del_lector(unidad, renglon, hoja):
+    """Número de estrato según la clasificación del lector: 0 el Total, 1 a 12 (o 1 a 4) los
+    estratos del esquema y hoja.agrupados (13 o 99) los agrupados."""
     if renglon is unidad.total:
         return ESTRATO_TOTAL
     if any(renglon is r for r in unidad.agrupados):
-        return ESTRATO_AGRUPADOS
+        return hoja.agrupados
     est = next(e for e, r in unidad.estratos.items() if r is renglon)
-    return tce.ESTRATOS_12.index(est) + 1
+    return hoja.lista.index(est) + 1
 
 
-def _columnas_variables(cuadro):
-    """{letra de Valores_Absolutos: índice (base 0) de la columna del tabulado}, por la ruta del
-    encabezado; error si una ruta no aparece exactamente una vez o trae otra unidad de medida."""
+def _columnas_variables(cuadro, entradas, hoja):
+    """{clave: índice (base 0) de la columna del tabulado}, por la ruta del encabezado; error si
+    una ruta no aparece exactamente una vez o trae otra unidad de medida. `entradas`: {clave:
+    (nombre, ruta, unidad de medida)}."""
     problemas, columnas = [], OrderedDict()
-    for letra, (nombre, ruta, medida) in VARIABLES_ABSOLUTAS.items():
+    for clave, (nombre, ruta, medida) in entradas.items():
         halladas = [(c, m) for c, r, m in cuadro.variables if r == ruta]
         if len(halladas) != 1:
             problemas.append(f"{cuadro.ruta.name}: la columna de «{nombre}» (encabezado «{ruta}») "
                              f"aparece {len(halladas)} veces; tiene que aparecer una.")
         elif halladas[0][1] != medida:
             problemas.append(f"{cuadro.ruta.name}: «{nombre}» viene en «{halladas[0][1]}» y la hoja "
-                             f"{HOJA_VALORES_ABSOLUTOS} la presenta en «{medida}».")
+                             f"{hoja} la presenta en «{medida}».")
         else:
-            columnas[letra] = halladas[0][0]
+            columnas[clave] = halladas[0][0]
     if problemas:
         raise tce.ErrorTabulados(problemas)
     return columnas
@@ -358,11 +473,12 @@ def _valor(renglon, c):
     return renglon.valores[c] if c < len(renglon.valores) else None
 
 
-def _bloques(cuadro, codigos, renglones):
+def _bloques(cuadro, codigos, renglones, hoja=HOJA_VA):
     """Las unidades del catálogo en el orden de la hoja (rector primero, después las demás en el
     orden del catálogo), cada una con su etiqueta («Clase 325110», lo que da «Código») y sus
-    renglones de Fuente_37 [(fila de la hoja, Renglon, núm. de estrato)]. Comprueba que la
+    renglones de la hoja Fuente [(fila de la hoja, Renglon, núm. de estrato)]. Comprueba que la
     etiqueta de cada unidad agrupe exactamente sus renglones, como harán los SUMIFS."""
+    fuente = HOJA_FUENTE[cuadro.id]
     fila_de = {id(r): i for i, r in enumerate(renglones, PRIMERA_FILA_DATOS)}
     por_etiqueta = OrderedDict()
     for r in renglones:
@@ -374,42 +490,42 @@ def _bloques(cuadro, codigos, renglones):
         unidad = cuadro.unidades.get(cod)
         if unidad is None or unidad.total is None:
             problemas.append(f"{cuadro.ruta.name}: la unidad {cod} del catálogo no tiene renglón Total "
-                             f"en el cuadro {cuadro.id}; la hoja {HOJA_VALORES_ABSOLUTOS} no inventa "
+                             f"en el cuadro {cuadro.id}; la hoja {hoja.nombre} no inventa "
                              "su total ni lo toma como cero.")
             continue
         etiqueta = _codigo_de_la_formula(cuadro, unidad.total)
         propios = unidad.renglones()
         if sorted(id(r) for r in por_etiqueta.get(etiqueta, [])) != sorted(id(r) for r in propios):
             problemas.append(f"{cuadro.ruta.name}: la etiqueta «{etiqueta}» de la unidad {cod} no agrupa "
-                             "exactamente sus renglones en Fuente_37; los SUMIFS mezclarían unidades.")
+                             f"exactamente sus renglones en {fuente}; los SUMIFS mezclarían unidades.")
             continue
         filas = []
         for r in sorted(propios, key=lambda x: x.fila):
             num = _num_estrato_de_la_formula(_valor(r, cuadro.columnas["estrato"]))
-            if num != _num_estrato_del_lector(unidad, r):
+            if num != _num_estrato_del_lector(unidad, r, hoja):
                 problemas.append(f"{cuadro.ruta.name}, fila {r.fila}: la fórmula de «Núm. estrato» daría "
                                  f"{num} para «{r.estrato}» y el lector lo clasificó como "
-                                 f"{_num_estrato_del_lector(unidad, r)}.")
+                                 f"{_num_estrato_del_lector(unidad, r, hoja)}.")
             filas.append((fila_de[id(r)], r, num))
         bloques.append({"codigo": cod, "rol": entrada.get("rol"), "nivel": unidad.nivel,
-                        "etiqueta": etiqueta, "filas": filas})
+                        "etiqueta": etiqueta, "unidad": unidad, "filas": filas})
     if problemas:
         raise tce.ErrorTabulados(problemas)
     rector = [b for b in bloques if b["rol"] == "rector"]
     return rector + [b for b in bloques if b["rol"] != "rector"]
 
 
-def _disponible(filas, desde, hasta, columnas):
-    """La regla de la columna L, en Python, con la misma lógica de COUNTIFS y SUMIFS que la fórmula
-    (ver escribir_valores_absolutos). Devuelve «Sí» o «No»."""
+def _disponible(filas, desde, hasta, columnas, columnas_cuadre, hoja):
+    """La regla de «Disponible», en Python, con la misma lógica de COUNTIFS y SUMIFS que la
+    fórmula (ver _formulas_unidad). Devuelve «Sí» o «No»."""
     dentro = [(r, n) for _, r, n in filas if desde <= n <= hasta]
     if any(_sin_cifra(_valor(r, c)) for r, _ in dentro for c in sorted(columnas.values())):
         return NO
     if len(dentro) == hasta - desde + 1:
         return SI
-    if any(n == ESTRATO_AGRUPADOS for _, _, n in filas):
+    if any(n == hoja.agrupados for _, _, n in filas):
         return NO
-    return SI if not _sin_cuadre(filas, columnas) else NO
+    return SI if not _sin_cuadre(filas, columnas_cuadre, len(hoja.lista)) else NO
 
 
 def _suma(filas, c, desde, hasta):
@@ -417,44 +533,45 @@ def _suma(filas, c, desde, hasta):
     return sum(_valor(r, c) for _, r, n in filas if desde <= n <= hasta and _es_cifra(_valor(r, c)))
 
 
-def _sin_cuadre(filas, columnas, variables=VARIABLES_CUADRE):
-    """[(letra, suma de los estratos 1 a 12, Total)] de las variables que no cuadran con
-    DECIMALES_CUADRE decimales."""
-    n12 = len(tce.ESTRATOS_12)
+def _sin_cuadre(filas, columnas, n_estratos):
+    """[(nombre, suma de los estratos 1 a n_estratos, Total)] de las columnas ({nombre: columna
+    del tabulado}) que no cuadran con DECIMALES_CUADRE decimales."""
     fallan = []
-    for letra in variables:
-        c = columnas[letra]
-        estratos, total = _suma(filas, c, 1, n12), _suma(filas, c, ESTRATO_TOTAL, ESTRATO_TOTAL)
+    for nombre, c in columnas.items():
+        estratos, total = _suma(filas, c, 1, n_estratos), _suma(filas, c, ESTRATO_TOTAL, ESTRATO_TOTAL)
         if round(estratos, DECIMALES_CUADRE) != round(total, DECIMALES_CUADRE):
-            fallan.append((letra, estratos, total))
+            fallan.append((nombre, estratos, total))
     return fallan
 
 
-def _formulas_unidad(rango, am, an, letras_fuente, letras_cuadre):
-    """Plantillas (con {r}) de las fórmulas de C a H y de L de un renglón de unidad. C a H: las del
-    libro manual. L: la regla aprobada el 8 dic 2026."""
-    crit = f'{am},$A{{r}},{an},">="&$J{{r}},{an},"<="&$K{{r}}'
+def _formulas_unidad(rango, am, an, letras_fuente, letras_cuadre, hoja):
+    """Plantillas (con {r}) de las fórmulas de las variables y de «Disponible» de un renglón de
+    unidad. Variables: las del libro manual. «Disponible»: la regla aprobada el 8 dic 2026.
+    `letras_cuadre`: columnas de la hoja Fuente con las que se comprueba la regla 4."""
+    d, h, disp = hoja.desde, hoja.hasta, hoja.disp
+    crit = f'{am},$A{{r}},{an},">="&${d}{{r}},{an},"<="&${h}{{r}}'
     valores = OrderedDict(
-        (letra, f'=IF($L{{r}}="{NO}","{NO_DISPONIBLE}",SUMIFS({rango(col)},{crit}))')
+        (letra, f'=IF(${disp}{{r}}="{NO}","{NO_DISPONIBLE}",SUMIFS({rango(col)},{crit}))')
         for letra, col in letras_fuente.items())
     texto = "+".join(f'COUNTIFS({crit},{rango(col)},"*")+COUNTIFS({crit},{rango(col)},"")'
                      for col in sorted(set(letras_fuente.values()), key=lambda x: (len(x), x)))
-    n12 = len(tce.ESTRATOS_12)
+    n = len(hoja.lista)
     cuadre = ",".join(
-        f'ROUND(SUMIFS({rango(letras_fuente[v])},{am},$A{{r}},{an},">=1",{an},"<={n12}"),{DECIMALES_CUADRE})'
-        f'=ROUND(SUMIFS({rango(letras_fuente[v])},{am},$A{{r}},{an},{ESTRATO_TOTAL}),{DECIMALES_CUADRE})'
-        for v in letras_cuadre)
-    disponible = (f'=IF({texto}>0,"{NO}",IF(COUNTIFS({crit})=$K{{r}}-$J{{r}}+1,"{SI}",'
-                  f'IF(COUNTIFS({am},$A{{r}},{an},{ESTRATO_AGRUPADOS})>0,"{NO}",'
+        f'ROUND(SUMIFS({rango(col)},{am},$A{{r}},{an},">=1",{an},"<={n}"),{DECIMALES_CUADRE})'
+        f'=ROUND(SUMIFS({rango(col)},{am},$A{{r}},{an},{ESTRATO_TOTAL}),{DECIMALES_CUADRE})'
+        for col in letras_cuadre)
+    disponible = (f'=IF({texto}>0,"{NO}",IF(COUNTIFS({crit})=${h}{{r}}-${d}{{r}}+1,"{SI}",'
+                  f'IF(COUNTIFS({am},$A{{r}},{an},{hoja.agrupados})>0,"{NO}",'
                   f'IF(AND({cuadre}),"{SI}","{NO}"))))')
     return valores, disponible
 
 
-def _avisos_unidad(bloque, columnas, hoja_fuente):
-    """Avisos de una unidad: cada celda con texto o vacía (unidad, estrato y columna) y cada
-    variable que no cuadra cuando faltan estratos y no hay agrupados."""
+def _avisos_unidad(bloque, columnas, columnas_cuadre, hoja, hoja_fuente):
+    """Avisos de una unidad: cada celda con texto o vacía (unidad, estrato y columna), cada
+    variable de cuadre que no cuadra cuando faltan estratos y no hay agrupados, y, sin agrupados,
+    cada variable de hoja.solo_aviso que no cuadra."""
     avisos, etiqueta = [], bloque["etiqueta"]
-    nombres = {c: VARIABLES_ABSOLUTAS[letra][0] for letra, c in columnas.items()}
+    nombres = {c: hoja.variables[letra][0] for letra, c in columnas.items()}
     for fila, r, n in bloque["filas"]:
         estrato = "Total" if n == ESTRATO_TOTAL else f"estrato «{r.estrato}»"
         for c in sorted(columnas.values()):
@@ -462,32 +579,186 @@ def _avisos_unidad(bloque, columnas, hoja_fuente):
             if _sin_cifra(v):
                 que = "celda vacía" if v is None or (isinstance(v, str) and not v.strip()) else f"texto «{v}»"
                 avisos.append(f"{etiqueta}, {estrato} ({hoja_fuente}!{get_column_letter(c + 1)}{fila}, "
-                              f"{nombres[c]}): {que}. Los renglones de {HOJA_VALORES_ABSOLUTOS} que "
+                              f"{nombres[c]}): {que}. Los renglones de {hoja.nombre} que "
                               "incluyen este estrato quedan «No disponible».")
     presentes = {n for _, _, n in bloque["filas"]}
-    ausentes = [n for n in range(1, len(tce.ESTRATOS_12) + 1) if n not in presentes]
-    if ausentes and ESTRATO_AGRUPADOS not in presentes:
-        texto_ausentes = ", ".join(f"{n:02d}) {tce.ESTRATOS_12[n - 1]}" for n in ausentes)
-        for letra, estratos, total in _sin_cuadre(bloque["filas"], columnas):
+    n_estratos = len(hoja.lista)
+    ausentes = [n for n in range(1, n_estratos + 1) if n not in presentes]
+    if ausentes and hoja.agrupados not in presentes:
+        texto_ausentes = ", ".join(f"{n:02d}) {hoja.lista[n - 1]}" for n in ausentes)
+        for nombre, estratos, total in _sin_cuadre(bloque["filas"], columnas_cuadre, n_estratos):
             avisos.append(f"{etiqueta}: faltan los estratos {texto_ausentes} y no hay renglón de "
                           f"agrupados, pero los estratos presentes no suman el Total en "
-                          f"{VARIABLES_ABSOLUTAS[letra][0]} ({round(estratos, DECIMALES_CUADRE)} contra "
+                          f"{nombre} ({round(estratos, DECIMALES_CUADRE)} contra "
                           f"{round(total, DECIMALES_CUADRE)}, con {DECIMALES_CUADRE} decimales). Los "
-                          f"renglones de {HOJA_VALORES_ABSOLUTOS} con esos estratos quedan «No disponible».")
-    if ESTRATO_AGRUPADOS not in presentes:
-        # Sin agrupados, los estratos 1 a 12 deben sumar el Total también en estas tres; con
-        # agrupados no se compara (los estratos solos nunca suman el Total). Si la variable ya trae
-        # una celda con texto o vacía en la unidad, ya hay aviso de esa celda.
-        completas = [letra for letra in VARIABLES_SOLO_AVISO
-                     if not any(_sin_cifra(_valor(r, columnas[letra])) for _, r, _ in bloque["filas"])]
-        for letra, estratos, total in _sin_cuadre(bloque["filas"], columnas, completas):
+                          f"renglones de {hoja.nombre} con esos estratos quedan «No disponible».")
+    if hoja.agrupados not in presentes:
+        # Sin agrupados, los estratos deben sumar el Total también en estas; con agrupados no se
+        # compara (los estratos solos nunca suman el Total). Si la variable ya trae una celda con
+        # texto o vacía en la unidad, ya hay aviso de esa celda.
+        completas = OrderedDict(
+            (hoja.variables[letra][0], columnas[letra]) for letra in hoja.solo_aviso
+            if not any(_sin_cifra(_valor(r, columnas[letra])) for _, r, _ in bloque["filas"]))
+        for nombre, estratos, total in _sin_cuadre(bloque["filas"], completas, n_estratos):
             avisos.append(f"{etiqueta}: los estratos presentes no suman el Total en "
-                          f"{VARIABLES_ABSOLUTAS[letra][0]} ({round(estratos, DECIMALES_CUADRE)} contra "
+                          f"{nombre} ({round(estratos, DECIMALES_CUADRE)} contra "
                           f"{round(total, DECIMALES_CUADRE)}, con {DECIMALES_CUADRE} decimales). Solo se "
                           "avisa: no cambia «Disponible» ni ninguna cifra.")
     return avisos
 
 
+def _hoja_valores(libro, cuadro, codigos, hoja, comprobar=None):
+    """Calcula y escribe una hoja Valores (ver escribir_valores_absolutos, que explica la hoja y
+    la regla de «Disponible»). `comprobar(bloques, columnas, filas)`, si se da, se llama después
+    del cálculo y antes de crear la hoja: puede levantar ErrorTabulados o devolver más avisos.
+    Devuelve {"hoja", "filas", "avisos"}."""
+    if cuadro.id != hoja.cuadro:
+        raise tce.ErrorTabulados([f"La hoja {hoja.nombre} sale del cuadro {hoja.cuadro}, no del {cuadro.id}."])
+    hoja_fuente = HOJA_FUENTE[cuadro.id]
+    if hoja_fuente not in libro.sheetnames:
+        raise tce.ErrorTabulados([f"Falta la hoja {hoja_fuente}: escribir_fuente va antes que {hoja.nombre}."])
+    if hoja.nombre in libro.sheetnames:
+        raise tce.ErrorTabulados([f"El libro ya tiene la hoja {hoja.nombre}; no se escribe dos veces."])
+    if cuadro.esquema != hoja.esquema:
+        raise tce.ErrorTabulados([f"{cuadro.ruta.name}: la hoja {hoja.nombre} necesita los {hoja.esquema} "
+                                  f"estratos del cuadro {hoja.cuadro} y el cuadro trae el esquema "
+                                  f"{cuadro.esquema}."])
+    columnas = _columnas_variables(cuadro, hoja.variables, hoja.nombre)
+    columnas_cuadre = _columnas_variables(cuadro, OrderedDict((e[0], e) for e in hoja.cuadre), hoja.nombre)
+    ws_f = libro[hoja_fuente]
+    renglones = sorted((r for u in cuadro.unidades.values() for r in u.renglones()), key=lambda r: r.fila)
+    ultima = FILAS_ENCABEZADO + len(renglones)
+    if ws_f.max_row != ultima:
+        raise tce.ErrorTabulados([f"La hoja {hoja_fuente} termina en la fila {ws_f.max_row} y el cuadro "
+                                  f"tiene {len(renglones)} renglones (última fila {ultima}): no es el mismo cuadro."])
+    am = _columna_por_rotulo(ws_f, CODIGO)
+    an = _columna_por_rotulo(ws_f, NUM_ESTRATO)
+    bloques = _bloques(cuadro, codigos, renglones, hoja)
+
+    def rango(col):
+        return f"{hoja_fuente}!${col}${PRIMERA_FILA_DATOS}:${col}${ultima}"
+
+    letras_fuente = OrderedDict((letra, get_column_letter(c + 1)) for letra, c in columnas.items())
+    letras_cuadre = [get_column_letter(c + 1) for c in columnas_cuadre.values()]
+    plantilla_valores, plantilla_disp = _formulas_unidad(rango, rango(am), rango(an), letras_fuente,
+                                                         letras_cuadre, hoja)
+    rector = bloques[0] if bloques[0]["rol"] == "rector" else None
+    suma = rector is None and len(bloques) > 1
+    D, H, DISP = hoja.desde, hoja.hasta, hoja.disp
+
+    def plural(bs):
+        """«los 3 subsectores», «las 2 ramas», «las 15 clases»; «las N unidades» si son de varios niveles."""
+        niveles = {b["nivel"] for b in bs}
+        articulo, nombre = PLURAL_NIVEL[niveles.pop()] if len(niveles) == 1 else PLURAL_VARIOS_NIVELES
+        return f"{articulo} {len(bs)} {nombre}"
+
+    # Primero se calcula todo en Python (fila de la hoja -> A, B, Desde, Hasta, Disponible y las
+    # variables); después se escribe.
+    bloque_suma = {"rol": "suma", "etiqueta": f"Suma de {plural(bloques)}"}
+    orden = ([bloque_suma] if suma else []) + bloques
+    inicio, fila = {}, 2
+    for b in orden:
+        inicio[id(b)] = fila
+        fila += hoja.filas_por_bloque
+    filas, avisos = OrderedDict(), []
+    for b in bloques:
+        avisos += _avisos_unidad(b, columnas, columnas_cuadre, hoja, hoja_fuente)
+        for k, (texto, desde, hasta) in enumerate(hoja.estratos):
+            disp = _disponible(b["filas"], desde, hasta, columnas, columnas_cuadre, hoja)
+            fila_b = inicio[id(b)] + k
+            filas[fila_b] = OrderedDict([("A", b["etiqueta"]), ("B", texto), (D, desde), (H, hasta),
+                                         (DISP, disp)])
+            for letra, c in columnas.items():
+                filas[fila_b][letra] = NO_DISPONIBLE if disp == NO else _suma(b["filas"], c, desde, hasta)
+    if suma:
+        for k, (texto, desde, hasta) in enumerate(hoja.estratos):
+            partes = [filas[inicio[id(b)] + k] for b in bloques]
+            disp = NO if any(p[DISP] == NO for p in partes) else SI
+            fila_s = inicio[id(bloque_suma)] + k
+            filas[fila_s] = OrderedDict([("A", bloque_suma["etiqueta"]), ("B", texto), (D, desde),
+                                         (H, hasta), (DISP, disp)])
+            for letra in columnas:
+                filas[fila_s][letra] = NO_DISPONIBLE if disp == NO else sum(p[letra] for p in partes)
+    filas = OrderedDict(sorted(filas.items()))
+    # Identidad rector = desglose en los Totales (decisión de Alejandro del 8 dic 2026): solo se
+    # avisa si no da cero con DECIMALES_CUADRE decimales; el catálogo no dice si el desglose cubre
+    # todo el rector, así que no se detiene el libro ni cambia ninguna cifra.
+    desglose = [b for b in bloques if b["rol"] == "desglose"]
+    texto_rector = (f"suma de {plural(desglose)} − {rector['nivel'].lower()} (total)"
+                    if rector and desglose else None)
+    totales = [inicio[id(b)] for b in desglose]
+    rector_disponible = bool(texto_rector) and all(
+        filas[t][DISP] == SI for t in totales + [inicio[id(rector)]])
+    if rector_disponible:
+        for letra in columnas:
+            partes = sum(filas[t][letra] for t in totales)
+            total = filas[inicio[id(rector)]][letra]
+            if round(partes, DECIMALES_CUADRE) != round(total, DECIMALES_CUADRE):
+                avisos.append(f"Comprobación del desglose: {plural(desglose)} no suman el Total de "
+                              f"{rector['etiqueta']} en {hoja.variables[letra][0]} "
+                              f"({round(partes, DECIMALES_CUADRE)} contra {round(total, DECIMALES_CUADRE)}, "
+                              f"con {DECIMALES_CUADRE} decimales). Solo se avisa: no cambia ninguna cifra.")
+    if comprobar:
+        avisos += comprobar(bloques, columnas, filas)
+
+    # Escritura.
+    posicion = next((i for i, n in enumerate(libro.sheetnames) if n in HOJA_FUENTE.values()), None)
+    ws = libro.create_sheet(hoja.nombre, posicion)
+    encabezado = (["Código", "Estrato"] + [v[0] for v in hoja.variables.values()]
+                  + [None, "Desde", "Hasta", "Disponible"])
+    for c, v in enumerate(encabezado, 1):
+        if v is not None:
+            ws.cell(row=1, column=c, value=v)
+    for b in orden:
+        r0 = inicio[id(b)]
+        es_suma = b is bloque_suma
+        partes_r = [inicio[id(x)] for x in bloques]
+        for k in range(len(hoja.estratos)):
+            r = r0 + k
+            datos = filas[r]
+            for letra in ("A", "B", D, H):
+                ws[f"{letra}{r}"] = datos[letra]
+            if es_suma:
+                for letra in columnas:
+                    ws[f"{letra}{r}"] = (f'=IF(${DISP}{r}="{NO}","{NO_DISPONIBLE}",'
+                                         + "+".join(f"{letra}{p + k}" for p in partes_r) + ")")
+                ws[f"{DISP}{r}"] = ("=IF(OR(" + ",".join(f'{DISP}{p + k}="{NO}"' for p in partes_r)
+                                    + f'),"{NO}","{SI}")')
+            else:
+                for letra in columnas:
+                    ws[f"{letra}{r}"] = plantilla_valores[letra].format(r=r)
+                ws[f"{DISP}{r}"] = plantilla_disp.format(r=r)
+        rc = r0 + len(hoja.estratos)
+        ws[f"A{rc}"] = filas[r0]["A"]
+        if all(filas[r0 + k][DISP] == SI for k in range(len(hoja.estratos))):
+            ws[f"B{rc}"] = COMPROBACION
+            for letra in columnas:
+                ws[f"{letra}{rc}"] = f"=SUM({letra}{r0 + 1}:{letra}{rc - 1})-{letra}{r0}"
+        else:
+            agrupados = any(n == hoja.agrupados for x in (bloques if es_suma else [b])
+                            for _, _, n in x["filas"])
+            ws[f"B{rc}"] = SIN_COMPROBACION_AGRUPADOS if agrupados else SIN_COMPROBACION_NO_DISPONIBLES
+    if texto_rector:
+        rc = fila + 1                                    # un renglón vacío antes, como el manual
+        if rector_disponible:
+            ws[f"B{rc}"] = f"Comprobación: {texto_rector}"
+            for letra in columnas:
+                ws[f"{letra}{rc}"] = "=" + "+".join(f"{letra}{t}" for t in totales) + f"-{letra}{inicio[id(rector)]}"
+        else:
+            ws[f"B{rc}"] = f"Sin comprobación: {texto_rector}; algún total no disponible (ver Notas)"
+    for letra, ancho in hoja.anchos.items():
+        ws.column_dimensions[letra].width = ancho
+
+    notas = libro[HOJA_NOTAS] if HOJA_NOTAS in libro.sheetnames else libro.create_sheet(HOJA_NOTAS, 0)
+    r = notas.max_row + 2 if notas.max_row > 1 or notas["A1"].value is not None else 1
+    for texto in hoja.nota + ([f"Avisos de {hoja.nombre}:"] + [f"   {a}" for a in avisos] if avisos else []):
+        notas.cell(row=r, column=1, value=texto)
+        r += 1
+    notas.column_dimensions["A"].width = ANCHO_NOTAS
+    return {"hoja": ws, "filas": filas, "avisos": avisos}
+
+
+# --------------------------------------------------------------------------- funciones públicas
 def escribir_valores_absolutos(libro, cuadro, codigos):
     """Agrega al libro la hoja Valores_Absolutos (decisiones del 8 dic 2026) a partir de la hoja
     Fuente_37 que ya escribió escribir_fuente con el mismo cuadro, y su nota en la hoja Notas.
@@ -535,142 +806,82 @@ def escribir_valores_absolutos(libro, cuadro, codigos):
 
     Las comprobaciones se hacen antes de crear la hoja; si una falla, levanta
     tabulados_ce.ErrorTabulados y el libro queda como estaba."""
-    if cuadro.id != CUADRO_VALORES_ABSOLUTOS:
-        raise tce.ErrorTabulados([f"La hoja {HOJA_VALORES_ABSOLUTOS} sale del cuadro "
-                                  f"{CUADRO_VALORES_ABSOLUTOS}, no del {cuadro.id}."])
-    hoja_fuente = HOJA_FUENTE[cuadro.id]
-    if hoja_fuente not in libro.sheetnames:
-        raise tce.ErrorTabulados([f"Falta la hoja {hoja_fuente}: escribir_fuente va antes que "
-                                  f"{HOJA_VALORES_ABSOLUTOS}."])
-    if HOJA_VALORES_ABSOLUTOS in libro.sheetnames:
-        raise tce.ErrorTabulados([f"El libro ya tiene la hoja {HOJA_VALORES_ABSOLUTOS}; no se escribe dos veces."])
-    if cuadro.esquema != 12:
-        raise tce.ErrorTabulados([f"{cuadro.ruta.name}: la hoja {HOJA_VALORES_ABSOLUTOS} necesita los 12 "
-                                  f"estratos del tabulado 37 y el cuadro trae el esquema {cuadro.esquema}."])
-    columnas = _columnas_variables(cuadro)
-    ws_f = libro[hoja_fuente]
-    renglones = sorted((r for u in cuadro.unidades.values() for r in u.renglones()), key=lambda r: r.fila)
-    ultima = FILAS_ENCABEZADO + len(renglones)
-    if ws_f.max_row != ultima:
-        raise tce.ErrorTabulados([f"La hoja {hoja_fuente} termina en la fila {ws_f.max_row} y el cuadro "
-                                  f"tiene {len(renglones)} renglones (última fila {ultima}): no es el mismo cuadro."])
-    am = _columna_por_rotulo(ws_f, CODIGO)
-    an = _columna_por_rotulo(ws_f, NUM_ESTRATO)
-    bloques = _bloques(cuadro, codigos, renglones)
+    return _hoja_valores(libro, cuadro, codigos, HOJA_VA)
 
-    def rango(col):
-        return f"{hoja_fuente}!${col}${PRIMERA_FILA_DATOS}:${col}${ultima}"
 
-    letras_fuente = OrderedDict((letra, get_column_letter(c + 1)) for letra, c in columnas.items())
-    plantilla_valores, plantilla_l = _formulas_unidad(rango, rango(am), rango(an), letras_fuente,
-                                                      VARIABLES_CUADRE)
-    rector = bloques[0] if bloques[0]["rol"] == "rector" else None
-    suma = rector is None and len(bloques) > 1
+def escribir_valores_informalidad(libro, cuadro, codigos, cuadro_37):
+    """Agrega al libro la hoja Valores_Informalidad (propuesta del paso A aprobada el 9 dic 2026) a
+    partir de la hoja Fuente_31 que ya escribió escribir_fuente con el mismo cuadro, y su nota en
+    la hoja Notas. `cuadro` es el del tabulado 31 (FORINCE24_01) y `cuadro_37`, el del 37
+    (GENNCE24_02) leído para los mismos códigos: solo se usa para comprobar el Total de unidades
+    económicas. `codigos`, como en escribir_valores_absolutos.
 
-    def plural(bs):
-        """«los 3 subsectores», «las 2 ramas», «las 15 clases»; «las N unidades» si son de varios niveles."""
-        niveles = {b["nivel"] for b in bs}
-        articulo, nombre = PLURAL_NIVEL[niveles.pop()] if len(niveles) == 1 else PLURAL_VARIOS_NIVELES
-        return f"{articulo} {len(bs)} {nombre}"
+    Devuelve {"hoja", "filas": {fila: {"A", "B", "H", "I", "J", "C" … "F"}}, "avisos"}.
 
-    # Primero se calcula todo en Python (fila de la hoja -> A, B, J, K, L y C a H); después se escribe.
-    bloque_suma = {"rol": "suma", "etiqueta": f"Suma de {plural(bloques)}"}
-    orden = ([bloque_suma] if suma else []) + bloques
-    inicio, fila = {}, 2
-    for b in orden:
-        inicio[id(b)] = fila
-        fila += FILAS_POR_BLOQUE
-    filas, avisos = OrderedDict(), []
-    for b in bloques:
-        avisos += _avisos_unidad(b, columnas, hoja_fuente)
-        for k, (texto, desde, hasta) in enumerate(ESTRATOS_VALORES):
-            disp = _disponible(b["filas"], desde, hasta, columnas)
-            fila_b = inicio[id(b)] + k
-            filas[fila_b] = OrderedDict([("A", b["etiqueta"]), ("B", texto), ("J", desde), ("K", hasta),
-                                         ("L", disp)])
-            for letra, c in columnas.items():
-                filas[fila_b][letra] = NO_DISPONIBLE if disp == NO else _suma(b["filas"], c, desde, hasta)
-    if suma:
-        for k, (texto, desde, hasta) in enumerate(ESTRATOS_VALORES):
-            partes = [filas[inicio[id(b)] + k] for b in bloques]
-            disp = NO if any(p["L"] == NO for p in partes) else SI
-            fila_s = inicio[id(bloque_suma)] + k
-            filas[fila_s] = OrderedDict([("A", bloque_suma["etiqueta"]), ("B", texto), ("J", desde),
-                                         ("K", hasta), ("L", disp)])
-            for letra in columnas:
-                filas[fila_s][letra] = NO_DISPONIBLE if disp == NO else sum(p[letra] for p in partes)
-    filas = OrderedDict(sorted(filas.items()))
-    # Identidad rector = desglose en los Totales (decisión de Alejandro del 8 dic 2026): solo se
-    # avisa si no da cero con DECIMALES_CUADRE decimales; el catálogo no dice si el desglose cubre
-    # todo el rector, así que no se detiene el libro ni cambia ninguna cifra.
-    desglose = [b for b in bloques if b["rol"] == "desglose"]
-    texto_rector = (f"suma de {plural(desglose)} − {rector['nivel'].lower()} (total)"
-                    if rector and desglose else None)
-    totales = [inicio[id(b)] for b in desglose]
-    rector_disponible = bool(texto_rector) and all(
-        filas[t]["L"] == SI for t in totales + [inicio[id(rector)]])
-    if rector_disponible:
-        for letra in columnas:
-            partes = sum(filas[t][letra] for t in totales)
-            total = filas[inicio[id(rector)]][letra]
-            if round(partes, DECIMALES_CUADRE) != round(total, DECIMALES_CUADRE):
-                avisos.append(f"Comprobación del desglose: {plural(desglose)} no suman el Total de "
-                              f"{rector['etiqueta']} en {VARIABLES_ABSOLUTAS[letra][0]} "
-                              f"({round(partes, DECIMALES_CUADRE)} contra {round(total, DECIMALES_CUADRE)}, "
-                              f"con {DECIMALES_CUADRE} decimales). Solo se avisa: no cambia ninguna cifra.")
+    Qué escribe (igual que el libro manual de Gráfica, salvo la columna J):
+    - Fila 1: Código, Estrato, UE informales, Personal ocupado informal, Mujeres informales,
+      Hombres informales, columna G vacía, Desde, Hasta, Disponible.
+    - Los bloques de Valores_Absolutos con el Total y los 4 estratos del tabulado 31, uno por uno
+      (0 a 10, De 11 a 50, De 51 a 250 y De 251 y más; Desde = Hasta = 1 a 4): no se agrupa ni se
+      reparte nada. Hasta 2, 3 a 5 y 6 a 10 no existen en el 31; el texto «Solo en 0 a 10» lo
+      escribirá la Plantilla, no esta hoja.
+    - C a F: SUMIFS de Fuente_31 (en Gráfica, columnas K, N, Q y T) con el rango hasta su última
+      fila real. Un cero publicado por el INEGI da 0; «No disponible» sale de la fórmula.
+    - Los mismos renglones de comprobación, bloque «Suma de las N …» sin rector y comprobación
+      «suma de … − … (total)» con rector.
+    - No escribe la celda G9 del libro manual (un 1 suelto, sin encabezado ni fórmula): es la
+      única diferencia aprobada con el manual (9 dic 2026).
 
-    # Escritura.
-    posicion = next((i for i, n in enumerate(libro.sheetnames) if n in HOJA_FUENTE.values()), None)
-    ws = libro.create_sheet(HOJA_VALORES_ABSOLUTOS, posicion)
-    encabezado = (["Código", "Estrato"] + [v[0] for v in VARIABLES_ABSOLUTAS.values()]
-                  + [None, "Desde", "Hasta", "Disponible"])
-    for c, v in enumerate(encabezado, 1):
-        if v is not None:
-            ws.cell(row=1, column=c, value=v)
-    for b in orden:
-        r0 = inicio[id(b)]
-        es_suma = b is bloque_suma
-        partes_r = [inicio[id(x)] for x in bloques]
-        for k in range(len(ESTRATOS_VALORES)):
-            r = r0 + k
-            datos = filas[r]
-            for letra in ("A", "B", "J", "K"):
-                ws[f"{letra}{r}"] = datos[letra]
-            if es_suma:
-                for letra in columnas:
-                    ws[f"{letra}{r}"] = (f'=IF($L{r}="{NO}","{NO_DISPONIBLE}",'
-                                         + "+".join(f"{letra}{p + k}" for p in partes_r) + ")")
-                ws[f"L{r}"] = "=IF(OR(" + ",".join(f'L{p + k}="{NO}"' for p in partes_r) + f'),"{NO}","{SI}")'
-            else:
-                for letra in columnas:
-                    ws[f"{letra}{r}"] = plantilla_valores[letra].format(r=r)
-                ws[f"L{r}"] = plantilla_l.format(r=r)
-        rc = r0 + len(ESTRATOS_VALORES)
-        ws[f"A{rc}"] = filas[r0]["A"]
-        if all(filas[r0 + k]["L"] == SI for k in range(len(ESTRATOS_VALORES))):
-            ws[f"B{rc}"] = COMPROBACION
-            for letra in columnas:
-                ws[f"{letra}{rc}"] = f"=SUM({letra}{r0 + 1}:{letra}{rc - 1})-{letra}{r0}"
-        else:
-            agrupados = any(n == ESTRATO_AGRUPADOS for x in (bloques if es_suma else [b])
-                            for _, _, n in x["filas"])
-            ws[f"B{rc}"] = SIN_COMPROBACION_AGRUPADOS if agrupados else SIN_COMPROBACION_NO_DISPONIBLES
-    if texto_rector:
-        rc = fila + 1                                    # un renglón vacío antes, como el manual
-        if rector_disponible:
-            ws[f"B{rc}"] = f"Comprobación: {texto_rector}"
-            for letra in columnas:
-                ws[f"{letra}{rc}"] = "=" + "+".join(f"{letra}{t}" for t in totales) + f"-{letra}{inicio[id(rector)]}"
-        else:
-            ws[f"B{rc}"] = f"Sin comprobación: {texto_rector}; algún total no disponible (ver Notas)"
-    for letra, ancho in ANCHOS_VALORES.items():
-        ws.column_dimensions[letra].width = ancho
+    Columna J («Disponible»): la regla de la columna L de Valores_Absolutos, con «99) Todos» como
+    renglón agrupado y, en la regla 4, el Total de unidades económicas y de personal ocupado
+    (formales más informales) del tabulado 31 en lugar de las variables de la hoja: son las que
+    dicen si un estrato tiene unidades. En Gráfica da lo mismo que la fórmula del manual.
 
-    notas = libro[HOJA_NOTAS] if HOJA_NOTAS in libro.sheetnames else libro.create_sheet(HOJA_NOTAS, 0)
-    r = notas.max_row + 2 if notas.max_row > 1 or notas["A1"].value is not None else 1
-    for texto in NOTA_VALORES_ABSOLUTOS + ([f"Avisos de {HOJA_VALORES_ABSOLUTOS}:"]
-                                           + [f"   {a}" for a in avisos] if avisos else []):
-        notas.cell(row=r, column=1, value=texto)
-        r += 1
-    notas.column_dimensions["A"].width = 248.140625    # la del libro manual
-    return {"hoja": ws, "filas": filas, "avisos": avisos}
+    Antes de crear la hoja:
+    - Para cada código del catálogo, el Total de unidades económicas del tabulado 31 tiene que
+      ser igual al del 37 (con 3 decimales); si no, ErrorTabulados con la unidad, las dos cifras,
+      su celda en cada tabulado y la diferencia, y la hoja no se escribe (diseño del #141, §4 paso
+      11: los dos cuadros deben describir las mismas unidades).
+    - Si en un renglón disponible mujeres más hombres informales no dan el personal ocupado
+      informal, aviso en Notas; no cambia ninguna cifra."""
+    if cuadro_37.id != CUADRO_VALORES_ABSOLUTOS:
+        raise tce.ErrorTabulados([f"La comprobación de {HOJA_VALORES_INFORMALIDAD} usa el cuadro "
+                                  f"{CUADRO_VALORES_ABSOLUTOS}, no el {cuadro_37.id}."])
+
+    def comprobar(bloques, columnas, filas):
+        ue_31 = _columnas_variables(cuadro, OrderedDict([("ue", CUADRE_INFORMALIDAD[0])]),
+                                    HOJA_VALORES_INFORMALIDAD)["ue"]
+        ue_37 = _columnas_variables(cuadro_37, OrderedDict([("ue", VARIABLES_ABSOLUTAS["C"])]),
+                                    HOJA_VALORES_ABSOLUTOS)["ue"]
+        problemas = []
+        for b in bloques:
+            u37 = cuadro_37.unidades.get(b["codigo"])
+            if u37 is None or u37.total is None:
+                problemas.append(f"{b['etiqueta']}: no tiene renglón Total en el tabulado 37 "
+                                 f"({cuadro_37.ruta.name}); no se puede comprobar su Total de "
+                                 "unidades económicas del tabulado 31.")
+                continue
+            t31, t37 = b["unidad"].total, u37.total
+            v31, v37 = _valor(t31, ue_31), _valor(t37, ue_37)
+            if not (_es_cifra(v31) and _es_cifra(v37)):
+                problemas.append(f"{b['etiqueta']}: el Total de unidades económicas no es un número "
+                                 f"(tabulado 31, {t31.celda(ue_31)}: «{v31}»; tabulado 37, "
+                                 f"{t37.celda(ue_37)}: «{v37}»); no se puede comprobar.")
+            elif round(v31, DECIMALES_CUADRE) != round(v37, DECIMALES_CUADRE):
+                problemas.append(f"{b['etiqueta']}: el Total de unidades económicas es {v31} en el "
+                                 f"tabulado 31 ({t31.celda(ue_31)}) y {v37} en el tabulado 37 "
+                                 f"({t37.celda(ue_37)}); difieren en {round(v31 - v37, DECIMALES_CUADRE)}. "
+                                 "Los dos cuadros tienen que describir las mismas unidades.")
+        if problemas:
+            raise tce.ErrorTabulados(problemas + [f"No se escribe la hoja {HOJA_VALORES_INFORMALIDAD}."])
+        avisos = []
+        for f in filas.values():
+            if f[HOJA_VI.disp] == SI:
+                suma_mh = f["E"] + f["F"]
+                if round(suma_mh, DECIMALES_CUADRE) != round(f["D"], DECIMALES_CUADRE):
+                    avisos.append(f"{f['A']}, {f['B']}: mujeres más hombres informales ({suma_mh}) no "
+                                  f"dan el personal ocupado informal ({f['D']}). Solo se avisa: no "
+                                  "cambia ninguna cifra.")
+        return avisos
+
+    return _hoja_valores(libro, cuadro, codigos, HOJA_VI, comprobar)
