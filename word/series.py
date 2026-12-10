@@ -78,7 +78,7 @@ FUENTE_INPC = ("Fuente: INEGI. Índice Nacional de Precios al Consumidor. Base s
                "julio de 2018.")
 FUENTE_INPP = "Fuente: INEGI. Índice Nacional de Precios Productor (INPP). {base}."
 FUENTE_S6 = ("Fuente: INEGI. Encuesta Mensual de la Industria Manufacturera (EMIM), serie 2018. "
-             "Índice Nacional de Precios al Consumidor, base segunda quincena de julio de 2018.")
+             "Índice Nacional de Precios al Consumidor. Base segunda quincena de julio de 2018.")
 FUENTE_S8 = ("Fuente: INEGI. Sistema de Cuentas Nacionales de México (SCNM), base 2018. Índice Nacional de "
              "Precios al Consumidor. Base segunda quincena de julio de 2018.")
 # Nota fija de la maqueta VF (p. 7) bajo el ranking: el denominador es el valor agregado a
