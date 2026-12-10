@@ -254,9 +254,40 @@ Cómo se descarga:
   2) Descargar en XLSX; el INEGI lo envía al correo que le indiques.
   3) Guarda el archivo aquí como EMIM_absolutos_2018_AAAA-MM-DD.xlsx.
 Cada cuánto: cada mes, junto con el de índices.
-Qué hace el programa con él: remuneración media de la industria de la página
-  91 de la maqueta (la fórmula está pendiente con la tutora, prompt 03 P-24).
-  Las páginas 75 y 90 no salen de aquí: salen de los archivos S7 y S8 de arriba.
+Qué hace el programa con él: hoy ningún cálculo (solo lo lee el script de
+  comprobación pruebas/recorte_por_catalogo.py). La página 91 sale del archivo
+  de personal dependiente de abajo (decisión de la tutora del 9 dic 2026) y las
+  páginas 75 y 90, de los archivos S7 y S8 de arriba.
+
+## EMIM, personal dependiente y sus remuneraciones, S6 (tabulados interactivos)
+
+Archivo: EMIM_dependiente_*.xlsx
+Qué es: Encuesta Mensual de la Industria Manufacturera, serie 2018, valores
+  absolutos corrientes de dos variables por código SCIAN (sector 31-33,
+  subsectores, ramas y clases): "Personal dependiente de la razón social"
+  (número de personas) y "Remuneraciones pagadas al personal dependiente de la
+  razón social" (miles de pesos corrientes), con su dato y su variación anual.
+  Desde enero de 2018. El archivo del 9 dic 2026 llega a septiembre de 2026.
+Herramienta: Tabulados interactivos del INEGI (inegi.org.mx, menú Datos,
+  Programas, Encuesta Mensual de la Industria Manufacturera, Tabulados).
+Cómo se descarga:
+  1) Entra a Tabulados interactivos > Valores absolutos corrientes > cuadro
+     "EMIM_NACIONAL_0".
+  2) En Variable deja solo "Personal dependiente de la razón social" y
+     "Remuneraciones pagadas al personal dependiente de la razón social".
+  3) En Tipo de dato marca "Dato" y "Variación anual". En Sector SCIAN, Año y
+     Mes elige "Todo".
+  4) Descargar en formato XLSX; el INEGI lo envía al correo que le indiques.
+  5) Guarda el archivo aquí como EMIM_dependiente_2018_AAAA-MM-DD.xlsx, con la
+     fecha del día en que lo bajaste, y deja solo el más reciente.
+Cada cuánto: cada mes, junto con el de índices, después del día 10. Se baja el
+  periodo completo otra vez: el INEGI revisa meses anteriores (en Cemento,
+  febrero de 2025 cambió entre junio y diciembre de 2026).
+Qué hace el programa con él: remuneración media mensual por persona
+  dependiente (remuneraciones / personal × 1000) a pesos de 2018 con el INPC del
+  archivo S9_inpc_*.iqy de esta carpeta, y su variación anual, de la industria
+  y sus clases (página 91 de la maqueta; motores/series_s6.py). Las clases que
+  la EMIM no publica se omiten con una nota; un "-" o "ND" queda vacío, nunca 0.
 
 ## Copias CSV con fecha
 
