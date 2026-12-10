@@ -552,7 +552,7 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
     _pagina_puestos(p)
     subtitulo(doc, "Evolución del número de personas ocupadas")
     _pagina_emim(p, HOJA_S5, "Variación anual personal EMIM", f"Personal ocupado en {IND}",
-                 "Índice base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
+                 "Índice Base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
 
     # 91. Remuneraciones medias EMIM (hoja S6, motores/series_s6.py). El periodo es el del
     # tabulado de remuneraciones ("Periodo remuneraciones EMIM"), que puede ir un mes por
