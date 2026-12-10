@@ -26,6 +26,9 @@
    el Word la encuentra; colores y tamaño de las constantes de graficas_series.py; Cemento con
    renglones de 0.15"; Química «Sin datos» sin PNG; y con hojas SINTÉTICAS, el aviso pasado el
    lugar 59 y que sin total en el pie no se dibuja.
+5. Desde el 9 dic 2026, el libro de la parte 1 lleva también S7 y S8 (s07_puestos.png y
+   s08_remuneraciones_anuales.png): el Word encuentra sus PNG o la hoja va «Sin datos» con un
+   motivo legítimo (clase o clases que el SCNM no publica por rama, sin rector).
 
     python -m unittest pruebas.test_graficas_series
 """
@@ -56,8 +59,12 @@ DIBUJA = {g[0] for g in gs.GRAFICAS}     # los PNG que dibuja hoy graficas_serie
 # INEGI no publica su código, no tiene código rector, no es manufacturera) o una decisión pendiente
 # (la fórmula de la p. 91). Con ellos no se espera PNG; con cualquier otro motivo (falta un
 # archivo, el IQY no trae una serie, hoja vacía) la prueba falla (Alejandro, 4 nov 2026).
+# Desde el 9 dic 2026, también los de S7 y S8 (motores/series_scnm.py): clase o clases que el SCNM
+# no publica por rama, y unidad que la consulta común no trae.
 MOTIVOS_VALIDOS = re.compile(r"no publica el código|ningún código rector|no es manufacturera|"
-                             r"la EMIM cubre solo la industria manufacturera|fórmula de la remuneración media")
+                             r"la EMIM cubre solo la industria manufacturera|fórmula de la remuneración media|"
+                             r"el SCNM publica los puestos de trabajo y las remuneraciones por rama|"
+                             r"no trae la unidad")
 PDF_VF = RAIZ / "prompts" / "referencias" / "MaquetaCalzado26_VF.pdf"
 
 # PNG: (página, corte, primer mes del eje, cifra del texto, {serie de la leyenda: cifra}).
@@ -127,9 +134,12 @@ class GraficasDeSeries(unittest.TestCase):
         cls.corridas = {}
         for carpeta in INDUSTRIAS:
             clave = catalogo.ALIASES.get(carpeta.lower(), carpeta.lower())
+            # Desde el 9 dic 2026 también S7 y S8 (series_scnm.series_puestos_remuneraciones), como en
+            # ejecutar_series.py; S3 tiene su propia clase de pruebas (TablaDelRanking).
             resultado = ej.juntar([sm.series_mensuales(clave, solo_copias=True),
-                                   sp.series_pib(clave, solo_copias=True)],
-                                  ["motores/series_mensuales.py", "motores/series_pib.py"])
+                                   sp.series_pib(clave, solo_copias=True),
+                                   ss.series_puestos_remuneraciones(clave, solo_copias=True)],
+                                  ["motores/series_mensuales.py", "motores/series_pib.py", "motores/series_scnm.py"])
             ruta = es.escribir(resultado, cls.tmp / carpeta / "Series" / es.nombre_archivo(carpeta.lower()))
             cls.corridas[carpeta] = (ruta, gs.generar_graficas_series(ruta))
         ruta = cls.corridas["Calzado"][0]
@@ -145,7 +155,7 @@ class GraficasDeSeries(unittest.TestCase):
             with self.subTest(industria=carpeta):
                 ruta, (generados, avisos, _d) = self.corridas[carpeta]
                 for clave, png in IMAGENES_SERIES.items():
-                    if png not in DIBUJA:     # el Word ya espera S3, S7 y S8; sus PNG llegan con series_scnm
+                    if png not in DIBUJA:     # s03 es una tabla y se prueba en TablaDelRanking
                         continue
                     encontrado = imagen_series(ruta.parent, clave)
                     sin_datos = [a for a in avisos if a.startswith(png) and "Sin datos" in a]

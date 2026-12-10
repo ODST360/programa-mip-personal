@@ -250,6 +250,13 @@ class ArchivosFaltantes(unittest.TestCase):
         self.assertFalse(encontro)
         self.assertIn("No hay instrucciones para este archivo", salida.getvalue())
 
+    def test_s7_y_s8_tienen_su_seccion_de_instrucciones(self):
+        for nombre, texto in (("S7_puestos_dependientes_y_no_dependientes.iqy", "S7"),
+                              ("S8_remuneracion_media_anual.iqy", "S8")):
+            titulo, lineas = consola.instrucciones_insumo(nombre, INSTRUCCIONES)
+            self.assertIn(texto, titulo)
+            self.assertTrue(lineas)
+
 
 class ColumnasRepetidas(unittest.TestCase):
     """Regla de quitar_repetidas (decisión del 9 dic 2026): repetida = mismo encabezado completo

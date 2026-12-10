@@ -13,6 +13,9 @@ Nombres y carpeta, los que busca el Word (word/series.py, IMAGENES_SERIES):
     s04_emim_volumen.png        S4_EMIM_volumen          índices, toda la serie        5
     s05_emim_personal.png       S5_EMIM_personal         índices, toda la serie        76
     s06_emim_remuneraciones.png S6_EMIM_remuneraciones   (hoy "Sin datos": no se dibuja) 91
+    s07_puestos.png             S7_Puestos               total de puestos, barras       75
+    s08_remuneraciones_anuales.png S8_Remuneraciones_anuales  remuneración media mensual
+                                                         a pesos de 2018, barras        90
     s09_inpc_variacion.png      S9_INPC                  columnas derivadas, desde 2020 92
     s09_inpc_indice.png         S9_INPC                  índices, desde 2020            93
     s10_inpp_variacion.png      S10_INPP                 columnas derivadas, desde 2020 94
@@ -85,6 +88,13 @@ DESDE_PRECIOS = "2020/01"           # ventana de las gráficas de precios (VF pp
 ANCHO, ALTO, DPI = 7.5, 4.2, 300    # pulgadas: el Word la inserta a 6.5" de ancho
 # Encabezado de la columna derivada de S2 (motores/series_pib.py, hoja_participacion).
 PREFIJO_PARTICIPACION = "Participación de "
+# Eje vertical automático de Excel, que es el que muestran las pp. 75 y 90 de la VF: empieza en 0 salvo
+# que el mínimo pase de 5/6 del máximo; entonces empieza en mínimo − (máximo − mínimo) / 2, bajado a la
+# marca del eje. Con Calzado da 0 en la p. 75 (101,521 < 5/6 de 144,636) y 6,000 en la p. 90 (6,699 >
+# 5/6 de 7,940; 6,699 − 620.5 = 6,078.5 → 6,000). Es presentación, no cálculo: las cifras no cambian.
+EJE_EXCEL_PROPORCION = 5 / 6
+MARCAS_EJE = 11                     # marcas del eje vertical como las de la VF (0 a 160,000 de 20,000)
+TAMANO_ETIQUETA = 5.5               # puntos, la cifra arriba de cada columna
 # (PNG, hoja, qué columnas, desde, formato del eje, periodos entre marcas, leyenda, línea de
 # cero). Leyenda None: sin leyenda.
 GRAFICAS = (
@@ -97,12 +107,26 @@ GRAFICAS = (
     ("s09_inpc_indice.png", sm.HOJA_S9, "series", DESDE_PRECIOS, "mes_anio", 3, "abajo", False),
     ("s10_inpp_variacion.png", sm.HOJA_S10, "variacion", DESDE_PRECIOS, "mes_anio", 3, "abajo", True),
     ("s10_inpp_indice.png", sm.HOJA_S10, "series", DESDE_PRECIOS, "mes_anio", 3, "abajo", False),
+    # S7 y S8 (9 dic 2026): una sola columna, la que calcula la etapa 1b, elegida por el inicio de su
+    # encabezado (motores/series_scnm.py); un año por marca.
+    ("s07_puestos.png", ss.HOJA_S7, "prefijo:" + ss.ENCABEZADO_TOTAL_PUESTOS, None, "anio", 1, None, False),
+    ("s08_remuneraciones_anuales.png", ss.HOJA_S8, "prefijo:" + ss.ENCABEZADO_REMUNERACION_REAL, None, "anio",
+     1, None, False),
 )
-# Aspecto que no es el de línea con los colores en orden (maqueta VF pp. 4 y 6).
+# Aspecto que no es el de línea con los colores en orden (maqueta VF pp. 4, 6, 75 y 90).
 ASPECTO = {
     "s01_pib_trimestral.png": {"tipo": "barras", "color": COLORES[0], "miles": True},
     # Una participación se lee desde cero (la maqueta va de 0.0 a 1.4): así no exagera la caída.
     "s02_participacion.png": {"tipo": "lineas", "color": COLORES[1], "desde_cero": True},
+    # VF p. 75 (comparada el 9 dic 2026): columnas azules con la cifra arriba, miles con coma, eje desde
+    # 0, años a 45 grados, sin rejilla.
+    "s07_puestos.png": {"tipo": "barras", "color": COLORES[0], "miles": True, "etiquetas": True,
+                        "rotacion": 45, "sin_rejilla": True, "ancho_barra": 0.75, "eje": "excel"},
+    # VF p. 90: lo mismo con los años en vertical. Su eje va de 6,000 a 8,200, no desde 0: es el eje
+    # automático de Excel (EJE_EXCEL_PROPORCION), que también da el 0 de la p. 75. Se usa la misma regla
+    # para las dos, así cada industria tiene el eje que Excel le habría puesto.
+    "s08_remuneraciones_anuales.png": {"tipo": "barras", "color": COLORES[0], "miles": True, "etiquetas": True,
+                                       "rotacion": 90, "sin_rejilla": True, "ancho_barra": 0.75, "eje": "excel"},
 }
 
 
@@ -130,6 +154,28 @@ def etiqueta_periodo(periodo, formato):
     return f"{partes[0]} {mes}" if formato == "anio_mes" else f"{mes} {partes[0]}"
 
 
+def eje_excel(valores):
+    """(inferior, superior, paso) del eje vertical como lo pone Excel solo (VF pp. 75 y 90): desde 0
+    salvo que el mínimo pase de EJE_EXCEL_PROPORCION del máximo, y entonces desde mínimo − (máximo −
+    mínimo) / 2; paso de 1, 2 o 5 por potencia de 10 (Excel no usa 2.5); los dos extremos en marcas
+    del eje, y una marca más arriba si el máximo queda a menos del 5 % del alto del eje del borde
+    (cabe la cifra de la columna más alta). Calzado: 0 a 160,000 de 20,000 (p. 75) y 6,000 a 8,200
+    de 200 (p. 90), los ejes de la VF. (None, None, None) si no hay valores positivos."""
+    import math
+    from matplotlib.ticker import MaxNLocator
+    if not valores or max(valores) <= 0:
+        return None, None, None
+    minimo, maximo = min(valores), max(valores)
+    inferior = 0 if minimo < EJE_EXCEL_PROPORCION * maximo else minimo - (maximo - minimo) / 2
+    marcas = MaxNLocator(nbins=MARCAS_EJE - 1, steps=[1, 2, 5, 10]).tick_values(inferior, maximo)
+    paso = marcas[1] - marcas[0]
+    inferior = math.floor(inferior / paso) * paso
+    superior = (math.floor(maximo / paso) + 1) * paso
+    if superior - maximo < 0.05 * (superior - inferior):
+        superior += paso
+    return inferior, superior, paso
+
+
 def leer_hoja(ws, columnas):
     """(periodos, [(etiqueta, valores)]) de una hoja de serie del Excel, o (None, motivo) si
     está "Sin datos" o no trae las columnas esperadas. columnas = "series" (entre Marca y
@@ -149,6 +195,9 @@ def leer_hoja(ws, columnas):
     elif columnas == "participacion":
         cols = [(encabezados[j], j) for j in range(j_marca + 1, j_unidad)
                 if encabezados[j].startswith(PREFIJO_PARTICIPACION)]
+    elif columnas.startswith("prefijo:"):      # S7 y S8: la columna cuyo encabezado empieza así
+        prefijo = columnas[len("prefijo:"):]
+        cols = [(encabezados[j], j) for j in range(j_marca + 1, j_unidad) if encabezados[j].startswith(prefijo)]
     else:
         cols = [(e[len(es.PREFIJO_VARIACION):], j) for j, e in enumerate(encabezados)
                 if j > j_unidad and e.startswith(es.PREFIJO_VARIACION)]
@@ -169,28 +218,41 @@ def _dibujar(ruta, periodos, series, formato, cada, leyenda, linea_cero, aspecto
     for k, (nombre, valores) in enumerate(series):
         color = aspecto.get("color", COLORES[k % len(COLORES)])
         if barras:     # un hueco es una columna que no se dibuja, nunca un 0
-            ax.bar(x, [v if v is not None else float("nan") for v in valores], width=0.6,
-                   label=nombre, color=color)
+            columnas = ax.bar(x, [v if v is not None else float("nan") for v in valores],
+                              width=aspecto.get("ancho_barra", 0.6), label=nombre, color=color)
+            if aspecto.get("etiquetas"):   # la cifra de la hoja arriba de cada columna; un hueco, sin cifra
+                ax.bar_label(columnas, labels=[f"{v:,.0f}" if v is not None else "" for v in valores],
+                             fontsize=TAMANO_ETIQUETA, padding=1.5, color="#404040")
         else:
             ax.plot(x, valores, label=nombre, color=color, linewidth=1.2)
     if linea_cero:
         ax.axhline(0, color="black", linewidth=1.0)
     marcas = list(range(0, len(periodos), cada))
     vertical = formato == "anio_mes" or barras
+    rotacion = aspecto.get("rotacion", 90 if vertical else 45)
+    # Años a 45 grados de S7 (VF p. 75): el final de cada año queda bajo su columna ("anchor"). Las
+    # demás PNG conservan el giro que ya tenían.
+    modo_giro = "anchor" if aspecto.get("rotacion") == 45 else "default"
     ax.set_xticks(marcas)
-    ax.set_xticklabels([etiqueta_periodo(periodos[i], formato) for i in marcas],
-                       rotation=90 if vertical else 45,
-                       ha="center" if vertical else "right", fontsize=5.5)
+    ax.set_xticklabels([etiqueta_periodo(periodos[i], formato) for i in marcas], rotation=rotacion,
+                       ha="right" if rotacion == 45 else "center", rotation_mode=modo_giro, fontsize=5.5)
     ax.tick_params(axis="y", labelsize=7)
     if aspecto.get("miles"):
         from matplotlib.ticker import FuncFormatter
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _pos: f"{v:,.0f}"))
     if aspecto.get("desde_cero"):
         ax.set_ylim(bottom=0)
+    if aspecto.get("eje") == "excel":
+        inferior, superior, paso = eje_excel([v for _n, valores in series for v in valores if v is not None])
+        if paso:
+            from matplotlib.ticker import MultipleLocator
+            ax.set_ylim(inferior, superior)
+            ax.yaxis.set_major_locator(MultipleLocator(paso))
     ax.set_xlim(-0.5, len(periodos) - 0.5)
     for lado in ("top", "right"):
         ax.spines[lado].set_visible(False)
-    ax.grid(axis="y", color="#E0E0E0", linewidth=0.5)
+    if not aspecto.get("sin_rejilla"):
+        ax.grid(axis="y", color="#E0E0E0", linewidth=0.5)
     if leyenda == "arriba":
         ax.legend(loc="lower left", bbox_to_anchor=(0.1, 1.0), frameon=False, fontsize=7, ncol=1)
     elif leyenda == "abajo":
