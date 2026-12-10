@@ -43,6 +43,7 @@ carpetas, y `pruebas/` no está en ninguna de las dos.
 | `control_s7_s8_bie_2026-12-09.csv` | Alejandro Acosta | 2026-12-09 | Cifras publicadas por el Banco de Indicadores para S7 y S8 de Calzado (3162), Hule (3262) y Cemento (3273), 2003 a 2025 p1, copiadas de los .xls del respaldo `BIE_S7_S8_INPC_09dic2026_v3` con el nombre y el SHA-256 de cada .xls. El programa no lee .xls (no hay xlrd); este CSV es el control de `test_series_puestos.py` |
 | `vf_calzado_s7_s8.csv` | Alejandro Acosta | 2026-12-09 | Cifras de las gráficas de las páginas 75 y 90 de la maqueta VF de Calzado, transcritas de la imagen; en cuatro años el último dígito está tapado por la etiqueta vecina y la columna "Lectura" dice cómo se comprobó (altura de la barra) |
 | `test_destacado_origen.py` | Alejandro Acosta | 2026-11-25 | Pruebas técnicas (unittest) de la columna "Destacado" de Origen (`motores/mip_por_industria.py`, `destacados_origen` y `hoja_origen`; PLAN 5.4 y 9.61 c): con filas sintéticas de Nacional 100.0, 99.9 y vacío, solo se marcan las de 100.0, en el orden de la tabla y sin máximo; ninguna si ninguna vale 100.0; nunca el Total ajustado ni el Resto aunque valgan 100.0. Libro en memoria, sin escribir archivos ni datos/ |
+| `test_estrato_vacio_cero.py` | Alejandro Acosta | 2026-12-07 | Pruebas (unittest) del rasgo «estrato vacío sin unidades» del motor de Censos (`motores/generar_indicadores_SELECTOR.py`, `completar_estratos_vacios`; decisión 6 de la tutora, 3 dic 2026, y D1 a D3 de Alejandro). Con hojas SINTÉTICAS en memoria (códigos 9999…, cifras inventadas), 15 pruebas: un renglón vacío que cuadra pasa a 0 en sus 40 columnas, deja de ser faltante, sus porcentajes llevan la marca de estrato sin unidades y la sección 1 dice «grandes»; dos renglones vacíos (D1); no se aplica si no cuadran las unidades, el personal ocupado o la producción bruta (D2; desde el 9 dic 2026, suma y Total redondeados los dos a 3 decimales: el ruido de float tipo 48083.823000000004 cuadra y un descuadre real de 0.001 no), si falta una cifra del Total o de otro estrato, si hay «Estratos Agrupados», si el renglón está vacío solo en parte ni con las micro vacías y «0 a 10»; la nota de la hoja Fuente; y que la marca sale de un solo lugar (`MARCA_NO_APLICABLE`). Con las bases REALES de `datos/` (solo lectura, SHA-256 antes y después; si no están, OMITIDA), 3 pruebas: solo cambia Hule 326212 «De 251 y más» (53 unidades, 1 008 personas, 1 660 384 de producción) y los valores que vuelven a su hoja Oraciones. Tarda unos segundos |
 
 Nació como script de un solo uso mientras se resolvía el pendiente 9.3 de
 `PLAN_EQUIPO.md` (qué sectores forman cada agregado de Comparativos). El 24 de
@@ -91,6 +92,7 @@ en `datos/series/`; con `--copias` la guarda en otra carpeta (y busca ahí tambi
     python3 -m unittest pruebas.test_catalogo_clave
     python3 -m unittest pruebas.test_destacado_origen
     python3 -m unittest pruebas.test_word_destacado
+    python3 -m unittest pruebas.test_estrato_vacio_cero
 
 En Windows: python -m unittest pruebas.test_series_inegi
 
