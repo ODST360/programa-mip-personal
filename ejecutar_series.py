@@ -3,10 +3,11 @@
 """
 ejecutar_series.py — PASO 1b: series del INEGI por industria (EQUIPO EXCEL)
 ==========================================================================
-Cuatro familias: la mensual (EMIM, INPC e INPP, páginas 5, 76 y 91 a 95 de la maqueta VF de
+Cinco familias: la mensual (EMIM, INPC e INPP, páginas 5, 76 y 92 a 95 de la maqueta VF de
 Calzado; 2 nov 2026), el PIB trimestral (S1 y S2, páginas 4 y 6), el ranking de las ramas
-manufactureras (S3, página 7; 30 nov 2026) y los puestos de trabajo y la remuneración media
-anual (S7 y S8, páginas 75 y 90; 9 dic 2026). Se llama
+manufactureras (S3, página 7; 30 nov 2026), los puestos de trabajo y la remuneración media
+anual (S7 y S8, páginas 75 y 90; 9 dic 2026) y las remuneraciones medias mensuales de la EMIM
+(S6, página 91; 9 dic 2026). Se llama
 ejecutar_series.py (decisión del 3 nov 2026): no series_inegi.py, que al importar chocaría
 con el núcleo motores/series_inegi.py.
 
@@ -17,6 +18,7 @@ Indicadores_CE/`), corre:
     motores/series_pib.py         lo mismo para el PIB trimestral (S1 y S2)
     motores/series_scnm.py        el ranking de las ramas manufactureras (S3) y los puestos de
                                   trabajo y la remuneración media anual (S7 y S8)
+    motores/series_s6.py          las remuneraciones medias mensuales de la EMIM (S6)
     motores/excel_series.py       escribe resultados/<Industria>/Series/
                                   Series_<industria>_Resultados.xlsx (lo lee el Word)
     motores/graficas_series.py    dibuja los PNG en resultados/<Industria>/Series/graficas/
@@ -52,6 +54,7 @@ import graficas_series as gs  # noqa: E402
 import series_mensuales as sm  # noqa: E402
 import series_pib as sp  # noqa: E402
 import series_scnm as ss  # noqa: E402
+import series_s6 as s6  # noqa: E402
 
 RESULTADOS = AQUI / "resultados"
 DESCARGAS = RESULTADOS / "series_descargas"
@@ -59,7 +62,7 @@ DESCARGAS = RESULTADOS / "series_descargas"
 # series_scnm.py; todas leen de la misma carpeta, datos/series/comunes/).
 PATRONES_COMUNES = (sm.PATRON_EMIM_INDICES, sm.PATRON_INPC, sm.PATRON_INPP,
                     sp.PATRON_PIB_CONSTANTES, sp.PATRON_PIB_CORRIENTES, ss.PATRON_S3,
-                    ss.PATRON_S7, ss.PATRON_S8)
+                    ss.PATRON_S7, ss.PATRON_S8, s6.PATRON_EMIM_DEPENDIENTE)
 
 
 def familia_mensual(clave, carpeta_copias, solo_copias):
@@ -78,6 +81,10 @@ def familia_puestos(clave, carpeta_copias, solo_copias):
     return ss.series_puestos_remuneraciones(clave, carpeta_copias=carpeta_copias, solo_copias=solo_copias)
 
 
+def familia_s6(clave, carpeta_copias, solo_copias):
+    return s6.series_s6(clave, carpeta_copias=carpeta_copias, solo_copias=solo_copias)
+
+
 # PUNTO DE EXTENSIÓN. Cada familia es (nombre para la consola, módulo, función). La función
 # recibe la clave del catálogo, la carpeta de copias y solo_copias, y devuelve un diccionario
 # con la forma de series_mensuales.series_mensuales: industria, nombre_editorial,
@@ -86,7 +93,10 @@ def familia_puestos(clave, carpeta_copias, solo_copias):
 # (nombre, código y clases), y series_pib y series_scnm no devuelven clases. S3, ranking de
 # las ramas, está en motores/series_scnm.py desde el 30 nov 2026, y S7 y S8 desde el 9 dic 2026
 # (series_puestos_remuneraciones). S8 lee la copia del INPC de S9: la familia mensual va antes,
-# así con --actualizar S8 usa el INPC que la mensual acaba de bajar.
+# así con --actualizar S8 usa el INPC que la mensual acaba de bajar. S6 (remuneraciones medias de
+# la EMIM, página 91) está en motores/series_s6.py desde el 9 dic 2026 y lee la misma copia del
+# INPC; su hoja la escribía vacía la familia mensual, que ya no lo hace (juntar() se queda con la
+# primera familia que escribe una hoja).
 # juntar() suma sus hojas, oraciones, Validacion y avisos, y excel_series.escribir pone las
 # hojas en el orden del contrato (excel_series.ORDEN_HOJAS). Si una familia también necesita
 # archivos comunes, sus patrones se agregan a PATRONES_COMUNES.
@@ -95,6 +105,7 @@ FAMILIAS = (
     ("PIB trimestral (S1 y S2)", "motores/series_pib.py", familia_pib),
     ("ranking de las ramas manufactureras (S3)", "motores/series_scnm.py", familia_ranking),
     ("puestos de trabajo y remuneración media anual (S7 y S8)", "motores/series_scnm.py", familia_puestos),
+    ("remuneraciones medias mensuales de la EMIM (S6)", "motores/series_s6.py", familia_s6),
 )
 
 

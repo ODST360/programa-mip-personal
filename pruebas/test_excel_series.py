@@ -24,6 +24,8 @@ sys.path.insert(0, str(RAIZ))
 import catalogo_industrias as catalogo  # noqa: E402
 import excel_series as es  # noqa: E402
 import series_mensuales as sm  # noqa: E402
+import series_s6 as s6  # noqa: E402
+import ejecutar_series as ej  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 from word.series import (PATRON_ENCABEZADO, carpeta_series, excel_series,  # noqa: E402
                          hoja_sin_datos, leer_oraciones_series, nombres_clases)
@@ -50,7 +52,10 @@ class LibrosDeLasSeisIndustrias(unittest.TestCase):
         cls.libros = {}
         for carpeta in INDUSTRIAS:
             clave = catalogo.ALIASES.get(carpeta.lower(), carpeta.lower())
-            resultado = sm.series_mensuales(clave, solo_copias=True)
+            # Desde el 9 dic 2026 la hoja S6 la escribe motores/series_s6.py, no la familia mensual:
+            # se juntan las dos como en ejecutar_series.py.
+            resultado = ej.juntar([sm.series_mensuales(clave, solo_copias=True), s6.series_s6(clave, solo_copias=True)],
+                                  ["motores/series_mensuales.py", "motores/series_s6.py"])
             ruta = es.escribir(resultado, cls.tmp / carpeta / "Series" / es.nombre_archivo(carpeta.lower()))
             cls.libros[carpeta] = (resultado, ruta)
 
@@ -106,7 +111,7 @@ class LibrosDeLasSeisIndustrias(unittest.TestCase):
                     else:
                         self.assertEqual(leido, "", hoja)
         _r, _ruta, wb = self.abrir("Calzado")
-        self.assertEqual(hoja_sin_datos(wb, sm.HOJA_S6), sm.MOTIVO_S6)
+        self.assertEqual(hoja_sin_datos(wb, sm.HOJA_S6), "")          # S6 con datos desde el 9 dic 2026
 
     def test_cifras_de_las_hojas_de_serie(self):
         """Cada celda numérica es el número que publica el INEGI; lo no numérico queda vacío."""
@@ -200,8 +205,8 @@ class LibrosDeLasSeisIndustrias(unittest.TestCase):
                 textos = [str(c) for fila in wb["Validacion"].iter_rows(values_only=True) for c in fila if c]
                 for v in resultado["validacion"]:
                     self.assertIn(v["hoja"], textos)
-                self.assertIn(sm.HOJA_S6, textos)          # en "Hojas sin datos"
-                self.assertIn(sm.MOTIVO_S6, textos)
+                self.assertIn(sm.HOJA_S6, textos)          # su fila de Validacion (motores/series_s6.py)
+                self.assertNotIn(sm.MOTIVO_S6, textos)     # el marcador de la fórmula pendiente ya no va
 
 
 if __name__ == "__main__":
