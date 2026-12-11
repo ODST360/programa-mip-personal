@@ -526,6 +526,10 @@ def titulo_grafica(doc, titulo, unidades="Porcentaje"):
                 space_after=0 if unidades else 8)
     p.paragraph_format.keep_with_next = True
     if unidades:
+        # entre paréntesis, como la maqueta VF de 2026 y las revisadas del 9 dic 2026
+        # («(Porcentaje)», «(Pesos a precios de 2018)»); ModeloMaqueta_2 (sep 2026) no los usaba
+        if not (unidades.startswith("(") and unidades.endswith(")")):
+            unidades = f"({unidades})"
         p = parrafo(doc, unidades, 12, align=WD_ALIGN_PARAGRAPH.CENTER,
                     space_after=4)
         p.paragraph_format.keep_with_next = True
