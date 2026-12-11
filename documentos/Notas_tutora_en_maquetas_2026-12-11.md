@@ -1,14 +1,20 @@
-# Notas de la tutora dentro de sus maquetas (11 dic 2026)
+# Notas escritas dentro de las maquetas de la tutora (11 dic 2026)
 
-**Para qué sirve.** En la reunión del 11 dic 2026 la tutora aclaró que las anotaciones que trae
-dentro de sus maquetas son personales: son para ella y su equipo (Felipe, Jorge, Eduardo) y **no
-van al Word**. Este documento dice cuáles son, para que nadie las copie al reporte y para que quien
+**Para qué sirve.** En la reunión del 11 dic 2026 la tutora aclaró que las anotaciones que traen
+sus maquetas son personales y **no van al Word**. Este documento dice cuáles son, para que nadie las copie al reporte y para que quien
 herede el Word sepa distinguirlas del texto que sí se reproduce.
 
 **Qué se revisó.** Las diez maquetas de `prompts/referencias/maquetas_2026-12-09/` (ocho
 revisadas y dos sin revisar). Ninguna trae comentarios de Word ni control de cambios: todas las
 notas van **resaltadas en amarillo** dentro del texto (unas pocas en cian, verde o letra roja), por
 eso se confunden con el reporte. Las páginas son aproximadas (se contaron por saltos de página).
+
+**Quién las escribió.** No se sabe nota por nota: no son comentarios de Word ni van con
+control de cambios, así que el archivo no guarda autor ni fecha de cada una. Solo consta quién
+guardó cada maqueta por última vez: Eduardo (Automotriz, Cerveza, Construcción, Textil, Hule y
+Juguete, de marzo a septiembre de 2026) y Natalia, la tutora (Calzado, Chocolate, Farmacéutica y
+Cemento, de mayo a octubre de 2026). Varias notas van dirigidas a Felipe, Jorge o Eduardo. Por eso
+ninguna se toma como instrucción para el programa; solo se registran para no copiarlas.
 
 **Cómo se buscó.** Se leyó el XML de cada `.docx` y se listó todo texto con resaltado o con letra
 de color; después se clasificó a mano en los tres grupos de abajo.
@@ -48,13 +54,12 @@ Aquí el resaltado solo marca que el texto es nuevo o que la cifra cambió:
   producción».
 - Chocolate y Juguete: «datos anuales deflactados» de remuneraciones.
 
-## 3. Ambiguas (piden algo sobre el texto del reporte; las decide la tutora)
+## 3. Ambiguas (piden algo sobre el texto del reporte; no se tocan)
 
 | Maqueta | Qué dice | Qué hace hoy el programa | Quién |
 |---|---|---|---|
-| Automotriz 25, p. 16 | «Proveedores **(incluye contado comercial)**» + «Eliminar lo amarillo en paréntesis» | La oración de financiamiento sale con el paréntesis desde `motores/generar_indicadores_SELECTOR.py` (líneas 100 y 116). Ninguna maqueta 26 lo trae. | EQUIPO EXCEL (Alejandro), pendiente 9.68 |
 | Cemento 26, p. 36 | «* La demanda final está integrada por…» + «SUGIERO ELIMINAR» | El Word la imprime (`reporte_mip.py`, `nota_pie(doc, NOTA_DF)`). Calzado, Textil, Farmacéutica, Construcción y Hule la conservan sin nota. | Preguntar a la tutora; no se toca mientras tanto |
-| Juguete 26 (sin revisar) | «valor o del volumen», «tres de las cuatro clases» | Son dudas de la tutora dentro del texto. | Esperar a que la revise |
+| Juguete 26 (sin revisar) | «valor o del volumen», «tres de las cuatro clases» | Son dudas escritas dentro del texto. | Esperar a que la revise |
 
 ## Lo que confirman las notas
 
@@ -64,4 +69,4 @@ Aquí el resaltado solo marca que el texto es nuevo o que la cifra cambió:
   la tutora en la reunión del 11 dic.
 - **Remuneraciones de la p. 91** (pregunta 13): la sugerencia de Cemento es poner índices porque los
   absolutos ya están en la gráfica anterior; Chocolate y Juguete dicen «datos anuales deflactados».
-  Queda abierta la duda de la propia tutora sobre datos anuales o mensuales.
+  Queda abierta la duda, escrita en Farmacéutica y Hule, sobre datos anuales o mensuales.
