@@ -250,6 +250,81 @@ class ArchivosFaltantes(unittest.TestCase):
         self.assertFalse(encontro)
         self.assertIn("No hay instrucciones para este archivo", salida.getvalue())
 
+    def test_s7_y_s8_tienen_su_seccion_de_instrucciones(self):
+        for nombre, texto in (("S7_puestos_dependientes_y_no_dependientes.iqy", "S7"),
+                              ("S8_remuneracion_media_anual.iqy", "S8")):
+            titulo, lineas = consola.instrucciones_insumo(nombre, INSTRUCCIONES)
+            self.assertIn(texto, titulo)
+            self.assertTrue(lineas)
+
+
+class ColumnasRepetidas(unittest.TestCase):
+    """Regla de quitar_repetidas (decisión del 9 dic 2026): repetida = mismo encabezado completo
+    (la ruta entera) y mismos valores; una columna sin ningún número nunca cuenta como repetida.
+    Tablas SINTÉTICAS con la forma de leer_tabla, cifras inventadas; la última prueba solo LEE la
+    copia real de S7 de datos/series/comunes/."""
+
+    DEP = "Insumos > Puestos de trabajo ocupados remunerados, dependientes de la razón social"
+    NOD = "Insumos > Puestos de trabajo no dependientes de la razón social"
+
+    def tabla(self, columnas):
+        """columnas = [(ruta, último tramo, [valores])]."""
+        encab = ["Periodos", "Marca", "Área geográfica"]
+        series = []
+        for k, (ruta, tramo, _v) in enumerate(columnas):
+            encab.append(f"{ruta} > {tramo} (Número de unidades) Anual /a")
+            info = series_inegi.describir_encabezado(encab[-1])
+            info["columna"] = 3 + k
+            series.append(info)
+        anios = [str(2020 + i) for i in range(len(columnas[0][2]))]
+        filas = [[a, "", "00 Nacional"] + [c[2][i] for c in columnas] for i, a in enumerate(anios)]
+        return {"encabezados": encab, "series": series, "filas": filas, "notas": [], "avisos": []}
+
+    def test_dependientes_y_no_dependientes_todo_nd_se_conservan(self):
+        t = self.tabla([(self.DEP, "4842 Autotransporte especializado", ["ND", "ND"]),
+                        (self.NOD, "4842 Autotransporte especializado", ["ND", "ND"])])
+        r = series_inegi.quitar_repetidas(t, 2)
+        self.assertEqual(len(r["series"]), 2)
+        self.assertEqual(r["columnas_quitadas"], [])
+        self.assertFalse(any(a.startswith("Quedan ") for a in r["avisos"]))
+
+    def test_mismo_ultimo_tramo_y_valores_con_otra_ruta_se_conservan(self):
+        t = self.tabla([(self.DEP, "3162 Calzado", ["10", "20"]), (self.NOD, "3162 Calzado", ["10", "20"])])
+        self.assertEqual(len(series_inegi.quitar_repetidas(t, 2)["series"]), 2)
+
+    def test_rama_igual_a_su_subsector_se_conserva(self):
+        t = self.tabla([(self.NOD, "Total subsector 315", ["2168"]), (self.NOD, "3152 Confección", ["2168"])])
+        self.assertEqual(len(series_inegi.quitar_repetidas(t, 2)["series"]), 2)
+
+    def test_misma_ruta_y_mismos_valores_se_quita(self):
+        t = self.tabla([(self.DEP, "3162 Calzado", ["10", "20"]), (self.DEP, "3162 Calzado", ["10", "20"])])
+        r = series_inegi.quitar_repetidas(t, 1)
+        self.assertEqual(len(r["series"]), 1)
+        self.assertEqual(len(r["columnas_quitadas"]), 1)
+
+    def test_misma_ruta_con_valores_distintos_se_conserva(self):
+        t = self.tabla([(self.DEP, "3162 Calzado", ["10", "20"]), (self.DEP, "3162 Calzado", ["10", "21"])])
+        self.assertEqual(len(series_inegi.quitar_repetidas(t, 2)["series"]), 2)
+
+    def test_copia_real_de_s7_conserva_las_100_series(self):
+        copia = next((RAIZ / "datos" / "series" / "comunes").glob(
+            "S7_puestos_dependientes_y_no_dependientes_*.csv"), None)
+        if copia is None:
+            self.skipTest("no está la copia de S7 en datos/series/comunes/")
+        r = series_inegi.quitar_repetidas(series_inegi.leer_copia(copia), 100)
+        self.assertEqual(len(r["series"]), 100)
+        self.assertEqual(r["columnas_quitadas"], [])
+
+        def valor(tramo_concepto, nombre, anio):
+            s = next(s for s in r["series"] if s["nombre"] == nombre and tramo_concepto in s["encabezado"])
+            return next(f[s["columna"]] for f in r["filas"] if f[0] == anio)
+        # Los dos casos del 9 dic 2026: valores iguales, series distintas, las dos se quedan.
+        self.assertEqual(float(valor("no dependientes", "3152 Confección de prendas de vestir", "2025")),
+                         float(valor("no dependientes", "Total subsector 315", "2025")))
+        self.assertEqual(float(valor("ocupados remunerados", "2389 Otros trabajos especializados para la "
+                                     "construcción", "2025")),
+                         float(valor("ocupados remunerados", "Total subsector 238", "2025")))
+
 
 if __name__ == "__main__":
     unittest.main()
