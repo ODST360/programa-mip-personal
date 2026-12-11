@@ -13,7 +13,7 @@ del paso 1b (prompt 07; `motores/series_pib.py` y `motores/series_mensuales.py`)
     75  Puestos de trabajo, SCNM (S7_Puestos)
     76  Personal ocupado EMIM (S5_EMIM_personal)
     90  Remuneración media mensual por año, SCNM, a pesos de 2018 (S8_Remuneraciones_anuales)
-    91  Remuneraciones medias EMIM (S6_EMIM_remuneraciones; hoy sin datos: fórmula pendiente)
+    91  Remuneraciones medias EMIM (S6_EMIM_remuneraciones; motores/series_s6.py, método de Cemento)
     92  INPC: variación del genérico y del general (S9_INPC)
     93  INPC: índices (S9_INPC)
     94  INPP: variación general, industria y clases (S10_INPP)
@@ -78,7 +78,7 @@ FUENTE_INPC = ("Fuente: INEGI. Índice Nacional de Precios al Consumidor. Base s
                "julio de 2018.")
 FUENTE_INPP = "Fuente: INEGI. Índice Nacional de Precios Productor (INPP). {base}."
 FUENTE_S6 = ("Fuente: INEGI. Encuesta Mensual de la Industria Manufacturera (EMIM), serie 2018. "
-             "Índice Nacional de Precios al Consumidor, base segunda quincena de julio de 2018.")
+             "Índice Nacional de Precios al Consumidor. Base segunda quincena de julio de 2018.")
 FUENTE_S8 = ("Fuente: INEGI. Sistema de Cuentas Nacionales de México (SCNM), base 2018. Índice Nacional de "
              "Precios al Consumidor. Base segunda quincena de julio de 2018.")
 # Nota fija de la maqueta VF (p. 7) bajo el ranking: el denominador es el valor agregado a
@@ -552,24 +552,29 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
     _pagina_puestos(p)
     subtitulo(doc, "Evolución del número de personas ocupadas")
     _pagina_emim(p, HOJA_S5, "Variación anual personal EMIM", f"Personal ocupado en {IND}",
-                 "Índice base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
+                 "Índice Base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
 
-    # 91. Remuneraciones medias EMIM: hoy la etapa 1 la deja sin datos (fórmula pendiente).
+    # 91. Remuneraciones medias EMIM (hoja S6, motores/series_s6.py). El periodo es el del
+    # tabulado de remuneraciones ("Periodo remuneraciones EMIM"), que puede ir un mes por
+    # delante o por detrás del de los índices de S4 y S5 ("Periodo EMIM"): con este último el
+    # texto diría un mes y las cifras serían de otro (pedido de Alejandro, 9 dic 2026).
     motivo = hoja_sin_datos(wb, HOJA_S6)
     # Encabezado como la maqueta (p. 90, "Remuneraciones"), la página 90 (hoja S8) y, en
     # página nueva, la 91.
     encabezado(doc, "Remuneraciones")
     _pagina_remuneraciones_anuales(p)
-    titulo_grafica(doc, "Remuneraciones medias mensuales", "Pesos a precios de 2018")
+    titulo = ("Remuneraciones medias mensuales", "Pesos a precios de 2018")
     if motivo:
+        titulo_grafica(doc, *titulo)
         p.marcar(f"Remuneraciones medias EMIM: {motivo}")
     else:
         nombres = nombres_clases(wb, HOJA_S6)
-        periodo, _ = p.valor("Periodo EMIM")
+        periodo, _ = p.valor("Periodo remuneraciones EMIM")
         ind, motivo_ind = p.valor("Variación anual remuneraciones EMIM, industria")
         clases, no_pub, sin_dato = clases_con_valor(oraciones, "Variación anual remuneraciones EMIM", nombres)
         p.marcar_sin_dato("Remuneraciones medias EMIM", sin_dato)
         if periodo is None or (ind is None and not clases):
+            titulo_grafica(doc, *titulo)
             p.marcar(f"Remuneraciones medias EMIM: {motivo_ind}")
         else:
             tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} {t}")
@@ -577,7 +582,10 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
                      f"en {periodo} respecto al mismo mes del año anterior de ")
             texto += (f"{pct(ind) if tramo else f1(ind) + ' por ciento'}" if ind is not None else "") + \
                      (f", {tramo}" if ind is not None and tramo else tramo) + "."
+            # como la maqueta (Calzado, Cemento, Farmacéutica y Hule, 9 dic 2026): primero el
+            # párrafo y después el título de la gráfica
             parrafo(doc, texto)
+            titulo_grafica(doc, *titulo)
             p.grafica("s06", FUENTE_S6, p.nota_no_publicadas(no_pub, "la EMIM"))
     p.info["incluidas"].append("Remuneraciones medias (EMIM)")
     salto_pagina(doc)
