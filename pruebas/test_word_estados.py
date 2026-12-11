@@ -65,11 +65,12 @@ class ConLibro(unittest.TestCase):
         t = textos(doc)
         oracion = next(x for x in t if x.startswith("En 2023, la Producción bruta de la industria sintética"))
         self.assertIn("seis entidades federativas, las cuales representaron el 85.7% de la producción nacional", oracion)
-        self.assertIn(we.LEYENDA_ND, t)
         tabla = doc.tables[0]
         self.assertEqual([c.text for c in tabla.rows[0].cells], ["Entidad federativa", "%"])
         self.assertEqual([c.text for c in tabla.rows[1].cells], ["Total nacional", "100.0"])
-        self.assertEqual(tabla.rows[-1].cells[1].text, "n.d.")
+        # la entidad confidencial del caso (estado «n.d.» en el Excel) no va a la tabla del Word
+        self.assertEqual(len(tabla.rows), 1 + 1 + 8)            # encabezado, total y 8 publicadas
+        self.assertNotIn("n.d.", [r.cells[1].text for r in tabla.rows])
 
     def test_pendiente_solo_con_el_motivo(self):
         doc = Document()
