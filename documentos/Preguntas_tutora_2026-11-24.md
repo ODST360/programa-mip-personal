@@ -259,3 +259,99 @@ dudosa.
 5. **Porcentajes de un estrato sin unidades.** Usted aprobó «—» el 13 de noviembre para ese
    caso, y hoy sale así en Mezcal (251 personas y más). Con «no se pone el dato», ¿esos
    porcentajes siguen con «—» o quedan vacíos como el denominador cero?
+
+## H. Lista para la reunión del 11 de diciembre (propuesta)
+
+Junta en una sola lista lo que sigue abierto de las secciones anteriores (F-4, G-1, G-2, G-5),
+las preguntas del diseño de estados e históricos (T-1 a T-10, `documentos/Diseno_estados_e_historicos_CE_2026-12-07.md`),
+la S-12 y lo que salió del 9 al 11 de diciembre: las maquetas nuevas (`prompts/referencias/maquetas_2026-12-09/`)
+y los puntos de Alejandro (base de 6 industrias, maqueta de Hule, S6 en Cemento, precios, S7 y S8).
+Armada por Lázaro y revisada con Alejandro para mandar una sola lista. Las ★ son las que más frenan
+el cierre. Las respuestas se anotan debajo de cada pregunta después de la reunión.
+
+**Censos**
+
+1. ★ Química, temas que solo se publican por rama (tecnología digital, ventas por internet,
+   financiamiento y discapacidad): ¿presentamos cada rama por separado, aclarando que la cifra es
+   de la rama completa, o sumamos las ramas como total? (G-2)
+2. ★ La clase 325411 aparece en Química y en Farmacéutica: ¿en cuál va?
+3. ★ Estrato sin unidades: ¿celda vacía y la frase «Esta clase de actividad no tiene unidades
+   económicas grandes», como en sus maquetas? ¿También en las 12 industrias que ya corren? (G-5)
+4. Porcentaje con denominador cero: celda vacía, ¿con nota al pie o sin nada? (G-4)
+5. Hule 326212: su maqueta dice que se concentra en medianas y grandes, pero esa clase no tiene
+   unidades de 251 y más. ¿Corregimos la frase?
+6. ★ Tamaños en Restaurantes, Lavanderías, Mensajería y Autotransporte: el acuerdo del Diario
+   Oficial pone las medianas de servicios entre 51 y 100 personas, pero los tabulados solo traen
+   el estrato de 51 a 250. ¿Cómo nombramos ese estrato? (G-3)
+7. Tequila y Mezcal: cuando dijo «el objetivo es hacer uno por separado», ¿se refería a un
+   documento de tequila y otro de mezcal? Su Planeación dice que las dos clases «no se suman»;
+   ¿la actualiza con lo que autorizó el 3 de diciembre? (G-1)
+8. Personal informal por sexo (lámina 26 de la maqueta de Lavanderías): ¿qué porcentaje quiere?
+   (a) Reparto: mujeres entre el total del personal informal; mujeres y hombres suman 100 (en
+   Gráfica, 35.4 % y 64.6 %). (b) Tasa: mujeres informales entre el total de mujeres ocupadas en
+   la industria, y lo mismo para hombres; no suman 100. (F-4)
+9. ★ Base de 6 industrias (Hule, Restaurantes, Lavanderías, Juguete, Tequila y Mezcal): las
+   columnas F, G, AH, AI y AJ (producción, remuneraciones e ingresos) vienen en miles de pesos
+   con rótulo de millones, y el reparto de ventas por internet no coincide con el tabulado 25
+   (Hule 3262: 21.4 % según el tabulado, contra el 100 % que sale con la base). ¿De qué tabulado
+   se armó la base? Alejandro tiene el detalle de cada celda.
+
+**Estados e históricos (páginas 8 a 20, 44 a 46 y 78 a 81)**
+
+10. ★ Reprodujimos sus cifras de Calzado con los Datos Abiertos de los Censos Económicos del
+    INEGI. ¿Es la fuente que usó? Sus tablas de estados traen cifras de 11 estados que el INEGI
+    publica en blanco por confidencialidad (Aguascalientes, Baja California, Chiapas, Coahuila,
+    Querétaro, Quintana Roo, San Luis Potosí, Tabasco, Tamaulipas, Tlaxcala y Zacatecas). ¿Las
+    ponemos como «n.d.» o hay otra fuente que podamos usar? (T-1)
+11. Cuando por esos estados confidenciales no se puede asegurar cuáles son las seis entidades
+    principales, ¿omitimos la oración «se concentró en seis entidades» o la escribimos con las
+    publicadas y una nota? (T-2)
+12. Si el sexto y el séptimo lugar empatan (pasa seguido al contar unidades económicas), ¿qué
+    entidad va, las dos, o se omite la oración? (T-9)
+13. «Representaron el X %»: en su maqueta de Cerveza (p. 20) se suman los porcentajes ya
+    redondeados (51.5); sumando las cifras da 51.3. ¿Cuál usamos? (T-10)
+14. En Química, Juguete y Automotriz casi todos los estados son confidenciales. ¿Presentamos la
+    sección con «n.d.», solo por clase, o la omitimos? (T-6)
+15. Página 20: las maquetas 26 solo dicen «DENUE», pero la de Cerveza 25 trae unidades por
+    estado de los Censos 2024. ¿Cuál quiere? (T-5)
+16. Páginas 44 a 46: la gráfica junta los Censos (2003 a 2023) y el DENUE (2025), que no se
+    levantan igual. ¿La dejamos así, con la nota, o llega a 2023? (T-8)
+17. Página 78: ¿«servicios» incluye transportes y servicios financieros? En las industrias que no
+    son manufacturas, ¿contra qué grupo se compara? (T-3)
+18. ¿Cuántos decimales en las tablas de estados? (T-4)
+
+**Maquetas y formato**
+
+19. Maquetas 25 (Cerveza, Chocolate, Automotriz, Construcción): ¿siguen siendo la base? Para las
+    industrias sin maqueta, ¿usamos la estructura de Calzado, Cemento y Hule 26?
+20. ¿El cuadro de clientes va en rosa o en azul? ¿La infografía de la página 1 es obligatoria?
+21. Su maqueta de la matriz trae frases que solo valen para la cerveza («canales de venta de
+    botella cerrada…»). Las maquetas 26 no traen esas oraciones. ¿Nos da esas frases para cada
+    industria, o las quitamos? (D-1)
+22. En las maquetas sin revisar, Hule dice «Cámara Nacional de la Industria del hule (CANAICAL)»
+    y Juguete «Cámara Nacional de la Industria Hulera (CNIH)». ¿Cuál es el organismo correcto de
+    cada una?
+23. Las unidades bajo los títulos de las gráficas: en las maquetas 26 van entre paréntesis,
+    «(Porcentaje)», y en su maqueta de la matriz del 24 de noviembre sin paréntesis. ¿Todo el
+    documento con paréntesis? (Hoy el Word los pone en todas las gráficas, #162.)
+24. Página 91: dice «mismo mes de año anterior» y las páginas 5 y 76 «mismo mes del año
+    anterior». ¿Usamos «del» en las tres?
+25. Maqueta de Hule: sus páginas de remuneraciones (S8, p. 90, y S6, p. 91) traen las cifras de
+    Calzado (7,650 pesos; 3.8, 3.5 y 5.1 %). ¿Usamos las que calcula el programa para Hule?
+
+**Series del INEGI**
+
+26. Personal ocupado por clase (página 76): el Banco de Indicadores solo publica la EMIM hasta
+    subsector y nosotros usamos los tabulados de la EMIM por clase. ¿Es la misma fuente que usó?
+27. Índice de precios de la industria gráfica: ¿qué genérico del INPC le corresponde?
+28. Página 7: sus maquetas usan dos versiones distintas de los datos de 2024 y la que publica hoy
+    el INEGI es una tercera (los lugares coinciden, pero cambian algunos porcentajes; Cemento da
+    1.7 % en vez de 1.8 %). ¿Qué fecha de consulta usamos? (S-12)
+29. Página 91 (S6): en la maqueta de Cemento anotó «poner aquí mejor los índices», y en las de
+    Farmacéutica y Hule pregunta por qué ahí se usan cifras mensuales y no el índice. Hoy la página
+    va en pesos de 2018 (remuneraciones entre personal, deflactadas con el INPC, método de
+    Cemento). ¿Pesos, como su página, o índices?
+30. Precios (INPC e INPP, páginas 92 a 95): cuando dijo «dejarlo como está», ¿significa conservar
+    las páginas como están ahora?
+31. Puestos y remuneraciones anuales (S7 y S8, páginas 75 y 90): ¿usamos el último año publicado
+    (2025, preliminar) o nos quedamos en 2024?
