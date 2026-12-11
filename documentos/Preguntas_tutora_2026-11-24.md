@@ -39,6 +39,8 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    cortes. Aplica a Restaurantes y Lavanderías, y ahora a Construcción, Mensajería y
    Autotransporte. ¿Usamos esos mismos nombres en todas, los ajustamos por sector (con qué
    rangos) o nombramos solo el rango de personal ocupado?
+   **Respuesta (reunión del 3 dic 2026; notas de Lázaro en el Word de la reunión):** «Se conserva el nuestro
+   ajustado por sector»: los nombres se ajustan por sector. Falta el detalle de los cortes (G-3).
 5. **Código rector de las industrias formadas por varias unidades** (9.42). Automotriz,
    Chocolate y Confitería, Juguete, Química y Textil y Confección no tienen un código superior
    que las contenga en el catálogo. Por eso no tienen PIB trimestral ni participación en las
@@ -56,6 +58,11 @@ Entre paréntesis va el número del pendiente en `PLAN_EQUIPO.md`.
    realidad es un cero: esa clase no tiene unidades grandes. Le sugerimos que la base traiga 0 en
    todo ese renglón en lugar del blanco; así el programa lo lee como estrato sin unidades y las
    oraciones vuelven, sin que tengamos que rellenar nada. ¿Le parece?
+   **Respuesta (reunión del 3 dic 2026; notas de Lázaro en el Word de la reunión):** «Se pone cero dentro del
+   programa, no hay unidades de ese tamaño.» Lectura del equipo: la base no se cambia; el
+   programa escribe 0 en ese renglón cuando los estratos presentes suman el total (la regla de
+   F-5). Ese 0 es una cifra que el programa deduce y no lee: se señala en el código y en el
+   prompt 05.
 8. **Marcas de los datos que faltan.** **RESUELTA (13 nov 2026; PLAN_EQUIPO.md 9.52 k):**
    usted aprobó una marca por significado: `0` cero real; `n.d.` confidencial; `n.p.` dato que
    solo se publica agregado; `—` estrato sin unidades económicas; un faltante sin explicación no
@@ -125,6 +132,11 @@ y las actividades. El Word de la cerveza coincide con ella, salvo lo que pregunt
 7. **Suministro de personal.** Su maqueta cita «suministro de personal permanente (Clase
    561330)» entre los insumos 100% nacionales. El 24 de septiembre la responsable pidió no
    citar el suministro de personal en esa oración. Seguimos su maqueta: ¿correcto?
+   **Respuesta (reunión del 3 dic 2026; notas de Lázaro en el Word de la reunión):** «Se excluye de la
+   presentación.» El suministro de personal (561330, o servicios de empleo 5613 cuando se trabaja
+   por rama) no se cita en «Destacan por ser 100% insumos nacionales». En Gráfica era la única
+   actividad 100 % nacional, así que su oración queda sin actividades, como en Automotriz,
+   Chocolate, Juguete y Textil: sigue abierta D-2.
 8. **Concordancia con nombres en plural.** En industrias como «los servicios de lavandería y
    tintorería», las oraciones de la maqueta quedan «la participación… que requirió los
    servicios…» y «también participa como proveedora». ¿Cambiamos el verbo a plural
@@ -161,6 +173,12 @@ reglas: deja el dato fuera y lo anota como pendiente.
    ¿Nos autoriza a sumar 312144 y 312145 para tener 312142 en los Censos, o esa industria se
    queda sin datos de Censos? Esta decisión no detiene a las demás industrias ni al piloto de
    Química.
+
+   **Respuesta (reunión del 3 dic 2026; notas de Lázaro en el Word de la reunión):** «Sí sumamos para censos, ya
+   que hay que hacer un documento para Tequila y Mezcal, pero lo dejamos para al final. El
+   objetivo es hacer uno por separado, pero a veces no se puede. Queda pendiente.» Autoriza la
+   suma; el documento de Tequila y Mezcal se hace al final del cierre. Por confirmar qué quiere
+   decir «uno por separado» (G-1).
 2. **Química: temas que solo se publican por rama.** Los tabulados de uso de tecnología digital
    (80), ventas por internet (25), financiamiento (18) y contratación de personal con
    discapacidad (22) publican esos temas por rama, no por clase. La industria química de su
@@ -168,6 +186,10 @@ reglas: deja el dato fuera y lo anota como pendiente.
    de la industria (por ejemplo, la rama 3254 incluye la 325412, que su Planeación asigna solo a
    Farmacéutica). Por eso proponemos no presentar esos cuatro temas para el total de la
    industria química. ¿Está de acuerdo?
+   **Respuesta (reunión del 3 dic 2026; notas de Lázaro en el Word de la reunión):** no acepta omitirlos. «Muchos
+   datos se hacen a nivel de rama. Se pone hasta donde llegue. Se presenta. El programa debe
+   entender el alcance.» Los cuatro temas se presentan con el nivel más detallado que publique
+   el INEGI (la rama), diciendo ese alcance. Cómo se presentan: G-2.
 3. **Porcentajes con denominador cero.** En la industria gráfica hay 250 celdas cuyo
    denominador es 0 en estratos que sí tienen unidades económicas; por ejemplo, ninguna unidad
    del estrato obtuvo financiamiento, así que no se puede calcular de qué fuente vino. Ese
@@ -175,6 +197,9 @@ reglas: deja el dato fuera y lo anota como pendiente.
    cero real (`0`), un dato confidencial (`n.d.`) y un dato que solo se publica agregado
    (`n.p.`). ¿Cómo lo representamos en el Excel, en las gráficas y en el Word: con «—», con la
    celda vacía o con otra marca?
+   **Respuesta (reunión del 3 dic 2026; notas de Lázaro en el Word de la reunión):** «No se pone.» Y, bajo el caso
+   de Lavanderías del documento de la reunión: «No se agrega nada». La celda queda vacía, sin
+   marca nueva, que es lo que el programa ya hace. Por confirmar las notas (G-4).
 4. **Personal informal por sexo (lámina 26).** Hay dos formas de calcularlo:
    - *Reparto:*
      mujeres (u hombres) que trabajan en la informalidad entre el total del personal informal (tabulado 31).
@@ -184,6 +209,7 @@ reglas: deja el dato fuera y lo anota como pendiente.
 
    ¿Cuál quiere? En la maqueta de Lavanderías, la economía nacional y las manufacturas suman
    100, pero la industria no.
+   No se vio en la reunión del 3 dic: sigue abierta.
 5. **Cuándo se usa la marca «—» (estrato sin unidades económicas).** Usted aprobó la marca el 13
    de noviembre; falta autorizar la regla para aplicarla. A veces el INEGI no publica el renglón
    de un estrato. Proponemos marcarlo con «—» (no hay unidades de ese tamaño) solo cuando los
@@ -194,3 +220,42 @@ reglas: deja el dato fuera y lo anota como pendiente.
    publicados suman 1 617, el grupo agrupado tiene 4 y el Total es 1 621), el estrato queda como
    no disponible y no se escribe ningún cero. Es la misma regla que ya usa el Word en las
    oraciones por unidad (PR #108). ¿La autoriza?
+   **Respuesta (reunión del 3 dic 2026; notas de Lázaro en el Word de la reunión):** «No se pone el dato.» Lectura
+   del equipo, junto con la de Hule (A-7): si la regla se cumple, el estrato no tiene unidades y
+   el programa pone 0 en sus absolutos; si no se cumple (renglón agrupado, suma distinta del
+   total), no se pone ningún dato. Por confirmar cómo se ven los porcentajes de un estrato sin
+   unidades (G-5).
+
+## G. Seguimiento de la reunión del 3 de diciembre
+
+Las respuestas del 3 dic se anotaron a mano durante la reunión, en el documento que se le
+presentó (`documentos/reuniones/2026-12-03_tutora/Avances_y_decisiones_2026-12-03.docx`). Antes de programarlas,
+confirmamos con usted estos detalles. Mientras tanto, el programa no aplica ninguna lectura
+dudosa.
+
+1. **Tequila y Mezcal: «uno por separado».** ¿Quiere decir un documento de tequila (312144) y
+   otro de mezcal (312145) en lo que publique cada clase (Censos y series), y la suma 312142
+   solo donde no se pueda separar (la matriz no publica las dos clases)? ¿O un documento de la
+   industria integrada, aparte de las 17? Su Planeación dice que esos dos códigos «no se suman»:
+   ¿la actualiza usted con la autorización del 3 dic? Nosotros no modificamos las bases.
+2. **Química por rama, «hasta donde llegue».** Las 15 clases están en seis ramas (3251, 3252,
+   3253, 3254, 3255 y 3259), y esas ramas traen también clases que no son de la industria (la
+   3254 trae la 325412, que es de Farmacéutica). Proponemos presentar cada rama por separado,
+   con su nombre y una nota que diga que la cifra es de la rama completa y no solo de las clases
+   de la industria, sin sumar las ramas. ¿Así, o prefiere otra forma?
+3. **Tamaños ajustados por sector.** El acuerdo del Diario Oficial del 30 de junio de 2009
+   corta por número de trabajadores así: micro hasta 10 en todos los sectores; pequeña de 11 a
+   30 en comercio y de 11 a 50 en industria y servicios; mediana de 31 a 100 en comercio, de 51 a
+   100 en servicios y de 51 a 250 en industria. El tamaño, además, combina trabajadores (10 %) y
+   ventas anuales (90 %), y los Censos no publican las ventas por empresa. Construcción va como
+   industria y no cambia; Restaurantes, Lavanderías, Mensajería y Autotransporte son servicios.
+   Los tabulados temáticos solo traen cuatro cortes (hasta 10, 11 a 50, 51 a 250, 251 y más), así
+   que en servicios el de 51 a 250 junta medianas y grandes y no se puede partir. En el tabulado
+   37 sí hay cortes en 100. ¿Cómo nombramos ese estrato en servicios: «medianas y grandes (51 a
+   250 personas)», solo el rango, u otra forma? ¿Y en el tabulado 37 cortamos en 100?
+4. **Denominador cero, «no se pone».** Hoy la celda queda vacía, la pestaña «Fuente» del Excel
+   explica por qué («sin universo, no aplica, no es 0 %») y la gráfica lleva una nota al pie.
+   ¿Se conservan esas dos notas?
+5. **Porcentajes de un estrato sin unidades.** Usted aprobó «—» el 13 de noviembre para ese
+   caso, y hoy sale así en Mezcal (251 personas y más). Con «no se pone el dato», ¿esos
+   porcentajes siguen con «—» o quedan vacíos como el denominador cero?

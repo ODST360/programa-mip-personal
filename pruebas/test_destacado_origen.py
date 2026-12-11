@@ -4,7 +4,8 @@
 Regla (PLAN_EQUIPO.md 5.4 y 9.61 c, 25 nov 2026; maqueta de la matriz de la tutora del
 24 nov 2026): "Sí" en cada actividad del cuadro con código cuya Nacional % vale 100.0 tal
 como está escrita, en el orden de la tabla y sin máximo; nunca el Total ajustado ni el
-Resto; ninguna si ninguna vale 100.0.
+Resto; ninguna si ninguna vale 100.0; nunca el suministro de personal (5613, 56133 y 561330;
+decisión de la tutora del 3 dic 2026, D-7).
 
 Datos SINTÉTICOS en memoria (códigos y cifras inventados); no escribe archivos ni toca
 datos/.
@@ -42,6 +43,16 @@ class PruebaDestacadoOrigen(unittest.TestCase):
     def test_ninguna_si_ninguna_vale_100(self):
         top = [fila("111", "uno", 99.9), fila("222", "dos", None), fila("333", "tres", 50.0)]
         self.assertEqual(mpi.destacados_origen(top), [])
+
+    def test_nunca_el_suministro_de_personal(self):
+        # Decisión de la tutora del 3 dic 2026 (D-7): rama 5613, subrama 56133 y clase 561330.
+        top = [fila("111193", "cebada", 100.0), fila("561330", "suministro", 100.0),
+               fila("5613", "servicios de empleo", 100.0), fila("56133", "suministro", 100.0),
+               fila("484111", "autotransporte", 100.0), fila("561320", "empleo temporal", 99.9)]
+        self.assertEqual(mpi.destacados_origen(top), [0, 4])
+
+    def test_solo_suministro_queda_sin_marcas(self):
+        self.assertEqual(mpi.destacados_origen([fila("5613", "servicios de empleo", 100.0)]), [])
 
     def test_fila_sin_codigo_no_se_marca(self):
         self.assertEqual(mpi.destacados_origen([fila("", "sin código", 100.0)]), [])

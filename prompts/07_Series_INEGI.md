@@ -1,6 +1,6 @@
 | **Etapa**       | 1b: series del INEGI por industria (SCNM, EMIM, INPC, INPP)              |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales. 0.4, 30 oct 2026 (EQUIPO EXCEL): hallazgo de la fila vacía. 0.5, 1 nov 2026 (EQUIPO EXCEL): archivos faltantes y tarjeta de instrucciones (9.48 e) |
+| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales. 0.4, 30 oct 2026 (EQUIPO EXCEL): hallazgo de la fila vacía. 0.5, 1 nov 2026 (EQUIPO EXCEL): archivos faltantes y tarjeta de instrucciones (9.48 e). 9 dic 2026 (EQUIPO EXCEL): S7 y S8 implementados en `motores/series_scnm.py` con IQY comunes; regla nueva de columnas repetidas (ruta completa). Mismo día: S6 en `motores/series_s6.py` con el método de Cemento (decisión de la tutora) |
 | **Programa**    | `series_inegi.py` + `motores/series_inegi.py` (núcleo) + `motores/series_scnm.py` + `motores/series_mensuales.py` + `motores/graficas_series.py`. Ninguno existe todavía |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3). La familia mensual la escribe el EQUIPO WORD con acuerdo previo y revisión del EQUIPO EXCEL en el PR |
 
@@ -46,9 +46,9 @@ del INPC; la lista de series es la misma.
 | S3 | 7 | PIB anual 2024 de las 86 ramas manufactureras y del total 31-33 | SCNM, Cuentas de bienes y servicios base 2018: valor agregado bruto en valores básicos por rama, a precios corrientes (claves 780967 a 781074: total 31-33, 21 subsectores y 86 ramas) | Rama (86 series) | Anual; página FIJA en 2024 (`aamax=2024`) | Millones de pesos corrientes | SCNM |
 | S4 | 5 | Índice de volumen físico de la producción: 31-33, rama y clases publicadas | EMIM, 2018 = 100 | Sector, rama, clase | Mensual desde 2007 | Índice | Mensual |
 | S5 | 76 | Índice de personal ocupado: 31-33, rama y clases | EMIM, 2018 = 100 | Sector, rama, clase | Mensual | Índice | Mensual |
-| S6 | 91 | Remuneraciones medias mensuales: rama y clases | EMIM, serie 2018, deflactadas con S9 | Rama, clase | Mensual | Pesos de 2018 | Mensual |
-| S7 | 75 | Puestos de trabajo | SCNM base 2018, Cuentas de bienes y servicios › Insumos de mano de obra: puestos remunerados dependientes de la razón social + puestos no dependientes (claves 785434 + 785803) | Rama | Anual desde 2003 (último dato 2025 p1 al 25 oct 2026) | Número de puestos | SCNM |
-| S8 | 90 | Remuneraciones medias anuales | SCNM: remuneración media por puesto remunerado que publica el INEGI (clave 786172, pesos al año) entre doce, deflactada con el INPC promedio anual (S9) | Rama | Anual desde 2003 (último dato 2025 p1 al 25 oct 2026) | Pesos de 2018 | SCNM |
+| S6 | 91 | Remuneraciones medias mensuales: rama y clases | EMIM, serie 2018, valores absolutos corrientes del personal dependiente de la razón social (tabulado común `EMIM_dependiente_*.xlsx`, 9 dic 2026), deflactadas con el INPC general de S9 (`motores/series_s6.py`) | Rama, clase | Mensual desde 2018/01 | Pesos de 2018 por persona al mes | S6 (propia) |
+| S7 | 75 | Puestos de trabajo | SCNM base 2018, Cuentas de bienes y servicios › Insumos de mano de obra: puestos remunerados dependientes de la razón social + puestos no dependientes. IQY común `datos/series/comunes/S7_puestos_*.iqy` (9 dic 2026): 50 unidades × 2 conceptos = 100 claves (en Calzado, 785434 + 785803) | Rama, subsector o sector (23) | Anual desde 2003 (último dato 2025 p1 al 9 dic 2026) | Número de puestos | SCNM |
+| S8 | 90 | Remuneraciones medias anuales | SCNM: remuneración media anual por puesto dependiente de la razón social (pesos corrientes) entre doce, deflactada con el INPC general promedio de los 12 meses. IQY común `S8_remuneracion_media_*.iqy` (50 claves; en Calzado, 786172); el INPC, del IQY común de S9 | Rama, subsector o sector (23) | Anual desde 2003 (último dato 2025 p1 al 9 dic 2026) | Pesos de 2018 | SCNM |
 | S9 | 92 y 93 | INPC general e índice del genérico de la industria | INPC, base 2a quincena de julio de 2018 | Genérico | Mensual | Índice | Mensual |
 | S10 | 94 y 95 | INPP general, rama y clases | INPP, base julio 2019 | Rama, clase | Mensual | Índice | Mensual |
 
@@ -74,10 +74,18 @@ divide.
 | Ranking de ramas | Participación de cada rama en el PIB manufacturero del año (S3), ordenadas de mayor a menor, sin los totales de subsector; lugar de la industria y número de ramas (86). "Resto de las ramas" = suma de los montos de las ramas que siguen a la industria entre el total × 100, no 100 menos los porcentajes ya redondeados: así da 4.3 %, como la maqueta | Ubica a la industria entre sus pares con el valor agregado a precios básicos, que excluye impuestos y subsidios y por eso es comparable entre ramas (nota de la maqueta, página 7) | S3 |
 | Deflactación a pesos de 2018 | Valor corriente / INPC del periodo × 100, con el INPC en su base original (2a quincena de julio de 2018 = 100), sin reajustarlo a 2018 = 100. Series anuales: INPC promedio de los 12 meses del año (D-6 resuelta para S8 el 25 oct 2026: reproduce la página 90; reajustar la base falla por unos 18 pesos en todos los años). Series mensuales: INPC del mes (S6, por confirmar) | Quita la inflación para que las remuneraciones sean comparables en el tiempo; el INPC es el deflactor del poder de compra de las personas ocupadas | S6, S8 |
 | Remuneración media | Remuneración media anual por puesto que publica el INEGI (786172) / 12. Esa serie es la remuneración de asalariados entre los puestos remunerados dependientes de la razón social (comprobado en los 23 años) | Convierte el pago anual en un pago mensual por puesto, que es lo que lee la maqueta. Se divide entre puestos remunerados y no entre puestos totales porque a los no dependientes les paga otra razón social (con los totales, el deflactor que reproduciría la maqueta valdría 93.7 en 2018, imposible) | S8 |
-| Puestos de trabajo | Puestos remunerados dependientes de la razón social (785434) + puestos no dependientes de la razón social (785803) | La maqueta cuenta a todos los que trabajan en la rama, también a los que contrata otra razón social; la suma reproduce la página 75 de 2003 a 2023 | S7 |
+| Puestos de trabajo | Puestos remunerados dependientes de la razón social (785434) + puestos no dependientes de la razón social (785803). Si en un año falta uno de los dos («ND» o celda sin número), el total de ese año queda vacío, nunca 0 | La maqueta cuenta a todos los que trabajan en la rama, también a los que contrata otra razón social; la suma reproduce la página 75 de 2003 a 2023 | S7 |
+| Participación de los no dependientes | No dependientes / total de puestos × 100, un decimal, en la hoja S7 (no va al Word) | Muestra cuánto del empleo de la rama lo contrata otra razón social; en Calzado cae de 10.3 % (2003) a 1.8 % (2024), sobre todo después de la reforma de subcontratación de 2021, y explica parte de la caída del total en 2024 | S7 |
+| Varias unidades | Para armar una industria con varias unidades se suman absolutos (puestos, remuneraciones totales), nunca medias. No se hace todavía: el 9 dic 2026 solo se calculan las industrias cuya unidad (rector o única) publica el Banco | Una media de medias pesaría igual a una rama chica que a una grande | S7, S8 |
 
 La deflactación se escribe una sola vez, en `motores/series_mensuales.py` (familia que
-trae el INPC), y `series_scnm.py` la reutiliza para S8.
+trae el INPC), y `series_scnm.py` la reutiliza para S8 (`deflactar(anual=True)`).
+
+Año de corte de S7 y S8 (9 dic 2026): el último año publicado en la consulta, con su marca
+(hoy 2025 p1). La constante `ANIO_CORTE_SCNM` de `motores/series_scnm.py` (None por omisión)
+permite fijar otro año en una sola línea si la tutora decide otra fecha de corte (S-11); el
+Origen de cada cifra de Oraciones dice que la fecha de corte está pendiente. Si el año de
+corte no trae dato, la cifra queda vacía con su motivo y no se corre el año hacia atrás.
 
 # Especificación del Excel de series (propuesta de contrato, sección 5.7 del plan)
 
@@ -94,13 +102,28 @@ Un libro por industria. Mientras el EQUIPO EXCEL no lo confirme, el Word no lo l
 - `S3_Ranking_ramas`: columnas `Lugar`, `Código`, `Rama`, `PIB <año> (<unidad>)` (hoy
   `PIB 2024 (Millones de pesos a precios corrientes)`, la unidad tal como la publica el
   INEGI), `Participación %` (un decimal); la fila de la industria se marca en una columna
-  `Industria` con "Sí". Las 86 ramas, de mayor a menor, y la nota de origen dos renglones
-  abajo. No es serie de tiempo: `motores/excel_series.py` la escribe tal cual ("tipo":
+  `Industria` con "Sí". Las 86 ramas, de mayor a menor; después de un renglón vacío, el pie
+  (8 dic 2026): el total («31-33», «Industrias manufactureras», nombre tomado de la ruta del
+  Banco, su monto y 100.0) y «Resto de las ramas» (suma de los montos de las ramas que siguen
+  a la industria / total × 100, un decimal; no va si la industria es la última); y la nota de
+  origen dos renglones abajo del último. No es serie de tiempo: `motores/excel_series.py` la escribe tal cual ("tipo":
   "tabla"). Si el ranking no aplica (sin rector, 9.42; no manufacturera; clase, subrama o
   subsector, 9.49) o no se puede calcular, la hoja va "Sin datos: <motivo>". Implementado
   el 30 nov 2026 en `motores/series_scnm.py`; las cuatro cifras de la página 7 van en
   Oraciones: «Año del ranking», «Participación en manufacturas, año del ranking», «Lugar en
   el ranking» y «Número de ramas».
+- `S7_Puestos` (9 dic 2026): `Periodo`, `Marca`, puestos dependientes y no dependientes de la
+  razón social (tal como los publica el INEGI; un «ND» queda vacío), `Total de puestos de
+  trabajo: <código> <nombre>`, participación de los no dependientes (%), variación anual del
+  total (%) y `Unidad`, de 2003 al año de corte. `S8_Remuneraciones_anuales`: `Periodo`,
+  `Marca`, remuneración media anual por puesto dependiente en pesos corrientes (publicada),
+  INPC general promedio de los 12 meses (columna de control, seis decimales),
+  `Remuneración media mensual a pesos de 2018: <código> <nombre>` (dos decimales), su
+  variación anual (%) y `Unidad`. Las columnas calculadas llevan su regla en el encabezado
+  completo («Cálculo de la etapa 1b: …»). Oraciones: «Año puestos», «Puestos de trabajo,
+  último año», «Variación anual puestos» (p. 75) y «Año remuneraciones», «Remuneración media
+  mensual, último año» (sin decimales), «Variación anual remuneración media» (p. 90). Sin datos
+  de la industria, la hoja va «Sin datos: <motivo>» y los rótulos vacíos con su motivo.
 - Hoja `Oraciones`: columnas `Sección del Word`, `Rótulo`, `Valor`, `Regla`,
   `Origen (serie, periodo)`, como la hoja Oraciones de Censos (5.6). Rótulos exactos, uno por
   cifra del texto automático: "Variación anual PIB, último trimestre", "Periodo PIB",
@@ -122,12 +145,12 @@ sin título dentro de la imagen (el título y la línea de unidades los pone el 
 |---|---|---|
 | `s01_pib_trimestral.png` | Barras, una por trimestre, etiquetas de año y trimestre | 4 |
 | `s02_participacion.png` | Línea, participación por trimestre | 6 |
-| `s03_ranking.png` | Tabla de las 86 ramas con lugar, concepto y %, la industria resaltada | 7 |
+| `s03_ranking.png` | Tabla como la de la VF (p. 7): el total 31-33 (100.0), los lugares 1 al de la industria (su renglón en amarillo) y «Resto de las ramas»; columnas Lugar, Concepto y %. Estilo del modelo estético de la tutora (Arial, encabezado #94DCF8 con borde negro, sin líneas entre renglones), en constantes al inicio de `graficas_series.py`. 6.5" de ancho, renglones de 0.15" y a lo más 6.8" de alto; pasado el lugar 59 se dibuja con aviso (8 dic 2026) | 7 |
 | `s04_emim_volumen.png` | Líneas, una por serie (31-33, rama, clases) | 5 |
 | `s05_emim_personal.png` | Líneas | 76 |
-| `s06_emim_remuneraciones.png` | Líneas | 91 |
-| `s07_puestos.png` | Barras anuales con etiqueta de valor | 75 |
-| `s08_remuneraciones_anuales.png` | Barras anuales con etiqueta de valor | 90 |
+| `s06_emim_remuneraciones.png` | Líneas mensuales en pesos de 2018 de la rama y sus clases publicadas, desde 2018/01, sin 31-33; miles con coma, sin rejilla y el eje automático de Excel (`eje_excel`: Cemento de 0 a 70,000, como su maqueta); meses como la VF («2018 Ene»). Comparada el 9 dic 2026 con la VF de Calzado (p. 91) y la maqueta de Cemento | 91 |
+| `s07_puestos.png` | Barras anuales azules con la cifra arriba (miles con coma), eje desde 0, años a 45 grados, sin rejilla; lee la columna «Total de puestos de trabajo» de S7 (comparada con la VF el 9 dic 2026) | 75 |
+| `s08_remuneraciones_anuales.png` | Igual, con los años en vertical; lee «Remuneración media mensual a pesos de 2018». El eje es el automático de Excel (`eje_excel`): desde 0 salvo que el mínimo pase de 5/6 del máximo; así sale 6,000 a 8,200 de 200 en Calzado, como la VF | 90 |
 | `s09_inpc_variacion.png`, `s09_inpc_indice.png` | Líneas (variación anual; índices) | 92, 93 |
 | `s10_inpp_variacion.png`, `s10_inpp_indice.png` | Líneas | 94, 95 |
 
@@ -200,6 +223,14 @@ S1_S2_pib_trimestral_constantes.iqy`, bajado por Lázaro del tema 600917 con las
   que quita. Comprobado con las rutas que devuelve el Banco para cada clave (catálogo):
   las cuatro claves con dos rutas comparten el último tramo, y las claves distintas que lo
   comparten tienen valores distintos.
+  REGLA NUEVA (9 dic 2026, decisión de Alejandro): es la misma serie solo si coinciden el
+  ENCABEZADO COMPLETO (la ruta entera, con unidad, frecuencia y llamadas) Y los valores; una
+  columna sin ningún número nunca cuenta como repetida. Por qué: en la consulta común de S7, las
+  series de dependientes y de no dependientes de 2381, 2382, 2383, 4842 y 4922 tienen el mismo
+  último tramo y vienen todas en «ND»; con la regla anterior se perdían las cinco de no
+  dependientes (quedaban 95 series de 100 claves). Comprobado: en las 18 industrias, las hojas
+  S1 a S6, S9 y S10, sus PNG y las filas de Oraciones y Validacion que no son de S7 y S8 salen
+  idénticas con la regla anterior y la nueva; ninguna copia de `datos/series/` quitaba columnas.
 
 # Consola y verificación
 
@@ -303,7 +334,21 @@ fuentes.
   p1 (Calzado 0.28 %, lugar 61), que no se usa por ser página fija. La tabla de la maqueta
   no lista las 86 ramas: va del lugar 1 al de la industria y cierra con "Resto de las
   ramas", mientras la sección "Gráficas" dice "tabla de las 86 ramas" (a revisar con el
-  EQUIPO WORD en S-C).
+  EQUIPO WORD en S-C). RESUELTO el 8 dic 2026 por la VF: la tabla va del lugar 1 al de la
+  industria y cierra con "Resto de las ramas" (sección "Gráficas" corregida).
+- 2026-12-08 (Alejandro, tabla de la p. 7 y versión de los datos). En la VF de Calzado y en
+  las maquetas Cemento26 y Hule26 (`C:\INEGI\referencias\`) la tabla es una imagen (metarchivo),
+  no una tabla de Word: Arial, encabezado Lugar | Concepto | % (Hule: «Denominación»), el
+  total, los lugares 1 al de la industria con su renglón en amarillo #FFFF00 y «Resto de las
+  ramas». Las maquetas usan DOS versiones distintas de 2024: la VF y Cemento26 (3361 12.0 %,
+  3116 6.1 %, 3273 1.8 %) y Hule26 (3361 11.8 %, 3314 2.2 %, 3273 1.7 %). La consulta vigente
+  (descargada el 8 dic a una carpeta temporal, no a `datos/`) es idéntica a la copia del 26
+  oct (0 de 86 ramas distintas) y no coincide con ninguna: contra la VF difieren 17 de 58
+  renglones leídos, contra Cemento26 4 de 14 y contra Hule26 6 de 41. Coinciden el lugar, la
+  participación y el Resto de Calzado (59, 0.3 %, 4.3), el lugar de Cemento (15) y el de Hule
+  (41, 0.6 %); Cemento sale 1.7 % (su maqueta, 1.8 %) con Resto 40.5 (40.6) y Hule con Resto
+  12.2 (12.3). Pregunta S-12 para la tutora. También: el Banco nombra «3327 - Maquinado de
+  piezas…» con guion; `series_scnm.py` lo quita del nombre.
 - 2026-10-25 (Alejandro, IQY `S7_S8_puestos_y_remuneracion_media_3162.iqy`, claves 785434,
   785803 y 786172, 2003 a 2025 p1; carpeta Cuentas de bienes y servicios, base 2018 ›
   Insumos de mano de obra). S7: los puestos de la maqueta (p. 75) son los remunerados
@@ -321,6 +366,62 @@ fuentes.
   de trabajo remunerado (redacción, EQUIPO WORD). Las páginas 75 y 90 no dicen FIJO: el
   IQY va sin tope (`aamax=9999`) y se confirma con la tutora (S-11). En el Banco, la rama
   3169 no publica no dependientes en 2025 (ND).
+- 2026-12-09 (Alejandro, S7 y S8 implementados). IQY comunes nuevos en `datos/series/comunes/`:
+  `S7_puestos_dependientes_y_no_dependientes.iqy` (100 claves) y `S8_remuneracion_media_anual.iqy`
+  (50), la unión sin repetir de las descargas definitivas del respaldo
+  `C:\INEGI\referencias\BIE_S7_S8_INPC_09dic2026_v3\` (S7/01, 04, 05, 06, 07 y 09; S8/01 a 04),
+  sin S7/08 (descargas intermedias), sin S7/02 y 03 (desde 2005; los sustituye S7/09) y sin la
+  clave 785487 de S7/06, que es DEP 3339 y no 3399 (la corrige S7/07; confirmado pidiendo cada
+  clave sola con `pruebas/nombres_por_clave.py`: 150 claves, una ruta cada una, 0 errores). El
+  Banco acepta cada unión en una sola consulta; copias del 9 dic. El INPC de S8 es el general
+  del IQY común de S9 (865586, base segunda quincena de julio de 2018): sus 681 meses son
+  iguales, a la precisión que publica, al .xls del INPC del respaldo (865541), y el promedio de
+  2024 / 100 = 1.3538458333. Comparación única contra los .xls del respaldo: 805 cifras, 0
+  diferencias (puestos, totales y remuneraciones de las siete industrias con datos; S8 real
+  recalculado con el INPC del .xls). Los controles de Calzado, Cemento y Hule quedan en
+  `pruebas/control_s7_s8_bie_2026-12-09.csv` con el nombre y el SHA-256 de cada .xls.
+  VF de Calzado (pp. 75 y 90, transcritas en `pruebas/vf_calzado_s7_s8.csv`): 2003 a 2023
+  iguales. Las dos diferencias registradas el 25 oct NO se ven en la VF: S7 2021 y S8 2011
+  tienen el último dígito tapado por la etiqueta vecina; medida la altura de las barras, la de
+  S8 2011 da 7,238 (±3), compatible con 7,240 (el programa) y no con 7,246; la de S7 no
+  distingue 120,918 de 120,919. 2024 lo revisó el INEGI: S8 original de la VF 124,286 →
+  7,650.18; dato vigente 124,546 → 7,666.19 (S7: 101,521 en la VF, hoy 102,397). Cemento S8
+  2024 = 324,110 / 12 / 1.3538458333 = 19,949.96 (su maqueta: 19,950). Hule S7 2022 = 64,507 +
+  5,763 = 70,270 y 2025 = 62,355 + 4,499 = 66,854. La maqueta de Hule no sirve de control en S6
+  y S8: sus páginas traen las cifras de Calzado (7,650 y 3.8/3.5/5.1). Con datos: Calzado,
+  Cemento, Hule, Farmacéutica, Gráfica, Construcción (sector 23) y Lavanderías (una sola unidad,
+  8122: S8 completo; S7 con 2022 a 2025 vacíos porque el INEGI no publica los no dependientes).
+  Sin datos, con su motivo por rasgo: Cerveza, Tequila, Mezcal (clase), Chocolate, Juguetes y
+  Química (clases sin rector), Textil y Automotriz (sin rector, 9.42), Restaurantes (la consulta
+  no trae 722), Autotransporte y Mensajería (no trae 484 ni 492, y 4842 y 4922 son ND).
+- 2026-12-09 (Alejandro, S6 implementado; propuesta y scripts en
+  `C:\INEGI\referencias\s6_scripts\`). Decisión de la tutora: el procedimiento de su libro de
+  Cemento `REmuneracionesEMIM_3.xlsx`, «pagados por esa razón social». Media nominal =
+  remuneraciones pagadas al personal dependiente de la razón social (miles de pesos) / personal
+  dependiente × 1000 (`Calc!L4`); real = nominal / (INPC general del mes / 100) (`Calc!P4`);
+  variación = (real del último mes / real del mismo mes del año anterior − 1) × 100 con las medias
+  sin redondear (`Tablas!K101`), un decimal. Fuente: tabulado común
+  `EMIM_dependiente_2018_2026-12-09.xlsx` (EMIM_NACIONAL_0, 2018/01 a 2026/09); INPC del IQY común
+  de S9. Controles: 3273 en 2018/01, 41,395 personas y 351,772 miles → 8,497.93 nominal y 8,601.58
+  real; con los insumos de `Calc` (consulta del 17 jun 2026, filas 89 = 2025/02 y 101 = 2026/02),
+  3273, 327310, 327320 y 327330 dan 3.5918 / −0.3043 / 7.0220 / 4.5282, iguales a `Tablas!K101`
+  (redondeados, 3.6 / −0.3 / 7.0 / 4.5, la maqueta de Cemento); la variación que publica el INEGI
+  es igual a la calculada sobre los Dato (29,202 comparaciones por variable, 0 diferencias; 7,536
+  «ND», todos en 2018). REVISIÓN DEL INEGI: con el tabulado del 9 dic, Cemento 2026/02 da 0.6 /
+  0.1 / −1.1 / 5.9; cambiaron 15 de los 16 insumos de `Calc` (los mayores, en 2025/02: 3273
+  personal −570 y remuneraciones +23,259 miles; 327320 remuneraciones +31,775, +6.35 %); el INPC
+  no cambió. La nota general del tabulado lo explica («fueron revisados y actualizados por la
+  incorporación de cuestionarios y datos aclarados por los informantes… de forma
+  extemporánea»). Calzado no coincide con su maqueta (p. 91, enero de 2026: 3.8 / 3.5 / 5.1, el
+  método anterior de remuneraciones totales): con el método nuevo da 5.1 / 6.2 / 2.1; no es meta
+  de validación. Hule no se valida (su maqueta trae las cifras de Calzado). Último mes, 2026/09:
+  Calzado 4.2 / 3.9 / 4.9; Cemento 0.1 / −4.6 / 4.6 / −0.4; Hule 4.9 / 5.1 / 3.1 / 4.6. La EMIM
+  no publica 327391, 327399, 316212, 316214, 316219 ni 326212 («No se publica»), ni las clases de
+  Tequila y Mezcal; las no manufactureras quedan «Sin datos». Rótulo nuevo «Periodo remuneraciones
+  EMIM» (el tabulado de índices cierra en agosto y el de dependientes en septiembre); mientras el
+  Word lea «Periodo EMIM» en la p. 91, el mes del texto será el de S4 y S5 (pedido al EQUIPO
+  WORD en el PR). En la maqueta de Cemento la tutora dejó: «SUGERENCIA: PONER A QUI MEJOR LOS
+  ÍNDICES PORQUE LOS ABSOLUTOS YA ESTÁN EN LA GRÁFICA ANTERIOR»; conviene confirmarlo con ella.
 - 2026-10-25 (Alejandro, catálogo): `pruebas/nombres_por_clave.py` pidió cada clave sola
   al Banco: 134 claves distintas (136 en `cveser`), 0 errores. Las 108 de S3 confirman los
   códigos que se habían asignado por posición. S4_S5_S6 lleva 18 series distintas, no 17:
@@ -390,7 +491,9 @@ fuentes.
 - **S-3.** D-6: deflactor y regla exacta de las remuneraciones a pesos de 2018. RESUELTO
   para las series anuales (S8) el 25 oct 2026 con la maqueta (delegación de la tutora):
   INPC promedio de los 12 meses, en su base original (2a quincena de julio de 2018 = 100).
-  Falta la regla de las mensuales (S6).
+  Falta la regla de las mensuales (S6). RESUELTO para S6 el 9 dic 2026 por la tutora (consulta
+  directa de Alejandro): el método de su libro de Cemento (`REmuneracionesEMIM_3.xlsx`), media
+  mensual por persona dependiente de la razón social / INPC del mes; hallazgo del 9 dic.
 - **S-4.** Nombres de hoja, columnas y rótulos de Oraciones de arriba: los confirma el
   EQUIPO EXCEL y pasan a la sección 5.7 del plan antes de que el Word los lea.
 - **S-5.** Genérico del INPC por industria (15 industrias) y clases que publican la EMIM y
@@ -402,4 +505,14 @@ fuentes.
 - **S-11. Páginas anuales sin "FIJO" (25 oct 2026).** La maqueta marca FIJO la página 7
   (S3, 2024), pero no la 75 ni la 90 (S7 y S8, también anuales del SCNM). Hoy sus IQY van
   sin tope y traen 2025 p1. Confirmar con la tutora si se actualizan al último año, como
-  las series mensuales y trimestrales, o se quedan en 2024 (9.45).
+  las series mensuales y trimestrales, o se quedan en 2024 (9.45). 9 dic 2026: el programa
+  usa el último año publicado (2025 p1) y la constante `ANIO_CORTE_SCNM` de
+  `motores/series_scnm.py` fija otro año en una línea cuando se decida; el Origen de las
+  cifras de las pp. 75 y 90 lo dice.
+- **S-12. Versión de los datos de la página 7 (8 dic 2026).** La página es FIJA en 2024, pero
+  sus maquetas usan dos versiones distintas de los datos de 2024 (VF y Cemento26; Hule26) y
+  la que publica hoy el INEGI es una tercera (hallazgo del 8 dic). El lugar de Calzado (59),
+  Cemento (15) y Hule (41) es el mismo en todas, pero Cemento da 1.7 % en lugar del 1.8 % de
+  su maqueta y cambian algunos lugares intermedios de la tabla. Preguntar a la tutora qué
+  fecha de consulta usamos; mientras tanto, el programa usa la copia del 26 oct, igual a la
+  vigente. Tampoco se ha visto con ella una tabla de más de 59 lugares (se dibuja con aviso).

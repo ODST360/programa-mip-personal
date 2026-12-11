@@ -99,19 +99,26 @@ class EjecutarSeries(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             estado, texto, faltan = ejs.procesar(carpeta, "calzado", None, True)
         self.assertEqual(sorted((p.name, p.stat().st_mtime) for p in comunes.iterdir()), antes)
-        self.assertEqual(estado, "aviso")                       # S6 sigue sin datos
-        self.assertIn("Sin datos: S6_EMIM_remuneraciones", texto)
-        self.assertIn("7 hojas con datos", texto)              # S4, S5, S9, S10, S1, S2 y S3
+        self.assertEqual(estado, "aviso")                       # avisos de los tabulados y del INPC
+        self.assertNotIn("Sin datos", texto)                    # S6 con datos desde el 9 dic 2026
+        self.assertIn("10 hojas con datos", texto)             # S4, S5, S6, S9, S10, S1, S2, S3, S7 y S8
+        self.assertIn("S6_EMIM_remuneraciones", texto)          # motores/series_s6.py
         self.assertIn("S1_PIB_trimestral", texto)
         self.assertIn("S2_PIB_manufacturas", texto)
         self.assertIn("S3_Ranking_ramas", texto)                # 30 nov 2026, motores/series_scnm.py
+        self.assertIn("S7_Puestos", texto)                      # 9 dic 2026, motores/series_scnm.py
+        self.assertIn("S8_Remuneraciones_anuales", texto)
         self.assertEqual(faltan, [])
         ruta = carpeta / "Series" / "Series_calzado_Resultados.xlsx"
         self.assertTrue(ruta.is_file())
         pngs = sorted(p.name for p in (carpeta / "Series" / "graficas").glob("s*.png"))
-        self.assertEqual(len(pngs), 8)                          # 6 de la familia mensual + s01 y s02
+        self.assertEqual(len(pngs), 12)           # s01 a s10 (con s06 desde el 9 dic 2026) y s03
         self.assertIn("s01_pib_trimestral.png", pngs)
         self.assertIn("s02_participacion.png", pngs)
+        self.assertIn("s03_ranking.png", pngs)
+        self.assertIn("s07_puestos.png", pngs)                 # 9 dic 2026
+        self.assertIn("s08_remuneraciones_anuales.png", pngs)
+        self.assertIn("s06_emim_remuneraciones.png", pngs)     # 9 dic 2026, motores/series_s6.py
         filas = [f for f in load_workbook(ruta, data_only=True)["Validacion"].iter_rows(values_only=True)]
         encabezado = next(f for f in filas if f and f[0] == "Hoja")
         j_copia, j_fecha = encabezado.index("Copia CSV usada"), encabezado.index("Fecha de los datos")
