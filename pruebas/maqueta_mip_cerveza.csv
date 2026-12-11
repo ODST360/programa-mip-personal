@@ -23,7 +23,7 @@ orden,seccion,texto_maqueta,estado,motivo
 22,Proveedores estratégicos,"Elaborado con base en la Matriz de Insumo-Producto, 2018.",igual,
 23,Integración nacional e importada de insumos,Integración nacional e importada de insumos,igual,
 24,Integración nacional e importada de insumos,"De los insumos totales requeridos por la Industria cervecera, el 67.2% fueron de origen nacional y el 32.8% importados.",igual,
-25,Integración nacional e importada de insumos,"Destacan por ser 100% insumos nacionales: cultivo de cebada grano (Clase 111193), suministro de personal permanente (Clase 561330) y Autotransporte local de productos agrícolas sin refrigeración (Clase 484111).",igual,
+25,Integración nacional e importada de insumos,"Destacan por ser 100% insumos nacionales: cultivo de cebada grano (Clase 111193), suministro de personal permanente (Clase 561330) y Autotransporte local de productos agrícolas sin refrigeración (Clase 484111).",conocida,"La tutora decidió el 3 dic 2026 excluir el suministro de personal de esta oración (D-7): el Word cita solo cebada y autotransporte."
 26,Integración nacional e importada de insumos,Integración nacional e importada de insumos de la Industria de la cervecera,igual,
 27,Integración nacional e importada de insumos,Porcentaje,igual,
 28,Integración nacional e importada de insumos,Fuente:,igual,
