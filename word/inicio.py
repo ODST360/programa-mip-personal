@@ -19,8 +19,11 @@ Qué lee (nunca calcula):
   - Hoja `Oraciones` del Excel 01: rótulo "Clase que destaca" (todavía no lo
     escribe la etapa 1; mientras, la oración lleva [PENDIENTE]).
 
-Qué NO tiene y por eso se omite con aviso (pendientes P-16 a P-18 del prompt 03):
-el organismo con el que se acordó la delimitación (en Calzado, la CANAICAL), la
+El organismo con el que se acordó la delimitación (en Calzado, la CANAICAL) viene de
+word/textos_industria.py, copiado de la maqueta de cada industria (P-16, 10 dic 2026); si
+la industria no lo trae, la oración va sin él y se avisa.
+
+Qué NO tiene y por eso se omite con aviso (pendientes P-17 y P-18 del prompt 03): la
 descripción SCIAN de cada clase y la gráfica de barras de importancia de las
 clases (PNG de la etapa 1). Todo texto fijo se copia de la maqueta.
 """
@@ -36,6 +39,7 @@ from word.lectores import _celda_txt
 from word.formato import *                       # noqa: F401,F403
 from word.censos import *                        # noqa: F401,F403
 from word.clases import tabla_word, nivel_unidad, ENCABEZADO_INSUMOS
+from word.textos_industria import texto_propio
 
 # Textos fijos de la maqueta (página 2 y 3). Se copian idénticos para todas las
 # industrias; solo cambia el nombre editorial y la lista de unidades.
@@ -107,7 +111,7 @@ def _fuente_ce(doc):
 # Página 2: Delimitación
 # ----------------------------------------------------------------------
 def pagina_delimitacion(doc, wb, IND, IND_C):
-    """Encabezado, párrafo de delimitación (sin el organismo: P-16), niveles
+    """Encabezado, párrafo de delimitación (con el organismo de la maqueta si lo hay: P-16), niveles
     del SCIAN, oración de sinónimos con el rector y lista de unidades.
     Devuelve (escrita, avisos)."""
     avisos = []
@@ -116,11 +120,19 @@ def pagina_delimitacion(doc, wb, IND, IND_C):
     if not unidades and not rec:
         return False, ["Delimitación: sin unidades en InsTot ni rector en Validacion; página omitida"]
     encabezado(doc, "Delimitación")
-    parrafo(doc, f"La delimitación de {IND} se hizo con base en el Sistema de Clasificación "
-            "Industrial de América del Norte (SCIAN).")
-    avisos.append("Delimitación: la maqueta nombra el organismo con el que se acordó la "
-                  "delimitación (en Calzado, la CANAICAL); el catálogo de industrias no lo "
-                  "trae y la oración va sin él (prompt 03, P-16)")
+    # Con quién se acordó la delimitación: texto de la maqueta de cada industria
+    # (word/textos_industria.py, campo «acordada_entre»; P-16). Sin él, la oración va sin
+    # el organismo y se avisa; nunca se escribe uno que la maqueta no traiga.
+    entre = texto_propio(IND, "acordada_entre")
+    if entre:
+        parrafo(doc, f"La delimitación de {IND} se acordó entre {entre} con base en el Sistema "
+                "de Clasificación Industrial de América del Norte (SCIAN).")
+    else:
+        parrafo(doc, f"La delimitación de {IND} se hizo con base en el Sistema de Clasificación "
+                "Industrial de América del Norte (SCIAN).")
+        avisos.append("Delimitación: la maqueta nombra el organismo con el que se acordó la "
+                      "delimitación (en Calzado, la CANAICAL); word/textos_industria.py no lo "
+                      "trae para esta industria y la oración va sin él (prompt 03, P-16)")
     parrafo(doc, NIVELES_SCIAN_TEXTO)
     for linea in NIVELES_SCIAN_LISTA:
         vineta(doc, linea)
