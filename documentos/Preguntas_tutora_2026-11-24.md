@@ -334,8 +334,8 @@ el cierre. Las respuestas se anotan debajo de cada pregunta después de la reuni
 23. Las unidades bajo los títulos de las gráficas: en las maquetas 26 van entre paréntesis,
     «(Porcentaje)», y en su maqueta de la matriz del 24 de noviembre sin paréntesis. ¿Todo el
     documento con paréntesis? (Hoy el Word los pone en todas las gráficas, #162.)
-24. Página 91: dice «mismo mes de año anterior» y las páginas 5 y 76 «mismo mes del año
-    anterior». ¿Usamos «del» en las tres?
+24. En su maqueta de Calzado, las páginas 76 y 91 dicen «mismo mes de año anterior» y las
+    páginas 5, 92 y 94 «mismo mes del año anterior». Hoy el Word dice «del» en todas. ¿Así?
 25. Maqueta de Hule: sus páginas de remuneraciones (S8, p. 90, y S6, p. 91) traen las cifras de
     Calzado (7,650 pesos; 3.8, 3.5 y 5.1 %). ¿Usamos las que calcula el programa para Hule?
 
