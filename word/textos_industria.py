@@ -24,6 +24,10 @@ Campos:
     consumo_hogares       cierre de la definición del consumo privado (se usa cuando se
                           resuelva la pregunta D-3: el Excel junta consumo privado y de gobierno)
     clientes_intermedia   oración del párrafo de clientes estratégicos
+    acordada_entre        con quién se acordó la delimitación (p. 2), copiado de la maqueta
+                          de cada industria entre «se acordó entre» y «con base en el
+                          Sistema…»: «el INEGI y la Cámara Nacional de la Industria del
+                          calzado (CANAICAL)» (pendiente P-16 del prompt 03)
 """
 
 # Origen: maqueta de la tutora del 24 nov 2026 (sección de la matriz, industria de la
@@ -43,6 +47,34 @@ TEXTOS_PROPIOS = {
                                 "incorpora como parte de la oferta al consumidor."),
     },
 }
+
+# Origen de «acordada_entre»: párrafo de la Delimitación de las maquetas REVISADAS que la
+# tutora entregó el 9 dic 2026 (prompts/referencias/maquetas_2026-12-09/revisados/), copiado
+# sin cambios, también las mayúsculas y minúsculas de cada maqueta. Las de Hule y Juguete
+# (sin_revisar/) no se usan: Hule nombra a la CANAICAL, que es la cámara del calzado, y
+# Juguete a la Cámara Nacional de la Industria Hulera; se preguntó a la tutora.
+ACORDADA_ENTRE = {
+    "la industria automotriz":           # MaquetaAutomotriz25.docx
+        "el INEGI y la Asociación Mexicana de la Industria automotriz (AMIA)",
+    "la industria del calzado":          # MaquetaCalzado26_B.docx
+        "el INEGI y la Cámara Nacional de la Industria del calzado (CANAICAL)",
+    "la industria del cemento y productos de concreto":   # Maqueta_Cemento26.docx
+        "el INEGI y la Cámara Nacional del Cemento (CANACEM)",
+    "la industria de la cerveza":        # MaquetaCerveza25.docx
+        "el INEGI y la Cámara Nacional de la Industria de la Cerveza y de la Malta (Cerveceros de México)",
+    "la industria del chocolate y la confitería":         # MaquetaChocolate25.docx
+        ("el INEGI y la Asociación Nacional de Fabricantes de Chocolates, Dulces y Similares, A.C. "
+         "(ASCHOCO-CONFIMEX)"),
+    "la industria de la construcción":   # MaquetaConstrucción25.docx
+        "el INEGI y la Cámara Mexicana de la Industria de la Construcción (CMIC)",
+    "la industria farmacéutica":         # MaquetaFarmaceutica26.docx
+        "el INEGI y la Cámara Nacional de la Industria farmacéutica (CANIFARMA)",
+    "la industria textil y de la confección":             # MaquetaTextil_y_Confecc26.docx
+        ("el INEGI, la Cámara Nacional de la Industria textil (CANAINTEX) y la Cámara Nacional de "
+         "la Industria del Vestido (CANAIVE)"),
+}
+for _nombre, _texto in ACORDADA_ENTRE.items():
+    TEXTOS_PROPIOS.setdefault(_nombre, {})["acordada_entre"] = _texto
 
 
 def texto_propio(nombre_editorial, campo):
