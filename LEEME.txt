@@ -50,6 +50,14 @@ correr el paso 1 ahi mismo.
 
 REQUISITOS (se hace UNA sola vez)
 ---------------------------------
+  0) En Windows, poner la carpeta del programa en una ruta CORTA, por
+     ejemplo C:\INEGI\programa-mip. Windows rechaza las rutas de mas de
+     260 caracteres y el programa escribe archivos con nombres largos
+     dentro de resultados/ (por ejemplo, el Word de cada industria).
+     Si la carpeta queda muy adentro (Escritorio, OneDrive, Descargas
+     con subcarpetas), el programa puede fallar al guardar sin que el
+     error diga claramente por que. En Mac y Linux no hace falta.
+
   1) Python 3.8 o mas nuevo (el programa lo comprueba al arrancar y
      avisa si es mas viejo). Para comprobarlo, en una terminal:
        python3 --version
@@ -129,8 +137,9 @@ COMO SE EJECUTA — PASO 2 (reporte Word por industria)
   Muestra la lista de Excel MIP disponibles en resultados/ y pregunta
   de cual industria generar el reporte (Enter = TODAS). Los Word
   quedan en resultados/Reportes_Word/. Tambien acepta una ruta
-  directa:
-       python3 reporte_mip.py resultados/MIP_por_industria/cerveza/MIP_cerveza_Resultados.xlsx
+  directa (el Word queda en la misma carpeta, salvo que se pida otra
+  con --outdir):
+       python3 reporte_mip.py resultados/Calzado/MIP/MIP_calzado_Resultados.xlsx
 
   Si existe el Excel de series del paso 1b, el Word agrega sus paginas
   (produccion, personal ocupado, remuneraciones y precios); si no,

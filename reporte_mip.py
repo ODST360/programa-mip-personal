@@ -25,9 +25,9 @@ Uso (desde la raíz del proyecto, después de correr ejecutar.py):
         Sin argumentos (p. ej. botón de play del editor): muestra un menú
         con los Excel MIP de resultados/ y genera el Word de la industria
         elegida (Enter = TODAS) en resultados/Reportes_Word/.
-    python3 reporte_mip.py resultados/MIP_por_industria/cerveza/MIP_cerveza_Resultados.xlsx
-        Con ruta: genera solo ese reporte
-        (opcionales: --industria Cerveza --outdir .)
+    python3 reporte_mip.py resultados/Calzado/MIP/MIP_calzado_Resultados.xlsx
+        Con ruta: genera solo ese reporte, también en resultados/Reportes_Word/
+        (opcionales: --industria Calzado --outdir otra/carpeta)
 
 ESTRUCTURA DEL WORD (sep 2026: réplica de la maqueta de la responsable,
 prompts/referencias/ModeloMaqueta_2.docx; reparto de trabajo en PLAN_EQUIPO.md):
@@ -415,14 +415,13 @@ def main():
         if not excels[0].exists():
             con.error(f"No existe el archivo: {excels[0]}")
             sys.exit(1)
-        outdir = Path(args.outdir or ".")
     else:
         excels = elegir_excels(raiz)
-        # sin argumento (p. ej. botón de play del editor) los Word van a
-        # resultados/Reportes_Word, no al directorio desde donde se corrió
-        outdir = Path(args.outdir) if args.outdir else raiz / "resultados" / "Reportes_Word"
         print()
-        con.nota(f"Los Word se guardarán en: {outdir}", sangria=3)
+    # con ruta o sin ella, los Word van a resultados/Reportes_Word (nunca al
+    # directorio desde donde se corrió), salvo que se pida otra con --outdir
+    outdir = Path(args.outdir) if args.outdir else raiz / "resultados" / "Reportes_Word"
+    con.nota(f"Los Word se guardarán en: {outdir}", sangria=3)
     outdir.mkdir(parents=True, exist_ok=True)
 
     generados, marcador = [], []
