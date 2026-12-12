@@ -172,6 +172,10 @@ Python 3.8+ y tres librerías (`openpyxl`, `python-docx`, `matplotlib`):
 python3 -m pip install -r requirements.txt
 ```
 
+En Windows, la carpeta del programa va en una ruta corta, por ejemplo
+`C:\INEGI\programa-mip`: Windows rechaza rutas de más de 260 caracteres y
+los archivos de `resultados/` llevan nombres largos.
+
 ## Opciones avanzadas
 
 Al inicio de `ejecutar.py` hay tres constantes que rara vez se tocan:

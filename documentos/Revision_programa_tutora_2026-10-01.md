@@ -158,7 +158,7 @@ queda validada dos veces. Las diferencias son de alcance, diseño y disciplina.
 
 ## 8. Decisiones del 3 de octubre de 2026 (Lázaro y Alejandro)
 
-Tomadas en la reunión sobre el resumen en Word (`Revision_programa_tutora_2026-10-01.docx`,
+Tomadas en la reunión sobre el resumen en Word (`Revision_programa_tutora_2026-10-01.docx`, borrado el 7 dic 2026 porque repetía este archivo; sigue en el historial de git;
 anotaciones en mayúsculas). Las tareas que generan están en PLAN_EQUIPO.md, sección 6.2.
 
 | # | Tema | Decisión | Quién |

@@ -223,29 +223,38 @@ def leer_hoja(ws, valores):
     """Renglones de una hoja con el acomodo de la base: {(código, estrato): {"fila", "celdas"}},
     más el título de la fila 1, la fila de encabezados, las claves de columna y los renglones que
     no son estratos del motor (renglones de comprobación). `valores` es la misma hoja
-    abierta con los valores calculados (data_only)."""
+    abierta con los valores calculados (data_only).
+    La unidad es la denominación del renglón «Total de la actividad» hasta la segunda palabra
+    («Rama 3231», «Clase 323111», «Suma de» para el bloque «Suma de las N clases» de una
+    industria sin rector). Si dos unidades dan la misma clave, o una unidad repite un estrato,
+    el renglón NO se guarda encima del anterior: va a `repetidos` y el revisor lo marca como
+    error (revisión de Alejandro al #145, 2 dic 2026: antes el segundo pisaba al primero sin
+    aviso). Así se hace cumplir lo acordado en el #141: ninguna otra unidad empieza con «Suma de»."""
     fila_enc = ce.fila_encabezados(ws)
     if fila_enc is None:
         return None
     claves = claves_columnas(ws, fila_enc)
-    renglones, otros, unidad = {}, [], None
+    renglones, otros, repetidos, unidad = {}, [], [], None
     for r in range(fila_enc + 1, ws.max_row + 1):
         den = ce.norm(ws.cell(r, ce.C["denom"]).value)
         est_txt = ce.norm(ws.cell(r, ce.C["estrato"]).value)
         est = estrato_canonico(est_txt)
         if den and est == TOTAL:
-            unidad = " ".join(den.split()[:2])     # "Rama 3231", "Clase 323111"
+            unidad = " ".join(den.split()[:2])     # "Rama 3231", "Clase 323111", "Suma de"
         if not est_txt:
             continue
         if est is None or unidad is None:
             otros.append((r, unidad, est_txt))
+            continue
+        if (unidad, est) in renglones:
+            repetidos.append((r, unidad, est, renglones[(unidad, est)]["fila"]))
             continue
         renglones[(unidad, est)] = {
             "fila": r, "denominacion": den if est == TOTAL else None,
             "celdas": {c: valores.cell(r, c).value for c in claves},
             "formulas": {c: ws.cell(r, c).value for c in claves}}
     return {"titulo": ce.norm(ws.cell(1, ce.C["denom"]).value), "fila": fila_enc,
-            "claves": claves, "renglones": renglones, "otros": otros}
+            "claves": claves, "renglones": renglones, "otros": otros, "repetidos": repetidos}
 
 
 # ------------------------------------------------------------------ archivos de entrada
@@ -324,6 +333,11 @@ def revisar(ruta_base, ruta_libro):
     if base["otros"]:
         for r, u, t in base["otros"]:
             err(f"Base, fila {r} ({u or 'sin unidad'}): «{t}» no es un estrato del motor (regla c)")
+    for nombre, hoja in (("Base", base), (f"Plantilla ({hojas[0]})", plant)):
+        for r, u, e, primera in hoja["repetidos"]:
+            err(f"{nombre}, fila {r}: el renglón «{u}», «{e}» ya apareció en la fila {primera}. Dos "
+                "unidades cuya denominación empieza igual (p. ej. dos «Suma de …») o un estrato "
+                "repetido: no se sabe cuál comparar")
     inf("Renglones de la plantilla que no son estratos del motor y no deben estar en la base: "
         + ("; ".join(sorted({t for _r, _u, t in plant["otros"]})) or "ninguno"))
 
