@@ -54,6 +54,11 @@ REGLAS (sección 4 del diseño; cifras DERIVADAS marcadas así)
         confidencial puede estar entre las seis y la oración se escribe; si no, queda sin valor
         y Origen dice por qué (pregunta T-2). Comprobada con Calzado: coincide con la maqueta en
         los 6 casos que marca seguros.
+        CONFIDENCIALIDAD (revisión de Alejandro al #150, 11 dic; diseño 4.2): el resto es SOLO
+        interno. Nunca se escribe, ni cifra ni porcentaje, en el Excel, el Word ni la consola;
+        Origen y los avisos dicen cuántas entidades son confidenciales, nunca cuánto pesan. Con
+        UNA sola entidad confidencial la regla no se aplica (el resto sería su cifra, y hasta la
+        decisión de escribir la oración la acotaría): la oración queda sin valor.
     Participación de mujeres = H001C / H001A × 100; de hombres = H001B / H001A × 100. Verbo de la
         p. 79: «aumentó» o «disminuyó» comparando las dos cifras ya redondeadas a un decimal
         (CÁLCULO de esta etapa); iguales = sin valor.
@@ -311,9 +316,12 @@ def estados(fuente, codigos, variable):
                                  "sin denominador no hay participaciones; la tabla lleva las cifras "
                                  "absolutas y el porcentaje vacío (decisión 5)")
     elif resto < 0:
-        seguro, motivo = False, (f"las entidades publicadas suman más que el total nacional (diferencia "
-                                 f"{-resto:,.3f}, más que el redondeo de las cifras publicadas): datos "
-                                 "inconsistentes; se pregunta a la tutora")
+        seguro, motivo = False, ("las entidades publicadas suman más que el total nacional, más que el "
+                                 "redondeo de las cifras publicadas: datos inconsistentes; se pregunta "
+                                 "a la tutora")
+    elif len(nd) == 1:
+        seguro, motivo = False, ("hay una sola entidad confidencial: la regla de certeza no se aplica "
+                                 "porque revelaría su cifra (pregunta T-2)")
     elif len(pub) < SEIS:
         seguro, motivo = False, (f"solo {len(pub)} entidades publican la cifra; la oración de la "
                                  "maqueta habla de seis")
@@ -321,15 +329,15 @@ def estados(fuente, codigos, variable):
         seguro, motivo = False, (f"empate en el sexto lugar: {seis[-1]['entidad']} y {pub[SEIS]['entidad']} "
                                  "tienen la misma cifra; no hay seis entidades únicas")
     elif resto >= seis[-1]["valor"] and nd:
-        seguro, motivo = False, (f"las {len(nd)} entidades confidenciales pesan juntas "
-                                 f"{pct(resto, nac):.2f} % y el sexto lugar publicado "
-                                 f"{seis[-1]['pct']:.2f} %: alguna podría estar entre las seis "
+        seguro, motivo = False, (f"hay {len(nd)} entidades confidenciales y con los datos publicados "
+                                 "no se puede asegurar que ninguna esté entre las seis "
                                  "(regla de certeza; pregunta T-2)")
     else:
         seguro, motivo = True, ""
     return {"nacional": nac, "estado_nacional": estado_nac, "denominador": den, "filas": pub + nd,
-            "publicadas": len(pub), "confidenciales": len(nd), "resto": resto,
-            "resto_pct": pct(resto, den), "seguro": seguro, "motivo": motivo,
+            "publicadas": len(pub), "confidenciales": len(nd),
+            "resto": resto,       # SOLO interno: nunca se escribe (confidencialidad, diseño 4.2)
+            "seguro": seguro, "motivo": motivo,
             "seis": [f["entidad"] for f in seis], "seis_pct": pct(sum(f["valor"] for f in seis), den)}
 
 
@@ -412,12 +420,12 @@ def generar(clave_industria, fuente, ruta):
             regla = ("suma de los VALORES de las seis entidades con mayor valor publicado / total nacional "
                      "× 100, un decimal (la maqueta de Cerveza suma los porcentajes ya redondeados: "
                      "pregunta T-10); solo si lo que pesan juntas las confidenciales no alcanza al sexto "
-                     "lugar, no hay empate en el sexto y lo publicado no pasa del total nacional")
-            pesan = ("sin denominador" if t["resto_pct"] is None
-                     else f"pesan juntas {t['resto_pct']:.4f} %, cifra derivada")
+                     "lugar (regla de certeza, interna; no se aplica con una sola confidencial), no hay "
+                     "empate en el sexto y lo publicado no pasa del total nacional")
             origen = (f"{hoja}; {nombre_zip('nac', CENSO_ACTUAL)} y los 32 de entidad, columna {var}, "
                       f"renglón del código {', '.join(u[2])}; publicadas {t['publicadas']}, "
-                      f"confidenciales {t['confidenciales']} ({pesan})")
+                      f"confidenciales {t['confidenciales']}"
+                      + (" (sin denominador)" if t["denominador"] is None else ""))
             if hoja == "Estados_UE":
                 origen += ("; p. 20 con los Censos y no con el DENUE, como dice MaquetaCerveza25 "
                            "(fuente por confirmar: pregunta T-5)")

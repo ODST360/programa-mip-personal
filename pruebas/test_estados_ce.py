@@ -79,8 +79,9 @@ class Datos:
 def caso_base():
     # 8 entidades publicadas (100, 90, …, 30) y una confidencial que pesa 5: total 525.
     publicas = dict(zip(ec.CLAVES_ENTIDAD[:8], [(5, 50, v) for v in (100, 90, 80, 70, 60, 50, 40, 30)]))
-    publicas[ec.CLAVES_ENTIDAD[8]] = (1, None, None)
-    return Datos((41, 500, 525), publicas)
+    publicas[ec.CLAVES_ENTIDAD[8]] = (1, None, None)      # dos confidenciales: con una sola
+    publicas[ec.CLAVES_ENTIDAD[9]] = (1, None, None)      # la regla de certeza no se aplica
+    return Datos((42, 500, 525), publicas)
 
 
 class Valor(unittest.TestCase):
@@ -105,10 +106,10 @@ class Estados(unittest.TestCase):
 
     def test_orden_confidenciales_al_final_y_sin_renglon_fuera(self):
         t = ec.estados(self.d.fuente, ["999991"], "A111A")
-        self.assertEqual([f["valor"] for f in t["filas"]], [100, 90, 80, 70, 60, 50, 40, 30, None])
+        self.assertEqual([f["valor"] for f in t["filas"]], [100, 90, 80, 70, 60, 50, 40, 30, None, None])
         self.assertEqual(t["filas"][-1]["estado"], "n.d.")
-        self.assertEqual(len(t["filas"]), 9)                  # las otras 23 no tienen renglón
-        self.assertEqual((t["publicadas"], t["confidenciales"]), (8, 1))
+        self.assertEqual(len(t["filas"]), 10)                 # las otras 22 no tienen renglón
+        self.assertEqual((t["publicadas"], t["confidenciales"]), (8, 2))
         self.assertAlmostEqual(t["resto"], 5)
 
     def test_seis_seguras_cuando_lo_confidencial_no_alcanza(self):
@@ -118,11 +119,13 @@ class Estados(unittest.TestCase):
         self.assertEqual(ec.r1(t["seis_pct"]), ec.r1(450 / 525 * 100))
 
     def test_no_seguras_si_lo_confidencial_puede_superar_al_sexto(self):
-        d = Datos((41, 500, 600), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None)}))
+        d = Datos((42, 500, 600), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None), ec.CLAVES_ENTIDAD[9]: (1, None, None)}))
         try:
-            t = ec.estados(d.fuente, ["999991"], "A111A")   # confidencial = 600 − 520 = 80 ≥ 50
+            t = ec.estados(d.fuente, ["999991"], "A111A")   # confidenciales = 600 − 520 = 80 ≥ 50
             self.assertFalse(t["seguro"])
             self.assertIn("regla de certeza", t["motivo"])
+            self.assertNotIn("80", t["motivo"])             # nunca dice cuánto pesan
+            self.assertNotIn("%", t["motivo"])
         finally:
             d.borrar()
 
@@ -140,6 +143,19 @@ class Estados(unittest.TestCase):
         finally:
             d.borrar()
 
+    def test_una_sola_confidencial_no_aplica_la_regla(self):
+        # 8 publicadas suman 520 y el nacional 525: la única confidencial vale 5 (< sexto lugar),
+        # pero escribir la oración acotaría su cifra; queda sin valor y sin cifras en el motivo
+        d = Datos((41, 500, 525), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None)}))
+        try:
+            t = ec.estados(d.fuente, ["999991"], "A111A")
+            self.assertFalse(t["seguro"])
+            self.assertIn("una sola entidad confidencial", t["motivo"])
+            self.assertFalse(any(c.isdigit() for c in t["motivo"].replace("T-2", "")))
+            self.assertNotIn("resto_pct", t)
+        finally:
+            d.borrar()
+
     def test_resto_negativo_mayor_que_el_redondeo_no_es_seguro(self):
         # las publicadas suman 520 y el nacional dice 400: inconsistencia, no «seguro»
         d = Datos((41, 500, 400), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None)}))
@@ -152,7 +168,7 @@ class Estados(unittest.TestCase):
 
     def test_resto_negativo_de_redondeo_cuenta_como_cero(self):
         # 8 publicadas suman 520 y el nacional publica 519.999: 0.001 cabe en el redondeo (8 × 0.0005)
-        d = Datos((41, 500, 519.999), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None)}))
+        d = Datos((42, 500, 519.999), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None), ec.CLAVES_ENTIDAD[9]: (1, None, None)}))
         try:
             t = ec.estados(d.fuente, ["999991"], "A111A")
             self.assertEqual(t["resto"], 0.0)
