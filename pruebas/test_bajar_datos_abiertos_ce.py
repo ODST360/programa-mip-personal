@@ -10,10 +10,12 @@ Desde la raíz del proyecto:  python -m unittest pruebas.test_bajar_datos_abiert
 import csv
 import io
 import shutil
+import urllib.error
 import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -54,8 +56,33 @@ class ListaDeArchivos(unittest.TestCase):
     def test_direccion_con_el_patron_del_inegi(self):
         clave, _, censo, nombre, url = bd.lista_archivos()[11]
         self.assertEqual((clave, censo), ("gto", "2024"))
-        self.assertEqual(url, "https://www.inegi.org.mx/contenidos/programas/ce/2024/"
-                              "datosabiertos/conjunto_de_datos_ce_gto_2024_csv.zip")
+        self.assertEqual(url, bd.leer_direccion() + "/conjunto_de_datos_ce_gto_2024_csv.zip")
+
+    def test_la_direccion_no_esta_en_el_codigo(self):
+        codigo = (RAIZ / "herramientas" / "bajar_datos_abiertos_ce.py").read_text(encoding="utf-8")
+        self.assertNotIn("http", codigo)
+        self.assertTrue(bd.leer_direccion().startswith("https://www.inegi.org.mx/"))
+
+
+class Instrucciones(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_lee_la_linea_base_e_ignora_comentarios(self):
+        ruta = self.tmp / "instr.txt"
+        ruta.write_text("# base = http://no.es\n\nbase = https://ejemplo.mx/ce/ \n", encoding="utf-8")
+        self.assertEqual(bd.leer_direccion(ruta), "https://ejemplo.mx/ce")
+
+    def test_sin_archivo_o_sin_base_avisa(self):
+        with self.assertRaises(bd.ErrorInstrucciones):
+            bd.leer_direccion(self.tmp / "no_existe.txt")
+        ruta = self.tmp / "vacio.txt"
+        ruta.write_text("# solo comentarios\n", encoding="utf-8")
+        with self.assertRaises(bd.ErrorInstrucciones):
+            bd.leer_direccion(ruta)
 
 
 class Descarga(unittest.TestCase):
@@ -80,7 +107,7 @@ class Descarga(unittest.TestCase):
         with open(self.tmp / bd.REGISTRO, encoding="utf-8") as f:
             filas = list(csv.DictReader(f))
         self.assertEqual(len(filas), 3)
-        self.assertTrue(all(len(f["sha256"]) == 64 and f["url"].startswith(bd.BASE) for f in filas))
+        self.assertTrue(all(len(f["sha256"]) == 64 and f["url"].startswith(bd.leer_direccion()) for f in filas))
 
     def test_no_repite_los_que_ya_estan(self):
         archivos = bd.lista_archivos()[:2]
@@ -104,14 +131,48 @@ class Descarga(unittest.TestCase):
         self.assertEqual(len(fallas), 1)
         self.assertIn("tabla de datos", fallas[0][1])
 
-    def test_falla_de_red_se_reintenta_y_se_avisa(self):
+    def test_sin_red_se_detiene_tras_los_primeros_intentos(self):
         intentos = []
         def sin_red(url, ruta):
             intentos.append(url)
-            raise OSError("sin conexión")
-        bajados, ya, fallas = self.correr(bd.lista_archivos()[:1], sin_red)
-        self.assertEqual(len(intentos), bd.INTENTOS)
-        self.assertIn("no se pudo descargar", fallas[0][1])
+            raise urllib.error.URLError("nodename nor servname provided")
+        with self.assertRaises(bd.SinConexion) as ctx:
+            self.correr(bd.lista_archivos(), sin_red)       # 37 archivos
+        self.assertEqual(len(intentos), bd.INTENTOS)          # no 37 × 3
+        self.assertIn("Sin conexión con el INEGI", str(ctx.exception))
+        self.assertNotIn("nodename", str(ctx.exception))      # sin el error técnico
+        self.assertTrue((self.tmp / bd.REGISTRO).exists())    # el registro queda guardado
+
+    def test_se_pierde_la_red_a_medio_camino_conserva_lo_bajado(self):
+        pedidas = []
+        buena = descarga_falsa(pedidas)
+        def falla_desde_el_tercero(url, ruta):
+            if len(pedidas) >= 2:
+                raise TimeoutError("timed out")
+            buena(url, ruta)
+        with self.assertRaises(bd.SinConexion) as ctx:
+            self.correr(bd.lista_archivos(), falla_desde_el_tercero)
+        self.assertEqual(len(ctx.exception.bajados), 2)
+        with open(self.tmp / bd.REGISTRO, encoding="utf-8") as f:
+            self.assertEqual(len(list(csv.DictReader(f))), 2)
+
+    def test_error_http_no_es_falta_de_red_y_sigue(self):
+        def no_encontrado(url, ruta):
+            raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+        bajados, ya, fallas = self.correr(bd.lista_archivos()[:4], no_encontrado)
+        self.assertEqual(len(fallas), 4)
+        self.assertEqual(fallas[0][1], "el INEGI respondió con el error 404")
+
+    def test_main_sin_red_mensaje_claro(self):
+        def sin_red(url, ruta):
+            raise urllib.error.URLError("sin red")
+        salida = io.StringIO()
+        with mock.patch.object(bd, "descargar_url", sin_red), \
+                mock.patch.object(bd, "ESPERA_ENTRE_INTENTOS", 0), redirect_stdout(salida):
+            codigo = bd.main(["--destino", str(self.tmp)])
+        self.assertEqual(codigo, 1)
+        self.assertIn("Sin conexión con el INEGI: revisa internet y vuelve a correr", salida.getvalue())
+        self.assertNotIn("Traceback", salida.getvalue())
 
     def test_zip_danado_no_pasa_la_prueba_crc(self):
         # el índice del ZIP se lee y la tabla está, pero un byte de su contenido cambió

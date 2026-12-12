@@ -114,10 +114,23 @@ programa deriva en lugar de leer van marcadas como tales.
   actividad y no aparece (la maqueta omite Baja California Sur en Calzado).
 - **«Se concentró en seis entidades federativas… representaron el X%»:** el porcentaje es la
   suma de las seis primeras (CIFRA DERIVADA). Con estados confidenciales, el orden solo es
-  seguro si lo que falta no alcanza al sexto lugar. **Regla de certeza** (CIFRA DERIVADA):
-  `resto = nacional − suma de las entidades publicadas` (lo que pesan juntas las
+  seguro si lo que falta no alcanza al sexto lugar. **Regla de certeza** (CIFRA DERIVADA, solo
+  interna): `resto = nacional − suma de las entidades publicadas` (lo que pesan juntas las
   confidenciales); si `resto < sexto valor publicado`, ninguna confidencial puede estar entre
   las seis y la oración se escribe. Si no, la oración no se puede afirmar con datos públicos.
+- **Confidencialidad de la regla (revisión de Alejandro al #150, 11 dic; indispensable):**
+  - El resto **nunca se escribe**, ni como cifra ni como porcentaje, en ningún Excel, Word,
+    CSV ni mensaje de consola. Solo se usa dentro del programa para decidir si la oración de
+    las seis entidades es segura. Los avisos dicen que hay entidades confidenciales y cuántas,
+    nunca cuánto pesan.
+  - **Con una sola entidad confidencial la regla no se aplica**: ese resto sería su cifra, y
+    hasta la decisión de escribir o no la oración la acotaría. En ese caso la oración se trata
+    como «no se puede afirmar» (mismo camino que cuando la regla dice «no»), con aviso sin cifras.
+  - Lo que pidió la tutora el 11 dic (sección I-1 de `documentos/Preguntas_tutora_2026-11-24.md`):
+    detectar que las entidades publicadas no suman el total nacional, reportarlo y dejar
+    documentado cómo pedir el dato al área. El reporte dice qué variable y qué entidades vienen
+    en blanco, sin la diferencia. Qué hacer con la oración cuando no se puede afirmar sigue
+    siendo la pregunta T-2.
   Comprobación con Calzado: en los 6 casos donde la regla dice «seguro», la oración de la
   maqueta coincide exacta (producción de 3162, 316211 y 316213; personal de 3162, 316211 y
   316213); en los 6 donde dice «no se puede», la maqueta trae cifras que el INEGI publica en
@@ -178,19 +191,22 @@ Revisión del 7 dic con los 37 archivos, todas las unidades del catálogo
     las claves que tenga el catálogo.
 - **Confidencialidad por industria** (producción bruta, total de la industria por entidad):
 
-| Industria | Total | Estados con unidades | Estados «n.d.» | Peso de lo confidencial en la PB nacional |
-|---|---|---|---|---|
-| Cemento, Construcción, Gráfica, Lavanderías, Restaurantes, Textil y Confección, Mensajería, Autotransporte | rector o suma | 32 | 0 | 0 % |
-| Farmacéutica | 3254 | 30 | 6 | 0.0 % |
-| Hule | 3262 | 30 | 5 | 0.0 % |
-| Calzado | 3162 | 31 | 11 | 0.7 % |
-| Tequila | 312144 | 15 | 12 | 0.1 % |
-| Chocolate y Confitería | suma de 2 | 32 | 13 | 23.3 % |
-| Cerveza | 312120 | 29 | 17 | 26.3 % |
-| Mezcal | 312145 | 22 | 15 | 26.9 % |
-| Automotriz | suma de 3 | 31 | 18 | 43.0 % |
-| Juguete | suma de 2 | 32 | 20 | 75.5 % |
-| Química | suma de 15 | 32 | 31 | 97.5 % |
+| Industria | Total | Estados con unidades | Estados «n.d.» |
+|---|---|---|---|
+| Cemento, Construcción, Gráfica, Lavanderías, Restaurantes, Textil y Confección, Mensajería, Autotransporte | rector o suma | 32 | 0 |
+| Farmacéutica | 3254 | 30 | 6 |
+| Hule | 3262 | 30 | 5 |
+| Calzado | 3162 | 31 | 11 |
+| Tequila | 312144 | 15 | 12 |
+| Chocolate y Confitería | suma de 2 | 32 | 13 |
+| Cerveza | 312120 | 29 | 17 |
+| Mezcal | 312145 | 22 | 15 |
+| Automotriz | suma de 3 | 31 | 18 |
+| Juguete | suma de 2 | 32 | 20 |
+| Química | suma de 15 | 32 | 31 |
+
+  La versión del 7 dic traía una columna con lo que pesaban juntas las entidades
+  confidenciales; se quitó el 11 dic por la regla de arriba (no se escribe en ningún lado).
 
   En Química, Juguete y Automotriz la tabla de estados quedaría casi toda en «n.d.» y la
   oración de las seis entidades no se podría afirmar. Pregunta T-6.
@@ -208,7 +224,8 @@ Revisión del 7 dic con los 37 archivos, todas las unidades del catálogo
   - `Mujeres_Sectores`: los cinco grupos de la p. 78;
   - `Oraciones`: rótulo, valor y origen, como el Excel de series (5.7);
   - `Validacion`: archivos leídos con su SHA-256 (del registro de la herramienta), reglas
-    aplicadas y avisos (confidenciales, regla de certeza, unidades sin historia).
+    aplicadas y avisos (confidenciales, regla de certeza, unidades sin historia), sin
+    escribir nunca lo que pesan las confidenciales (sección 4.2).
 - **Gráficas (etapa 2):** barras de las pp. 44 a 46 y 79 a 81 y barras horizontales de la p.
   78, en PNG, con el estilo de las demás.
 - **Word (EQUIPO WORD):** páginas 8 a 19, 44 a 46 y 78 a 81 en `word/`, con los textos de la

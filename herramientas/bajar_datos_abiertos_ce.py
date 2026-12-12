@@ -6,10 +6,9 @@ Qué baja y de dónde
     entidad federativa (y uno nacional) para cada censo, con las cifras por sector, subsector,
     rama, subrama y clase de actividad del SCIAN 2023. Los censos 2019, 2014, 2009 y 2004
     vienen homologados al SCIAN 2023, para que se puedan comparar con el de 2024.
-    Página: https://www.inegi.org.mx/programas/ce/2024/  (pestaña «Datos abiertos»).
-    Cada archivo tiene una dirección fija:
-        https://www.inegi.org.mx/contenidos/programas/ce/2024/datosabiertos/
-            conjunto_de_datos_ce_<entidad>_<censo>_csv.zip
+    La dirección de descarga NO está en el código (regla del CLAUDE.md, como los IQY): se lee
+    de `herramientas/datos_abiertos_ce.txt`, que trae también la página del INEGI donde se
+    publican. Cada archivo es <base>/conjunto_de_datos_ce_<entidad>_<censo>_csv.zip.
     Este programa arma esas direcciones y baja los archivos uno por uno, igual que un clic
     en el navegador. No usa la API del INEGI, no pide registro ni token y no instala nada.
 
@@ -38,6 +37,9 @@ Comprobaciones
       (una descarga cortada o un archivo dañado no pasa).
     - Si un archivo que ya estaba no tiene la huella SHA-256 del registro (alguien lo sustituyó
       a mano), se avisa y el registro pasa a describir el archivo actual.
+    - Sin internet se detiene en cuanto fallan seguidos los primeros intentos de conexión, con
+      el mensaje «Sin conexión con el INEGI: revisa internet y vuelve a correr», en lugar de
+      intentar los 37 archivos tres veces cada uno. Lo ya bajado se conserva.
     - Termina con código 1 si algún archivo no se pudo bajar.
 
 Uso, desde la raíz del proyecto:
@@ -48,6 +50,7 @@ Uso, desde la raíz del proyecto:
 import argparse
 import csv
 import hashlib
+import socket
 import sys
 import time
 import urllib.error
@@ -60,7 +63,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 import consola as con  # noqa: E402  (compartido: solo presenta mensajes)
 
-BASE = "https://www.inegi.org.mx/contenidos/programas/ce/2024/datosabiertos"
+INSTRUCCIONES = Path(__file__).resolve().with_name("datos_abiertos_ce.txt")
 
 # Claves de entidad tal como las usa el INEGI en los nombres de archivo (orden de la clave
 # INEGI de entidad, 01 a 32), más el archivo nacional.
@@ -85,21 +88,56 @@ ESPERA_ENTRE_INTENTOS = 5     # segundos
 TIEMPO_LIMITE = 120           # segundos por archivo
 
 
+class ErrorInstrucciones(Exception):
+    """Falta el archivo de instrucciones o no trae la dirección de descarga."""
+
+
+class SinConexion(Exception):
+    """No hay conexión con el INEGI: se detiene la descarga en lugar de seguir intentando."""
+
+    def __init__(self, bajados, ya_estaban):
+        super().__init__("Sin conexión con el INEGI: revisa internet y vuelve a correr.")
+        self.bajados, self.ya_estaban = bajados, ya_estaban
+
+
+# Fallas de conexión (no hay red, el nombre del servidor no se resuelve, se agotó el tiempo).
+# Un error HTTP (urllib.error.HTTPError, subclase de URLError) NO es falta de red: el INEGI sí
+# contestó, y se trata aparte. En Python 3.8 y 3.9 socket.timeout no es TimeoutError.
+FALLAS_DE_RED = (urllib.error.URLError, ConnectionError, TimeoutError, socket.timeout)
+
+
+def leer_direccion(ruta=INSTRUCCIONES):
+    """Dirección base de descarga, leída de la línea «base = ...» del archivo de instrucciones."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        raise ErrorInstrucciones(f"No encuentro el archivo de instrucciones {ruta}. Trae la "
+                                 "dirección de descarga del INEGI; recupéralo del repositorio.")
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        linea = linea.strip()
+        if linea.startswith("#") or "=" not in linea:
+            continue
+        clave, valor = (x.strip() for x in linea.split("=", 1))
+        if clave.lower() == "base" and valor:
+            return valor.rstrip("/")
+    raise ErrorInstrucciones(f"El archivo {ruta} no trae la línea «base = <dirección>».")
+
+
 def nombre_archivo(clave, censo):
     return f"conjunto_de_datos_ce_{clave}_{censo}_csv.zip"
 
 
-def lista_archivos(todo=False):
+def lista_archivos(todo=False, base=None):
     """Archivos por bajar: (clave, entidad, censo, nombre, url). Por omisión, el censo 2024
     completo y el nacional de los históricos; con todo=True, también las entidades de los
-    históricos."""
+    históricos. `base` es la dirección de descarga; si no se da, se lee de las instrucciones."""
+    base = base or leer_direccion()
     salida = []
     for censo in [CENSO_ACTUAL] + CENSOS_HISTORICOS:
         for clave, entidad in ENTIDADES:
             if censo != CENSO_ACTUAL and clave != "nac" and not todo:
                 continue
             nombre = nombre_archivo(clave, censo)
-            salida.append((clave, entidad, censo, nombre, f"{BASE}/{nombre}"))
+            salida.append((clave, entidad, censo, nombre, f"{base}/{nombre}"))
     return salida
 
 
@@ -176,13 +214,17 @@ def escribir_registro(destino, filas):
             w.writerow(filas[nombre])
 
 
-def bajar(destino, archivos, descargar=descargar_url, espera=ESPERA_ENTRE_INTENTOS):
+def bajar(destino, archivos, descargar=None, espera=None):
     """Baja `archivos` a `destino`. Devuelve (bajados, ya_estaban, fallas) y deja al día el
-    registro. `descargar` se puede sustituir en las pruebas."""
+    registro. `descargar` se puede sustituir en las pruebas. Si fallan seguidos INTENTOS
+    intentos por falta de conexión, guarda el registro de lo bajado y lanza SinConexion."""
+    descargar = descargar or descargar_url
+    espera = ESPERA_ENTRE_INTENTOS if espera is None else espera
     destino = Path(destino)
     revisar_destino(destino)
     registro = leer_registro(destino)
     bajados, ya_estaban, fallas = [], [], []
+    sin_red_seguidas = 0
     total = len(archivos)
     for i, (clave, entidad, censo, nombre, url) in enumerate(archivos, 1):
         carpeta = destino / censo
@@ -213,12 +255,24 @@ def bajar(destino, archivos, descargar=descargar_url, espera=ESPERA_ENTRE_INTENT
         for intento in range(1, INTENTOS + 1):
             try:
                 descargar(url, parcial)
+                sin_red_seguidas = 0
                 if zip_valido(parcial, clave, censo):
                     motivo = ""
                     break
                 motivo = "el INEGI no devolvió un ZIP con la tabla de datos esperada"
-            except (OSError, urllib.error.URLError) as e:
-                motivo = f"no se pudo descargar ({e})"
+            except urllib.error.HTTPError as e:
+                sin_red_seguidas = 0
+                motivo = f"el INEGI respondió con el error {e.code}"
+            except FALLAS_DE_RED:
+                sin_red_seguidas += 1
+                motivo = "sin conexión con el INEGI"
+                if sin_red_seguidas >= INTENTOS:
+                    if parcial.exists():
+                        parcial.unlink()
+                    escribir_registro(destino, registro)
+                    raise SinConexion(bajados, ya_estaban)
+            except OSError:
+                motivo = "no se pudo guardar el archivo en la carpeta de destino"
             if intento < INTENTOS:
                 time.sleep(espera)
         if motivo:
@@ -258,12 +312,23 @@ def main(argv=None):
         con.error(str(e))
         return 1
 
-    archivos = lista_archivos(args.todo)
+    try:
+        archivos = lista_archivos(args.todo)
+    except ErrorInstrucciones as e:
+        con.error(str(e))
+        return 1
     con.paso(f"{len(archivos)} archivos: censo {CENSO_ACTUAL} (nacional y 32 entidades) y "
              + ("los censos 2004 a 2019 completos." if args.todo
                 else "el nacional de los censos 2004 a 2019."))
     con.nota(f"Carpeta: {destino}")
-    bajados, ya_estaban, fallas = bajar(destino, archivos)
+    try:
+        bajados, ya_estaban, fallas = bajar(destino, archivos)
+    except SinConexion as e:
+        print()
+        con.error(str(e))
+        con.nota(f"Bajados antes de perder la conexión: {len(e.bajados)}. Ya estaban: "
+                 f"{len(e.ya_estaban)}. Al volver a correr solo intentará los que faltan.")
+        return 1
 
     print()
     con.ok(f"Bajados ahora: {len(bajados)}.  Ya estaban: {len(ya_estaban)}.")
