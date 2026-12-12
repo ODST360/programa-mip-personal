@@ -355,3 +355,47 @@ el cierre. Las respuestas se anotan debajo de cada pregunta después de la reuni
     las páginas como están ahora?
 31. Puestos y remuneraciones anuales (S7 y S8, páginas 75 y 90): ¿usamos el último año publicado
     (2025, preliminar) o nos quedamos en 2024?
+
+## I. Lo que contestó la tutora en la reunión del 11 de diciembre (instrucciones)
+
+Anotado por Lázaro a partir de la reunión (Natalia, Alejandro y Lázaro). Aquí solo va lo que
+quedó claro; lo que no, se marca como dudoso para confirmarlo con ella. En la reunión no se recorrió la lista H pregunta por pregunta: se acordó mandársela
+por escrito (I-9). Estas instrucciones valen desde el 11 dic 2026.
+
+1. **Estados con cifras confidenciales (H-10, T-1).** Los Datos Abiertos traen muchas celdas en
+   blanco porque son confidenciales; sus cifras de esos estados no salen de ahí (su maqueta de
+   Cerveza 25 lo anota: «son los enviados por el área de los CE»). Instrucción: el programa
+   **detecta cuando las entidades publicadas no suman el total nacional**, lo **reporta**, y queda
+   **documentado** para que quien lo use pida esa información al área por correo. Pasa en unas
+   variables y en otras no (en producción, a veces, el dato viene completo). Lectura de Alejandro
+   (revisión del #150, 11 dic): el aviso no escribe cuánto pesan las entidades confidenciales,
+   porque con una sola confidencial esa cifra queda al descubierto. H-11 y H-14 no se contestaron.
+2. **Notas dentro de las maquetas.** Son personales y **no van al Word**. Cuáles son:
+   `documentos/Notas_tutora_en_maquetas_2026-12-11.md`.
+3. **Fuentes con nombre exacto y enlace.** Cada dato lleva el nombre preciso de su fuente (por
+   ejemplo, Banco de Indicadores, Sistema de Cuentas Nacionales de México) y la **dirección
+   (enlace)** de donde se baja, documentado para que la persona que reciba el proyecto lo pueda
+   rehacer sin preguntar.
+4. **Automático o manual.** Distinguir qué series se actualizan solas (IQY: Banco de Indicadores,
+   precios) y cuáles a mano (hoy, la EMIM en Excel). La meta es que todas sean automáticas; la que
+   no se pueda, se reporta como manual. Se acordó revisar si hay otra vía de descarga (ella
+   mencionó la API); queda por decidir en el equipo.
+5. **EMIM y Cuentas Nacionales (H-26, H-29 en parte).** En la EMIM, **producción y personal
+   ocupado son índices** y están en otra parte del sitio. Empleo y remuneraciones se publican en
+   las dos fuentes: Cuentas Nacionales (anual, solo hasta rama) y la EMIM (mensual). **Se bajan
+   las dos**; no tienen que dar los mismos números, porque se levantan distinto. Si H-29 va en
+   pesos o en índice no quedó claro (dudoso).
+6. **Prioridad: coyuntura.** Producción, empleo (puestos de trabajo), remuneraciones y, si se
+   puede, precios y comercio exterior. Que se actualice de forma automática con un módulo o
+   botón aparte («actualízame») que traiga cada serie según su frecuencia (mensual, trimestral,
+   anual) **sin volver a calcular** la matriz ni los Censos, que cambian cada cinco años.
+7. **Año de los Censos.** Los Censos 2024 reportan el año 2023 (las empresas informan con su año
+   contable ya cerrado); igual 2019 → 2018, 2014 → 2013, 2009 → 2008.
+8. **Revisión humana.** Comparar página por página el Word contra su maqueta para que no falte
+   ninguna; la IA sirve de apoyo, pero la revisión la hacen personas.
+9. **Preguntas pendientes.** Las de la lista H que no se vieron se le mandan por escrito, junto
+   con el documento de la reunión, para que las conteste.
+10. **Entrega del servicio social de Lázaro (termina el 18 dic).** Informe de 3 a 6 cuartillas,
+    práctico y sin tecnicismos. Entrega a Alejandro ordenada, pensando que quien la reciba no sabe
+    nada del proyecto (llega una persona nueva al equipo); limpiar los documentos que ya pasaron.
+11. **Pendiente que vio en la reunión:** puestos de trabajo (p. 75) todavía no sale.
