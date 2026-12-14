@@ -12,7 +12,7 @@ ejecutar_series.py (decisión del 3 nov 2026): no series_inegi.py, que al import
 con el núcleo motores/series_inegi.py.
 
 Para cada industria que ya tiene resultados del paso 1 (`resultados/<Industria>/
-Indicadores_CE/`), corre:
+Indicadores_CE/` o, sin Censos, su Excel MIP; ninguna familia lee Censos), corre:
     motores/series_mensuales.py   recorta los archivos comunes de datos/series/comunes/ a la
                                   industria y calcula las cifras de las oraciones
     motores/series_pib.py         lo mismo para el PIB trimestral (S1 y S2)
@@ -112,17 +112,36 @@ FAMILIAS = (
 # ------------------------------------------------------------------ industrias y archivos
 def industrias(raiz=None):
     """[(carpeta de resultados, clave del catálogo)] de las industrias con resultados del
-    paso 1 (las que tienen Indicadores_CE/), y las carpetas que el catálogo no reconoce."""
+    paso 1, y las carpetas que el catálogo no reconoce.
+
+    Ninguna familia de series lee Censos: todas toman de la industria solo su clave del
+    catálogo (códigos SCIAN) y leen datos/series/comunes/. Por eso una industria sin base de
+    Censos también entra (14 dic 2026): basta con que tenga resultados del paso 1 en
+    cualquiera de estas carpetas, en este orden:
+        resultados/<Industria>/Indicadores_CE/      opción 1 o 3 de ejecutar.py
+        resultados/<Industria>/MIP/                 opción 3, industria sin Censos
+        resultados/MIP_por_industria/<industria>/   opción 2 (solo MIP), con su MIP_*_Resultados.xlsx
+    Las series van a <esa carpeta>/Series/, donde el Word las busca junto al Excel MIP
+    (word/series.py). Si una industria aparece en más de una, se queda la primera."""
     raiz = Path(raiz) if raiz else RESULTADOS
-    pares, sin_clave = [], []
+    pares, sin_clave, vistas = [], [], set()
     if not raiz.is_dir():
         return pares, sin_clave
-    for carpeta in sorted(p for p in raiz.iterdir() if (p / "Indicadores_CE").is_dir()):
+    hijas = sorted(p for p in raiz.iterdir() if p.is_dir())
+    solo_mip = raiz / "MIP_por_industria"
+    candidatas = ([p for p in hijas if (p / "Indicadores_CE").is_dir()]
+                  + [p for p in hijas if (p / "MIP").is_dir() and not (p / "Indicadores_CE").is_dir()]
+                  + (sorted(p for p in solo_mip.iterdir() if p.is_dir() and any(p.glob("MIP_*_Resultados.xlsx")))
+                     if solo_mip.is_dir() else []))
+    for carpeta in candidatas:
         nombre = catalogo.clave(carpeta.name)   # sin acentos, NFC o NFD (catalogo.clave)
         if catalogo.obtener(nombre) is None:
             sin_clave.append(carpeta.name)
-        else:
-            pares.append((carpeta, catalogo.ALIASES.get(nombre, nombre)))
+            continue
+        clave = catalogo.ALIASES.get(nombre, nombre)
+        if clave not in vistas:
+            vistas.add(clave)
+            pares.append((carpeta, clave))
     return pares, sin_clave
 
 
@@ -235,8 +254,8 @@ def main(argv=None):
     print()
     pares, sin_clave = industrias()
     if not pares:
-        con.error("No hay industrias con resultados del paso 1 (resultados/<Industria>/Indicadores_CE/). "
-                  "Corre primero: python ejecutar.py")
+        con.error("No hay industrias con resultados del paso 1 (resultados/<Industria>/Indicadores_CE/ o MIP/, "
+                  "o resultados/MIP_por_industria/<industria>/). Corre primero: python ejecutar.py")
         return 1
     if sin_clave:
         con.aviso("Carpetas de resultados/ que el catálogo de industrias no reconoce (se omiten): "
@@ -263,6 +282,9 @@ def main(argv=None):
         # Con --actualizar solo la primera industria consulta al INEGI; las demás leen la
         # copia de esta corrida (misma descarga, sin volver a consultar ni reescribirla).
         solo_copias = not (actualizar and i == 1)
+        if not (carpeta / "Indicadores_CE").is_dir():
+            con.aviso(f"{carpeta.name}: sin Indicadores_CE/ (no hay base de Censos); las series no la "
+                      "necesitan y se generan igual")
         try:
             estado, texto, falta = procesar(carpeta, clave, copias, solo_copias)
             faltantes += [f for f in falta if f not in faltantes]
