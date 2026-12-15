@@ -48,7 +48,7 @@ from word.series import subtitulo, mayuscula, miles
 FUENTE_ESTADOS_PB = "Fuente: INEGI. Censos económicos 2024"          # tal cual pp. 8 a 13
 FUENTE_CE_2024 = "Fuente: INEGI. Censos Económicos (CE), 2024."
 FUENTE_HISTORICO = "Fuente: INEGI. Censos Económicos (CE), 2004, 2009, 2014, 2019 y 2024."
-LEYENDA_ND = "n.d.: no disponible por confidencialidad; el INEGI no publica la cifra."
+LEYENDA_ND = "n.d. (no disponible por confidencialidad)"          # leyenda aprobada por la tutora el 13 nov 2026
 ANCHO_GRAFICA = 5.0
 ANCHOS_TABLA = (3.4, 0.9)
 ESTADO_ND = "n.d."
