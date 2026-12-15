@@ -562,6 +562,17 @@ def _renglon_vacio(rec):
             and all(v is None for v in rec["tech"]) and all(v is None for v in rec["sources"]))
 
 
+def _renglon_ausente(e):
+    """Renglón del estrato `e` que la base no trae (D3): todas sus columnas vacías (None, sin
+    dato), igual que un renglón vacío de la base. No es una cifra: completar_estratos_vacios
+    decide después si vale 0 (cuadre) o sigue como faltante."""
+    rec = {"estrato": e, "grupo": group_for(e)}
+    rec.update({k: None for k in CAMPOS_ABSOLUTOS})
+    rec["tech"] = [None] * len(TECH_COLS)
+    rec["sources"] = [None] * len(SOURCE_COLS)
+    return rec
+
+
 def completar_estratos_vacios(b):
     """Aplica el rasgo «estrato vacío sin unidades» a UN bloque recién leído. Un renglón de
     estrato (de b["rows"]; nunca el Total ni "0 a 10") con todas sus columnas vacías pasa a 0
@@ -572,15 +583,27 @@ def completar_estratos_vacios(b):
          decimales, los que publica el INEGI (sin otra tolerancia; DECIMALES_CUADRE_ESTRATO_VACIO);
       4. el bloque no trae un renglón «Estratos Agrupados» ni «99) Todos».
     Con dos o más renglones vacíos se ponen todos en 0 (decisión D1): si los demás ya suman el
-    Total, ninguna cifra puede ser negativa y todos valen 0. Un estrato SIN renglón (la base
-    no lo trae) no entra aquí (decisión D3, pendiente en la bitácora).
+    Total, ninguna cifra puede ser negativa y todos valen 0.
+    Un estrato SIN renglón (la base no lo trae; decisión D3 de Alejandro, 14 dic 2026, caso
+    Gráfica 323120) se agrega primero como renglón vacío (_renglon_ausente), en su lugar de
+    STRATA, y sigue la MISMA regla: 0 si cuadra, faltante si no. Razón: que la base limpia no
+    escriba un renglón sin ninguna cifra (generar_base_limpia.py, regla d) no dice nada más que
+    un renglón vacío; así las hojas finales traen siempre los seis estratos (en blanco si
+    faltan) y las gráficas y oraciones los tratan igual. Sus estratos quedan en
+    b["estratos_sin_renglon"]; sus celdas no se avisan una por una (un aviso por estrato).
     Si aplica: escribe los 0, quita sus celdas de b["vacios"] (ya no son faltantes) y deja en
-    b["estratos_vacios_cero"] (estrato, fila de la base, cuadre) para la hoja Fuente y la
-    validación. Si hay renglones vacíos y no aplica, deja el motivo en
+    b["estratos_vacios_cero"] (estrato, fila de la base o None sin renglón, cuadre) para la
+    hoja Fuente y la validación. Si hay renglones vacíos y no aplica, deja el motivo en
     b["estratos_vacios_sin_cero"] y los renglones siguen como faltantes. Devuelve el bloque."""
     rows = b["rows"]
     if not rows or norm(rows[0]["estrato"]) != "Total de la actividad":
         return b
+    presentes = {norm(r["estrato"]) for r in rows[1:]}
+    ausentes = [e for e in STRATA if e not in presentes]
+    if ausentes:
+        rows[1:] = sorted(rows[1:] + [_renglon_ausente(e) for e in ausentes],
+                          key=lambda r: STRATA.index(norm(r["estrato"])))
+        b["estratos_sin_renglon"] = ausentes
     vacios = [r for r in rows[1:] if _renglon_vacio(r)]
     if not vacios:
         return b
@@ -624,14 +647,22 @@ def completar_estratos_vacios(b):
     return b
 
 
+def donde_estrato_vacio(b, e, fila):
+    """'(hoja …, fila … de la base): el renglón viene vacío en la base' o, si la base no trae
+    el renglón (D3), '(hoja …): la base no trae el renglón'. Para la nota y la validación."""
+    if e in b.get("estratos_sin_renglon", []):
+        return f"(hoja '{b.get('hoja')}'): la base no trae el renglón"
+    return f"(hoja '{b.get('hoja')}', fila {fila} de la base): el renglón viene vacío en la base"
+
+
 def nota_estratos_vacios_cero(b):
     """Texto de una línea por renglón al que se aplicó el rasgo (hoja Fuente y validación)."""
     textos = []
     for e, fila, cuadre in b.get("estratos_vacios_cero", []):
         sumas = ", ".join(f"{_ETIQUETAS_CUADRE[k]} ({_cifra_texto(v)})" for k, v in cuadre.items())
         textos.append(
-            f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}', fila {fila} de la base): el renglón "
-            f"viene vacío en la base y los demás estratos suman el Total en {sumas} (comparados con "
+            f"'{b['title']}', estrato '{e}' {donde_estrato_vacio(b, e, fila)} "
+            f"y los demás estratos suman el Total en {sumas} (comparados con "
             f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales, los que publica el INEGI), sin estratos "
             f"agrupados. El programa lo toma como estrato sin unidades económicas: todas sus "
             f"variables valen 0 (cifra derivada) y sus porcentajes llevan «{MARCA_NO_APLICABLE}». "
@@ -1294,7 +1325,10 @@ def _estratos_con_unidades(rows):
     micro, 376 de 400 unidades), a la comparación le faltan estratos que SÍ tienen unidades:
     devuelve None y la oración no se escribe (decir "todos los estratos" con solo las micro
     sería falso; revisión de Alejandro al #108, 23 nov 2026). También None si el Total o un
-    estrato presente no trae sus unidades (faltante: bloquea, no se adivina)."""
+    estrato presente no trae sus unidades (faltante: bloquea, no se adivina). Desde la D3
+    (14 dic 2026) los bloques leídos de la base ya traen los seis renglones
+    (completar_estratos_vacios): en 323120 los tres de 11 o más llegan sin unidades (faltantes)
+    y el resultado es el mismo, None; la suma de arriba cubre los bloques armados de otro modo."""
     idx = {norm(r["estrato"]): r for r in rows[1:]}
     presentes = [e for e in orden_estratos(rows) if e in idx]
     ue_total = rows[0]["ue"] if rows else None
@@ -1890,6 +1924,11 @@ def verificar_ce(blocks, files):
     for b in blocks:
         res["metodologicos"].extend(nota_estratos_vacios_cero(b))
         for e, fila, motivo in b.get("estratos_vacios_sin_cero", []):
+            if e in b.get("estratos_sin_renglon", []):      # D3: un aviso por estrato
+                dat(f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}'): la base no trae el "
+                    f"renglón y NO se toma como estrato sin unidades porque {motivo}; sus celdas "
+                    f"quedan vacías (faltantes) en las hojas finales")
+                continue
             dat(f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}', fila {fila} de la base): el "
                 f"renglón viene vacío y NO se toma como estrato sin unidades porque {motivo}; sus "
                 f"celdas siguen como faltantes")

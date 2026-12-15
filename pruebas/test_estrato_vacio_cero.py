@@ -7,8 +7,9 @@ vacío en la base y los demás estratos suman las 53 unidades del Total; «se po
 del programa, no hay unidades de ese tamaño». Decisiones de Alejandro (7 dic 2026): D1, con
 dos o más renglones vacíos todos valen 0; D2, además de las unidades deben cuadrar el personal
 ocupado y la producción bruta (desde el 9 dic 2026, suma y Total redondeados los dos a 3
-decimales, los que publica el INEGI; una diferencia de 0.001 sigue sin cuadrar); D3, un estrato
-SIN renglón queda fuera.
+decimales, los que publica el INEGI; una diferencia de 0.001 sigue sin cuadrar); D3 (14 dic
+2026), un estrato SIN renglón sigue la misma regla: sus pruebas están en
+pruebas/test_estrato_sin_renglon.py.
 
 Casos SINTÉTICOS: hojas armadas en memoria con openpyxl (códigos 9999…, cifras inventadas).
 Casos con datos REALES: leen las bases VariablesCE de datos/ sin escribir nada (se comprueba
@@ -314,7 +315,11 @@ class EstratoVacioDatosReales(unittest.TestCase):
         aplicados = [(h, t) for (h, t), b in self.con.items() if b.get("estratos_vacios_cero")]
         sin_aplicar = [(h, t) for (h, t), b in self.con.items() if b.get("estratos_vacios_sin_cero")]
         self.assertEqual(len(aplicados), 1)
-        self.assertEqual(sin_aplicar, [])
+        # D3 (14 dic 2026): el único bloque sin aplicar es Gráfica 323120, cuyos tres estratos de
+        # 11 o más no vienen en la base y no cuadran (376 de 400 unidades; confidenciales).
+        self.assertTrue(all(h == "Grafica" and "323120" in t for h, t in sin_aplicar), sin_aplicar)
+        for h, t in sin_aplicar:
+            self.assertEqual(self.con[(h, t)]["estratos_sin_renglon"], motor.STRATA[3:])
 
     def test_hule_326212_cuadre_y_oraciones(self):
         """El cuadre de la tutora (53 unidades) y los valores que vuelven a la hoja Oraciones."""
