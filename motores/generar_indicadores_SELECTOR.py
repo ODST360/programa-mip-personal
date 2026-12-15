@@ -627,7 +627,12 @@ def completar_estratos_vacios(b):
             else:
                 suma = round(sum(r[k] for r in otros), DECIMALES_CUADRE_ESTRATO_VACIO)
                 tot = round(total[k], DECIMALES_CUADRE_ESTRATO_VACIO)
-                if suma != tot:
+                if suma != tot and ausentes:
+                    # Sin cifras (D3): un estrato que la base no trae puede ser confidencial (323120);
+                    # suma y Total juntos dejarían despejar lo que el INEGI protege (Lic., 10 dic 2026).
+                    motivo = (f"los demás estratos no suman el Total de {etiqueta} (comparados con "
+                              f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales)")
+                elif suma != tot:
                     motivo = (f"los demás estratos suman {_cifra_texto(suma)} de {etiqueta} y el Total "
                               f"es {_cifra_texto(tot)} (comparados con "
                               f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales)")
