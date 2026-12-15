@@ -100,9 +100,14 @@ def es_no_publicada(valor):
 
 # ----------------------------------------------------------------------- lectura
 def carpeta_series(xls, industria):
-    """Carpeta Series/ de la industria: resultados/<Industria>/Series/, hermana de la
-    carpeta MIP/ donde vive el Excel MIP (prompt 07, "Salida"). None si no existe."""
-    for candidata in (xls.parent.parent / "Series", xls.parent / "Series"):
+    """Carpeta Series/ de la industria (prompt 07, "Salida"). None si no existe.
+    Con resultados/<Industria>/MIP/ es hermana de MIP/: resultados/<Industria>/Series/.
+    Con resultados/MIP_por_industria/<industria>/ está junto al Excel MIP; ahí no se sube
+    un nivel, que daría MIP_por_industria/Series, una carpeta común a todas."""
+    candidatas = [xls.parent / "Series"]
+    if xls.parent.name.upper() == "MIP":
+        candidatas.insert(0, xls.parent.parent / "Series")
+    for candidata in candidatas:
         if candidata.is_dir():
             return candidata
     return None
