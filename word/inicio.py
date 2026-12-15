@@ -13,7 +13,8 @@ Regla de los textos (tutora, 24 nov 2026): cada oración se copia de una maqueta
 el nombre de la industria, las cifras y los nombres de las clases. Cuál oración va depende de
 un RASGO que se lee de los datos (una sola unidad, con o sin rector, si produce mercancías),
 nunca del nombre de la industria. Lo propio de cada industria (primer párrafo, organismo) vive
-solo en word/textos_industria.py; si falta, sale lo automático y un [PENDIENTE] con el motivo.
+solo en word/textos_industria.py; si falta, sale lo automático (el párrafo 1 con la lista de sus
+clases) o, donde no hay nada automático (el organismo), un [PENDIENTE] con el motivo.
 
 Qué lee (nunca calcula):
   - Validacion del Excel MIP: filas "Código rector", "Nombre rector" y "Nivel
@@ -260,8 +261,8 @@ TARJETAS_COMERCIO = (
 )
 ANCHO_TARJETA = 2.5          # pulgadas: tres tarjetas por renglón en el ancho de texto (7.5")
 PT_TARJETA = (10, 20, 9, 9, 8)   # título, cifra, unidad, periodo y fuente
-MOTIVO_INTRODUCCION = ("primer párrafo de la Introducción: va la lista de las {unidades} de la industria; "
-                       "el párrafo propio lo da la tutora (word/textos_industria.py, «introduccion»)")
+MOTIVO_INTRODUCCION = ("primer párrafo de la Introducción: InsTot no trae las unidades de la industria "
+                       "para listarlas y word/textos_industria.py no trae su «introduccion»")
 MOTIVO_ORGANISMO = "organismo: lo da la tutora (lista por escrito)"
 
 
@@ -377,23 +378,22 @@ def pagina_apertura(doc, wb, xls, IND, carpeta_series_forzada=None):
     titulo.paragraph_format.keep_with_next = True
     encabezado(doc, "Introducción")
     # Párrafo 1: el de la maqueta de la industria (word/textos_industria.py). Sin él, la lista de
-    # sus clases como en las maquetas de Textil, Chocolate y Construcción («La Industria … incluye
-    # la …, la … y los …») y un [PENDIENTE] para pedirle el párrafo a la tutora.
+    # sus clases como en las maquetas de Textil, Chocolate, Construcción, Calzado y Hule («La
+    # Industria … incluye la …, la … y los …»): es texto completo, sin [PENDIENTE]. Una industria
+    # de una sola unidad no lleva párrafo 1 (rasgo de la maqueta de la cerveza: su lista sería
+    # solo su propio nombre).
     propio = texto_propio(IND, "introduccion")
+    rec = rector_desde_validacion(wb) or {}
+    unidades = [(c, n) for c, n in _unidades(wb) if c != rec.get("codigo")]
     if propio:
         parrafo(doc, propio)
-    else:
-        rec = rector_desde_validacion(wb) or {}
-        unidades = [(c, n) for c, n in _unidades(wb) if c != rec.get("codigo")] or \
-                   ([(rec["codigo"], rec["nombre"])] if rec.get("codigo") else [])
-        nivel = nivel_unidad(unidades[0][0]) if unidades else "clase"
-        if unidades:
-            verbo = "incluyen" if _articulo(IND) in ("los", "las") else "incluye"
-            parrafo(doc, f"{_nombre_industria(IND, True)} {verbo} "
-                         + lista_y([f"{_articulo_actividad(n)} {_minuscula(n)}" for _, n in unidades]) + ".")
-        motivo = MOTIVO_INTRODUCCION.format(unidades=_nivel_de_actividad(nivel, 2))
-        pend.append(motivo)
-        pendiente(doc, motivo)
+    elif len(codigos) > 1 and unidades:
+        verbo = "incluyen" if _articulo(IND) in ("los", "las") else "incluye"
+        parrafo(doc, f"{_nombre_industria(IND, True)} {verbo} "
+                     + lista_y([f"{_articulo_actividad(n)} {_minuscula(n)}" for _, n in unidades]) + ".")
+    elif len(codigos) > 1:
+        pend.append(MOTIVO_INTRODUCCION)
+        pendiente(doc, MOTIVO_INTRODUCCION)
     parrafo(doc, INTRO_P2.format(comercio=INTRO_COMERCIO if comercio else ""))
     parrafo(doc, INTRO_P3)
     # Tarjetas 1 a 3 (Excel de series) y 4 a 6 (comercio exterior, copiadas de la maqueta).

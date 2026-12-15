@@ -23,6 +23,8 @@ Es la ficha de la industria. Se agrega un bloque con:
 - **Los códigos SCIAN** de las actividades que la forman. Si la industria tiene un código que la
   representa completa (por ejemplo, la rama 3162 para el calzado), ese es el «rector» y las clases
   que la componen son su «desglose». Si no tiene uno (como la química), se ponen solo las clases.
+  Si la maqueta de la tutora nombra al rector distinto de la MIP, ese nombre va en el campo
+  `nombre` del rector (como en el cemento); las cifras no cambian.
 - **El índice de precios al consumidor** que la representa (campo `inpc`), o la indicación de
   que el consumidor no compra lo que la industria produce (como el cemento).
 - **Su renglón en la Planeación de la tutora** (campo `planeacion`).
@@ -74,7 +76,7 @@ Con el catálogo y los parámetros, el programa arma sin ayuda:
 
 | Qué | Dónde se anota | Si todavía no lo da |
 |---|---|---|
-| Primer párrafo de la Introducción | `word/textos_industria.py`, `introduccion` | Sale la lista de las clases de la industria y un [PENDIENTE] que lo pide |
+| Primer párrafo de la Introducción | `word/textos_industria.py`, `introduccion` | Sale la lista de las clases de la industria, que es texto completo como en las maquetas. Si la industria es una sola actividad (como la cerveza), no lleva este párrafo |
 | Organismo con el que se acordó la delimitación | `word/textos_industria.py`, `acordada_entre` | Sale un [PENDIENTE]: «organismo: lo da la tutora (lista por escrito)» |
 | Frases de cadenas de valor propias de la industria | `word/textos_industria.py` | La oración se omite y la consola lo avisa |
 | Índice de precios al consumidor que la representa | `motores/catalogo_industrias.py`, `inpc` | La tarjeta de precios lleva [PENDIENTE] |

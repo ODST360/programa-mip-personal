@@ -32,8 +32,8 @@ Campos:
                           cada industria: «La industria del calzado abarca un conjunto de
                           actividades…» (15 dic 2026)
 
-Si una industria no trae su entrada, el Word nunca falla: sale lo automático (si lo hay) y un
-[PENDIENTE] con el motivo, para que se vea qué falta pedirle a la tutora. Cómo dar de alta una
+Si una industria no trae su entrada, el Word nunca falla: sale lo automático (si lo hay) y, si
+no lo hay, un [PENDIENTE] con el motivo (el organismo). Cómo dar de alta una
 industria nueva: documentos/Como_agregar_una_industria_nueva.md.
 """
 
@@ -65,7 +65,7 @@ ACORDADA_ENTRE = {
         "el INEGI y la Asociación Mexicana de la Industria automotriz (AMIA)",
     "la industria del calzado":          # MaquetaCalzado26_B.docx
         "el INEGI y la Cámara Nacional de la Industria del calzado (CANAICAL)",
-    "la industria del cemento y productos de concreto":   # Maqueta_Cemento26.docx
+    "la industria del cemento":          # Maqueta_Cemento26.docx
         "el INEGI y la Cámara Nacional del Cemento (CANACEM)",
     "la industria de la cerveza":        # MaquetaCerveza25.docx
         "el INEGI y la Cámara Nacional de la Industria de la Cerveza y de la Malta (Cerveceros de México)",
@@ -87,8 +87,10 @@ for _nombre, _texto in ACORDADA_ENTRE.items():
 # 9 dic 2026 (prompts/referencias/maquetas_2026-12-09/revisados/), copiado sin cambios, con sus
 # mayúsculas y su puntuación (la de Cemento no trae punto final en la maqueta). En Automotriz se
 # copia el párrafo que sigue a la nota «Industria automotriz Felipe este es nuevo texto», que es
-# una indicación al equipo y no va. La maqueta de la cerveza no trae este párrafo: empieza con
-# «Con el objetivo de fomentar…»; por eso la cerveza no tiene entrada aquí.
+# una indicación al equipo y no va. La maqueta de la cerveza no trae este párrafo (empieza con
+# «Con el objetivo de fomentar…»): una industria de una sola unidad no lleva párrafo 1, por rasgo
+# (word/inicio.py). Sin entrada aquí, el párrafo 1 es la lista de las clases de la industria, que
+# es texto completo como en las maquetas, sin [PENDIENTE] (15 dic 2026).
 INTRODUCCION = {
     "la industria automotriz":           # MaquetaAutomotriz25.docx
         ("La Industria automotriz abarca un conjunto de actividades económicas que van desde la "
@@ -99,7 +101,7 @@ INTRODUCCION = {
     "la industria del calzado":          # MaquetaCalzado26_B.docx
         ("La industria del calzado abarca un conjunto de actividades que incluyen la fabricación de "
          "calzado con corte de piel, cuero, plástico, tela, hule, y calzado de otro tipo de materiales."),
-    "la industria del cemento y productos de concreto":   # Maqueta_Cemento26.docx
+    "la industria del cemento":          # Maqueta_Cemento26.docx
         ("La industria del cemento abarca un conjunto de actividades que incluyen la fabricación de "
          "cemento, concreto, tubos, bloques y otros productos de cemento y concreto. También incluye la "
          "fabricación de productos preesforzados de concreto integrada con la instalación en el lugar "

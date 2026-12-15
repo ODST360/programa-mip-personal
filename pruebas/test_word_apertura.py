@@ -34,7 +34,7 @@ MAQUETAS = RAIZ / "prompts" / "referencias" / "maquetas_2026-12-09" / "revisados
 ARCHIVO_MAQUETA = {
     "la industria automotriz": "MaquetaAutomotriz25.docx",
     "la industria del calzado": "MaquetaCalzado26_B.docx",
-    "la industria del cemento y productos de concreto": "Maqueta_Cemento26.docx",
+    "la industria del cemento": "Maqueta_Cemento26.docx",
     "la industria del chocolate y la confitería": "MaquetaChocolate25.docx",
     "la industria de la construcción": "MaquetaConstrucción25.docx",
     "la industria farmacéutica": "MaquetaFarmaceutica26.docx",
@@ -140,6 +140,17 @@ class FidelidadConLasMaquetas(unittest.TestCase):
         for tarjeta, celda in zip(inicio.TARJETAS_COMERCIO, celdas):
             self.assertEqual(list(tarjeta), celda[1:])     # celda[0] es la etiqueta «TarjetaN»
 
+    def test_unidad_y_fuente_de_las_tarjetas_1_a_3_tal_cual(self):
+        # la fuente de la tarjeta 2 va sin punto final en las tres maquetas que traen tarjetas
+        plantillas = (inicio.TARJETA_PIB, inicio.TARJETA_MANUFACTURAS, inicio.TARJETA_PRECIOS)
+        for archivo in ("MaquetaCalzado26_B.docx", "Maqueta_Cemento26.docx", "MaquetaFarmaceutica26.docx"):
+            doc = Document(str(MAQUETAS / archivo))
+            celdas = [[p.text for p in c.paragraphs if p.text] for c in doc.tables[0].rows[0].cells[:3]]
+            for (_titulo, unidad, fuente_t), celda in zip(plantillas, celdas):
+                with self.subTest(maqueta=archivo, fuente=fuente_t):
+                    self.assertEqual(celda[3], unidad)
+                    self.assertEqual(celda[5], fuente_t)
+
     def test_oraciones_de_cemento_y_cerveza(self):
         cemento = parrafos_maqueta("Maqueta_Cemento26.docx")
         self.assertTrue(any(t.startswith("Para efectos de este documento, los términos Industria del "
@@ -148,6 +159,20 @@ class FidelidadConLasMaquetas(unittest.TestCase):
             for t in cemento))
         self.assertTrue(any(t.startswith("De las cinco clases de actividad que integran la Industria del "
                                          "cemento destaca la clase 327310") for t in cemento))
+
+
+class NombresDeCementoComoSuMaqueta(unittest.TestCase):
+    def test_catalogo(self):
+        sys.path.insert(0, str(RAIZ / "motores"))
+        import catalogo_industrias as catalogo
+        cemento = catalogo.obtener("Cemento")
+        self.assertEqual(cemento["nombre_editorial"], "la industria del cemento")
+        rector = next(c for c in cemento["codigos"] if c.get("rol") == "rector")
+        self.assertEqual((rector["codigo"], rector["nombre"]),
+                         ("3273", "Fabricación de cemento, concreto y sus productos"))
+        # sus textos propios siguen encontrándose con el nombre editorial nuevo
+        self.assertIn("CANACEM", texto_propio("la industria del cemento", "acordada_entre"))
+        self.assertTrue(texto_propio("la industria del cemento", "introduccion"))
 
 
 class PaginaUno(unittest.TestCase):
@@ -166,12 +191,23 @@ class PaginaUno(unittest.TestCase):
         self.assertTrue(any(", exportaciones e importaciones, entre otros" in t for t in textos))
         self.assertEqual(pend, [])
 
-    def test_sin_parrafo_propio_lista_las_clases_y_pendiente(self):
+    def test_sin_parrafo_propio_lista_las_clases_sin_pendiente(self):
+        # la lista de las clases es texto completo, como las maquetas de Calzado y Hule
         textos, _avisos, pend = apertura("la industria sintética", "Sintetica", CALZADO)
         self.assertIn("La Industria sintética incluye la fabricación de calzado con corte de piel y cuero "
                       "y la fabricación de calzado con corte de tela.", textos)
-        self.assertTrue(any(m.startswith("primer párrafo de la Introducción") for m in pend))
-        self.assertTrue(any(t.startswith("[PENDIENTE: primer párrafo de la Introducción") for t in textos))
+        self.assertFalse([m for m in pend if m.startswith("primer párrafo")])
+        self.assertFalse([t for t in textos if t.startswith("[PENDIENTE")])
+
+    def test_una_sola_unidad_sin_parrafo_uno(self):
+        # como la maqueta de la cerveza: después de «Introducción» van directo los párrafos fijos
+        textos, _avisos, pend = apertura("la industria de la cerveza", "Cerveza",
+                                         [("312120", "Elaboración de cerveza")],
+                                         ("312120", "Elaboración de cerveza", "Clase"))
+        i = textos.index("Introducción")
+        self.assertTrue(textos[i + 1].startswith("Con el propósito de promover"))
+        self.assertFalse([t for t in textos if "incluye" in t])
+        self.assertFalse([m for m in pend if m.startswith("primer párrafo")])
 
     def test_sin_mercancias_sin_comercio_exterior(self):
         # rasgo de la construcción (sector 23): ni «exportaciones e importaciones» ni tarjetas 4 a 6
@@ -188,9 +224,9 @@ class PaginaUno(unittest.TestCase):
     def test_sin_generico_del_inpc_sin_tarjeta_de_precios(self):
         # el catálogo declara inpc = None para el cemento (el consumidor no compra lo que produce)
         oraciones = [o for o in ORACIONES_COMPLETAS if "genérico" not in o[0]]
-        textos, avisos, pend = apertura("la industria del cemento y productos de concreto", "Cemento",
+        textos, avisos, pend = apertura("la industria del cemento", "Cemento",
                                         [("327310", "Fabricación de cemento")],
-                                        ("3273", "Fabricación de cemento y productos de concreto", "Rama"),
+                                        ("3273", "Fabricación de cemento, concreto y sus productos", "Rama"),
                                         oraciones)
         self.assertFalse([t for t in textos if t.startswith("Precios de")])
         self.assertTrue([a for a in avisos if a.startswith("Tarjeta 3")])
