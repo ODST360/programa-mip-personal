@@ -259,3 +259,160 @@ dudosa.
 5. **Porcentajes de un estrato sin unidades.** Usted aprobó «—» el 13 de noviembre para ese
    caso, y hoy sale así en Mezcal (251 personas y más). Con «no se pone el dato», ¿esos
    porcentajes siguen con «—» o quedan vacíos como el denominador cero?
+
+## H. Lista para la reunión del 11 de diciembre (propuesta)
+
+Junta en una sola lista lo que sigue abierto de las secciones anteriores (F-4, G-1, G-2, G-5),
+las preguntas del diseño de estados e históricos (T-1 a T-10, `documentos/Diseno_estados_e_historicos_CE_2026-12-07.md`),
+la S-12 y lo que salió del 9 al 11 de diciembre: las maquetas nuevas (`prompts/referencias/maquetas_2026-12-09/`)
+y los puntos de Alejandro (base de 6 industrias, maqueta de Hule, S6 en Cemento, precios, S7 y S8).
+Armada por Lázaro y revisada con Alejandro para mandar una sola lista. Las ★ son las que más frenan
+el cierre. Las respuestas se anotan debajo de cada pregunta después de la reunión.
+
+**Censos**
+
+1. ★ Química, temas que solo se publican por rama (tecnología digital, ventas por internet,
+   financiamiento y discapacidad): ¿presentamos cada rama por separado, aclarando que la cifra es
+   de la rama completa, o sumamos las ramas como total? (G-2)
+2. ★ La clase 325411 aparece en Química y en Farmacéutica: ¿en cuál va?
+3. ★ Estrato sin unidades: ¿celda vacía y la frase «Esta clase de actividad no tiene unidades
+   económicas grandes», como en sus maquetas? ¿También en las 12 industrias que ya corren? (G-5)
+4. Porcentaje con denominador cero: celda vacía, ¿con nota al pie o sin nada? (G-4)
+5. Hule 326212: su maqueta dice que se concentra en medianas y grandes, pero esa clase no tiene
+   unidades de 251 y más. ¿Corregimos la frase?
+6. ★ Tamaños en Restaurantes, Lavanderías, Mensajería y Autotransporte: el acuerdo del Diario
+   Oficial pone las medianas de servicios entre 51 y 100 personas, pero los tabulados solo traen
+   el estrato de 51 a 250. ¿Cómo nombramos ese estrato? (G-3)
+7. Tequila y Mezcal: cuando dijo «el objetivo es hacer uno por separado», ¿se refería a un
+   documento de tequila y otro de mezcal? Su Planeación dice que las dos clases «no se suman»;
+   ¿la actualiza con lo que autorizó el 3 de diciembre? (G-1)
+8. Personal informal por sexo (lámina 26 de la maqueta de Lavanderías): ¿qué porcentaje quiere?
+   (a) Reparto: mujeres entre el total del personal informal; mujeres y hombres suman 100 (en
+   Gráfica, 35.4 % y 64.6 %). (b) Tasa: mujeres informales entre el total de mujeres ocupadas en
+   la industria, y lo mismo para hombres; no suman 100. (F-4)
+9. ★ Base de 6 industrias (Hule, Restaurantes, Lavanderías, Juguete, Tequila y Mezcal): las
+   columnas F, G, AH, AI y AJ (producción, remuneraciones e ingresos) vienen en miles de pesos
+   con rótulo de millones, y el reparto de ventas por internet no coincide con el tabulado 25
+   (Hule 3262: 21.4 % según el tabulado, contra el 100 % que sale con la base). ¿De qué tabulado
+   se armó la base? Alejandro tiene el detalle de cada celda.
+
+**Estados e históricos (páginas 8 a 20, 44 a 46 y 78 a 81)**
+
+10. ★ Reprodujimos sus cifras de Calzado con los Datos Abiertos de los Censos Económicos del
+    INEGI. ¿Es la fuente que usó? Sus tablas de estados traen cifras de 11 estados que el INEGI
+    publica en blanco por confidencialidad (Aguascalientes, Baja California, Chiapas, Coahuila,
+    Querétaro, Quintana Roo, San Luis Potosí, Tabasco, Tamaulipas, Tlaxcala y Zacatecas). ¿Las
+    ponemos como «n.d.» o hay otra fuente que podamos usar? (T-1)
+11. Cuando por esos estados confidenciales no se puede asegurar cuáles son las seis entidades
+    principales, ¿omitimos la oración «se concentró en seis entidades» o la escribimos con las
+    publicadas y una nota? (T-2)
+12. Si el sexto y el séptimo lugar empatan (pasa seguido al contar unidades económicas), ¿qué
+    entidad va, las dos, o se omite la oración? (T-9)
+13. «Representaron el X %»: en su maqueta de Cerveza (p. 20) se suman los porcentajes ya
+    redondeados (51.5); sumando las cifras da 51.3. ¿Cuál usamos? (T-10)
+14. En Química, Juguete y Automotriz casi todos los estados son confidenciales. ¿Presentamos la
+    sección con «n.d.», solo por clase, o la omitimos? (T-6)
+15. Página 20: las maquetas 26 solo dicen «DENUE», pero la de Cerveza 25 trae unidades por
+    estado de los Censos 2024. ¿Cuál quiere? (T-5)
+16. Páginas 44 a 46: la gráfica junta los Censos (2003 a 2023) y el DENUE (2025), que no se
+    levantan igual. ¿La dejamos así, con la nota, o llega a 2023? (T-8)
+17. Página 78: ¿«servicios» incluye transportes y servicios financieros? En las industrias que no
+    son manufacturas, ¿contra qué grupo se compara? (T-3)
+18. ¿Cuántos decimales en las tablas de estados? (T-4)
+
+**Maquetas y formato**
+
+19. Maquetas 25 (Cerveza, Chocolate, Automotriz, Construcción): ¿siguen siendo la base? Para las
+    industrias sin maqueta, ¿usamos la estructura de Calzado, Cemento y Hule 26?
+20. ¿El cuadro de clientes va en rosa o en azul? ¿La infografía de la página 1 es obligatoria?
+21. Su maqueta de la matriz trae frases que solo valen para la cerveza («canales de venta de
+    botella cerrada…»). Las maquetas 26 no traen esas oraciones. ¿Nos da esas frases para cada
+    industria, o las quitamos? (D-1)
+22. En las maquetas sin revisar, Hule dice «Cámara Nacional de la Industria del hule (CANAICAL)»
+    y Juguete «Cámara Nacional de la Industria Hulera (CNIH)». ¿Cuál es el organismo correcto de
+    cada una?
+23. Las unidades bajo los títulos de las gráficas: en las maquetas 26 van entre paréntesis,
+    «(Porcentaje)», y en su maqueta de la matriz del 24 de noviembre sin paréntesis. ¿Todo el
+    documento con paréntesis? (Hoy el Word los pone en todas las gráficas, #162.)
+24. En su maqueta de Calzado, las páginas 76 y 91 dicen «mismo mes de año anterior» y las
+    páginas 5, 92 y 94 «mismo mes del año anterior». Hoy el Word dice «del» en todas. ¿Así?
+25. Maqueta de Hule: sus páginas de remuneraciones (S8, p. 90, y S6, p. 91) traen las cifras de
+    Calzado (7,650 pesos; 3.8, 3.5 y 5.1 %). ¿Usamos las que calcula el programa para Hule?
+
+**Series del INEGI**
+
+26. Personal ocupado por clase (página 76): el Banco de Indicadores solo publica la EMIM hasta
+    subsector y nosotros usamos los tabulados de la EMIM por clase. ¿Es la misma fuente que usó?
+27. Índice de precios de la industria gráfica: ¿qué genérico del INPC le corresponde?
+28. Página 7: sus maquetas usan dos versiones distintas de los datos de 2024 y la que publica hoy
+    el INEGI es una tercera (los lugares coinciden, pero cambian algunos porcentajes; Cemento da
+    1.7 % en vez de 1.8 %). ¿Qué fecha de consulta usamos? (S-12)
+29. Página 91 (S6): en la maqueta de Cemento anotó «poner aquí mejor los índices», y en las de
+    Farmacéutica y Hule pregunta por qué ahí se usan cifras mensuales y no el índice. Hoy la página
+    va en pesos de 2018 (remuneraciones entre personal, deflactadas con el INPC, método de
+    Cemento). ¿Pesos, como su página, o índices?
+30. Precios (INPC e INPP, páginas 92 a 95): cuando dijo «dejarlo como está», ¿significa conservar
+    las páginas como están ahora?
+31. Puestos y remuneraciones anuales (S7 y S8, páginas 75 y 90): ¿usamos el último año publicado
+    (2025, preliminar) o nos quedamos en 2024?
+
+## I. Lo que contestó la tutora en la reunión del 11 de diciembre (instrucciones)
+
+Anotado por Lázaro a partir de la reunión (Natalia, Alejandro y Lázaro). Aquí solo va lo que
+quedó claro; lo que no, se marca como dudoso para confirmarlo con ella. En la reunión no se recorrió la lista H pregunta por pregunta: se acordó mandársela
+por escrito (I-9). Estas instrucciones valen desde el 11 dic 2026.
+
+1. **Estados con cifras confidenciales (H-10, T-1).** Los Datos Abiertos traen muchas celdas en
+   blanco porque son confidenciales; sus cifras de esos estados no salen de ahí (su maqueta de
+   Cerveza 25 lo anota: «son los enviados por el área de los CE»). Instrucción: el programa
+   **detecta cuando las entidades publicadas no suman el total nacional**, lo **reporta**, y queda
+   **documentado** para que quien lo use pida esa información al área por correo. Pasa en unas
+   variables y en otras no (en producción, a veces, el dato viene completo). Lectura de Alejandro
+   (revisión del #150, 11 dic): el aviso no escribe cuánto pesan las entidades confidenciales,
+   porque con una sola confidencial esa cifra queda al descubierto (es lectura de Alejandro, no
+   instrucción de ella). Mientras no llegue el dato del área, los estados confidenciales van en la
+   tabla, al final, con «n.d.» (marcas aprobadas el 13 nov; indicación del 10 dic de distinguir
+   cero, ausencia y confidencial); ella no dijo que se omitan. H-11 y H-14 no se contestaron.
+2. **Notas dentro de las maquetas.** Son personales y **no van al Word**. Cuáles son:
+   `documentos/Notas_tutora_en_maquetas_2026-12-11.md`.
+3. **Fuentes con nombre exacto y enlace.** Cada dato lleva el nombre preciso de su fuente (por
+   ejemplo, Banco de Indicadores, Sistema de Cuentas Nacionales de México) y la **dirección
+   (enlace)** de donde se baja, documentado para que la persona que reciba el proyecto lo pueda
+   rehacer sin preguntar.
+4. **Automático o manual.** Distinguir qué series se actualizan solas (IQY: Banco de Indicadores,
+   precios) y cuáles a mano (hoy, la EMIM en Excel). La meta es que todas sean automáticas; la que
+   no se pueda, se reporta como manual. Se acordó revisar si hay otra vía de descarga (ella
+   mencionó la API); queda por decidir en el equipo.
+5. **EMIM y Cuentas Nacionales (H-26, H-29 en parte).** En la EMIM, **producción y personal
+   ocupado son índices** y están en otra parte del sitio. Empleo y remuneraciones se publican en
+   las dos fuentes: Cuentas Nacionales (anual, solo hasta rama) y la EMIM (mensual). **Se bajan
+   las dos**; no tienen que dar los mismos números, porque se levantan distinto. Si H-29 va en
+   pesos o en índice no quedó claro (dudoso).
+6. **Prioridad: coyuntura.** Producción, empleo (puestos de trabajo), remuneraciones y, si se
+   puede, precios y comercio exterior. Que se actualice de forma automática con un módulo o
+   botón aparte («actualízame») que traiga cada serie según su frecuencia (mensual, trimestral,
+   anual) **sin volver a calcular** la matriz ni los Censos, que cambian cada cinco años.
+7. **Año de los Censos.** Los Censos 2024 reportan el año 2023 (las empresas informan con su año
+   contable ya cerrado); igual 2019 → 2018, 2014 → 2013, 2009 → 2008.
+8. **Revisión humana.** Comparar página por página el Word contra su maqueta para que no falte
+   ninguna; la IA sirve de apoyo, pero la revisión la hacen personas.
+9. **Preguntas pendientes.** Las de la lista H que no se vieron se le mandan por escrito, junto
+   con el documento de la reunión, para que las conteste. La lista por escrito incluye también
+   H-31 (año de S7 y S8: 2024 o 2025), T-4 (decimales de las tablas de estados), T-5 (p. 20),
+   T-8 (pp. 44 a 46 con el dato de 2025 del DENUE), H-30 («dejarlo como está» en precios) y la
+   prioridad de comercio exterior (I-6 contra la sección E, que lo dejaba para la versión 2).
+10. **Entrega del servicio social de Lázaro (termina el 18 dic).** Informe de 3 a 6 cuartillas,
+    práctico y sin tecnicismos. Entrega a Alejandro ordenada, pensando que quien la reciba no sabe
+    nada del proyecto (llega una persona nueva al equipo); limpiar los documentos que ya pasaron.
+11. **Puestos de trabajo (S7).** Sí sale: en el Word de Calzado del 11 dic está en la p. 88, con
+    2025. Lo pendiente es el lugar y el año. El lugar sigue su maqueta: en el Word va después de
+    «Personal ocupado» (p. 75). El año (H-31, 2024 o 2025) va en la lista por escrito (I-9);
+    mientras, 2025 marcado como preliminar.
+
+**Indicaciones del 10 de diciembre** (anotadas el 14 dic para que quien herede el programa las
+encuentre; no estaban en el repositorio):
+
+- DENUE: se queda como en la maqueta.
+- Confidencialidad: detectar y avisar; no publicar ni deducir la cifra confidencial; distinguir
+  cero, ausencia y confidencial, según la fuente.
+- Comercio exterior y precios: se quedan como están.

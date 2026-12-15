@@ -343,6 +343,51 @@ class RevisarBase(unittest.TestCase):
         self.assertEqual(res["veredicto"], "NO USAR")
         self.assertTrue(any("una sola hoja Plantilla_" in e for e in res["errores"]))
 
+    def renombrar_unidad(self, viejo, nuevo):
+        """Cambia la denominación de una unidad (renglón «Total de la actividad») en el libro y en
+        la base sintéticos, para armar bloques «Suma de …» (SINTÉTICOS)."""
+        for ruta in (self.libro, self.base):
+            wb = load_workbook(ruta)
+            for ws in wb.worksheets:
+                for fila in ws.iter_rows(min_row=4, max_col=2):
+                    if fila[1].value == viejo:
+                        fila[1].value = nuevo
+            wb.save(ruta)
+
+    def test_industria_suma_aprobada(self):
+        """Industria sin rector (contrato del #141): hoja Plantilla_quimica y primer bloque «Suma
+        de las N clases» en el renglón «Total de la actividad». Sale APROBADA y la unidad del
+        agregado es «Suma de»."""
+        self.renombrar_unidad("Rama 9999 Industria sintética", "Suma de las 2 clases (SINTÉTICO)")
+        wl = load_workbook(self.libro)
+        wl["Plantilla_9999"].title = "Plantilla_quimica"
+        wl.save(self.libro)
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["hoja_plantilla"], "Plantilla_quimica")
+        self.assertEqual(res["veredicto"], "APROBADA", res["errores"][:3])
+        self.assertIn("Suma de", {c["unidad"] for c in res["celdas"]})
+        self.assertEqual(len(res["celdas"]), 3 * 8 * 48)
+
+    def test_dos_unidades_suma_de_es_error(self):
+        """Si otra unidad también empieza con «Suma de», el revisor no la pisa en silencio: ERROR
+        (revisión de Alejandro al #145; antes 42 renglones pasaban a 35 sin aviso)."""
+        self.renombrar_unidad("Rama 9999 Industria sintética", "Suma de las 2 clases (SINTÉTICO)")
+        self.renombrar_unidad("Clase 999901 Clase sintética uno", "Suma de otra cosa (SINTÉTICO)")
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["veredicto"], "NO USAR")
+        repetidos = [e for e in res["errores"] if "ya apareció en la fila" in e]
+        self.assertTrue(any(e.startswith("Base,") for e in repetidos), res["errores"][:3])
+        self.assertTrue(any(e.startswith("Plantilla (") for e in repetidos), res["errores"][:3])
+
+    def test_estrato_repetido_es_error(self):
+        def cambio(wb):
+            ws = wb.active
+            ws.cell(fila_de(ws, "9999", "3 a 5"), 3).value = "Hasta 2"
+        self.modificar(cambio)
+        res = rv.revisar(self.base, self.libro)
+        self.assertEqual(res["veredicto"], "NO USAR")
+        self.assertTrue(any("«Hasta 2» ya apareció" in e for e in res["errores"]), res["errores"][:3])
+
     def test_reporte(self):
         res = rv.revisar(self.base, self.libro)
         ruta = self.dir / "Revision.xlsx"

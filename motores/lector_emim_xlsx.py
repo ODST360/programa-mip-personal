@@ -313,9 +313,12 @@ def _elegir_hoja(libro, archivo, nombre_hoja):
     return elegida + (avisos,)
 
 
-def leer_libro(libro, archivo="<memoria>", nombre_hoja=None):
+def leer_libro(libro, archivo="<memoria>", nombre_hoja=None, indices_esperados=INDICES_ESPERADOS):
     """Lee un libro de openpyxl ya abierto (leer_tabulado lo abre en solo lectura) y
-    devuelve el tabulado en un diccionario:
+    devuelve el tabulado en un diccionario. indices_esperados: las variables que se espera que
+    traiga, solo para avisar si falta alguna; por omisión, los cuatro índices del tabulado de
+    índices (el de dependientes de S6, motores/series_s6.py, pasa sus dos variables; 9 dic 2026).
+    Devuelve:
         archivo, hoja      de dónde salen las cifras
         titulos            renglones de título sobre los encabezados (sin la fecha)
         descarga           "Fecha de consulta" del tabulado, "AAAA-MM-DD HH:MM:SS", o None
@@ -418,7 +421,7 @@ def leer_libro(libro, archivo="<memoria>", nombre_hoja=None):
                       f"leen: filas {no_reconocidas[:20]}.")
     if otros_tipos:
         avisos.append(f"Renglones con otro tipo de dato, no se leen: {otros_tipos}.")
-    faltan_indices = [e for e in INDICES_ESPERADOS
+    faltan_indices = [e for e in indices_esperados
                       if _sin_acentos(e) not in {_sin_acentos(x) for x in indices}]
     if faltan_indices:
         avisos.append(f"El tabulado no trae estos índices: {faltan_indices}.")
@@ -431,15 +434,17 @@ def leer_libro(libro, archivo="<memoria>", nombre_hoja=None):
             "duplicados": duplicados, "notas": notas, "avisos": avisos}
 
 
-def leer_tabulado(ruta, nombre_hoja=None):
+def leer_tabulado(ruta, nombre_hoja=None, indices_esperados=INDICES_ESPERADOS):
     """Abre el libro en modo de solo lectura (read_only, data_only: los valores que guardó
-    Excel, nunca las fórmulas), lo lee con leer_libro y lo cierra. No escribe nada."""
+    Excel, nunca las fórmulas), lo lee con leer_libro y lo cierra. No escribe nada.
+    indices_esperados: ver leer_libro."""
     ruta = Path(ruta)
     if not ruta.is_file():
         raise FileNotFoundError(f"No se encontró el tabulado de la EMIM: {ruta}")
     libro = load_workbook(ruta, read_only=True, data_only=True)
     try:
-        return leer_libro(libro, archivo=ruta.name, nombre_hoja=nombre_hoja)
+        return leer_libro(libro, archivo=ruta.name, nombre_hoja=nombre_hoja,
+                          indices_esperados=indices_esperados)
     finally:
         libro.close()
 

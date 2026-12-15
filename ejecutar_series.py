@@ -3,20 +3,22 @@
 """
 ejecutar_series.py — PASO 1b: series del INEGI por industria (EQUIPO EXCEL)
 ==========================================================================
-Cuatro familias: la mensual (EMIM, INPC e INPP, páginas 5, 76 y 91 a 95 de la maqueta VF de
+Cinco familias: la mensual (EMIM, INPC e INPP, páginas 5, 76 y 92 a 95 de la maqueta VF de
 Calzado; 2 nov 2026), el PIB trimestral (S1 y S2, páginas 4 y 6), el ranking de las ramas
-manufactureras (S3, página 7; 30 nov 2026) y los puestos de trabajo y la remuneración media
-anual (S7 y S8, páginas 75 y 90; 9 dic 2026). Se llama
+manufactureras (S3, página 7; 30 nov 2026), los puestos de trabajo y la remuneración media
+anual (S7 y S8, páginas 75 y 90; 9 dic 2026) y las remuneraciones medias mensuales de la EMIM
+(S6, página 91; 9 dic 2026). Se llama
 ejecutar_series.py (decisión del 3 nov 2026): no series_inegi.py, que al importar chocaría
 con el núcleo motores/series_inegi.py.
 
 Para cada industria que ya tiene resultados del paso 1 (`resultados/<Industria>/
-Indicadores_CE/`), corre:
+Indicadores_CE/` o, sin Censos, su Excel MIP; ninguna familia lee Censos), corre:
     motores/series_mensuales.py   recorta los archivos comunes de datos/series/comunes/ a la
                                   industria y calcula las cifras de las oraciones
     motores/series_pib.py         lo mismo para el PIB trimestral (S1 y S2)
     motores/series_scnm.py        el ranking de las ramas manufactureras (S3) y los puestos de
                                   trabajo y la remuneración media anual (S7 y S8)
+    motores/series_s6.py          las remuneraciones medias mensuales de la EMIM (S6)
     motores/excel_series.py       escribe resultados/<Industria>/Series/
                                   Series_<industria>_Resultados.xlsx (lo lee el Word)
     motores/graficas_series.py    dibuja los PNG en resultados/<Industria>/Series/graficas/
@@ -52,6 +54,7 @@ import graficas_series as gs  # noqa: E402
 import series_mensuales as sm  # noqa: E402
 import series_pib as sp  # noqa: E402
 import series_scnm as ss  # noqa: E402
+import series_s6 as s6  # noqa: E402
 
 RESULTADOS = AQUI / "resultados"
 DESCARGAS = RESULTADOS / "series_descargas"
@@ -59,7 +62,7 @@ DESCARGAS = RESULTADOS / "series_descargas"
 # series_scnm.py; todas leen de la misma carpeta, datos/series/comunes/).
 PATRONES_COMUNES = (sm.PATRON_EMIM_INDICES, sm.PATRON_INPC, sm.PATRON_INPP,
                     sp.PATRON_PIB_CONSTANTES, sp.PATRON_PIB_CORRIENTES, ss.PATRON_S3,
-                    ss.PATRON_S7, ss.PATRON_S8)
+                    ss.PATRON_S7, ss.PATRON_S8, s6.PATRON_EMIM_DEPENDIENTE)
 
 
 def familia_mensual(clave, carpeta_copias, solo_copias):
@@ -78,6 +81,10 @@ def familia_puestos(clave, carpeta_copias, solo_copias):
     return ss.series_puestos_remuneraciones(clave, carpeta_copias=carpeta_copias, solo_copias=solo_copias)
 
 
+def familia_s6(clave, carpeta_copias, solo_copias):
+    return s6.series_s6(clave, carpeta_copias=carpeta_copias, solo_copias=solo_copias)
+
+
 # PUNTO DE EXTENSIÓN. Cada familia es (nombre para la consola, módulo, función). La función
 # recibe la clave del catálogo, la carpeta de copias y solo_copias, y devuelve un diccionario
 # con la forma de series_mensuales.series_mensuales: industria, nombre_editorial,
@@ -86,7 +93,10 @@ def familia_puestos(clave, carpeta_copias, solo_copias):
 # (nombre, código y clases), y series_pib y series_scnm no devuelven clases. S3, ranking de
 # las ramas, está en motores/series_scnm.py desde el 30 nov 2026, y S7 y S8 desde el 9 dic 2026
 # (series_puestos_remuneraciones). S8 lee la copia del INPC de S9: la familia mensual va antes,
-# así con --actualizar S8 usa el INPC que la mensual acaba de bajar.
+# así con --actualizar S8 usa el INPC que la mensual acaba de bajar. S6 (remuneraciones medias de
+# la EMIM, página 91) está en motores/series_s6.py desde el 9 dic 2026 y lee la misma copia del
+# INPC; su hoja la escribía vacía la familia mensual, que ya no lo hace (juntar() se queda con la
+# primera familia que escribe una hoja).
 # juntar() suma sus hojas, oraciones, Validacion y avisos, y excel_series.escribir pone las
 # hojas en el orden del contrato (excel_series.ORDEN_HOJAS). Si una familia también necesita
 # archivos comunes, sus patrones se agregan a PATRONES_COMUNES.
@@ -95,23 +105,43 @@ FAMILIAS = (
     ("PIB trimestral (S1 y S2)", "motores/series_pib.py", familia_pib),
     ("ranking de las ramas manufactureras (S3)", "motores/series_scnm.py", familia_ranking),
     ("puestos de trabajo y remuneración media anual (S7 y S8)", "motores/series_scnm.py", familia_puestos),
+    ("remuneraciones medias mensuales de la EMIM (S6)", "motores/series_s6.py", familia_s6),
 )
 
 
 # ------------------------------------------------------------------ industrias y archivos
 def industrias(raiz=None):
     """[(carpeta de resultados, clave del catálogo)] de las industrias con resultados del
-    paso 1 (las que tienen Indicadores_CE/), y las carpetas que el catálogo no reconoce."""
+    paso 1, y las carpetas que el catálogo no reconoce.
+
+    Ninguna familia de series lee Censos: todas toman de la industria solo su clave del
+    catálogo (códigos SCIAN) y leen datos/series/comunes/. Por eso una industria sin base de
+    Censos también entra (14 dic 2026): basta con que tenga resultados del paso 1 en
+    cualquiera de estas carpetas, en este orden:
+        resultados/<Industria>/Indicadores_CE/      opción 1 o 3 de ejecutar.py
+        resultados/<Industria>/MIP/                 opción 3, industria sin Censos
+        resultados/MIP_por_industria/<industria>/   opción 2 (solo MIP), con su MIP_*_Resultados.xlsx
+    Las series van a <esa carpeta>/Series/, donde el Word las busca junto al Excel MIP
+    (word/series.py). Si una industria aparece en más de una, se queda la primera."""
     raiz = Path(raiz) if raiz else RESULTADOS
-    pares, sin_clave = [], []
+    pares, sin_clave, vistas = [], [], set()
     if not raiz.is_dir():
         return pares, sin_clave
-    for carpeta in sorted(p for p in raiz.iterdir() if (p / "Indicadores_CE").is_dir()):
+    hijas = sorted(p for p in raiz.iterdir() if p.is_dir())
+    solo_mip = raiz / "MIP_por_industria"
+    candidatas = ([p for p in hijas if (p / "Indicadores_CE").is_dir()]
+                  + [p for p in hijas if (p / "MIP").is_dir() and not (p / "Indicadores_CE").is_dir()]
+                  + (sorted(p for p in solo_mip.iterdir() if p.is_dir() and any(p.glob("MIP_*_Resultados.xlsx")))
+                     if solo_mip.is_dir() else []))
+    for carpeta in candidatas:
         nombre = catalogo.clave(carpeta.name)   # sin acentos, NFC o NFD (catalogo.clave)
         if catalogo.obtener(nombre) is None:
             sin_clave.append(carpeta.name)
-        else:
-            pares.append((carpeta, catalogo.ALIASES.get(nombre, nombre)))
+            continue
+        clave = catalogo.ALIASES.get(nombre, nombre)
+        if clave not in vistas:
+            vistas.add(clave)
+            pares.append((carpeta, clave))
     return pares, sin_clave
 
 
@@ -224,8 +254,8 @@ def main(argv=None):
     print()
     pares, sin_clave = industrias()
     if not pares:
-        con.error("No hay industrias con resultados del paso 1 (resultados/<Industria>/Indicadores_CE/). "
-                  "Corre primero: python ejecutar.py")
+        con.error("No hay industrias con resultados del paso 1 (resultados/<Industria>/Indicadores_CE/ o MIP/, "
+                  "o resultados/MIP_por_industria/<industria>/). Corre primero: python ejecutar.py")
         return 1
     if sin_clave:
         con.aviso("Carpetas de resultados/ que el catálogo de industrias no reconoce (se omiten): "
@@ -252,6 +282,9 @@ def main(argv=None):
         # Con --actualizar solo la primera industria consulta al INEGI; las demás leen la
         # copia de esta corrida (misma descarga, sin volver a consultar ni reescribirla).
         solo_copias = not (actualizar and i == 1)
+        if not (carpeta / "Indicadores_CE").is_dir():
+            con.aviso(f"{carpeta.name}: sin Indicadores_CE/ (no hay base de Censos); las series no la "
+                      "necesitan y se generan igual")
         try:
             estado, texto, falta = procesar(carpeta, clave, copias, solo_copias)
             faltantes += [f for f in falta if f not in faltantes]

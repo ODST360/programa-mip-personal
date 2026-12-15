@@ -3,7 +3,7 @@
 trimestral S1 y S2; EQUIPO EXCEL). Sin internet y en carpetas temporales del sistema: no escriben en datos/ ni en
 resultados/.
 
-Comprueban: qué industrias ofrece el menú, que se detiene si en datos/series/comunes/ hay dos
+Comprueban: qué industrias ofrece el menú (también las que no tienen Censos), que se detiene si en datos/series/comunes/ hay dos
 archivos para el mismo dato (issue #88), que cada corrida con --actualizar tiene su propia
 carpeta de copias y nunca reutiliza una, cómo se juntan las familias, y una industria de punta
 a punta (Calzado con las copias de datos/series/comunes/): libro, PNG, la hoja Validacion con
@@ -49,11 +49,18 @@ class EjecutarSeries(unittest.TestCase):
     def test_industrias_con_resultados_del_paso_1(self):
         for nombre in ("Calzado", "Cerveza", "Desconocida"):
             (self.tmp / nombre / "Indicadores_CE").mkdir(parents=True)
-        (self.tmp / "SinCensos" / "MIP").mkdir(parents=True)
+        (self.tmp / "Construccion" / "MIP").mkdir(parents=True)          # sin Censos: entra (14 dic 2026)
+        (self.tmp / "Vacia").mkdir()                                       # sin resultados del paso 1
+        solo_mip = self.tmp / "MIP_por_industria"
+        for nombre in ("quimica", "calzado", "sin_excel"):                # opción 2 de ejecutar.py
+            (solo_mip / nombre).mkdir(parents=True)
+        (solo_mip / "quimica" / "MIP_quimica_Resultados.xlsx").write_text("prueba")
+        (solo_mip / "calzado" / "MIP_calzado_Resultados.xlsx").write_text("prueba")
         pares, sin_clave = ejs.industrias(self.tmp)
-        self.assertEqual([c.name for c, _k in pares], ["Calzado", "Cerveza"])
-        self.assertEqual([k for _c, k in pares], ["calzado", "cerveza"])
-        self.assertEqual(sin_clave, ["Desconocida"])
+        self.assertEqual([c.relative_to(self.tmp).as_posix() for c, _k in pares],
+                         ["Calzado", "Cerveza", "Construccion", "MIP_por_industria/quimica"])
+        self.assertEqual([k for _c, k in pares], ["calzado", "cerveza", "construccion", "quimica"])
+        self.assertEqual(sin_clave, ["Desconocida"])                       # calzado repetida: se queda la de Censos
 
     def test_se_detiene_con_dos_archivos_para_el_mismo_dato(self):
         for nombre in ("S9_inpc_general_y_genericos_industrias.iqy", "S9_inpc_general_2026.iqy",
@@ -99,9 +106,10 @@ class EjecutarSeries(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             estado, texto, faltan = ejs.procesar(carpeta, "calzado", None, True)
         self.assertEqual(sorted((p.name, p.stat().st_mtime) for p in comunes.iterdir()), antes)
-        self.assertEqual(estado, "aviso")                       # S6 sigue sin datos
-        self.assertIn("Sin datos: S6_EMIM_remuneraciones", texto)
-        self.assertIn("9 hojas con datos", texto)              # S4, S5, S9, S10, S1, S2, S3, S7 y S8
+        self.assertEqual(estado, "aviso")                       # avisos de los tabulados y del INPC
+        self.assertNotIn("Sin datos", texto)                    # S6 con datos desde el 9 dic 2026
+        self.assertIn("10 hojas con datos", texto)             # S4, S5, S6, S9, S10, S1, S2, S3, S7 y S8
+        self.assertIn("S6_EMIM_remuneraciones", texto)          # motores/series_s6.py
         self.assertIn("S1_PIB_trimestral", texto)
         self.assertIn("S2_PIB_manufacturas", texto)
         self.assertIn("S3_Ranking_ramas", texto)                # 30 nov 2026, motores/series_scnm.py
@@ -111,12 +119,13 @@ class EjecutarSeries(unittest.TestCase):
         ruta = carpeta / "Series" / "Series_calzado_Resultados.xlsx"
         self.assertTrue(ruta.is_file())
         pngs = sorted(p.name for p in (carpeta / "Series" / "graficas").glob("s*.png"))
-        self.assertEqual(len(pngs), 11)           # 6 de la familia mensual + s01, s02, s03, s07 y s08
+        self.assertEqual(len(pngs), 12)           # s01 a s10 (con s06 desde el 9 dic 2026) y s03
         self.assertIn("s01_pib_trimestral.png", pngs)
         self.assertIn("s02_participacion.png", pngs)
         self.assertIn("s03_ranking.png", pngs)
         self.assertIn("s07_puestos.png", pngs)                 # 9 dic 2026
         self.assertIn("s08_remuneraciones_anuales.png", pngs)
+        self.assertIn("s06_emim_remuneraciones.png", pngs)     # 9 dic 2026, motores/series_s6.py
         filas = [f for f in load_workbook(ruta, data_only=True)["Validacion"].iter_rows(values_only=True)]
         encabezado = next(f for f in filas if f and f[0] == "Hoja")
         j_copia, j_fecha = encabezado.index("Copia CSV usada"), encabezado.index("Fecha de los datos")
