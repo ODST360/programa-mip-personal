@@ -734,10 +734,12 @@ class ValoresAbsolutosSintetica(unittest.TestCase):
 
     def test_sin_agrupados_y_cuadra_con_3_decimales_vale_cero(self):
         # Las cifras de producción de 325130 (Química): su suma en binario es 15372.908000000001.
+        # Se comprueba con math.fsum, que da esa suma exacta en cualquier versión de Python: sum()
+        # suma de forma compensada solo desde Python 3.12 y en 3.8 a 3.11 da 15372.908.
         pbt = [4.135, 58.305, 21.609, 245.961, 100.204, 216.74, 447.979, 2765.294, 4186.581, 7326.1]
         estratos = {n: (n, 10 * n, p) for n, p in enumerate(pbt, 1)}
         total = (55, 550, 15372.908)
-        self.assertNotEqual(sum(pbt), 15372.908)
+        self.assertNotEqual(math.fsum(pbt), 15372.908)
         cuadro, codigos = self.una_clase(unidad_37("Clase 999991", 20, estratos, total=total))
         ruta, res = generar_va(cuadro, codigos, self.dir)
         b = bloque_va(res, "Clase 999991")
@@ -1088,7 +1090,9 @@ class ValoresAbsolutosQuimicaReal(unittest.TestCase):
         self.assertEqual((b[6]["C"], b[6]["D"]), (3, 1277))
         unidad = self.cuadro.unidades["325130"]
         self.assertEqual(unidad.agrupados, [])
-        estratos = sum(r.valores[23] for r in unidad.estratos.values())
+        # math.fsum da la suma exacta en binario en cualquier versión de Python (sum() la da
+        # compensada solo desde 3.12; en 3.8 a 3.11 da justo el Total).
+        estratos = math.fsum(r.valores[23] for r in unidad.estratos.values())
         total = unidad.total.valores[23]
         # Una comparación en float diría «No» y esta prueba fallaría.
         self.assertNotEqual(estratos, total)
@@ -1762,6 +1766,402 @@ class InformalidadAutotransporteReal(_InformalidadReal, unittest.TestCase):
     ETIQUETAS = ["Subsector 484", "Rama 4841", "Rama 4842"]
     TOTAL = (422, 947, 75, 872)
     FINAL = ("Comprobación: suma de las 2 ramas − subsector (total)", "=C8+C14-C2")
+
+
+# =========================================================================== temas solo por rama
+# Contrato (decisión de Alejandro del 11 dic 2026; libro_ce.escribir_valores_tema): las hojas
+# Valores_Discapacidad, Valores_TIC, Valores_Ventas_Internet y Valores_Financiamiento del libro
+# manual de Gráfica (filas 1 a 8, referencias directas a la hoja Fuente). Rasgo declarado «temas
+# solo por rama»: una clase del catálogo se presenta con su rama completa, cada rama por separado
+# y con nota; el total de la industria queda vacío (nunca se suman ramas ni se reparte una rama);
+# las clases dicen «Solo a nivel rama»; lo confidencial o ausente, «No disponible» (nunca un 0).
+
+# Columnas del tabulado 22 (base 0) en el cuadro sintético: G a L, como en el real.
+RUTAS_22 = [(6, "unidades economicas > total", "numero"),
+            (7, "unidades economicas > no contrataron personal con discapacidad", "numero"),
+            (8, "unidades economicas > si contrataron personal con discapacidad", "numero"),
+            (9, "personal ocupado > total", "numero de personas"),
+            (10, "personal ocupado > en unidades economicas que no contrataron personal con discapacidad",
+             "numero de personas"),
+            (11, "personal ocupado > en unidades economicas que si contrataron personal con discapacidad",
+             "numero de personas")]
+ESTRATOS_TEMA = ["   Total de la actividad", "   0 a 10", "   De 11 a 50", "   De 51 a 250", "   De 251 y más"]
+VARS_DISC = "CDEFGH"
+HOJAS_TEMA = {"DISCNCE24_01": "Valores_Discapacidad", "TICSNCE24_01": "Valores_TIC",
+              "ECOMNCE24_02": "Valores_Ventas_Internet", "CREDNCE24_01": "Valores_Financiamiento"}
+
+
+def cifras_22(ue_no, ue_si, po_no, po_si):
+    """Cifras SINTÉTICAS de las columnas G a L de un renglón del 22 (totales = no + sí)."""
+    return [ue_no + ue_si, ue_no, ue_si, po_no + po_si, po_no, po_si]
+
+
+def unidad_22(etiqueta, fila0, estratos, todos=None):
+    """Unidad SINTÉTICA del tabulado 22. `estratos`: {núm. de estrato (1 a 4): (ue_no, ue_si, po_no,
+    po_si)}; `todos`, el renglón «99) Todos». El Total es la suma de los estratos y de «99) Todos»."""
+    partes = list(estratos.values()) + ([todos] if todos else [])
+    total = tuple(sum(p[i] for p in partes) for i in range(4))
+    renglones = [(fila0, None, cifras_22(*total))]
+    for i, (n, t) in enumerate(sorted(estratos.items()), 1):
+        renglones.append((fila0 + i, CUATRO[n - 1], cifras_22(*t)))
+    if todos:
+        renglones.append((fila0 + len(renglones), "99) Todos", cifras_22(*todos)))
+    return (etiqueta, renglones)
+
+
+def cuadro_22(unidades):
+    cuadro = cuadro_sintetico("DISCNCE24_01", unidades)
+    cuadro.variables = list(RUTAS_22)
+    cuadro.esquema = 4
+    return cuadro
+
+
+CUATRO_22 = {1: (80, 2, 150, 10), 2: (10, 3, 200, 60), 3: (2, 2, 300, 400), 4: (0, 1, 0, 900)}
+
+
+def generar_tema(unidades_22, codigos, carpeta, unidades_37=()):
+    """Fuente_37, Valores_Absolutos (si hay unidades del 37), Fuente_22 y Valores_Discapacidad."""
+    c37, c22 = cuadro_37(list(unidades_37)), cuadro_22(unidades_22)
+    libro = Workbook()
+    if unidades_37:
+        lce.escribir_fuente(libro, c37)
+        lce.escribir_valores_absolutos(libro, c37, codigos)
+    lce.escribir_fuente(libro, c22)
+    resultado = lce.escribir_valores_tema(libro, c22, codigos, c37)
+    ruta = Path(carpeta) / "Libro_CE_TEMA_SINTETICO.xlsx"
+    libro.save(ruta)
+    return ruta, resultado
+
+
+class UnidadesTemas(unittest.TestCase):
+    def test_clases_de_varias_ramas_van_por_rama_completa(self):
+        codigos = [{"codigo": "325110"}, {"codigo": "325120"}, {"codigo": "325411"}, {"codigo": "325520.0"}]
+        u = lce.unidades_temas(codigos)
+        self.assertEqual([(x["codigo"], x["nivel"], x["completa"], x["clases"]) for x in u],
+                         [("3251", "Rama", True, ["325110", "325120"]), ("3254", "Rama", True, ["325411"]),
+                          ("3255", "Rama", True, ["325520"])])
+        self.assertEqual(lce.codigos_temas(codigos), ["3251", "3254", "3255"])
+
+    def test_rector_rama_con_sus_clases_es_una_sola_unidad_no_completa(self):
+        codigos = [{"codigo": "323111", "rol": "desglose"}, {"codigo": "3231", "rol": "rector"},
+                   {"codigo": "323120", "rol": "desglose"}]
+        u = lce.unidades_temas(codigos)
+        self.assertEqual([(x["codigo"], x["rol"], x["completa"], x["clases"]) for x in u],
+                         [("3231", "rector", False, ["323111", "323120"])])
+
+    def test_ramas_subsectores_y_sectores_son_su_propia_unidad(self):
+        codigos = [{"codigo": "23", "rol": "rector"}, {"codigo": "236", "rol": "desglose"},
+                   {"codigo": "4921"}]
+        self.assertEqual([(x["codigo"], x["completa"], x["clases"]) for x in lce.unidades_temas(codigos)],
+                         [("23", False, []), ("236", False, []), ("4921", False, [])])
+
+    def test_nota_de_la_3254_de_quimica_nombra_la_325412_de_farmaceutica(self):
+        codigos = catalogo.obtener("quimica")["codigos"]
+        lineas = lce._notas_unidades(lce.unidades_temas(codigos), codigos, "Suma de las 15 clases")
+        rama = next(t for t in lineas if t.startswith("   Rama 3254:"))
+        self.assertIn("la clase 325411", rama)
+        self.assertIn("325412 (la industria farmacéutica)", rama)
+        self.assertTrue(any(t.startswith("   Suma de las 15 clases: queda sin cifras") for t in lineas))
+
+
+class ValoresTemaSintetica(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_rector_rama_igual_al_manual_y_clases_solo_a_nivel_rama(self):
+        codigos = [{"codigo": "9999", "rol": "rector"}, {"codigo": "999911", "rol": "desglose"},
+                   {"codigo": "999912", "rol": "desglose"}]
+        ue = sum(t[0] + t[1] for t in CUATRO_22.values())
+        u37 = [unidad_37("Rama 9999", 100, {1: (ue, 2020, 10.0)}),
+               unidad_37("Clase 999911", 120, {1: (ue - 1, 1000, 6.0)}),
+               unidad_37("Clase 999912", 140, {1: (1, 1020, 4.0)})]
+        ruta, res = generar_tema([unidad_22("Rama 9999", 20, CUATRO_22)], codigos, self.dir, u37)
+        ws = load_workbook(ruta)["Valores_Discapacidad"]
+        self.assertEqual([c.value for c in ws[1]][:10], ["Código", "Estrato", "UE total",
+                         "UE que no contrataron personal con discapacidad", "UE que sí contrataron",
+                         "Personal ocupado total", "Personal en UE que no contrataron",
+                         "Personal en UE que sí contrataron", "Comprobación UE (no + sí − total)",
+                         "Comprobación personal (no + sí − total)"])
+        for k, texto in enumerate(ESTRATOS_TEMA):
+            r = 2 + k
+            self.assertEqual([ws[f"A{r}"].value, ws[f"B{r}"].value], ["Rama 9999", texto])
+            for letra, col in zip(VARS_DISC, "GHIJKL"):
+                self.assertEqual(ws[f"{letra}{r}"].value, f"=Fuente_22!{col}{7 + k}")
+            self.assertEqual([ws[f"I{r}"].value, ws[f"J{r}"].value], [f"=D{r}+E{r}-C{r}", f"=G{r}+H{r}-F{r}"])
+        self.assertEqual([ws[f"{c}7"].value for c in "ABCH"],
+                         ["Rama 9999", lce.COMPROBACION, "=SUM(C3:C6)-C2", "=SUM(H3:H6)-H2"])
+        self.assertEqual([ws[f"{c}8"].value for c in "ABCDF"],
+                         ["Rama 9999", lce.COMPROBACION_37, "=C2-Valores_Absolutos!C2", None,
+                          "=F2-Valores_Absolutos!D2"])
+        self.assertTrue(all(c.value is None for c in ws[9]))
+        self.assertEqual([[c.value for c in ws[r]][:4] for r in (10, 11)],
+                         [["Clase 999911", "Solo a nivel rama", "Solo a nivel rama", "Solo a nivel rama"],
+                          ["Clase 999912", "Solo a nivel rama", "Solo a nivel rama", "Solo a nivel rama"]])
+        self.assertEqual(ws.max_row, 11)
+        self.assertEqual([res["filas"][2][v] for v in VARS_DISC], [100, 92, 8, 2020, 650, 1370])
+        self.assertEqual([res["filas"][r]["I"] for r in range(2, 7)], [0] * 5)
+        self.assertEqual([res["filas"][8][v] for v in "CF"], [0, 0])
+        self.assertEqual(res["avisos"], [])
+        notas = [c.value for c in load_workbook(ruta)["Notas"]["A"]]
+        self.assertEqual(notas[-len(lce.NOTA_TEMAS) - 2:],
+                         lce.NOTA_TEMAS + ["   Solo a nivel rama: 999911, 999912."] + lce.HOJA_DISCAPACIDAD.nota)
+
+    def test_clases_de_dos_ramas_sin_rector(self):
+        codigos = [{"codigo": "999811"}, {"codigo": "999911"}, {"codigo": "999912"}]
+        ruta, res = generar_tema([unidad_22("Rama 9998", 20, CUATRO_22), unidad_22("Rama 9999", 40, CUATRO_22)],
+                                 codigos, self.dir)
+        ws = load_workbook(ruta)["Valores_Discapacidad"]
+        self.assertEqual([ws[f"A{r}"].value for r in (2, 8, 15)], ["Suma de las 3 clases", "Rama 9998", "Rama 9999"])
+        for r in range(2, 7):                               # el total de la industria, sin cifras
+            self.assertEqual([ws[f"B{r}"].value] + [ws[f"{c}{r}"].value for c in "CDEFGHIJ"],
+                             [ESTRATOS_TEMA[r - 2]] + [None] * 8)
+        self.assertEqual(ws["B7"].value, lce.SIN_CIFRAS_INDUSTRIA)
+        self.assertEqual([ws["B14"].value, ws["C14"].value], [lce.SIN_COMPROBACION_37, None])
+        self.assertEqual(ws["C15"].value, "=Fuente_22!G12")  # la 9999 empieza en la fila 12 de Fuente_22
+        self.assertEqual([ws[f"A{r}"].value for r in (23, 24, 25)], ["Clase 999811", "Clase 999911", "Clase 999912"])
+        self.assertEqual(ws.max_row, 25)
+        notas = [c.value for c in load_workbook(ruta)["Notas"]["A"]]
+        self.assertIn("   Rama 9998: es la rama completa. De esta rama, la industria tiene la clase 999811; las "
+                      "cifras incluyen todas las clases de la rama. No se reparten entre clases.", notas)
+        self.assertIn("   Rama 9999: es la rama completa. De esta rama, la industria tiene las clases 999911, "
+                      "999912; las cifras incluyen todas las clases de la rama. No se reparten entre clases.", notas)
+        self.assertEqual(res["avisos"], [])
+
+    def test_celda_confidencial_no_disponible_y_sin_comprobacion(self):
+        etiqueta, renglones = unidad_22("Rama 9999", 20, CUATRO_22)
+        renglones[3][2][2] = "C"                          # I (UE que sí contrataron) de «03) 51 a 250»
+        ruta, res = generar_tema([(etiqueta, renglones)], [{"codigo": "9999"}], self.dir)
+        f = res["filas"]
+        self.assertEqual((f[5]["E"], f[5]["I"], f[5]["J"]), ("No disponible", "Sin comprobación", 0))
+        self.assertEqual((f[7]["E"], f[7]["C"]), ("Sin comprobación", 0))
+        ws = load_workbook(ruta)["Valores_Discapacidad"]
+        self.assertEqual([ws["E5"].value, ws["I5"].value, ws["E7"].value],
+                         ["No disponible", "Sin comprobación", "Sin comprobación"])
+        self.assertEqual(len(res["avisos"]), 1, res["avisos"])
+        self.assertIn("Rama 9999, De 51 a 250 (Fuente_22!I10, UE que sí contrataron): texto «C»", res["avisos"][0])
+
+    def test_99_todos_deja_los_estratos_no_disponibles_sin_ceros(self):
+        ruta, res = generar_tema([unidad_22("Rama 9999", 20, {}, todos=(92, 8, 650, 1370))],
+                                 [{"codigo": "9999"}], self.dir)
+        f = res["filas"]
+        self.assertEqual([f[2][v] for v in VARS_DISC], [100, 92, 8, 2020, 650, 1370])
+        self.assertTrue(all(f[r][v] == "No disponible" for r in range(3, 7) for v in VARS_DISC))
+        self.assertTrue(all(f[7][v] == "Sin comprobación" for v in VARS_DISC))
+        self.assertEqual(len(res["avisos"]), 4)
+        self.assertIn("estratos agrupados por confidencialidad", res["avisos"][0])
+
+    def test_estrato_ausente_sin_99_no_se_toma_como_cero(self):
+        estratos = {n: CUATRO_22[n] for n in (1, 2, 3)}
+        _, res = generar_tema([unidad_22("Rama 9999", 20, estratos)], [{"codigo": "9999"}], self.dir)
+        self.assertTrue(all(res["filas"][6][v] == "No disponible" for v in VARS_DISC))
+        self.assertEqual(len(res["avisos"]), 1, res["avisos"])
+        self.assertIn("no trae el estrato «De 251 y más»; su renglón queda «No disponible»: no se toma como 0",
+                      res["avisos"][0])
+
+    def test_total_de_ue_distinto_del_37_detiene_la_hoja(self):
+        codigos = [{"codigo": "9999", "rol": "rector"}]
+        c37 = cuadro_37([unidad_37("Rama 9999", 100, {1: (101, 1500, 10.0)})])
+        c22 = cuadro_22([unidad_22("Rama 9999", 20, CUATRO_22)])
+        libro = Workbook()
+        lce.escribir_fuente(libro, c37)
+        lce.escribir_valores_absolutos(libro, c37, codigos)
+        lce.escribir_fuente(libro, c22)
+        with self.assertRaises(tce.ErrorTabulados) as error:
+            lce.escribir_valores_tema(libro, c22, codigos, c37)
+        self.assertIn("Rama 9999: UE total del Total es 100 en Valores_Discapacidad", str(error.exception))
+        self.assertIn("No se escribe la hoja Valores_Discapacidad.", str(error.exception))
+        self.assertNotIn("Valores_Discapacidad", libro.sheetnames)
+
+    def test_unidad_sin_total_detiene_la_hoja(self):
+        c22 = cuadro_22([unidad_22("Rama 9999", 20, CUATRO_22)])
+        libro = Workbook()
+        lce.escribir_fuente(libro, c22)
+        with self.assertRaises(tce.ErrorTabulados) as error:
+            lce.escribir_valores_tema(libro, c22, [{"codigo": "999811"}, {"codigo": "999911"}], cuadro_37([]))
+        self.assertIn("la unidad 9998 no tiene renglón Total", str(error.exception))
+        self.assertNotIn("Valores_Discapacidad", libro.sheetnames)
+        self.assertNotIn("Notas", libro.sheetnames)
+
+
+_CUADROS_TEMAS = {}
+
+
+def cuadros_temas_reales(clave):
+    """Los cuatro cuadros de temas de una industria, leídos con codigos_temas (una vez por corrida)."""
+    if clave not in _CUADROS_TEMAS:
+        cuadros_reales(clave, [])                          # localiza los archivos
+        codigos = lce.codigos_temas(catalogo.obtener(clave)["codigos"])
+        leidos = OrderedDict()
+        for cid in HOJAS_TEMA:
+            cuadros = [c for c in (tce.leer_cuadro(f, codigos) for f in _FUENTES_REALES[cid]) if not c.universo_parcial]
+            assert len(cuadros) == 1, f"Hay {len(cuadros)} archivos con el cuadro {cid}"
+            leidos[cid] = cuadros[0]
+        _CUADROS_TEMAS[clave] = leidos
+    return _CUADROS_TEMAS[clave]
+
+
+def generar_temas_real(clave, carpeta):
+    """Fuente_37, Valores_Absolutos y las cuatro hojas de temas de una industria real."""
+    c37 = cuadro_37_real(clave)
+    codigos = catalogo.obtener(clave)["codigos"]
+    temas = cuadros_temas_reales(clave)
+    libro = Workbook()
+    lce.escribir_fuente(libro, c37)
+    lce.escribir_valores_absolutos(libro, c37, codigos)
+    for cuadro in temas.values():
+        lce.escribir_fuente(libro, cuadro)
+    resultados = {HOJAS_TEMA[cid]: lce.escribir_valores_tema(libro, cuadro, codigos, c37)
+                  for cid, cuadro in temas.items()}
+    ruta = Path(carpeta) / f"Libro_CE_TEMAS_{clave}.xlsx"
+    libro.save(ruta)
+    return temas, ruta, resultados
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class TemasGraficaReal(unittest.TestCase):
+    """Las cuatro hojas de Gráfica contra el libro manual: filas 1 a 8 celda por celda (fórmulas y
+    textos), las cifras de Python contra las que guardó Excel y los anchos. Lo único que el manual
+    no tiene son los renglones de las 3 clases («Solo a nivel rama»), desde la fila 10."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.temas, cls.ruta, cls.res = generar_temas_real("grafica", cls._tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_se_leen_con_la_rama_3231(self):
+        self.assertEqual(lce.codigos_temas(catalogo.obtener("grafica")["codigos"]), ["3231"])
+
+    def test_filas_1_a_8_celda_por_celda(self):
+        for hoja in HOJAS_TEMA.values():
+            with self.subTest(hoja=hoja):
+                gen, man = filas_de(self.ruta, hoja), filas_de(LIBRO_GRAFICA, hoja)
+                self.assertEqual(len(man), 8)
+                columnas = max(len(f) for f in gen + man)
+                diferencias = [(f"{get_column_letter(i + 1)}{r}", celda(gen[r - 1], i), celda(man[r - 1], i))
+                               for r in range(1, 9) for i in range(columnas)
+                               if celda(gen[r - 1], i) != celda(man[r - 1], i)]
+                self.assertEqual(diferencias, [])
+
+    def test_cifras_de_python_contra_las_del_manual(self):
+        n = 0
+        for hoja, res in self.res.items():
+            man_v = filas_de(LIBRO_GRAFICA, hoja, data_only=True)
+            for r in range(2, 9):
+                for i, v in enumerate(man_v[r - 1]):
+                    letra = get_column_letter(i + 1)
+                    if i < 2 or v is None:
+                        continue
+                    self.assertEqual(con_tipo([esperado(res["filas"][r][letra])]), con_tipo([esperado(v)]),
+                                     f"{hoja}!{letra}{r}")
+                    n += 1
+        # 5 renglones × (6 + 2) + 6 + comprobaciones contra el 37: 2 en discapacidad (UE y personal) y 1
+        # en ventas (solo UE: el tabulado 37 no trae ingresos por suministro); 5 × 12 + 11 + 1 en TIC;
+        # 5 × 16 + 15 + 1 en financiamiento. Son las celdas con valor del libro manual (263).
+        self.assertEqual(n, (5 * 8 + 6 + 2) + (5 * 8 + 6 + 1) + (5 * 12 + 11 + 1) + (5 * 16 + 15 + 1))
+
+    def test_clases_solo_a_nivel_rama_desde_la_fila_10(self):
+        for hoja in HOJAS_TEMA.values():
+            gen = filas_de(self.ruta, hoja)
+            self.assertEqual(len(gen), 12, hoja)
+            self.assertTrue(all(v is None for v in gen[8]), hoja)
+            self.assertEqual([f[0] for f in gen[9:]], ["Clase 323111", "Clase 323119", "Clase 323120"])
+            self.assertTrue(all(v == lce.SOLO_RAMA for f in gen[9:] for v in f[1:len(f)] if v is not None))
+
+    def test_anchos_del_manual(self):
+        gen, man = load_workbook(self.ruta), load_workbook(LIBRO_GRAFICA)
+        for hoja in HOJAS_TEMA.values():
+            letras = set(man[hoja].column_dimensions) | set(gen[hoja].column_dimensions)
+            self.assertEqual({c: gen[hoja].column_dimensions[c].width for c in letras},
+                             {c: man[hoja].column_dimensions[c].width for c in letras}, hoja)
+
+    def test_sin_avisos_y_notas_comunes_una_vez(self):
+        self.assertEqual({h: r["avisos"] for h, r in self.res.items()}, {h: [] for h in HOJAS_TEMA.values()})
+        notas = [c.value for c in load_workbook(self.ruta)["Notas"]["A"]]
+        self.assertEqual(notas.count(lce.NOTA_TEMAS[0]), 1)
+        self.assertIn("   Solo a nivel rama: 323111, 323119, 323120.", notas)
+        self.assertFalse(any(isinstance(t, str) and "es la rama completa" in t for t in notas))
+
+
+def celda_tabulado(ruta, hoja, celda_ref):
+    """Valor de una celda del tabulado original, leído sin el lector."""
+    wb = load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        return wb[hoja][celda_ref].value
+    finally:
+        wb.close()
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir(),
+                     f"OMITIDA: no está la carpeta de tabulados {CARPETA_REAL} "
+                     "(se indica con la variable de entorno CE2024_TABULADOS)")
+class TemasQuimicaReal(unittest.TestCase):
+    """Química (15 clases de 6 ramas, sin rector): «Suma de las 15 clases» sin cifras, una rama
+    completa por bloque sin comprobación contra el 37 y las 15 clases «Solo a nivel rama». Tres
+    celdas se comparan con el tabulado original leído sin el lector."""
+
+    RAMAS = ["3251", "3252", "3253", "3254", "3255", "3259"]
+    # (hoja, celda de la hoja, archivo del tabulado, celda del tabulado): revisadas a mano el 11 dic 2026.
+    A_MANO = [("Valores_Discapacidad", "C30", "22_discnce24_01_PO_DiscaRama.xlsx", "G406"),
+              ("Valores_TIC", "I11", "80_ticsnce24_01.xlsx", "AE404"),
+              ("Valores_Financiamiento", "E45", "18_crednce24_01_UsoFinanciaRama.xlsx", "J432")]
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.temas, cls.ruta, cls.res = generar_temas_real("quimica", cls._tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_se_leen_con_las_6_ramas(self):
+        self.assertEqual(lce.codigos_temas(catalogo.obtener("quimica")["codigos"]), self.RAMAS)
+        for cuadro in self.temas.values():
+            self.assertEqual(list(cuadro.unidades), self.RAMAS, cuadro.id)
+
+    def test_bloques_total_vacio_y_clases(self):
+        for hoja in HOJAS_TEMA.values():
+            gen = filas_de(self.ruta, hoja)
+            self.assertEqual([gen[r - 1][0] for r in [2] + [8 + 7 * i for i in range(6)]],
+                             ["Suma de las 15 clases"] + [f"Rama {r}" for r in self.RAMAS], hoja)
+            self.assertTrue(all(v is None for f in gen[1:6] for v in f[2:]), f"{hoja}: total con cifras")
+            self.assertEqual(gen[6][1], lce.SIN_CIFRAS_INDUSTRIA)
+            self.assertEqual([gen[13 + 7 * i][1] for i in range(6)], [lce.SIN_COMPROBACION_37] * 6, hoja)
+            clases = [f"Clase {c['codigo']}" for c in catalogo.obtener("quimica")["codigos"]]
+            self.assertEqual([f[0] for f in gen[-15:]], clases, hoja)
+            self.assertEqual(len(gen), 50 + 15, hoja)
+
+    def test_tres_celdas_contra_el_tabulado_original(self):
+        hojas = load_workbook(self.ruta)
+        for hoja, ref, archivo, ref_tab in self.A_MANO:
+            with self.subTest(hoja=hoja, celda=ref):
+                cid = next(c for c, h in HOJAS_TEMA.items() if h == hoja)
+                cuadro = self.temas[cid]
+                self.assertEqual(cuadro.ruta.name, archivo)
+                formula = hojas[hoja][ref].value              # =Fuente_xx!COL fila
+                hoja_f, celda_f = formula[1:].split("!")
+                fila_f = int(re.sub(r"[A-Z]", "", celda_f))
+                origen = hojas[hoja_f].cell(row=fila_f, column=col_rotulo(filas_de(self.ruta, hoja_f), "Fila origen")).value
+                self.assertEqual(f"{re.sub(r'[0-9]', '', celda_f)}{origen}", ref_tab)
+                self.assertEqual(self.res[hoja]["filas"][int(ref[1:])][ref[0]],
+                                 celda_tabulado(cuadro.ruta, cuadro.hoja, ref_tab))
+
+    def test_sin_avisos_y_notas_de_ramas_completas(self):
+        self.assertEqual({h: r["avisos"] for h, r in self.res.items()}, {h: [] for h in HOJAS_TEMA.values()})
+        notas = [c.value for c in load_workbook(self.ruta)["Notas"]["A"]]
+        ramas = [t for t in notas if isinstance(t, str) and "es la rama completa" in t]
+        self.assertEqual([t.split(":")[0].strip() for t in ramas], [f"Rama {r}" for r in self.RAMAS])
+        self.assertIn("325412 (la industria farmacéutica)", next(t for t in ramas if "Rama 3254" in t))
 
 
 if __name__ == "__main__":
