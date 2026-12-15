@@ -86,7 +86,10 @@ class ConLibro(unittest.TestCase):
         est.pagina_numero_ue(doc)
         est.paginas_mujeres(doc)
         t = textos(doc)
-        self.assertTrue(any("del DENUE" in x for x in t))         # sin el dato de 2025, [PENDIENTE]
+        # sin el dato de 2025 del DENUE (T-8) la oración de la maqueta llega a 2023 (15 dic 2026)
+        self.assertTrue(any(x.startswith("El número de unidades económicas de la industria sintética ")
+                            and x.endswith(" en 2023.") for x in t), t)
+        self.assertFalse(any("PENDIENTE" in x and "unidades económicas" in x for x in t))
         self.assertTrue(any(x.startswith("De 2003 a 2023, la participación de las mujeres en el personal "
                                          "ocupado de la industria sintética") for x in t))
 
@@ -111,6 +114,7 @@ class Formato(unittest.TestCase):
         self.assertEqual(we.pct_tabla(0.06), "0.06")
         self.assertEqual(we.pct_tabla(0.0003), "0.0003")
         self.assertEqual(we.pct_tabla(0.0957), "0.1")         # Sinaloa en Calzado: no «0.10»
+        self.assertEqual(we.pct_tabla(0.00996), "0.01")       # Durango en Calzado: no «0.010»
         self.assertEqual(we.pct_tabla(None), "")        # % vacío (decisión 5): en blanco, no «n.d.»
         self.assertEqual(we.pct_tabla("n.d."), "n.d.")
 

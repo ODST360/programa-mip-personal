@@ -260,6 +260,9 @@ class Libro(unittest.TestCase):
         self.assertIsNone(rotulos["Seis entidades, unidades económicas (999991)"])   # empate
         self.assertEqual(rotulos["Mujeres % 2003 (999991)"], 30.0)
         self.assertIsNone(rotulos["Unidades económicas 2025 (999991)"])
+        u03, u23 = rotulos["Unidades económicas 2003 (999991)"], rotulos["Unidades económicas 2023 (999991)"]
+        self.assertEqual(rotulos["Verbo unidades económicas (999991)"],
+                         None if u03 == u23 else ("creció" if u23 > u03 else "disminuyó"))
         shutil.rmtree(ruta.parent)
 
     def test_candado_no_escribe_en_la_carpeta_de_los_zip(self):
