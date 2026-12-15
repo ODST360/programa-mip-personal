@@ -171,6 +171,11 @@ programa deriva en lugar de leer van marcadas como tales.
   maqueta (sin transportes ni financieros da 48.3). Pregunta T-3.
 - La oración de la p. 78 («fue similar a la de… y menor a…») necesita un criterio de
   «similar». Pregunta T-3.
+- 15 dic 2026 (Alejandro, validado a mano contra las maquetas de Calzado y Cemento): la suma de
+  servicios de arriba se queda porque reproduce la maqueta; NO es la agrupación «Servicios
+  privados no financieros» del INEGI (48.3). La oración sigue la plantilla de las maquetas de
+  Calzado y Cemento («fue mayor a la de … y menor a …»), sin «similar», comparando los %
+  sin redondear (Calzado 39.51 > manufacturas 39.45); ver `motores/estados_ce.py`, GRUPOS_P78.
 
 ### 4.5 Rasgos que salen de la revisión de las 17 industrias
 
