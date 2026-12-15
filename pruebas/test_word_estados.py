@@ -64,7 +64,7 @@ class ConLibro(unittest.TestCase):
         est = we.Estados(self.xls, IND)
         est.paginas_estados(doc)
         t = textos(doc)
-        oracion = next(x for x in t if x.startswith("En 2023, la Producción bruta de la industria sintética"))
+        oracion = next(x for x in t if x.startswith("En 2023, la Producción bruta de la Industria sintética"))
         self.assertIn("seis entidades federativas, las cuales representaron el 85.7% de la producción nacional", oracion)
         self.assertIn(we.LEYENDA_ND, t)
         tabla = doc.tables[0]
@@ -88,11 +88,11 @@ class ConLibro(unittest.TestCase):
         est.paginas_mujeres(doc)
         t = textos(doc)
         # sin el dato de 2025 del DENUE (T-8) la oración de la maqueta llega a 2023 (15 dic 2026)
-        self.assertTrue(any(x.startswith("El número de unidades económicas de la industria sintética ")
+        self.assertTrue(any(x.startswith("El número de unidades económicas de la Industria sintética ")
                             and x.endswith(" en 2023.") for x in t), t)
         self.assertFalse(any("PENDIENTE" in x and "unidades económicas" in x for x in t))
         self.assertTrue(any(x.startswith("De 2003 a 2023, la participación de las mujeres en el personal "
-                                         "ocupado de la industria sintética") for x in t))
+                                         "ocupado de la Industria sintética") for x in t))
 
 
     def test_p78_sin_grupos_va_pendiente(self):
@@ -186,7 +186,7 @@ class SinLibro(unittest.TestCase):
             est = we.Estados(res / "MIP" / "MIP_x.xlsx", IND)
             est.paginas_estados(doc)
             t = textos(doc)
-            self.assertEqual(t[0], "La industria sintética en los estados")
+            self.assertEqual(t[0], "La Industria sintética en los estados")
             self.assertIn("motores/estados_ce.py", t[1])
         finally:
             shutil.rmtree(res)
@@ -197,6 +197,7 @@ class Formato(unittest.TestCase):
         self.assertEqual(we.pct_tabla(83.1546), "83.2")
         self.assertEqual(we.pct_tabla(0.06), "0.06")
         self.assertEqual(we.pct_tabla(0.0003), "0.0003")
+        self.assertEqual(we.Estados(Path("/no/existe/MIP_x.xlsx"), IND).IND, "la Industria sintética")   # como la maqueta
         self.assertEqual(we.pct_tabla(0.0957), "0.1")         # Sinaloa en Calzado: no «0.10»
         self.assertEqual(we.pct_tabla(0.00996), "0.01")       # Durango en Calzado: no «0.010»
         self.assertEqual(we.pct_tabla(None), "")        # % vacío (decisión 5): en blanco, no «n.d.»

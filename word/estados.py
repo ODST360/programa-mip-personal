@@ -132,7 +132,9 @@ class Estados:
     """Lee el libro una sola vez y escribe las páginas. `info` va al resumen de la consola."""
 
     def __init__(self, xls, IND):
-        self.IND = IND
+        # «la Industria del calzado», con mayúscula, como la maqueta en todas estas páginas (oraciones,
+        # títulos y encabezados; revisión a mano de Alejandro, 15 dic 2026). Solo cambia el texto.
+        self.IND = articulo_y_termino(IND)
         self.info = {"excel": None, "incluidas": [], "pendientes": [], "faltan_png": []}
         self.carpeta = carpeta_estados(xls)
         ruta, motivo = excel_estados(self.carpeta)
