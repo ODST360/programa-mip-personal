@@ -18,9 +18,11 @@ TEXTOS (regla del 24 nov 2026): copiados palabra por palabra de la maqueta; solo
 de la industria o de la unidad, las cifras y las entidades. Erratas de la maqueta: las pp. 15 y
 18 se escriben como las pp. 16, 17 y 19 («el Personal ocupado de la clase…», «Estas entidades
 fueron…») y la p. 79 como su oración de la clase 316213 («…en el personal ocupado de la clase…»)
-(pregunta T-7). Las tablas llevan solo las entidades con cifra publicada: las que el INEGI publica
-en blanco (confidenciales) se quedan en el Excel con Estado «n.d.» y no van al Word (decisión del
-equipo del 11 dic 2026; de dónde salen las de la maqueta se pregunta a la tutora).
+(pregunta T-7). Texto que NO viene de la maqueta: la leyenda de «n.d.» bajo las tablas con
+entidades confidenciales (marcas aprobadas por la tutora el 13 nov 2026, cada una con su leyenda).
+Las confidenciales van al final de cada tabla con «n.d.», como su maqueta (que trae todas las
+entidades) y lo que indicó la tutora el 10 dic: distinguir cero, ausencia y confidencial (revisión de
+Alejandro al #157, 14 dic 2026; sustituye la decisión del 11 dic de dejarlas solo en el Excel).
 
 REGLA (CLAUDE.md): el Word no calcula ni ordena. Las cifras de las oraciones salen de la hoja
 Oraciones por su rótulo exacto; las tablas, de las hojas Estados_* en su orden; las gráficas
@@ -39,13 +41,14 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from openpyxl import load_workbook
 
 from word.clases import tabla_word, nivel_unidad, ENCABEZADO_INSUMOS
-from word.formato import parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina
+from word.formato import parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina, nota_pie
 from word.lectores import f1, es_num
 from word.series import subtitulo, mayuscula, miles
 
 FUENTE_ESTADOS_PB = "Fuente: INEGI. Censos económicos 2024"          # tal cual pp. 8 a 13
 FUENTE_CE_2024 = "Fuente: INEGI. Censos Económicos (CE), 2024."
 FUENTE_HISTORICO = "Fuente: INEGI. Censos Económicos (CE), 2004, 2009, 2014, 2019 y 2024."
+LEYENDA_ND = "n.d.: no disponible por confidencialidad; el INEGI no publica la cifra."
 ANCHO_GRAFICA = 5.0
 ANCHOS_TABLA = (3.4, 0.9)
 ESTADO_ND = "n.d."
@@ -176,11 +179,10 @@ class Estados:
         if not filas:
             self.marcar(f"{hoja}: la unidad {codigo} no tiene tabla en el libro de estados")
             return
-        # Solo las entidades con cifra publicada (decisión del equipo, 11 dic 2026): las que el
-        # INEGI publica en blanco se quedan en el Excel (Estado «n.d.») y no van a la tabla del
-        # Word; de dónde salen las de la maqueta es la pregunta 10 a la tutora.
-        cuerpo = [(e, pct_tabla(p)) for e, p, est in filas if est != ESTADO_ND]
+        cuerpo = [(e, pct_tabla(p) if est != ESTADO_ND else ESTADO_ND) for e, p, est in filas]
         tabla_word(self.doc, ("Entidad federativa", "%"), cuerpo, ANCHOS_TABLA, "lr", ENCABEZADO_INSUMOS)
+        if any(est == ESTADO_ND for _e, _p, est in filas):
+            nota_pie(self.doc, LEYENDA_ND)
         parrafo(self.doc, fuente_texto, 10, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=8)
 
     def _sin_libro(self, doc, titulo, paginas):

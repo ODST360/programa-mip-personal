@@ -240,9 +240,9 @@ código; «la Clase» con mayúscula en las gráficas de las pp. 44 a 46, como l
 (pp. 15, 18 y 79): se usa la redacción de las páginas hermanas (T-7). El Word no calcula ni ordena: si un rótulo
 no trae valor, [PENDIENTE] con el motivo que escribió la etapa 1 (regla de certeza, empate, menos de seis
 entidades, DENUE, criterio de la p. 78). Porcentajes de las tablas a un decimal; los menores de 0.1 con su
-primera cifra significativa, como la maqueta (T-4). Las tablas llevan solo las entidades con cifra
-publicada; las confidenciales se quedan en el Excel con Estado «n.d.» y no van al Word (decisión del equipo,
-11 dic 2026; de dónde salen las de la maqueta se pregunta a la tutora). Sin libro de estados, cada tramo lleva su encabezado y un
+primera cifra significativa, como la maqueta (T-4). Texto que no viene de la maqueta: la leyenda «n.d.: no
+disponible por confidencialidad; el INEGI no publica la cifra.» bajo las tablas que tienen entidades
+confidenciales (marcas aprobadas el 13 nov 2026). Sin libro de estados, cada tramo lleva su encabezado y un
 [PENDIENTE] que pide correr el motor. Prueba: `pruebas/test_word_estados.py`.
 
 # Diseño editorial
