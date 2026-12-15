@@ -23,8 +23,7 @@ Es la ficha de la industria. Se agrega un bloque con:
 - **Los códigos SCIAN** de las actividades que la forman. Si la industria tiene un código que la
   representa completa (por ejemplo, la rama 3162 para el calzado), ese es el «rector» y las clases
   que la componen son su «desglose». Si no tiene uno (como la química), se ponen solo las clases.
-  Si la maqueta de la tutora nombra al rector distinto de la MIP, ese nombre va en el campo
-  `nombre` del rector (como en el cemento); las cifras no cambian.
+  Los nombres de las actividades no se escriben: salen del SCIAN, tal como los publica el INEGI.
 - **El índice de precios al consumidor** que la representa (campo `inpc`), o la indicación de
   que el consumidor no compra lo que la industria produce (como el cemento).
 - **Su renglón en la Planeación de la tutora** (campo `planeacion`).

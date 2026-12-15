@@ -894,8 +894,7 @@ def hoja_validacion(ws, industria, unidades, agregado, errores, graficas=(),
     # que el EQUIPO WORD busca por texto (reporte_mip.py y exportar_csv.py)
     # para encabezar las tablas como lo hace la tutora: "3162 - Fabricación
     # de calzado". Origen: unidad_clave (código rector del catálogo o la única
-    # unidad); el nombre es el que publica la MIP para ese código, salvo que el catálogo
-    # declare otro (campo "nombre", 15 dic 2026; aviso en la sección 4). Vacías, con
+    # unidad); el nombre es el que publica la MIP para ese código. Vacías, con
     # AVISO en la sección 4, si no hay clave: no se inventa (PLAN_EQUIPO 5.5).
     clave = unidad_clave(unidades, unidad_rector) if unidades else None
     linea("Código rector", clave["cod"] if clave else "")
@@ -1296,10 +1295,6 @@ def build_industria(industria, registros, out_dir="."):
         raise ErrorEstructural(f"Catálogo de '{industria}': más de un código rector "
                                f"({', '.join(rectores)}).")
     codigo_rector = rectores[0] if rectores else None
-    # Nombre del rector declarado en el catálogo (campo "nombre", 15 dic 2026): el de la maqueta
-    # de la tutora cuando no coincide con el que publica la MIP. Solo cambia el texto de Validacion.
-    nombre_rector_catalogo = next((x.get("nombre") for x in meta.get("codigos", [])
-                                   if x.get("rol") == "rector" and x.get("nombre")), None) if meta else None
     errores = []
     unidades = []
     for cod, nombre, _corto in registros:
@@ -1336,11 +1331,6 @@ def build_industria(industria, registros, out_dir="."):
         except Exception as e:
             raise ErrorEstructural(f"No se pudo calcular el código rector "
                                    f"'{codigo_rector}' de '{industria}': {e}") from e
-        if nombre_rector_catalogo and nombre_rector_catalogo != nombre_rector:
-            unidad_rector["nombre"] = nombre_rector_catalogo
-            errores.append(f"AVISO: el nombre del código rector {codigo_rector} es el del catálogo de "
-                           f"industrias, copiado de la maqueta de la tutora («{nombre_rector_catalogo}»); "
-                           f"la MIP lo publica como «{nombre_rector}». Las cifras no cambian.")
     wb = Workbook()
     ws = wb.active; ws.title = "InsTot"
     hojas = {"Origen": None, "Demandas": None, "Clientes": None, "VAB": None, "Validacion": None}

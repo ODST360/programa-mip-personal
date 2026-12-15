@@ -29,11 +29,6 @@ import unicodedata
 # "38 Calzado" está comprobado contra el IQY común; los demás se comprueban cuando se vuelva
 # a bajar ese IQY con sus series.
 
-# Campo "nombre" de un código (15 dic 2026), opcional: cómo se llama esa unidad en el
-# documento cuando la tutora la nombra distinto de la MIP. Hoy solo el rector de Cemento. La
-# etapa 1 lo escribe en la fila "Nombre rector" de Validacion en lugar del nombre de la MIP y lo
-# avisa en la sección 4; no cambia ninguna cifra ni el nombre con que se buscan los datos.
-
 # Campo "planeacion" (30 nov 2026; diseño 9.60 a, punto 9, documentos/arquitectura/
 # Diseno_generar_libro_ce_2026-11-30.md). Liga cada industria con su renglón de la Planeación
 # de la tutora (prompts/referencias/Planeacion_17_Industrias_2026-10-05.xlsx, hoja
@@ -68,18 +63,15 @@ CATALOGO = {
         ],
         "inpc": {"nombre": "38 Calzado", "tipo": "agrupación"},
     },
-    # Nombre editorial y nombre del rector como los escribe la maqueta revisada de la tutora
-    # (Maqueta_Cemento26.docx, 9 dic 2026: «Conociendo la industria del cemento», «Rama 3273
-    # Fabricación de cemento, concreto y sus productos»; pedido de Alejandro, 15 dic 2026). La MIP
-    # 2018 y el SCNM (SCIAN 2018), la base de los Censos 2024 (SCIAN 2023) y la Planeación de las
-    # 17 industrias dicen «Fabricación de cemento y productos de concreto»: el nombre de la rama
-    # no sale de ninguna de esas fuentes, sino de la maqueta.
+    # Nombre editorial como la maqueta revisada de la tutora (Maqueta_Cemento26.docx, 9 dic 2026:
+    # «Conociendo la industria del cemento»; pedido de Alejandro, 15 dic 2026). El nombre de la
+    # rama 3273 es el oficial del SCIAN que publica la MIP («Fabricación de cemento y productos de
+    # concreto»): el de la maqueta («…, concreto y sus productos») no sale de ninguna fuente.
     "cemento": {
         "nombre_editorial": "la industria del cemento",
         "planeacion": {"id": 7, "tipo": "individual"},
         "codigos": [
-            {"codigo": "3273", "rol": "rector",
-             "nombre": "Fabricación de cemento, concreto y sus productos"},
+            {"codigo": "3273", "rol": "rector"},
             {"codigo": "327310", "rol": "desglose"},
             {"codigo": "327320", "rol": "desglose"},
             {"codigo": "327330", "rol": "desglose"},

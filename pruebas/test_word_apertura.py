@@ -161,15 +161,16 @@ class FidelidadConLasMaquetas(unittest.TestCase):
                                          "cemento destaca la clase 327310") for t in cemento))
 
 
-class NombresDeCementoComoSuMaqueta(unittest.TestCase):
+class NombresDeCemento(unittest.TestCase):
     def test_catalogo(self):
         sys.path.insert(0, str(RAIZ / "motores"))
         import catalogo_industrias as catalogo
         cemento = catalogo.obtener("Cemento")
+        # el nombre editorial es el de su maqueta; el del rector 3273 sigue siendo el oficial del
+        # SCIAN que publica la MIP (el catálogo no lo cambia)
         self.assertEqual(cemento["nombre_editorial"], "la industria del cemento")
         rector = next(c for c in cemento["codigos"] if c.get("rol") == "rector")
-        self.assertEqual((rector["codigo"], rector["nombre"]),
-                         ("3273", "Fabricación de cemento, concreto y sus productos"))
+        self.assertEqual(rector, {"codigo": "3273", "rol": "rector"})
         # sus textos propios siguen encontrándose con el nombre editorial nuevo
         self.assertIn("CANACEM", texto_propio("la industria del cemento", "acordada_entre"))
         self.assertTrue(texto_propio("la industria del cemento", "introduccion"))
@@ -226,7 +227,7 @@ class PaginaUno(unittest.TestCase):
         oraciones = [o for o in ORACIONES_COMPLETAS if "genérico" not in o[0]]
         textos, avisos, pend = apertura("la industria del cemento", "Cemento",
                                         [("327310", "Fabricación de cemento")],
-                                        ("3273", "Fabricación de cemento, concreto y sus productos", "Rama"),
+                                        ("3273", "Fabricación de cemento y productos de concreto", "Rama"),
                                         oraciones)
         self.assertFalse([t for t in textos if t.startswith("Precios de")])
         self.assertTrue([a for a in avisos if a.startswith("Tarjeta 3")])
