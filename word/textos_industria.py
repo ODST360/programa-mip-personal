@@ -28,6 +28,13 @@ Campos:
                           de cada industria entre «se acordó entre» y «con base en el
                           Sistema…»: «el INEGI y la Cámara Nacional de la Industria del
                           calzado (CANAICAL)» (pendiente P-16 del prompt 03)
+    introduccion          primer párrafo de la Introducción (p. 1), copiado de la maqueta de
+                          cada industria: «La industria del calzado abarca un conjunto de
+                          actividades…» (15 dic 2026)
+
+Si una industria no trae su entrada, el Word nunca falla: sale lo automático (si lo hay) y un
+[PENDIENTE] con el motivo, para que se vea qué falta pedirle a la tutora. Cómo dar de alta una
+industria nueva: documentos/Como_agregar_una_industria_nueva.md.
 """
 
 # Origen: maqueta de la tutora del 24 nov 2026 (sección de la matriz, industria de la
@@ -75,6 +82,48 @@ ACORDADA_ENTRE = {
 }
 for _nombre, _texto in ACORDADA_ENTRE.items():
     TEXTOS_PROPIOS.setdefault(_nombre, {})["acordada_entre"] = _texto
+
+# Origen de «introduccion»: primer párrafo bajo «Introducción» de las maquetas REVISADAS del
+# 9 dic 2026 (prompts/referencias/maquetas_2026-12-09/revisados/), copiado sin cambios, con sus
+# mayúsculas y su puntuación (la de Cemento no trae punto final en la maqueta). En Automotriz se
+# copia el párrafo que sigue a la nota «Industria automotriz Felipe este es nuevo texto», que es
+# una indicación al equipo y no va. La maqueta de la cerveza no trae este párrafo: empieza con
+# «Con el objetivo de fomentar…»; por eso la cerveza no tiene entrada aquí.
+INTRODUCCION = {
+    "la industria automotriz":           # MaquetaAutomotriz25.docx
+        ("La Industria automotriz abarca un conjunto de actividades económicas que van desde la "
+         "producción de componentes y piezas hasta la fabricación de automóviles y camiones. Esta "
+         "industria desempeña un papel fundamental en México, ya que genera un impacto positivo en la "
+         "producción y el empleo dentro del sector automotriz, además en otras industrias con las que "
+         "mantiene intercambios de insumos y productos."),
+    "la industria del calzado":          # MaquetaCalzado26_B.docx
+        ("La industria del calzado abarca un conjunto de actividades que incluyen la fabricación de "
+         "calzado con corte de piel, cuero, plástico, tela, hule, y calzado de otro tipo de materiales."),
+    "la industria del cemento y productos de concreto":   # Maqueta_Cemento26.docx
+        ("La industria del cemento abarca un conjunto de actividades que incluyen la fabricación de "
+         "cemento, concreto, tubos, bloques y otros productos de cemento y concreto. También incluye la "
+         "fabricación de productos preesforzados de concreto integrada con la instalación en el lugar "
+         "de la construcción"),
+    "la industria del chocolate y la confitería":         # MaquetaChocolate25.docx
+        ("La industria del Chocolate y la Confitería incluye la elaboración de chocolate y productos de "
+         "chocolate y la elaboración de dulces, chicles y productos de confitería que no sean de "
+         "chocolate."),
+    "la industria de la construcción":   # MaquetaConstrucción25.docx
+        ("La Industria de la construcción incluye la Edificación, la Construcción de obras de "
+         "ingeniería civil y los Trabajos especializados para la construcción."),
+    "la industria farmacéutica":         # MaquetaFarmaceutica26.docx
+        ("La Industria farmacéutica incluye a la fabricación de materias primas para la industria "
+         "farmacéutica que produce farmoquímicos tales como alcaloides, antibióticos, hormonas y otros "
+         "compuestos y principios activos a granel, preparaciones farmacéuticas, medicamentos "
+         "farmacéuticos y botánicos, productos antisépticos de uso farmacéutico, sustancias para "
+         "diagnóstico, complementos alimenticios, plasmas y otros derivados de la sangre, y productos "
+         "médicos veterinarios."),
+    "la industria textil y de la confección":             # MaquetaTextil_y_Confecc26.docx
+        ("La Industria textil y de la confección incluye la fabricación de insumos textiles y acabado "
+         "de textiles y la fabricación de productos textiles."),
+}
+for _nombre, _texto in INTRODUCCION.items():
+    TEXTOS_PROPIOS.setdefault(_nombre, {})["introduccion"] = _texto
 
 
 def texto_propio(nombre_editorial, campo):
