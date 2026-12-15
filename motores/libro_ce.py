@@ -1702,9 +1702,10 @@ def escribir_plantilla(libro, clave, codigos, ws_referencia, resultados, nombres
     Se detiene (ErrorTabulados, sin crear la hoja) si: falta una columna en la referencia o está
     repetida; una unidad no está en alguna hoja Valores; las hojas de tema no ponen la unidad en la
     misma fila; una celda queda vacía o con un texto que no es uno de MOTIVOS_PLANTILLA; o el renglón
-    «0 a 10» de una unidad trae cifras del 31 o de los temas sin unidades económicas de «0 a 10»
-    (caso sin decidir: la base no tendría denominador; Química 325220 y 325411, 15 dic 2026). Devuelve
-    {"hoja", "filas": {fila: {letra: valor}}, "errores": 0, "vacias": 0}."""
+    «0 a 10» de una unidad trae cifras de los temas sin unidades económicas de «0 a 10» (la base no
+    tiene columna para el total del tabulado del tema; sin decidir). Si solo trae informalidad, se
+    avisa y se sigue (decisión del 15 dic 2026; Química 325220 y 325411). Devuelve {"hoja", "filas":
+    {fila: {letra: valor}}, "errores": 0, "vacias": 0, "titulo", "avisos"}."""
     nombre = nombre_plantilla(clave, codigos)
     if nombre in libro.sheetnames:
         raise tce.ErrorTabulados([f"El libro ya tiene la hoja {nombre}; no se escribe dos veces."])
@@ -1761,7 +1762,7 @@ def escribir_plantilla(libro, clave, codigos, ws_referencia, resultados, nombres
         return resultados[hoja]["filas"][fila][letra]
 
     filas, control, fila = OrderedDict(), OrderedDict(), PRIMERA_FILA_PLANTILLA
-    vacias, raras, sin_ue = [], [], []
+    vacias, raras, sin_ue, avisos = [], [], [], []
     col_ue = next(c for c, h, l in columnas if (h, l) == (HOJA_VALORES_ABSOLUTOS, "C"))
     for cod in unidades:
         denominacion = nombres[cod] if cod is not None else resultados[HOJA_VALORES_ABSOLUTOS]["filas"][va[cod]]["A"]
@@ -1791,17 +1792,35 @@ def escribir_plantilla(libro, clave, codigos, ws_referencia, resultados, nombres
             control[fila] = (None if k_tema is None else vi[cod] + k_tema,
                              None if k_tema is None or cod not in fila_tema else fila_tema[cod] + k_tema)
             # «0 a 10» con cifras que el INEGI publica solo en ese estrato (31 y temas) pero sin
-            # unidades económicas de «0 a 10» (algún micro del 37 «No disponible»): la base no tiene
-            # denominador para esas cifras (generar_base_limpia.py se detiene) y no hay regla
-            # acordada para este caso. No se suma parcialmente ni se toma el Total.
+            # unidades económicas de «0 a 10» (algún micro del 37 «No disponible»). Decisión del
+            # 15 dic 2026: las unidades de «0 a 10» NO se despejan por resta (Total menos los
+            # estratos grandes revelaría lo confidencial); el denominador de cada indicador de
+            # «0 a 10» es el total de unidades del tabulado de su tema, y si ese tabulado no lo
+            # trae, el indicador va «n.d.» y el programa sigue con aviso.
+            # - Solo cifras del 31 (informalidad): el motor no tiene indicador de «0 a 10» para
+            #   ellas (05 y 12 usan el Total y Hasta 2 + 3 a 5), así que D no es denominador de
+            #   nada: se avisa y se sigue, con D «No disponible».
+            # - Cifras de algún tema (80, 25, 18, 22; solo una rama o más gruesa): su tabulado sí
+            #   publica su total, pero la base (acomodo de Calzado) tiene una sola columna de
+            #   unidades (D) para 02, 03 y 04 y ninguna para el total del 80 ni del 18. Dónde
+            #   llevarlo es un cambio del contrato de la base: sigue sin decidir y detiene.
             if k_va == MICRO_VA and not _es_cifra(f[col_ue]):
-                con_cifra = [get_column_letter(c) for c, h, _ in columnas
-                             if h != HOJA_VALORES_ABSOLUTOS and _es_cifra(f[c])]
-                if con_cifra:
-                    sin_ue.append(f"{denominacion} (fila {fila}): «0 a 10» trae cifras publicadas solo en ese "
-                                  f"estrato ({', '.join(con_cifra[:6])}{'…' if len(con_cifra) > 6 else ''}) y "
-                                  f"las unidades económicas de «0 a 10» dicen «{f[col_ue]}» (algún estrato micro "
-                                  "del tabulado 37 no está disponible); la base no tendría denominador.")
+                con_tema = [get_column_letter(c) for c, h, _ in columnas
+                            if h not in (HOJA_VALORES_ABSOLUTOS, HOJA_VALORES_INFORMALIDAD) and _es_cifra(f[c])]
+                con_vi = [get_column_letter(c) for c, h, _ in columnas
+                          if h == HOJA_VALORES_INFORMALIDAD and _es_cifra(f[c])]
+                if con_tema:
+                    sin_ue.append(f"{denominacion} (fila {fila}): «0 a 10» trae cifras de los temas "
+                                  f"({', '.join(con_tema[:6])}{'…' if len(con_tema) > 6 else ''}) y las unidades "
+                                  f"económicas de «0 a 10» dicen «{f[col_ue]}» (algún estrato micro del tabulado "
+                                  "37 no está disponible). El denominador sería el total de unidades del tabulado "
+                                  "del tema, pero la base no tiene columna para llevarlo.")
+                elif con_vi:
+                    avisos.append(f"{denominacion} (fila {fila}): «0 a 10» trae informalidad ({', '.join(con_vi)}) "
+                                  f"y sus unidades económicas dicen «{f[col_ue]}» (algún estrato micro del "
+                                  "tabulado 37 no está disponible). No se despejan por resta; ningún indicador "
+                                  "del motor usa ese denominador (05 y 12 usan el Total y Hasta 2 + 3 a 5, que "
+                                  "quedan «n.d.» si falta un micro).")
             fila += 1
     if vacias or raras or sin_ue:
         raise tce.ErrorTabulados(
@@ -1870,11 +1889,12 @@ def escribir_plantilla(libro, clave, codigos, ws_referencia, resultados, nombres
 
     notas = libro[HOJA_NOTAS] if HOJA_NOTAS in libro.sheetnames else libro.create_sheet(HOJA_NOTAS, 0)
     r = notas.max_row + 2 if notas.max_row > 1 or notas["A1"].value is not None else 1
-    for texto in NOTA_PLANTILLA:
-        notas.cell(row=r, column=1, value=texto.format(hoja=nombre))
+    for texto in [t.format(hoja=nombre) for t in NOTA_PLANTILLA] + [f"   Aviso: {a}" for a in avisos]:
+        notas.cell(row=r, column=1, value=texto)
         r += 1
     notas.column_dimensions["A"].width = ANCHO_NOTAS
-    return {"hoja": ws, "filas": filas, "errores": errores, "vacias": len(vacias), "titulo": titulo}
+    return {"hoja": ws, "filas": filas, "errores": errores, "vacias": len(vacias), "titulo": titulo,
+            "avisos": avisos}
 
 
 

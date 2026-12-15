@@ -2340,15 +2340,27 @@ class PlantillaSintetica(unittest.TestCase):
         self.assertEqual((ws["F14"].value, ws["F19"].value), ("No disponible", "No disponible"))
         self.assertTrue(_es_numero(ws["E19"].value))
 
-    def test_cero_a_diez_sin_unidades_y_con_informalidad_detiene(self):
+    def test_cero_a_diez_sin_unidades_solo_con_informalidad_avisa_y_sigue(self):
+        # Decisión del 15 dic 2026: no se despejan por resta; ningún indicador usa ese denominador.
+        libro, _, salida = self.generar(
+            cambios={(lce.HOJA_VALORES_ABSOLUTOS, 1, 2, l): "No disponible" for l in LETRAS_VA})
+        ws = libro["Plantilla_9999"]
+        self.assertEqual(ws["D19"].value, "No disponible")
+        self.assertTrue(_es_numero(ws["H19"].value))
+        self.assertEqual(len(salida["avisos"]), 1)
+        self.assertIn("Clase 999911 Clase uno (fila 19)", salida["avisos"][0])
+        self.assertIn("No se despejan por resta", salida["avisos"][0])
+        self.assertIn(salida["avisos"][0], " ".join(str(c.value) for c in libro["Notas"]["A"]))
+
+    def test_cero_a_diez_sin_unidades_y_con_temas_detiene(self):
         libro = Workbook()
         res = resultados_falsos(UNIDADES_RECTOR, ("9999",),
-                                cambios={(lce.HOJA_VALORES_ABSOLUTOS, 1, 2, l): "No disponible" for l in LETRAS_VA})
+                                cambios={(lce.HOJA_VALORES_ABSOLUTOS, 0, 2, l): "No disponible" for l in LETRAS_VA})
         with self.assertRaises(tce.ErrorTabulados) as e:
             lce.escribir_plantilla(libro, "grafica", CODIGOS_RECTOR, referencia_sintetica(), res, NOMBRES_RECTOR)
         texto = " ".join(e.exception.problemas)
-        self.assertIn("Clase 999911 Clase uno (fila 19)", texto)
-        self.assertIn("denominador", texto)
+        self.assertIn("Rama 9999 Rama sintética (fila 11)", texto)
+        self.assertIn("no tiene columna", texto)
         self.assertEqual(libro.sheetnames, ["Sheet"])
 
     def test_cero_publicado_se_conserva(self):
@@ -2506,16 +2518,19 @@ class PlantillaGraficaReal(unittest.TestCase):
 @unittest.skipUnless(CARPETA_REAL.is_dir() and REFERENCIA_CE.is_file(),
                      f"OMITIDA: falta la carpeta de tabulados {CARPETA_REAL} o la referencia {REFERENCIA_CE}")
 class PlantillaQuimicaReal(unittest.TestCase):
-    """Química (sin rector, Plantilla_quimica) se detiene: 325220 y 325411 traen informalidad en «0 a
-    10» y el tabulado 37 no publica todos sus estratos micro (caso sin decidir, 15 dic 2026)."""
+    """Química (sin rector, Plantilla_quimica): 325220 y 325411 traen informalidad en «0 a 10» y el
+    tabulado 37 no publica todos sus estratos micro. Decisión del 15 dic 2026: sus unidades de «0 a
+    10» quedan «No disponible» (no se despejan por resta) y el libro se escribe con aviso."""
 
-    def test_se_detiene_por_cero_a_diez_sin_unidades(self):
-        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(tce.ErrorTabulados) as e:
-            libro_real("quimica", tmp)
-        texto = " ".join(e.exception.problemas)
-        self.assertIn("Clase 325220", texto)
-        self.assertIn("Clase 325411", texto)
-        self.assertEqual(sum("la base no tendría denominador" in p for p in e.exception.problemas), 2)
+    def test_cero_a_diez_sin_unidades_avisa_y_sigue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta, _, plantilla = libro_real("quimica", tmp)
+            ws = load_workbook(ruta)["Plantilla_quimica"]
+            self.assertEqual(len(plantilla["avisos"]), 2)
+            for codigo, aviso in zip(("325220", "325411"), plantilla["avisos"]):
+                self.assertIn(f"Clase {codigo}", aviso)
+                fila = int(aviso.split("(fila ")[1].split(")")[0])
+                self.assertEqual((ws.cell(fila, 3).value, ws[f"D{fila}"].value), (lce.CERO_A_DIEZ, "No disponible"))
 
 
 class GenerarLibroCE(unittest.TestCase):

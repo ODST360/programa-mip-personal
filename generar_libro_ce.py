@@ -82,6 +82,7 @@ def armar(clave, carpeta, ruta_referencia=REFERENCIA, salida=SALIDA, fecha=None)
         if temporal.exists():
             temporal.unlink()
     avisos += [f"{hoja}: {a}" for hoja, r in resultados.items() for a in r["avisos"]]
+    avisos += [f"{plantilla['hoja'].title}: {a}" for a in plantilla["avisos"]]
     return {"ruta": destino, "sha256": hashlib.sha256(destino.read_bytes()).hexdigest(),
             "hojas": libro.sheetnames, "avisos": avisos, "plantilla": plantilla["hoja"].title}
 
