@@ -1189,8 +1189,6 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             con.aviso(f"Oraciones comparativas con [PENDIENTE]: {ce['comparativas']} "
                       "(falta la hoja Oraciones del Excel 01 o un valor; tarea E11).")
             problemas.append(f"{ce['comparativas']} oraciones sin valor (E11)")
-        con.nota("Fuera por ahora (decisión del 29 sep 2026): "
-                 + "; ".join(SECCIONES_CE_FUERA) + ".")
     # Páginas de series del INEGI: de dónde salió cada cifra y qué quedó pendiente
     con.paso("Páginas de series del INEGI (PIB, EMIM, INPC, INPP):")
     if se["excel"] is None:

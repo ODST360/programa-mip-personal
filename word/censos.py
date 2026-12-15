@@ -124,13 +124,6 @@ CONDICIONES_INFORMAL = (
     "llevar sus cuentas.",
 )
 
-# Secciones de la maqueta que no entran ahora (se avisan en consola).
-SECCIONES_CE_FUERA = ("número de unidades económicas 2003-2025",
-                      "puestos de trabajo e índice de personal ocupado",
-                      "mujeres en la economía total y otros sectores",
-                      "evolución del personal ocupado por sexo 2003-2023")
-
-
 # Títulos de las doce gráficas del capítulo de Censos, por número de indicador:
 # (título, línea de unidades). Los usa capitulo_censos (abajo) y también
 # exportar_csv.py para que el CSV de maqueta/ de cada indicador lleve el mismo

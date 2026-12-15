@@ -98,6 +98,8 @@ def pct_tabla(v):
     if v >= 0.1 or v == 0:
         return f1(v)
     d = -int(math.floor(math.log10(v)))
+    if round(v, d) >= 0.1:              # 0.0957 → 0.1, no «0.10»: al redondear ya es ≥ 0.1
+        return f1(v)
     return f"{v:.{d}f}"
 
 

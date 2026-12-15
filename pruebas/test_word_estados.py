@@ -110,6 +110,7 @@ class Formato(unittest.TestCase):
         self.assertEqual(we.pct_tabla(83.1546), "83.2")
         self.assertEqual(we.pct_tabla(0.06), "0.06")
         self.assertEqual(we.pct_tabla(0.0003), "0.0003")
+        self.assertEqual(we.pct_tabla(0.0957), "0.1")         # Sinaloa en Calzado: no «0.10»
         self.assertEqual(we.pct_tabla(None), "")        # % vacío (decisión 5): en blanco, no «n.d.»
         self.assertEqual(we.pct_tabla("n.d."), "n.d.")
 
