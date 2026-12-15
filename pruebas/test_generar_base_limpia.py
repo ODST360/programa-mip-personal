@@ -42,15 +42,16 @@ def huella(ruta):
     return hashlib.sha256(Path(ruta).read_bytes()).hexdigest()
 
 
-def libro_sintetico(ruta, codigo="9999", titulo=TITULO, modificar=None):
-    """Libro sintético con la hoja Plantilla_<codigo>: rama + dos clases; la segunda con sus
-    estratos de 11 o más "No disponible". Cifras sin ceros salvo la informalidad de los
-    estratos de 11 o más (cero real)."""
+def libro_sintetico(ruta, codigo="9999", titulo=TITULO, modificar=None, hoja=None, unidades=None):
+    """Libro sintético con la hoja Plantilla_<codigo> (u `hoja`): rama + dos clases; la segunda
+    con sus estratos de 11 o más "No disponible". Cifras sin ceros salvo la informalidad de los
+    estratos de 11 o más (cero real). `unidades` cambia los bloques: lista de (denominación,
+    tipo), con tipo "rama" (todos los temas), "clase" o "agrupada"."""
     ref = load_workbook(REF)["Calzado"]
     wb = Workbook()
     wb.active.title = "Notas"
     wb["Notas"]["A1"] = "LIBRO SINTÉTICO DE PRUEBA: cifras inventadas, no son datos del INEGI."
-    ws = wb.create_sheet(f"Plantilla_{codigo}")
+    ws = wb.create_sheet(hoja or f"Plantilla_{codigo}")
     for r in (1, 2, 3):
         for c in range(1, 52):
             if type(ref.cell(r, c)).__name__ != "MergedCell":
@@ -60,9 +61,9 @@ def libro_sintetico(ruta, codigo="9999", titulo=TITULO, modificar=None):
     ws.cell(1, 2).value = titulo
     ws.cell(3, 53).value = "Fila en Valores_Informalidad"
     ws.cell(3, 56).value = "Comprobación: celdas con error (debe dar 0)"
-    unidades = [(f"Rama {codigo} Industria sintética", "rama"),
-                (f"Clase {codigo}01 Clase sintética uno", "clase"),
-                (f"Clase {codigo}02 Clase sintética con estratos agrupados", "agrupada")]
+    unidades = unidades or [(f"Rama {codigo} Industria sintética", "rama"),
+                            (f"Clase {codigo}01 Clase sintética uno", "clase"),
+                            (f"Clase {codigo}02 Clase sintética con estratos agrupados", "agrupada")]
     r = 4
     for denom, tipo in unidades:
         for est in ESTRATOS:
@@ -94,7 +95,7 @@ def fila_de(ws, codigo, estrato):
     unidad = None
     for r in range(4, ws.max_row + 1):
         if ws.cell(r, 2).value is not None:
-            unidad = str(ws.cell(r, 2).value).split()[1]
+            unidad = gbl.unidad_de(ws.cell(r, 2).value)[0]
         if unidad == codigo and ws.cell(r, 3).value == estrato:
             return r
     return None
@@ -288,6 +289,123 @@ class PruebaBaseLimpia(unittest.TestCase):
             gbl.generar(libro, "Prueba", carpeta_salida=destino, fecha=FECHA)
         self.assertTrue(any("datos/" in p for p in cm.exception.problemas))
         self.assertFalse(destino.exists())
+
+    # ---------------------------------------------------------- códigos de 2 a 6 dígitos (14 dic)
+    def test_codigos_de_2_y_3_digitos(self):
+        # Construcción (sector 23), Autotransporte de carga (subsector 484) y Mensajería
+        # (subsector 492), con los códigos del catálogo y nombres sintéticos.
+        casos = [("Construccion", "23", [("Sector 23 Construcción sintética", "rama"),
+                                         ("Subsector 236 Sintético uno", "clase"),
+                                         ("Subsector 237 Sintético dos", "clase"),
+                                         ("Subsector 238 Sintético tres", "agrupada")]),
+                 ("Autotransporte_de_carga", "484", [("Subsector 484 Autotransporte sintético", "rama"),
+                                                     ("Rama 4841 Sintética uno", "clase"),
+                                                     ("Rama 4842 Sintética dos", "agrupada")]),
+                 ("Mensajeria", "492", [("Subsector 492 Mensajería sintética", "rama"),
+                                        ("Rama 4921 Sintética uno", "clase"),
+                                        ("Rama 4922 Sintética dos", "agrupada")])]
+        for clave, codigo, unidades in casos:
+            with self.subTest(clave):
+                _, res = self.generar(clave=clave, codigo=codigo, unidades=unidades)
+                codigos = [c for c, _ in res["unidades"]]
+                self.assertEqual(codigos, [gbl.unidad_de(d)[0] for d, _ in unidades])
+                self.assertEqual(codigos[0], codigo)
+                self.assertIn("coincide con el catálogo", res["catalogo"])
+                ws = load_workbook(res["destino"])[clave]
+                self.assertEqual(gbl.validar_estructura(ws), [])
+                for c in codigos:
+                    self.assertIsNotNone(fila_de(ws, c, "Total de la actividad"), c)
+                shutil.rmtree(self.salida)
+
+    def test_quimica_hoja_con_la_clave(self):
+        # Industria sin rector: hoja Plantilla_quimica, primer bloque «Suma de las 15 clases» y
+        # luego las 15 clases del catálogo. El 15 de la denominación no es un código.
+        clases = [c["codigo"] for c in gbl.catalogo.CATALOGO["quimica"]["codigos"]]
+        self.assertEqual(len(clases), 15)
+        unidades = ([("Suma de las 15 clases", "rama")]
+                    + [(f"Clase {c} Clase sintética {c}", "clase") for c in clases])
+        _, res = self.generar(clave="Quimica", hoja="Plantilla_quimica", unidades=unidades)
+        self.assertEqual(res["hoja"], "Plantilla_quimica")
+        self.assertEqual([c for c, _ in res["unidades"]], [gbl.AGREGADO] + clases)
+        self.assertNotIn("15", [c for c, _ in res["unidades"]])
+        self.assertIn("coincide con el catálogo", res["catalogo"])
+        ws = load_workbook(res["destino"])["Quimica"]
+        self.assertEqual(ws.cell(4, 2).value, "Suma de las 15 clases")
+        self.assertEqual(gbl.validar_estructura(ws), [])
+
+    def test_quimica_sin_bloque_suma(self):
+        clases = [c["codigo"] for c in gbl.catalogo.CATALOGO["quimica"]["codigos"]]
+        self.falla("empieza con el bloque «Suma de", clave="Quimica", hoja="Plantilla_quimica",
+                   unidades=[(f"Clase {c} Clase sintética", "clase") for c in clases])
+
+    def test_quimica_solo_suma(self):
+        self.falla("no hay ninguna unidad SCIAN", clave="Quimica", hoja="Plantilla_quimica",
+                   unidades=[("Suma de las 15 clases", "rama")])
+
+    def test_hoja_con_clave_de_otra_industria(self):
+        clases = [c["codigo"] for c in gbl.catalogo.CATALOGO["quimica"]["codigos"]]
+        unidades = ([("Suma de las 15 clases", "rama")]
+                    + [(f"Clase {c} Clase sintética", "clase") for c in clases])
+        self.falla("revisa --industria", clave="Farmaceutica", hoja="Plantilla_quimica",
+                   unidades=unidades)
+
+    def test_hoja_con_clave_de_industria_con_rector(self):
+        self.falla("su hoja se llama Plantilla_3231", clave="Grafica", hoja="Plantilla_grafica",
+                   unidades=[("Suma de las tres clases", "rama"),
+                             ("Clase 323111 Sintética", "clase")])
+
+    def test_suma_fuera_del_primer_bloque(self):
+        self.falla("solo puede ser el primer bloque",
+                   unidades=[("Rama 9999 Industria sintética", "rama"),
+                             ("Suma de las dos clases", "rama"),
+                             ("Clase 999901 Clase sintética", "clase")])
+
+    def test_numeros_que_no_son_codigo(self):
+        # Un año, un estrato o un número suelto en la denominación no se toman como código.
+        for denom, texto in [("Clase 2024 Censos sintéticos", "tiene 6 dígitos"),
+                             ("De 11 a 50 personas", "no empieza con el nivel"),
+                             ("Industria sintética 9999", "no empieza con el nivel"),
+                             ("Sector 31-33 Industrias manufactureras", "código con guion"),
+                             ("Sector 48 Transportes", "ese sector es el 48-49")]:
+            with self.subTest(denom):
+                self.falla(texto, unidades=[("Rama 9999 Industria sintética", "rama"),
+                                            (denom, "clase")])
+
+
+class PruebaCodigosYHoja(unittest.TestCase):
+    """Reglas de unidad_de e identificar_hoja (sin libro ni referencia)."""
+
+    def test_unidad_de(self):
+        casos = {"Sector 23 Construcción": "23",
+                 "Subsector 484 Autotransporte de carga": "484",
+                 "Subsector 492 Servicios de mensajería y paquetería": "492",
+                 "Rama 3231 Impresión e industrias conexas": "3231",
+                 "Subrama 32311 Impresión": "32311",
+                 "Clase  323111   Impresión de libros": "323111",   # espacios de más
+                 "Suma de las 15 clases": gbl.AGREGADO,
+                 "Suma de las tres ramas": gbl.AGREGADO}
+        for denom, codigo in casos.items():
+            self.assertEqual(gbl.unidad_de(denom), (codigo, None), denom)
+        for denom in ["Sector 31-33 Industrias manufactureras", "Sector 48-49 Transportes",
+                      "Sector 31 Manufacturas", "Sector 49 Transportes", "Hasta 10",
+                      "11 a 50", "51 a 250", "De 251 y más", "Censos Económicos 2024",
+                      "Clase 2024 Algo", "Rama 323 Algo", "Rama 3231", "rama 3231 minúsculas",
+                      "Industria gráfica (SCIAN 3231)", "Total de la actividad"]:
+            codigo, motivo = gbl.unidad_de(denom)
+            self.assertIsNone(codigo, denom)
+            self.assertTrue(motivo, denom)
+
+    def test_identificar_hoja(self):
+        self.assertEqual(gbl.identificar_hoja("Plantilla_3231"), ("codigo", "3231"))
+        self.assertEqual(gbl.identificar_hoja("Plantilla_23"), ("codigo", "23"))
+        self.assertEqual(gbl.identificar_hoja("Plantilla_484"), ("codigo", "484"))
+        self.assertEqual(gbl.identificar_hoja(" Plantilla_492 "), ("codigo", "492"))
+        self.assertEqual(gbl.identificar_hoja("Plantilla_quimica"), ("clave", "quimica"))
+        for nombre in ["Plantilla_3231_Porcentajes", "Plantilla_quimica_Porcentajes",
+                       "Plantilla_Quimica", "Plantilla_química", "Plantilla_31-33",
+                       "Plantilla_1", "Plantilla_1234567", "Plantilla_", "Plantilla_noexiste",
+                       "Valores_Absolutos", "Plantilla 3231"]:
+            self.assertIsNone(gbl.identificar_hoja(nombre), nombre)
 
 
 if __name__ == "__main__":
