@@ -1,0 +1,11 @@
+# Instrucciones de descarga de herramientas/bajar_datos_abiertos_ce.py
+# (la dirección no va escrita en el código: regla del CLAUDE.md, como los IQY de datos/series/).
+#
+# Fuente: INEGI, Censos Económicos, «Conjunto de Datos Abiertos».
+# Página donde se publican (pestaña «Datos abiertos»):
+#     https://www.inegi.org.mx/programas/ce/2024/
+# Cada archivo se baja de  <base>/conjunto_de_datos_ce_<entidad>_<censo>_csv.zip
+# Si el INEGI cambia la dirección, se corrige solo la línea «base» y se vuelve a correr.
+# Las líneas que empiezan con # son comentarios.
+
+base = https://www.inegi.org.mx/contenidos/programas/ce/2024/datosabiertos
