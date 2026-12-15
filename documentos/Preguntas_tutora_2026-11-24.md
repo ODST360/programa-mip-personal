@@ -369,7 +369,10 @@ por escrito (I-9). Estas instrucciones valen desde el 11 dic 2026.
    **documentado** para que quien lo use pida esa información al área por correo. Pasa en unas
    variables y en otras no (en producción, a veces, el dato viene completo). Lectura de Alejandro
    (revisión del #150, 11 dic): el aviso no escribe cuánto pesan las entidades confidenciales,
-   porque con una sola confidencial esa cifra queda al descubierto. H-11 y H-14 no se contestaron.
+   porque con una sola confidencial esa cifra queda al descubierto (es lectura de Alejandro, no
+   instrucción de ella). Mientras no llegue el dato del área, los estados confidenciales van en la
+   tabla, al final, con «n.d.» (marcas aprobadas el 13 nov; indicación del 10 dic de distinguir
+   cero, ausencia y confidencial); ella no dijo que se omitan. H-11 y H-14 no se contestaron.
 2. **Notas dentro de las maquetas.** Son personales y **no van al Word**. Cuáles son:
    `documentos/Notas_tutora_en_maquetas_2026-12-11.md`.
 3. **Fuentes con nombre exacto y enlace.** Cada dato lleva el nombre preciso de su fuente (por
@@ -394,8 +397,22 @@ por escrito (I-9). Estas instrucciones valen desde el 11 dic 2026.
 8. **Revisión humana.** Comparar página por página el Word contra su maqueta para que no falte
    ninguna; la IA sirve de apoyo, pero la revisión la hacen personas.
 9. **Preguntas pendientes.** Las de la lista H que no se vieron se le mandan por escrito, junto
-   con el documento de la reunión, para que las conteste.
+   con el documento de la reunión, para que las conteste. La lista por escrito incluye también
+   H-31 (año de S7 y S8: 2024 o 2025), T-4 (decimales de las tablas de estados), T-5 (p. 20),
+   T-8 (pp. 44 a 46 con el dato de 2025 del DENUE), H-30 («dejarlo como está» en precios) y la
+   prioridad de comercio exterior (I-6 contra la sección E, que lo dejaba para la versión 2).
 10. **Entrega del servicio social de Lázaro (termina el 18 dic).** Informe de 3 a 6 cuartillas,
     práctico y sin tecnicismos. Entrega a Alejandro ordenada, pensando que quien la reciba no sabe
     nada del proyecto (llega una persona nueva al equipo); limpiar los documentos que ya pasaron.
-11. **Pendiente que vio en la reunión:** puestos de trabajo (p. 75) todavía no sale.
+11. **Puestos de trabajo (S7).** Sí sale: en el Word de Calzado del 11 dic está en la p. 88, con
+    2025. Lo pendiente es el lugar y el año. El lugar sigue su maqueta: en el Word va después de
+    «Personal ocupado» (p. 75). El año (H-31, 2024 o 2025) va en la lista por escrito (I-9);
+    mientras, 2025 marcado como preliminar.
+
+**Indicaciones del 10 de diciembre** (anotadas el 14 dic para que quien herede el programa las
+encuentre; no estaban en el repositorio):
+
+- DENUE: se queda como en la maqueta.
+- Confidencialidad: detectar y avisar; no publicar ni deducir la cifra confidencial; distinguir
+  cero, ausencia y confidencial, según la fuente.
+- Comercio exterior y precios: se quedan como están.
