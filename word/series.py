@@ -247,7 +247,25 @@ def clases_con_valor(oraciones, rotulo_base, nombres):
 # ----------------------------------------------------------------------- capítulos
 def _info_vacia():
     return {"carpeta": None, "excel": None, "incluidas": [], "faltan_png": [], "pendientes": [],
-            "oraciones": 0, "sin_valor": 0}
+            "no_aplica": [], "oraciones": 0, "sin_valor": 0}
+
+
+# Rasgo «no aplica a la industria» (reparto con Alejandro, 14 dic 2026): una página que, por la
+# naturaleza de la industria, no puede tener dato (la EMIM solo cubre manufacturas; el ranking de
+# la p. 7 es entre ramas manufactureras) no lleva [PENDIENTE], que pide que alguien llene algo,
+# sino una nota con el motivo que escribió la etapa 1, como las notas de las clases que la EMIM
+# no publica. Se reconoce por el texto exacto de esos motivos en la etapa 1:
+#   motores/series_mensuales.py y motores/series_s6.py (MOTIVO_NO_MANUFACTURA) para la EMIM, y
+#   motores/series_scnm.py (motivo del ranking cuando la industria no es manufacturera).
+# Lo que es una decisión pendiente (contra qué total medir la participación, 9.49; usar la rama
+# que contiene a una clase) sigue con [PENDIENTE]. Prueba: pruebas/test_word_series.py.
+NO_APLICA = ("la EMIM cubre solo la industria manufacturera",
+             "no aplica: el ranking es entre las ramas de las industrias manufactureras")
+
+
+def no_aplica(motivo):
+    """True si el motivo de la etapa 1 dice que la página no aplica a la industria (ver NO_APLICA)."""
+    return any(m in str(motivo or "") for m in NO_APLICA)
 
 
 def _abrir(xls, industria, carpeta_forzada=None):
@@ -316,6 +334,14 @@ class _Paginas:
         """True solo si la etapa 1 escribió "No se publica" en el rótulo (B1)."""
         return rotulo in self.oraciones and es_no_publicada(self.oraciones[rotulo][0])
 
+    def nota_no_aplica(self, nombre_pagina, motivo):
+        """Página que no aplica a la industria (ver NO_APLICA): nota con el motivo de la etapa 1, sin
+        [PENDIENTE] ni salto de página, y aviso en la consola. Devuelve False, como las páginas que
+        no se escriben."""
+        self.info["no_aplica"].append(f"{nombre_pagina}: {motivo}")
+        nota_pie(self.doc, f"Nota: {nombre_pagina}, no aplica: {motivo}.")
+        return False
+
     def marcar_sin_dato(self, nombre_pagina, sin_dato):
         """[PENDIENTE] por cada clase sin valor que no sea "No se publica", con su motivo."""
         for codigo, motivo in sin_dato:
@@ -347,6 +373,8 @@ def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, no
     """Páginas 5 y 76: oración con industria, clases publicadas y manufacturas; gráfica."""
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, hoja)
+    if motivo and no_aplica(motivo):
+        return p.nota_no_aplica(nombre_pagina, motivo)
     if motivo:
         return p.pagina_pendiente(f"{nombre_pagina}: sin datos de la EMIM ({motivo})")
     periodo, _ = p.valor("Periodo EMIM")
@@ -419,6 +447,8 @@ def _pagina_ranking(p):
     etapa 1b con valor agregado a precios corrientes, prompt 07). Tabla PNG de la maqueta."""
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, HOJA_S3)
+    if motivo and no_aplica(motivo):
+        return p.nota_no_aplica("Ranking de las ramas manufactureras", motivo.replace("no aplica: ", "", 1))
     if motivo:
         return p.pagina_pendiente(f"Ranking de las ramas manufactureras: {motivo}")
     subtitulo(doc, f"Importancia de {IND} en las Industrias manufactureras")
@@ -593,7 +623,9 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
     encabezado(doc, "Remuneraciones")
     _pagina_remuneraciones_anuales(p)
     titulo = ("Remuneraciones medias mensuales", "Pesos a precios de 2018")
-    if motivo:
+    if motivo and no_aplica(motivo):
+        p.nota_no_aplica("Remuneraciones medias EMIM", motivo)
+    elif motivo:
         titulo_grafica(doc, *titulo)
         p.marcar(f"Remuneraciones medias EMIM: {motivo}")
     else:

@@ -1087,7 +1087,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg,
                                            con_personal=personal["info"] is None)
     if personal["info"] is not None:            # lo de las pp. 75 y 76 cuenta con las series
-        for k in ("incluidas", "pendientes", "faltan_png"):
+        for k in ("incluidas", "pendientes", "faltan_png", "no_aplica"):
             if isinstance(se2.get(k), list) and isinstance(personal["info"].get(k), list):
                 se2[k] = personal["info"][k] + [x for x in se2[k] if x not in personal["info"][k]]
         for k in ("oraciones", "sin_valor"):
@@ -1223,6 +1223,10 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             con.aviso(f"Gráficas NO insertadas ({len(faltan_s)}; faltan en Series/graficas/, las dibuja "
                       "graficas_series.py del EQUIPO EXCEL): " + ", ".join(faltan_s))
             problemas.append(f"{len(faltan_s)} PNG de series")
+        no_aplican = se.get("no_aplica", []) + se2.get("no_aplica", [])
+        if no_aplican:
+            con.nota("No aplican a esta industria (van como nota en el Word, sin [PENDIENTE]): "
+                     + " | ".join(no_aplican))
         otros_s = [p_ for p_ in se["pendientes"] + se2["pendientes"] if not p_.startswith("falta Series/graficas/")]
         if otros_s:
             con.aviso("PENDIENTES de series: " + " | ".join(otros_s))
