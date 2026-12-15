@@ -155,6 +155,57 @@ class LecturaSintetica(unittest.TestCase):
         self.assertIsNone(motor._estratos_con_unidades(self.c["rows"]))
 
 
+def bloque_a_mano(renglones, no_reconocidos=()):
+    """Bloque con `renglones` = [(estrato, (unidades, personal, producción))] puestos TAL CUAL en
+    b["rows"], incluso «0 a 10» o «Estratos Agrupados», que read_blocks_ws deja aparte: así llega
+    un bloque armado por otro programa (revisión de Lázaro al #168, 15 dic 2026)."""
+    rows = []
+    for e, v in renglones:
+        r = {"estrato": e, "grupo": motor.group_for(e)}
+        r.update(cifras(*v))
+        r["tech"] = [1] * len(motor.TECH_COLS)
+        r["sources"] = [1] * len(motor.SOURCE_COLS)
+        rows.append(r)
+    return {"rows": rows, "vacios": [], "no_reconocidos": list(no_reconocidos)}
+
+
+class RenglonFueraDeStrata(unittest.TestCase):
+    """Antes, completar_estratos_vacios se detenía con ValueError al ordenar con STRATA.index si
+    el bloque traía un renglón fuera de STRATA y le faltaba algún estrato."""
+
+    def test_0a10_sin_estratos_de_11_o_mas(self):
+        """Total + «0 a 10» (376 de 400 unidades, como 323120) sin 11 o más: se agregan solo los
+        tres de 11 o más, después de «0 a 10»; no suman el Total y quedan faltantes."""
+        b = motor.completar_estratos_vacios(
+            bloque_a_mano([(TOTAL, (400, 900, 5000)), (motor.ESTRATO_0A10, (376, 700, 3000))]))
+        self.assertEqual([motor.norm(r["estrato"]) for r in b["rows"]], [TOTAL] + motor.STRATA_0A10)
+        self.assertEqual(b["estratos_sin_renglon"], ONCE_O_MAS)
+        self.assertEqual(renglon(b, motor.ESTRATO_0A10)["ue"], 376)
+        for e in ONCE_O_MAS:
+            self.assertIsNone(renglon(b, e)["ue"], e)
+        self.assertEqual([e for e, _f, _m in b["estratos_vacios_sin_cero"]], ONCE_O_MAS)
+        self.assertNotIn("estratos_vacios_cero", b)
+
+    def test_estratos_agrupados_no_se_completan(self):
+        """Total + «Hasta 2» + «Estratos Agrupados» (regla 4): no se agrega ningún estrato, ni con
+        el renglón agrupado en b["rows"] ni en no_reconocidos (como lo deja read_blocks_ws)."""
+        agrupado = "13) Estratos Agrupados"
+        casos = {
+            "en rows": bloque_a_mano([(TOTAL, (20, 90, 900)), ("Hasta 2", (5, 6, 100)),
+                                      (agrupado, (15, 84, 800))]),
+            "en no_reconocidos": bloque_a_mano([(TOTAL, (20, 90, 900)), ("Hasta 2", (5, 6, 100))],
+                                               [("B9", agrupado)]),
+        }
+        for nombre, b in casos.items():
+            with self.subTest(nombre):
+                antes = [motor.norm(r["estrato"]) for r in b["rows"]]
+                b = motor.completar_estratos_vacios(b)
+                self.assertEqual([motor.norm(r["estrato"]) for r in b["rows"]], antes)
+                self.assertNotIn("estratos_sin_renglon", b)
+                self.assertNotIn("estratos_vacios_cero", b)
+                self.assertNotIn("estratos_vacios_sin_cero", b)
+
+
 def correr_cadena(cls, blocks, industria, corto):
     """Corre procesar_industria y generar_graficas_ce en una carpeta temporal y deja en `cls` los
     archivos, la verificación, los PNG, lo dibujado y lo que se imprimió en la consola."""

@@ -591,6 +591,12 @@ def completar_estratos_vacios(b):
     un renglón vacío; así las hojas finales traen siempre los seis estratos (en blanco si
     faltan) y las gráficas y oraciones los tratan igual. Sus estratos quedan en
     b["estratos_sin_renglon"]; sus celdas no se avisan una por una (un aviso por estrato).
+    Los estratos ausentes se completan solo si el bloque no trae «Estratos Agrupados» ni
+    «99) Todos» (regla 4): con estratos agrupados, el que falta está dentro del grupo, no es
+    un estrato sin renglón. Si el bloque trae «0 a 10» (sección 1-bis), los estratos esperados
+    son los de STRATA_0A10 (no se agregan las tres micro) y «0 a 10» queda después del Total;
+    un renglón que no es de STRATA ni «0 a 10» (por ejemplo, «Estratos Agrupados») va al final
+    y nunca se pone en 0 (revisión de Lázaro al #168, 15 dic 2026).
     Si aplica: escribe los 0, quita sus celdas de b["vacios"] (ya no son faltantes) y deja en
     b["estratos_vacios_cero"] (estrato, fila de la base o None sin renglón, cuadre) para la
     hoja Fuente y la validación. Si hay renglones vacíos y no aplica, deja el motivo en
@@ -598,23 +604,29 @@ def completar_estratos_vacios(b):
     rows = b["rows"]
     if not rows or norm(rows[0]["estrato"]) != "Total de la actividad":
         return b
+    # Regla 4: el renglón agrupado puede venir en no_reconocidos (así lo deja read_blocks_ws) o
+    # entre los renglones del bloque.
+    agrupados = [str(t).strip() for t in ([t for _c, t in b.get("no_reconocidos", [])]
+                                          + [r["estrato"] for r in rows[1:]])
+                 if "agrupad" in str(t).lower() or "todos" in str(t).lower()]
     presentes = {norm(r["estrato"]) for r in rows[1:]}
-    ausentes = [e for e in STRATA if e not in presentes]
+    esperados = STRATA_0A10 if ESTRATO_0A10 in presentes else STRATA
+    ausentes = [] if agrupados else [e for e in esperados if e not in presentes]
     if ausentes:
+        orden = [ESTRATO_0A10] + STRATA
         rows[1:] = sorted(rows[1:] + [_renglon_ausente(e) for e in ausentes],
-                          key=lambda r: STRATA.index(norm(r["estrato"])))
+                          key=lambda r: (orden.index(norm(r["estrato"]))
+                                         if norm(r["estrato"]) in orden else len(orden)))
         b["estratos_sin_renglon"] = ausentes
-    vacios = [r for r in rows[1:] if _renglon_vacio(r)]
+    vacios = [r for r in rows[1:] if norm(r["estrato"]) in STRATA and _renglon_vacio(r)]
     if not vacios:
         return b
     nombres = [norm(r["estrato"]) for r in vacios]
     filas = {}
     for celda, _var, e in b.get("vacios", []):
         filas.setdefault(e, int(re.sub(r"\D", "", celda)))
-    total, otros = rows[0], [r for r in rows[1:] if not _renglon_vacio(r)]
+    total, otros = rows[0], [r for r in rows[1:] if not any(r is v for v in vacios)]
     motivo = None
-    agrupados = [t for _c, t in b.get("no_reconocidos", [])
-                 if "agrupad" in t.lower() or "todos" in t.lower()]
     if agrupados:
         motivo = f"el bloque trae el renglón «{agrupados[0]}» (estratos agrupados por confidencialidad)"
     else:
