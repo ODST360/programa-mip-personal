@@ -27,7 +27,8 @@ Alejandro al #157, 14 dic 2026; sustituye la decisión del 11 dic de dejarlas so
 REGLA (CLAUDE.md): el Word no calcula ni ordena. Las cifras de las oraciones salen de la hoja
 Oraciones por su rótulo exacto; las tablas, de las hojas Estados_* en su orden; las gráficas
 son los PNG. Si un rótulo no trae valor, la oración va [PENDIENTE] con el motivo de la columna
-Origen (regla de certeza de las seis entidades, empates, DENUE, criterio de la p. 78). Si no hay
+Origen (regla de certeza de las seis entidades, empates, DENUE, empate o grupo sin cifra en la
+p. 78). Si no hay
 libro, cada tramo lleva su encabezado y un [PENDIENTE] que pide correr el motor.
 Formato de los porcentajes de las tablas: un decimal; los menores de 0.1, con su primera cifra
 significativa (0.06, 0.003), como la maqueta, que usa más decimales para los muy chicos
@@ -42,6 +43,7 @@ from openpyxl import load_workbook
 
 from word.clases import tabla_word, nivel_unidad, ENCABEZADO_INSUMOS
 from word.formato import parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina, nota_pie
+from word.inicio import _termino
 from word.lectores import f1, es_num
 from word.series import subtitulo, mayuscula, miles
 
@@ -52,6 +54,7 @@ LEYENDA_ND = "n.d. (no disponible por confidencialidad)"          # leyenda apro
 ANCHO_GRAFICA = 5.0
 ANCHOS_TABLA = (3.4, 0.9)
 ESTADO_ND = "n.d."
+NINGUNO = "ninguno"     # lista vacía en la hoja Oraciones (motores/estados_ce.py, NINGUNO)
 
 
 def carpeta_estados(xls):
@@ -105,6 +108,15 @@ def pct_tabla(v):
 
 def lista_y(nombres):
     return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]
+
+
+def articulo_y_termino(nombre):
+    """«la industria del calzado» → «la Industria del calzado», como la oración de la p. 78 de la
+    maqueta: el artículo se queda y el resto se escribe como término (word/inicio.py, _termino)."""
+    for articulo in ("la ", "el ", "los ", "las "):
+        if nombre.lower().startswith(articulo):
+            return nombre[:len(articulo)].lower() + _termino(nombre)
+    return _termino(nombre)
 
 
 def _filas(ws):
@@ -265,6 +277,33 @@ class Estados:
         self.info["incluidas"].append("Número de unidades económicas")
 
     # ---------------------------------------------------------------- pp. 78 a 81
+    def oracion_p78(self):
+        """Oración de la p. 78, plantilla de las maquetas de Calzado y Cemento:
+          «El porcentaje de mujeres empleadas en la Industria del calzado (39.5%) fue mayor a la de
+          las Industrias manufactureras y menor a los comercios, los servicios, la economía total.»
+          «El porcentaje de mujeres empleadas en la Industria del cemento (12.3%) fue menor a la de
+          los comercios, los servicios, la economía total y las Industrias manufactureras.»
+        Con grupos de los dos lados, las dos partes, como Calzado (la segunda lista va sin «y», como
+        la maqueta); si todos están de un lado, una sola, como Cemento. Qué grupos van en cada parte
+        y en qué orden lo decide la etapa 1 (hoja Oraciones); aquí solo se escribe. Sin valor, el
+        [PENDIENTE] con el motivo y devuelve None."""
+        codigo = self.unidades[0][0]
+        x, motivo_x = self.valor(f"Mujeres % de la industria, economía total y otros sectores ({codigo})")
+        menores, motivo = self.valor(f"Grupos con menor % de mujeres que la industria ({codigo})")
+        mayores, _ = self.valor(f"Grupos con mayor % de mujeres que la industria ({codigo})")
+        if None in (x, menores, mayores):
+            self.marcar(f"oración de la comparación con la economía total y otros sectores: "
+                        f"{motivo_x if x is None else motivo}")
+            return None
+        menores = [] if menores == NINGUNO else str(menores).split("; ")
+        mayores = [] if mayores == NINGUNO else str(mayores).split("; ")
+        inicio = f"El porcentaje de mujeres empleadas en {articulo_y_termino(self.IND)} ({f1(x)}%) fue "
+        if menores and mayores:
+            return inicio + f"mayor a la de {lista_y(menores)} y menor a {', '.join(mayores)}."
+        if menores:
+            return inicio + f"mayor a la de {lista_y(menores)}."
+        return inicio + f"menor a la de {lista_y(mayores)}."
+
     def paginas_mujeres(self, doc):
         """Van dentro del capítulo de Censos, después de «Personal ocupado según sexo» (p. 77)."""
         self.doc = doc
@@ -272,8 +311,9 @@ class Estados:
         if not self.ok:
             return self._sin_libro(doc, titulo78, "pp. 78 a 81")
         encabezado(doc, titulo78)
-        _v, motivo = self.valor(f"Comparación con los grupos ({self.unidades[0][0]})")
-        self.marcar(f"oración de la comparación con la economía total y otros sectores: {motivo}")
+        oracion = self.oracion_p78()
+        if oracion:
+            parrafo(doc, oracion)
         self.grafica("e78.png", titulo78, "Porcentaje", FUENTE_CE_2024)
         self.info["incluidas"].append("Personal ocupado en la economía total y otros sectores")
         salto_pagina(doc)
