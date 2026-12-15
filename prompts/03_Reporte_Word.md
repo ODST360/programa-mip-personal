@@ -186,6 +186,12 @@ serie (`<código> - <nombre>`). Celda `Valor` vacía = [PENDIENTE] con el motivo
 gráficas son los PNG de `Series/graficas/` con los nombres fijos del prompt 07; el Word solo
 las inserta con su título, línea de unidades y fuente.
 
+Lugar de las pp. 75 y 76 (15 dic 2026, pedido de Alejandro al #166): como en la maqueta, van dentro del
+capítulo de Censos, entre su título «Personal ocupado» y «Personal ocupado según sexo» (p. 77):
+`word/series.py`, `paginas_personal`, llamada desde `capitulo_censos`. Si el capítulo de Censos no llega a
+esa sección (industria sin Censos), salen como antes, con el encabezado «Personal ocupado», antes de
+«Remuneraciones» (p. 90).
+
 | Página | Texto automático (plantilla tomada de la maqueta VF) | Rótulos de `Oraciones` que lee | PNG | Fuente bajo la gráfica |
 |---|---|---|---|---|
 | 4, PIB | Subtítulo "Producto Interno Bruto". "El PIB de {IND} registró una variación de {X}% en el {trimestre de año} respecto al mismo trimestre del año anterior." (la maqueta escribe "del año 2025"; el Word escribe el periodo tal como viene en `Oraciones`, "cuarto trimestre de 2025"). Título "Evolución del PIB de {IND}" / unidad leída de "Unidad PIB" ("Millones de pesos a precios de 2018") | "Variación anual PIB, último trimestre", "Periodo PIB", "Unidad PIB" | `s01_pib_trimestral.png` | INEGI. Sistema de Cuentas Nacionales de México (SCNM), base 2018. |

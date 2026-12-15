@@ -1070,13 +1070,28 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
 
     # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word). Sus
     # PNG temporales ya se redibujaron, si faltaban, antes de la página 3.
-    ce = capitulo_censos(doc, xls, industria, IND, estados=est)
+    # Pp. 75 y 76 (puestos y personal ocupado EMIM): dentro del capítulo de Censos, después de su
+    # título «Personal ocupado», como la maqueta. Si el capítulo no llega ahí (sin Censos), salen
+    # con las series de remuneraciones y precios, como antes.
+    personal = {"info": None}
+
+    def paginas_75_76(doc_):
+        personal["info"] = paginas_personal(doc_, xls, industria, IND, carpeta_series_arg)
+
+    ce = capitulo_censos(doc, xls, industria, IND, estados=est, personal=paginas_75_76)
     # Solo las secciones de estados que se agregaron dentro del capítulo de Censos: las de las
     # pp. 8 a 20 ya se anotaron arriba (antes se comparaba sin el prefijo y salían repetidas).
     incluidas += [f"Estados: {s_}" for s_ in est.info["incluidas"] if f"Estados: {s_}" not in incluidas]
 
     # Series del INEGI, personal y precios (maqueta pp. 76, 91 a 95; W-E, 1 nov 2026).
-    se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg)
+    se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg,
+                                           con_personal=personal["info"] is None)
+    if personal["info"] is not None:            # lo de las pp. 75 y 76 cuenta con las series
+        for k in ("incluidas", "pendientes", "faltan_png"):
+            if isinstance(se2.get(k), list) and isinstance(personal["info"].get(k), list):
+                se2[k] = personal["info"][k] + [x for x in se2[k] if x not in personal["info"][k]]
+        for k in ("oraciones", "sin_valor"):
+            se2[k] = se2.get(k, 0) + personal["info"].get(k, 0)
     if se2["excel"] is not None:
         incluidas += [f"Series: {s_}" for s_ in se2["incluidas"]]
 

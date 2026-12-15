@@ -522,17 +522,11 @@ def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
     return info
 
 
-def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=None):
-    """Páginas 75, 76 y 90 a 95 de la maqueta: puestos de trabajo (SCNM), personal ocupado
-    EMIM, remuneraciones anuales (SCNM) y medias (EMIM), INPC e INPP. Van después del
-    capítulo de Censos y antes de "Clasificadores"."""
-    carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
-    if wb is None:
-        return _sin_excel(doc, info, "Personal ocupado", "pp. 75, 76 y 90 a 95: personal ocupado, "
-                          "remuneraciones y precios")
-    p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
+def _paginas_75_76(p):
+    """Páginas 75 (puestos de trabajo, hoja S7) y 76 (personal ocupado EMIM, hoja S5). El
+    encabezado «Personal ocupado» lo pone quien las llama."""
+    IND = p.IND
 
-    # 76. Personal ocupado EMIM.
     def redactar_personal(periodo, ind, clases, man):
         tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} {t}")
         texto = (f"En {periodo} respecto al mismo mes del año anterior, el personal ocupado de {IND} "
@@ -546,13 +540,48 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
             texto += f" Las industrias manufactureras mostraron una variación de {f1(man)} por ciento."
         return texto
 
-    # Encabezado como la maqueta (p. 75, "Personal ocupado"), la página 75 (puestos, hoja S7)
-    # y, en página nueva, el subtítulo de la p. 76.
-    encabezado(doc, "Personal ocupado")
     _pagina_puestos(p)
-    subtitulo(doc, "Evolución del número de personas ocupadas")
+    subtitulo(p.doc, "Evolución del número de personas ocupadas")
     _pagina_emim(p, HOJA_S5, "Variación anual personal EMIM", f"Personal ocupado en {IND}",
                  "Índice Base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
+
+
+def paginas_personal(doc, xls, industria, IND, carpeta_forzada=None):
+    """Páginas 75 y 76 DENTRO del capítulo de Censos, bajo su título «Personal ocupado» y antes
+    de «Personal ocupado según sexo» (p. 77), en el orden de la maqueta: Personal ocupado →
+    puestos de trabajo (SCNM) → personal ocupado (EMIM) → según sexo (pedido de Alejandro al #166,
+    15 dic 2026; antes salían después de todo el capítulo de Censos, en la p. 88). Sin Excel de
+    series, un [PENDIENTE] con el motivo en su lugar."""
+    carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
+    if wb is None:
+        motivo = ("Personal ocupado (maqueta pp. 75 y 76): no hay Excel de series en "
+                  "resultados/<Industria>/Series/; falta correr python3 ejecutar_series.py (paso 1b)")
+        info["pendientes"].append(motivo)
+        pendiente(doc, motivo)
+        salto_pagina(doc)
+        return info
+    _paginas_75_76(_Paginas(doc, wb, oraciones, carpeta, info, IND))
+    return info
+
+
+def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=None, con_personal=True):
+    """Páginas 75, 76 y 90 a 95 de la maqueta: puestos de trabajo (SCNM), personal ocupado
+    EMIM, remuneraciones anuales (SCNM) y medias (EMIM), INPC e INPP. Van después del
+    capítulo de Censos y antes de "Clasificadores". Con con_personal=False las pp. 75 y 76 ya
+    salieron dentro del capítulo de Censos (paginas_personal) y aquí empieza en la p. 90."""
+    carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
+    if wb is None:
+        if con_personal:
+            return _sin_excel(doc, info, "Personal ocupado", "pp. 75, 76 y 90 a 95: personal ocupado, "
+                              "remuneraciones y precios")
+        return _sin_excel(doc, info, "Remuneraciones", "pp. 90 a 95: remuneraciones y precios")
+    p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
+
+    if con_personal:
+        # Sin capítulo de Censos: encabezado como la maqueta (p. 75, "Personal ocupado") y las
+        # pp. 75 y 76 aquí, como antes.
+        encabezado(doc, "Personal ocupado")
+        _paginas_75_76(p)
 
     # 91. Remuneraciones medias EMIM (hoja S6, motores/series_s6.py). El periodo es el del
     # tabulado de remuneraciones ("Periodo remuneraciones EMIM"), que puede ir un mes por

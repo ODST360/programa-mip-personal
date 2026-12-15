@@ -106,6 +106,20 @@ class PaginasSCNM(unittest.TestCase):
             self.assertTrue([x for x in t if "PENDIENTE" in x and pagina in x and hoja in x], pagina)
 
 
+    def test_pp_75_76_dentro_de_censos_y_sin_repetir(self):
+        # 15 dic 2026: las pp. 75 y 76 van dentro del capítulo de Censos (paginas_personal); el tramo
+        # de remuneraciones y precios ya no repite el encabezado «Personal ocupado» ni los puestos.
+        with tempfile.TemporaryDirectory() as tmp:
+            libro_sintetico(tmp, True)
+            doc = Document()
+            ws.paginas_personal(doc, None, "sintetica", self.IND, carpeta_forzada=tmp)
+            ws.capitulo_series_personal_precios(doc, None, "sintetica", self.IND, carpeta_forzada=tmp,
+                                                con_personal=False)
+            t = textos(doc)
+        self.assertNotIn("Personal ocupado", t)                 # el título lo pone el capítulo de Censos
+        self.assertEqual(sum(x.startswith("En 2024, se registraron 101,521 puestos de trabajo") for x in t), 1)
+        self.assertLess(t.index("Evolución del número de personas ocupadas"), t.index("Remuneraciones"))
+
 
 class SinExcelDeSeries(unittest.TestCase):
     """Pendiente 9.62 (26 nov 2026): si la carpeta Series/ no trae el Excel, cada tramo lleva su
@@ -128,6 +142,18 @@ class SinExcelDeSeries(unittest.TestCase):
             self.assertIn(titulo, t)
             self.assertTrue([x for x in t if "PENDIENTE" in x and x.find(titulo) >= 0
                              and "no hay Excel de series" in x], titulo)
+
+    def test_sin_excel_con_las_pp_75_76_en_censos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = Document()
+            info1 = ws.paginas_personal(doc, None, "sintetica", "la industria sintética", carpeta_forzada=tmp)
+            info2 = ws.capitulo_series_personal_precios(doc, None, "sintetica", "la industria sintética",
+                                                        carpeta_forzada=tmp, con_personal=False)
+        t = textos(doc)
+        self.assertIn("pp. 75 y 76", info1["pendientes"][0])
+        self.assertIn("Remuneraciones", t)
+        self.assertNotIn("Personal ocupado", t)
+        self.assertIn("pp. 90 a 95", info2["pendientes"][0])
 
 
 if __name__ == "__main__":
