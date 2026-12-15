@@ -124,13 +124,6 @@ CONDICIONES_INFORMAL = (
     "llevar sus cuentas.",
 )
 
-# Secciones de la maqueta que no entran ahora (se avisan en consola).
-SECCIONES_CE_FUERA = ("número de unidades económicas 2003-2025",
-                      "puestos de trabajo e índice de personal ocupado",
-                      "mujeres en la economía total y otros sectores",
-                      "evolución del personal ocupado por sexo 2003-2023")
-
-
 # Títulos de las doce gráficas del capítulo de Censos, por número de indicador:
 # (título, línea de unidades). Los usa capitulo_censos (abajo) y también
 # exportar_csv.py para que el CSV de maqueta/ de cada indicador lleve el mismo
@@ -713,7 +706,7 @@ def tabla_rangos(doc):
     return t
 
 
-def capitulo_censos(doc, xls, industria, IND):
+def capitulo_censos(doc, xls, industria, IND, estados=None):
     """Escribe el capítulo de Censos Económicos al final del Word (decisión C-3
     del prompt 05: un solo Word por industria). Sigue la tabla "Estructura
     según la maqueta" del prompt 05, sección por sección, una por página.
@@ -880,6 +873,10 @@ def capitulo_censos(doc, xls, industria, IND):
         for cod in unidades:
             if cod not in faltan:
                 oracion_unidad(cod, rotulos, redactar, que)
+
+    # 0. Número de unidades económicas 2003 a 2023 (maqueta VF pp. 44 a 46; word/estados.py, 9.67).
+    if estados is not None:
+        estados.pagina_numero_ue(doc)
 
     # 1. Tamaño según el personal ocupado. Tabla de rangos: texto fijo (C-10).
     # Oración: hoja Oraciones, "Estratos que concentran producción y personal"
@@ -1108,6 +1105,11 @@ def capitulo_censos(doc, xls, industria, IND):
     grafica_ce("sexo", ANCHO_GRAFICA_CE)
     info["incluidas"].append("Personal ocupado según sexo")
     salto_pagina(doc)
+
+    # 9b. Economía total y otros sectores según sexo, y evolución 2003 a 2023 (maqueta VF pp. 78 a
+    # 81; word/estados.py, 9.67).
+    if estados is not None:
+        estados.paginas_mujeres(doc)
 
     # 10. Personal por estrato según sexo (indicador 10, hoja Final). Oración:
     # estratos con menor participación de mujeres, de la hoja Oraciones (E11).
