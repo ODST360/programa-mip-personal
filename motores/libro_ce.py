@@ -6,8 +6,11 @@ hoja Fuente»): una hoja por cuadro con los renglones nacionales que entrega el 
 Valores_Absolutos (§4 paso 7) y Valores_Informalidad, con su nota en la hoja Notas (ver
 escribir_valores_absolutos y escribir_valores_informalidad; las dos comparten _hoja_valores); y
 las cuatro hojas de temas que el INEGI solo publica por rama (Valores_Discapacidad, Valores_TIC,
-Valores_Ventas_Internet y Valores_Financiamiento; ver escribir_valores_tema). Las hojas
-Porcentajes, Plantilla, Origen y Pendientes vendrán después.
+Valores_Ventas_Internet y Valores_Financiamiento; ver escribir_valores_tema); y la hoja
+Plantilla_<código del rector> (o Plantilla_<clave> sin rector) con VALORES calculados en Python,
+la que lee generar_base_limpia.py (ver escribir_plantilla). construir_libro arma el libro completo
+de una industria (lo usa generar_libro_ce.py). Las hojas Porcentajes, Plantilla_*_Porcentajes,
+Origen y Pendientes vendrán después.
 
 Contrato de cada hoja Fuente (PASO 45.2 y 45.3, 2 dic 2026; diagnóstico del libro manual de
 Gráfica, documentos/industria_grafica/IndustriaGrafica_3231_etapa2_final.xlsx, en el PASO 45.1):
@@ -45,8 +48,11 @@ queda sin esa hoja y se avisa con tabulados_ce.ErrorTabulados.
 import math
 import re
 from collections import OrderedDict
+from copy import copy
 
+from openpyxl import Workbook
 from openpyxl.cell.cell import TYPE_STRING
+from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 import catalogo_industrias as catalogo
@@ -773,7 +779,10 @@ def _hoja_valores(libro, cuadro, codigos, hoja, comprobar=None):
         notas.cell(row=r, column=1, value=texto)
         r += 1
     notas.column_dimensions["A"].width = ANCHO_NOTAS
-    return {"hoja": ws, "filas": filas, "avisos": avisos}
+    # «bloques»: (etiqueta, código del catálogo o None en «Suma de …», fila del Total) en el orden
+    # de la hoja; lo usa escribir_plantilla para leer cada unidad sin buscar textos.
+    return {"hoja": ws, "filas": filas, "avisos": avisos,
+            "bloques": [(b["etiqueta"], b.get("codigo"), inicio[id(b)]) for b in orden]}
 
 
 # --------------------------------------------------------------------------- funciones públicas
@@ -1293,6 +1302,7 @@ def escribir_valores_tema(libro, cuadro, codigos, cuadro_37):
     letras = list(hoja.variables)
     for b in bloques:
         unidad, etiqueta, r0 = b["unidad"], b["etiqueta"], fila
+        b["inicio"] = r0
         for texto, est in ESTRATOS_TEMA:
             renglon = unidad.total if est is None else unidad.estratos.get(est)
             f = filas[fila] = OrderedDict([("A", etiqueta), ("B", texto)])
@@ -1402,4 +1412,515 @@ def escribir_valores_tema(libro, cuadro, codigos, cuadro_37):
         notas.cell(row=r, column=1, value=texto)
         r += 1
     notas.column_dimensions["A"].width = ANCHO_NOTAS
-    return {"hoja": ws, "filas": filas, "avisos": avisos}
+    # «bloques»: cada unidad del tema con su código, nivel, etiqueta y fila del Total; «suma»: el
+    # rótulo del bloque «Suma de …» sin cifras, o None. Los usa escribir_plantilla.
+    return {"hoja": ws, "filas": filas, "avisos": avisos, "suma": suma,
+            "bloques": [{"codigo": b["codigo"], "nivel": b["nivel"], "etiqueta": b["etiqueta"],
+                         "inicio": b["inicio"]} for b in bloques]}
+
+
+# =========================================================================== Plantilla
+# Hoja Plantilla_<código del rector> (Plantilla_<clave del catálogo> si la industria no tiene
+# rector), la que lee generar_base_limpia.py (contrato del 14 dic 2026, PR #169, y diseño del #141,
+# §3 y §4 paso 10). Es el acomodo de la hoja Calzado de datos/VariablesCE Requeridas_02NOV25.xlsx
+# con el formato de la hoja Plantilla_3231 del libro manual de Gráfica, pero con VALORES, no
+# fórmulas (propuesta del EQUIPO WORD del 1 dic 2026, diseño §3, y pedido de Alejandro del 15 dic
+# 2026): así la base se arma sin abrir Excel para calcular. Cada cifra es la MISMA que Python
+# calculó para la celda de la hoja Valores_* de la que el manual la toma; la Plantilla no deriva
+# nada, salvo el renglón «0 a 10» del tabulado 37 (ver ESTRATOS_PLANTILLA).
+PREFIJO_PLANTILLA = "Plantilla_"
+FILA_SECCIONES, FILA_ENCABEZADOS = 2, 3       # filas de la hoja Calzado que se copian
+PRIMERA_FILA_PLANTILLA = FILA_ENCABEZADOS + 1
+SOLO_CERO_A_DIEZ = "Solo en 0 a 10"
+CERO_A_DIEZ = "0 a 10 (Hasta 2 + 3 a 5 + 6 a 10)"
+MOTIVOS_PLANTILLA = (NO_DISPONIBLE, SOLO_RAMA, SOLO_CERO_A_DIEZ)   # los que acepta la base limpia
+# Renglones de cada unidad, con los textos del libro manual (con los 3 espacios de «De 11 a   50»):
+# (texto de Estrato, renglón del bloque en Valores_Absolutos, renglón del bloque en
+# Valores_Informalidad y en las hojas de tema). Los renglones son la posición en ESTRATOS_VALORES
+# (0 = Total … 6 = De 251 y más) y en ESTRATOS_INFORMALIDAD / ESTRATOS_TEMA (0 = Total, 1 = 0 a
+# 10 … 4 = 251 y más). None en el tabulado 31 y en los temas: el estrato micro no se publica por
+# separado y la celda dice «Solo en 0 a 10». En «0 a 10» el tabulado 37 trae los tres estratos micro
+# por separado: la cifra es su suma (Hasta 2 + 3 a 5 + 6 a 10, la fórmula =SUM(D5:D7) del manual);
+# es la única cifra que deriva la Plantilla y, si uno de los tres dice «No disponible», el renglón
+# también (diseño §4 paso 7: un grupo con un componente no disponible no se suma parcialmente).
+MICRO_VA = (1, 2, 3)
+ESTRATOS_PLANTILLA = [
+    ("Total de la actividad", 0, 0),
+    ("Hasta 2", 1, None),
+    ("3 a 5", 2, None),
+    ("De 6 a 10", 3, None),
+    ("De 11 a   50", 4, 2),
+    ("De 51 a 250", 5, 3),
+    ("De 251 y más", 6, 4),
+    (CERO_A_DIEZ, MICRO_VA, 1),
+]
+# Columnas de la Plantilla: (sección de la fila 2, encabezado de la fila 3) de la hoja Calzado, y
+# hoja Valores y columna de donde sale la cifra (las fórmulas del libro manual, Plantilla_3231,
+# filas 4 a 35). La columna de la Plantilla se localiza por su encabezado en la referencia, no por
+# su letra.
+COLUMNAS_PLANTILLA = [
+    (None, "Total de Unidades económicas", HOJA_VALORES_ABSOLUTOS, "C"),
+    (None, "Personal ocupado total", HOJA_VALORES_ABSOLUTOS, "D"),
+    (None, "Producción bruta Millones de pesos", HOJA_VALORES_ABSOLUTOS, "E"),
+    (None, "Total de remuneraciones (millones de pesos)", HOJA_VALORES_ABSOLUTOS, "F"),
+    (None, "Unidades económicas Informales", HOJA_VALORES_INFORMALIDAD, "C"),
+    ("Personal ocupado", "Mujeres", HOJA_VALORES_ABSOLUTOS, "G"),
+    ("Personal ocupado", "Hombres", HOJA_VALORES_ABSOLUTOS, "H"),
+    ("Personal ocupado", "Total personal ocupado Informal", HOJA_VALORES_INFORMALIDAD, "D"),
+    ("Personal ocupado", "Mujeres informales", HOJA_VALORES_INFORMALIDAD, "E"),
+    ("Personal ocupado", "Hombres Informales", HOJA_VALORES_INFORMALIDAD, "F"),
+    ("Unidades económicas", "Total", HOJA_DISCAPACIDAD.nombre, "C"),
+    ("Unidades económicas", "No contrataron personal con discapacidad", HOJA_DISCAPACIDAD.nombre, "D"),
+    ("Unidades económicas", "Si contrataron personal con discapacidad", HOJA_DISCAPACIDAD.nombre, "E"),
+    ("Personal ocupado", "Total", HOJA_DISCAPACIDAD.nombre, "F"),
+    ("Personal ocupado", "En unidades económicas que no contrataron personal con discapacidad",
+     HOJA_DISCAPACIDAD.nombre, "G"),
+    ("Personal ocupado", "En unidades económicas que si contrataron personal con discapacidad",
+     HOJA_DISCAPACIDAD.nombre, "H"),
+    ("UE que utilizaron algún tipo de tecnología digital", "Sí", HOJA_TIC.nombre, "C"),
+    ("UE que utilizaron algún tipo de tecnología digital", "No", HOJA_TIC.nombre, "D"),
+    ("Tipo de tecnología digital utilizada", "Tiendas en línea: Amazon, Uber, Airbnb, eBay, Mercado "
+     "libre, AliExpress, Walmart, Liverpool, Apple, etcétera", HOJA_TIC.nombre, "E"),
+    ("Tipo de tecnología digital utilizada", "Buscadores: Google, Bing, Yahoo!, Baidu, DuckDuckGo, "
+     "Yandex, etcétera", HOJA_TIC.nombre, "F"),
+    ("Tipo de tecnología digital utilizada", "Repositorios: YouTube, Spotify, Wikipedia, Patreon, "
+     "etcétera", HOJA_TIC.nombre, "G"),
+    ("Tipo de tecnología digital utilizada", "Robótica avanzada", HOJA_TIC.nombre, "H"),
+    ("Tipo de tecnología digital utilizada", "Sistemas de inteligencia artificial (IA)", HOJA_TIC.nombre, "I"),
+    ("Tipo de tecnología digital utilizada", "Dispositivos que pueden ser controlados a distancia",
+     HOJA_TIC.nombre, "J"),
+    ("Tipo de tecnología digital utilizada", "Servicios informáticos en la nube", HOJA_TIC.nombre, "K"),
+    ("Tipo de tecnología digital utilizada", "Uso de técnicas, tecnologías y herramientas de software "
+     "para analizar datos masivos", HOJA_TIC.nombre, "L"),
+    ("Tipo de tecnología digital utilizada", "Impresión tridimensional o impresión 3D", HOJA_TIC.nombre, "M"),
+    ("Unidades económicas", "Unidades económicas", HOJA_VENTAS_INTERNET.nombre, "C"),
+    ("Unidades económicas", "No realizaron ventas por internet", HOJA_VENTAS_INTERNET.nombre, "D"),
+    ("Unidades económicas", "Sí realizaron ventas por internet", HOJA_VENTAS_INTERNET.nombre, "E"),
+    ("Ingresos por suministro de bienes y servicios Millones de pesos", "Total de los ingresos",
+     HOJA_VENTAS_INTERNET.nombre, "F"),
+    ("Ingresos por suministro de bienes y servicios Millones de pesos",
+     "Ingresos de las UE que No realizaron ventas por internet", HOJA_VENTAS_INTERNET.nombre, "G"),
+    ("Ingresos por suministro de bienes y servicios Millones de pesos",
+     "Ingresos de las UE que Sí realizaron ventas por internet", HOJA_VENTAS_INTERNET.nombre, "H"),
+    ("Obtuvieron financiamiento", "No", HOJA_FINANCIAMIENTO.nombre, "C"),
+    ("Obtuvieron financiamiento", "Sí", HOJA_FINANCIAMIENTO.nombre, "D"),
+    ("Fuente de financiamiento", "Bancos", HOJA_FINANCIAMIENTO.nombre, "E"),
+    ("Fuente de financiamiento", "Cajas de ahorro popular", HOJA_FINANCIAMIENTO.nombre, "F"),
+    ("Fuente de financiamiento", "Proveedores (incluye contado comercial)", HOJA_FINANCIAMIENTO.nombre, "G"),
+    ("Fuente de financiamiento", "Familiares o amistades", HOJA_FINANCIAMIENTO.nombre, "H"),
+    ("Fuente de financiamiento", "Gobierno", HOJA_FINANCIAMIENTO.nombre, "I"),
+    ("Fuente de financiamiento", "Prestamistas privados o agiotistas", HOJA_FINANCIAMIENTO.nombre, "J"),
+    ("Fuente de financiamiento", "Emision de titulos de deuda, por ejemplo bonos", HOJA_FINANCIAMIENTO.nombre, "K"),
+    ("Fuente de financiamiento", "Personas propietarias o socias", HOJA_FINANCIAMIENTO.nombre, "L"),
+    ("Fuente de financiamiento", "Uniones de crédito", HOJA_FINANCIAMIENTO.nombre, "M"),
+    ("Fuente de financiamiento", "Sociedades financieras", HOJA_FINANCIAMIENTO.nombre, "N"),
+    ("Fuente de financiamiento", "Casas de empeño o montepíos", HOJA_FINANCIAMIENTO.nombre, "O"),
+    ("Fuente de financiamiento", "Instituciones de tecnología financiera (FinTech)", HOJA_FINANCIAMIENTO.nombre, "P"),
+    ("Fuente de financiamiento", "Otra fuente", HOJA_FINANCIAMIENTO.nombre, "Q"),
+]
+# Columnas de control a la derecha, como en el libro manual (BA, BB, BD y BE): dos con la fila de
+# la que sale cada renglón y dos comprobaciones. En el manual las comprobaciones son fórmulas
+# (=SUMPRODUCT(--ISERROR(D4:AY35)) y =COUNTBLANK(D4:AY35)); aquí, el número que cuenta Python.
+CONTROL_FILA_VI = "Fila en Valores_Informalidad"
+CONTROL_FILA_TEMA = "Fila en hojas de rama"
+CONTROL_ERRORES = "Comprobación: celdas con error (debe dar 0)"
+CONTROL_VACIAS = "Comprobación: celdas vacías (debe dar 0)"
+SEPARACION_CONTROL = (2, 1, 2, 1)     # saltos desde la última variable: BA, BB, BD y BE (AZ y BC vacías)
+# Formato del libro manual (Plantilla_3231): anchos, inmovilizar en N4, zoom 70, Arial 12 en los
+# datos con «#,##0», y alineación a la derecha con ajuste de texto en financiamiento (AK a AY). Los
+# anchos van por posición respecto de la columna de Estrato (C en el manual).
+ANCHOS_PLANTILLA = OrderedDict([
+    ("A", 15.0), ("B", 66.0), ("C", 29.7109375), ("D", 27.28515625), ("E", 14.7109375), ("F", 15.0),
+    ("G", 14.85546875), ("H", 15.7109375), ("I", 15.0), ("K", 15.7109375), ("N", 19.140625),
+    ("O", 14.85546875), ("Q", 14.85546875), ("R", 19.7109375), ("T", 9.85546875), ("U", 11.5703125),
+    ("V", 25.0), ("W", 17.85546875), ("X", 14.5703125), ("Y", 10.85546875), ("Z", 11.7109375),
+    ("AA", 14.7109375), ("AB", 11.42578125), ("AC", 18.5703125), ("AD", 15.0), ("AE", 13.42578125),
+    ("AF", 12.42578125), ("AG", 11.0), ("AH", 13.42578125), ("AI", 14.5703125), ("AJ", 13.5703125),
+    ("AK", 7.7109375), ("AL", 9.0), ("AM", 8.85546875), ("AN", 10.28515625), ("AO", 14.140625),
+    ("AP", 13.7109375), ("AQ", 10.7109375), ("AR", 14.5703125), ("AS", 12.42578125), ("AT", 15.0),
+    ("AU", 12.42578125), ("AV", 13.42578125), ("AW", 12.42578125), ("AX", 14.5703125),
+    ("AY", 19.140625), ("AZ", 15.0)])
+ALTO_FILA_1 = 15.75
+INMOVILIZAR_PLANTILLA = "N4"
+ZOOM_PLANTILLA = 70
+FORMATO_CIFRAS = "#,##0"
+FUENTE_DATOS = ("Arial", 12)
+FUENTE_TEXTO = ("Aptos Narrow", 11)          # la del libro manual en el título, A, B y control
+SECCIONES_ALINEADAS_DERECHA = ("Obtuvieron financiamiento", "Fuente de financiamiento")   # como el manual: no en «Solo a nivel rama»
+ARTICULOS = ("el ", "la ", "los ", "las ")
+# En el SCIAN el número de dígitos dice el nivel (contrato del #169, el de generar_base_limpia.py):
+# sector 2, subsector 3, rama 4, subrama 5 y clase 6. Los sectores con guion (31-33, 48-49) y sus
+# partes sueltas (31, 32, 33, 48, 49) agrupan varios y el motor no los lee como una unidad.
+SECTORES_CON_GUION = {"31": "31-33", "32": "31-33", "33": "31-33", "48": "48-49", "49": "48-49"}
+
+NOTA_PLANTILLA = [
+    "{hoja}: el acomodo de la hoja Calzado de datos/VariablesCE Requeridas_02NOV25.xlsx (encabezados "
+    "copiados de ahí) con el formato de Plantilla_3231 del libro manual de Gráfica. Lleva VALORES, no "
+    "fórmulas: cada cifra es la que calcula el programa para la celda de la hoja Valores_* que indica "
+    "el manual (Valores_Absolutos, Valores_Informalidad y las cuatro hojas de tema), con las mismas "
+    "reglas que sus fórmulas. Así generar_base_limpia.py la lee sin abrir Excel.",
+    "   Renglón «0 a 10 (Hasta 2 + 3 a 5 + 6 a 10)»: en las columnas del tabulado 37 es la suma de los "
+    "tres estratos micro de Valores_Absolutos; si alguno dice «No disponible», el renglón también. En "
+    "informalidad y en los temas es el estrato «0 a 10» que publica el INEGI.",
+    "   «Solo en 0 a 10»: el tabulado 31 y los temas no publican Hasta 2, 3 a 5 ni 6 a 10 por "
+    "separado. «Solo a nivel rama»: los temas no se publican para la clase o subrama; en el bloque "
+    "«Suma de …» de una industria sin rector, los temas no se suman (ver la nota de las hojas de "
+    "tema). «No disponible»: la hoja Valores_* dice «No disponible».",
+    "   Columnas de control: la fila de Valores_Informalidad y la de las hojas de tema de cada "
+    "renglón, y dos comprobaciones contadas por el programa (celdas con error y celdas vacías; las "
+    "dos deben dar 0, o el libro no se escribe).",
+]
+
+
+def _normalizar_rotulo(texto):
+    """Rótulo para comparar encabezados: sin acentos, en minúsculas y con espacios simples."""
+    return re.sub(r"\s+", " ", tce.quitar_acentos("" if texto is None else str(texto)).lower()).strip()
+
+
+def nombre_plantilla(clave, codigos):
+    """Nombre de la hoja según el contrato del #169: Plantilla_<código del rector> o, si la
+    industria no tiene rector y suma varias unidades, Plantilla_<clave del catálogo>. Una industria
+    sin rector con una sola unidad, o con más de un rector, es un caso sin decidir: se detiene; también
+    un código que no es de 2 a 6 dígitos o un sector con guion (31-33, 48-49) o parte de uno."""
+    problemas = []
+    for e in codigos:
+        cod = _texto_codigo(e["codigo"])
+        nivel = tce.nivel_de_codigo(cod)
+        if nivel is None or "-" in cod:
+            problemas.append(f"«{clave}»: el código «{cod}» no es un código SCIAN de 2 a 6 dígitos (un sector "
+                             "con guion, como 31-33 o 48-49, agrupa varios y el motor no lo lee como unidad).")
+        elif nivel == "Sector" and cod in SECTORES_CON_GUION:
+            problemas.append(f"«{clave}»: «Sector {cod}» es parte del sector {SECTORES_CON_GUION[cod]}; el motor "
+                             "no lo lee como unidad.")
+    if problemas:
+        raise tce.ErrorTabulados(problemas + ["Caso sin decidir: no se escribe el libro."])
+    rectores = [_texto_codigo(e["codigo"]) for e in codigos if e.get("rol") == "rector"]
+    if len(rectores) > 1:
+        raise tce.ErrorTabulados([f"La industria «{clave}» tiene {len(rectores)} rectores en el catálogo "
+                                  f"({', '.join(rectores)}); la Plantilla lleva uno solo. Caso sin "
+                                  "decidir: no se escribe el libro."])
+    if rectores:
+        return PREFIJO_PLANTILLA + rectores[0]
+    if len(codigos) < 2:
+        raise tce.ErrorTabulados([f"La industria «{clave}» no tiene rector y tiene una sola unidad en el "
+                                  "catálogo. El contrato de la Plantilla (#169) solo prevé "
+                                  "Plantilla_<código del rector> o Plantilla_<clave> con el bloque «Suma "
+                                  "de las N …»; este caso está sin decidir: no se escribe el libro."])
+    return PREFIJO_PLANTILLA + clave
+
+
+def titulo_plantilla(entrada, clave):
+    """Título de la fila 1 (el que ejecutar.py usa como nombre de la industria): el nombre
+    editorial del catálogo sin el artículo inicial y con mayúscula («la industria gráfica» ->
+    «Industria gráfica», el título del libro manual)."""
+    nombre = (entrada or {}).get("nombre_editorial")
+    if not nombre or not str(nombre).strip():
+        raise tce.ErrorTabulados([f"La industria «{clave}» no tiene nombre_editorial en el catálogo; la "
+                                  "Plantilla no inventa su título."])
+    nombre = str(nombre).strip()
+    for articulo in ARTICULOS:
+        if nombre.lower().startswith(articulo):
+            nombre = nombre[len(articulo):]
+            break
+    return nombre[:1].upper() + nombre[1:]
+
+
+def denominaciones(cuadro_37, codigos):
+    """{código: «Rama 3231 Impresión e industrias conexas»}: la columna «Denominación» del renglón
+    Total de la unidad en el tabulado 37, con TRIM, tal como la publica el INEGI (ya empieza con el
+    nivel y el código). Si falta o no empieza con la etiqueta de la unidad («Código» de Fuente_37,
+    «Rama 3231»), se detiene: la Plantilla no inventa ni corrige el nombre."""
+    col = cuadro_37.columnas.get("denominacion")
+    problemas, salida = [], OrderedDict()
+    for e in codigos:
+        cod = _texto_codigo(e["codigo"])
+        unidad = cuadro_37.unidades.get(cod)
+        if unidad is None or unidad.total is None:
+            problemas.append(f"{cuadro_37.ruta.name}: la unidad {cod} no tiene renglón Total.")
+            continue
+        nombre = _trim_excel(_valor(unidad.total, col)) if col is not None else ""
+        etiqueta = _codigo_de_la_formula(cuadro_37, unidad.total)
+        if not nombre.startswith(etiqueta + " "):
+            problemas.append(f"{cuadro_37.ruta.name}: la denominación del renglón Total de {cod} (fila "
+                             f"{unidad.total.fila}) es «{nombre}» y no empieza con «{etiqueta}».")
+            continue
+        salida[cod] = nombre
+    if problemas:
+        raise tce.ErrorTabulados(problemas)
+    return salida
+
+
+def _columnas_referencia(ws_ref):
+    """{(sección, encabezado) normalizados: columna} de las filas 2 y 3 de la hoja de referencia,
+    con la sección extendida a todo su rango combinado, y la columna de «Estrato»."""
+    secciones = {}
+    for c in range(1, ws_ref.max_column + 1):
+        v = ws_ref.cell(FILA_SECCIONES, c).value
+        if v is not None and str(v).strip():
+            secciones[c] = v
+    for rango in ws_ref.merged_cells.ranges:
+        if rango.min_row <= FILA_SECCIONES <= rango.max_row:
+            for c in range(rango.min_col, rango.max_col + 1):
+                secciones[c] = ws_ref.cell(rango.min_row, rango.min_col).value
+    columnas, estrato = {}, None
+    for c in range(1, ws_ref.max_column + 1):
+        enc = ws_ref.cell(FILA_ENCABEZADOS, c).value
+        if enc is None or not str(enc).strip():
+            continue
+        if _normalizar_rotulo(enc) == "estrato":
+            estrato = c
+        columnas.setdefault((_normalizar_rotulo(secciones.get(c)), _normalizar_rotulo(enc)), []).append(c)
+    return columnas, estrato
+
+
+def _filas_de(resultado, hoja):
+    """Bloques de una hoja Valores ya escrita: {código o None (Suma): fila del Total}."""
+    if resultado is None:
+        raise tce.ErrorTabulados([f"Falta la hoja {hoja}: la Plantilla se escribe después de las hojas Valores."])
+    return OrderedDict((codigo, fila) for _, codigo, fila in resultado["bloques"])
+
+
+def escribir_plantilla(libro, clave, codigos, ws_referencia, resultados, nombres):
+    """Agrega al libro la hoja Plantilla_<código del rector> (o Plantilla_<clave>) con valores, y su
+    nota en la hoja Notas. Va después de todas las hojas Valores.
+
+    - `clave` y `codigos`: la clave y la lista de códigos del catálogo de la industria.
+    - `ws_referencia`: la hoja Calzado de datos/VariablesCE Requeridas_02NOV25.xlsx (solo lectura):
+      de ahí salen los encabezados de las filas 2 y 3, sus celdas combinadas y la posición de cada
+      columna.
+    - `resultados`: {nombre de la hoja Valores: lo que devolvió su función de escritura} con
+      Valores_Absolutos, Valores_Informalidad y las cuatro hojas de tema.
+    - `nombres`: {código: denominación} de denominaciones(cuadro_37, codigos).
+
+    Un bloque por unidad en el orden de Valores_Absolutos (rector o «Suma de las N …» primero) con
+    los 8 renglones de ESTRATOS_PLANTILLA. Columnas de COLUMNAS_PLANTILLA:
+    - tabulado 37: el renglón del bloque en Valores_Absolutos; «0 a 10», la suma de los micro;
+    - tabulado 31 y temas: el estrato del INEGI; Hasta 2, 3 a 5 y 6 a 10 dicen «Solo en 0 a 10»;
+    - temas de una clase o subrama, y del bloque «Suma de …»: «Solo a nivel rama» (los temas se
+      publican por rama y no se suman ramas; decisión del 11 dic 2026 en las hojas de tema).
+
+    Se detiene (ErrorTabulados, sin crear la hoja) si: falta una columna en la referencia o está
+    repetida; una unidad no está en alguna hoja Valores; las hojas de tema no ponen la unidad en la
+    misma fila; una celda queda vacía o con un texto que no es uno de MOTIVOS_PLANTILLA; o el renglón
+    «0 a 10» de una unidad trae cifras del 31 o de los temas sin unidades económicas de «0 a 10»
+    (caso sin decidir: la base no tendría denominador; Química 325220 y 325411, 15 dic 2026). Devuelve
+    {"hoja", "filas": {fila: {letra: valor}}, "errores": 0, "vacias": 0}."""
+    nombre = nombre_plantilla(clave, codigos)
+    if nombre in libro.sheetnames:
+        raise tce.ErrorTabulados([f"El libro ya tiene la hoja {nombre}; no se escribe dos veces."])
+    titulo = titulo_plantilla(catalogo.obtener(clave), clave)
+    por_rotulo, col_estrato = _columnas_referencia(ws_referencia)
+    problemas, columnas, derecha = [], [], set()
+    for seccion, encabezado, hoja, letra in COLUMNAS_PLANTILLA:
+        halladas = por_rotulo.get((_normalizar_rotulo(seccion), _normalizar_rotulo(encabezado)), [])
+        if len(halladas) != 1:
+            problemas.append(f"La hoja {ws_referencia.title} de la referencia tiene {len(halladas)} columnas "
+                             f"«{seccion + ' > ' if seccion else ''}{encabezado}»; tiene que tener una.")
+        else:
+            columnas.append((halladas[0], hoja, letra))
+            if seccion in SECCIONES_ALINEADAS_DERECHA:
+                derecha.add(halladas[0])
+    if col_estrato is None:
+        problemas.append(f"La hoja {ws_referencia.title} de la referencia no tiene la columna «Estrato».")
+    if problemas:
+        raise tce.ErrorTabulados(problemas)
+    col_denom = col_estrato - 1
+    primera, ultima = min(c for c, _, _ in columnas), max(c for c, _, _ in columnas)
+
+    hojas_tema = [h.nombre for h in HOJAS_TEMA.values()]
+    va = _filas_de(resultados.get(HOJA_VALORES_ABSOLUTOS), HOJA_VALORES_ABSOLUTOS)
+    vi = _filas_de(resultados.get(HOJA_VALORES_INFORMALIDAD), HOJA_VALORES_INFORMALIDAD)
+    temas = {}
+    for h in hojas_tema:
+        if resultados.get(h) is None:
+            raise tce.ErrorTabulados([f"Falta la hoja {h}: la Plantilla se escribe después de las hojas Valores."])
+        temas[h] = OrderedDict((b["codigo"], b["inicio"]) for b in resultados[h]["bloques"])
+    unidades = list(va)                       # None = «Suma de …»; después los códigos
+    for cod in unidades:
+        if cod not in vi:
+            problemas.append(f"{HOJA_VALORES_INFORMALIDAD} no tiene la unidad {cod or 'Suma de …'}.")
+        if cod is not None and cod not in nombres:
+            problemas.append(f"Falta la denominación de la unidad {cod}.")
+    fila_tema = {}
+    for cod in unidades:
+        if cod is None or tce.nivel_de_codigo(cod) in NIVELES_SOLO_RAMA:
+            continue
+        filas_t = {h: temas[h].get(cod) for h in hojas_tema}
+        if any(f is None for f in filas_t.values()):
+            problemas.append(f"La unidad {cod} no está en "
+                             + ", ".join(h for h, f in filas_t.items() if f is None) + ".")
+        elif len(set(filas_t.values())) != 1:
+            problemas.append(f"La unidad {cod} no está en la misma fila de las cuatro hojas de tema "
+                             f"({filas_t}); la columna «{CONTROL_FILA_TEMA}» no puede ser una sola.")
+        else:
+            fila_tema[cod] = filas_t[hojas_tema[0]]
+    if problemas:
+        raise tce.ErrorTabulados(problemas + [f"No se escribe la hoja {nombre}."])
+
+    def cifra(hoja, fila, letra):
+        return resultados[hoja]["filas"][fila][letra]
+
+    filas, control, fila = OrderedDict(), OrderedDict(), PRIMERA_FILA_PLANTILLA
+    vacias, raras, sin_ue = [], [], []
+    col_ue = next(c for c, h, l in columnas if (h, l) == (HOJA_VALORES_ABSOLUTOS, "C"))
+    for cod in unidades:
+        denominacion = nombres[cod] if cod is not None else resultados[HOJA_VALORES_ABSOLUTOS]["filas"][va[cod]]["A"]
+        for k, (texto, k_va, k_tema) in enumerate(ESTRATOS_PLANTILLA):
+            f = filas[fila] = OrderedDict()
+            if k == 0:
+                f[col_denom] = denominacion
+            f[col_estrato] = texto
+            for col, hoja, letra in columnas:
+                if hoja == HOJA_VALORES_ABSOLUTOS:
+                    if k_va == MICRO_VA:
+                        partes = [cifra(hoja, va[cod] + m, letra) for m in MICRO_VA]
+                        v = _sumar_exacto(partes) if all(_es_cifra(p) for p in partes) else NO_DISPONIBLE
+                    else:
+                        v = cifra(hoja, va[cod] + k_va, letra)
+                elif hoja == HOJA_VALORES_INFORMALIDAD:
+                    v = SOLO_CERO_A_DIEZ if k_tema is None else cifra(hoja, vi[cod] + k_tema, letra)
+                elif cod is None or tce.nivel_de_codigo(cod) in NIVELES_SOLO_RAMA:
+                    v = SOLO_RAMA
+                else:
+                    v = SOLO_CERO_A_DIEZ if k_tema is None else cifra(hoja, fila_tema[cod] + k_tema, letra)
+                if v is None:
+                    vacias.append(f"{get_column_letter(col)}{fila}")
+                elif not _es_cifra(v) and v not in MOTIVOS_PLANTILLA:
+                    raras.append(f"{get_column_letter(col)}{fila} («{v}», de {hoja}!{letra})")
+                f[col] = v
+            control[fila] = (None if k_tema is None else vi[cod] + k_tema,
+                             None if k_tema is None or cod not in fila_tema else fila_tema[cod] + k_tema)
+            # «0 a 10» con cifras que el INEGI publica solo en ese estrato (31 y temas) pero sin
+            # unidades económicas de «0 a 10» (algún micro del 37 «No disponible»): la base no tiene
+            # denominador para esas cifras (generar_base_limpia.py se detiene) y no hay regla
+            # acordada para este caso. No se suma parcialmente ni se toma el Total.
+            if k_va == MICRO_VA and not _es_cifra(f[col_ue]):
+                con_cifra = [get_column_letter(c) for c, h, _ in columnas
+                             if h != HOJA_VALORES_ABSOLUTOS and _es_cifra(f[c])]
+                if con_cifra:
+                    sin_ue.append(f"{denominacion} (fila {fila}): «0 a 10» trae cifras publicadas solo en ese "
+                                  f"estrato ({', '.join(con_cifra[:6])}{'…' if len(con_cifra) > 6 else ''}) y "
+                                  f"las unidades económicas de «0 a 10» dicen «{f[col_ue]}» (algún estrato micro "
+                                  "del tabulado 37 no está disponible); la base no tendría denominador.")
+            fila += 1
+    if vacias or raras or sin_ue:
+        raise tce.ErrorTabulados(
+            ([f"Celdas de la Plantilla sin cifra ni motivo: {', '.join(vacias[:20])}."] if vacias else [])
+            + ([f"Celdas de la Plantilla con un texto que no es «No disponible», «Solo a nivel rama» ni «Solo "
+                f"en 0 a 10»: {', '.join(raras[:20])}."] if raras else [])
+            + sin_ue
+            + [f"Caso sin decidir: no se escribe la hoja {nombre}."])
+
+    # Escritura: encabezados de la referencia, datos, control y formato del manual.
+    posicion = libro.sheetnames.index(HOJA_NOTAS) + 1 if HOJA_NOTAS in libro.sheetnames else 0
+    ws = libro.create_sheet(nombre, posicion)
+    for r in (FILA_SECCIONES, FILA_ENCABEZADOS):
+        for c in range(1, ultima + 1):
+            o, d = ws_referencia.cell(r, c), ws.cell(r, c)
+            if type(o).__name__ != "MergedCell":
+                d.value = o.value
+            if o.has_style:
+                d.font, d.fill, d.border = copy(o.font), copy(o.fill), copy(o.border)
+                d.alignment, d.number_format = copy(o.alignment), o.number_format
+        alto = ws_referencia.row_dimensions[r].height
+        if alto:
+            ws.row_dimensions[r].height = alto
+    for rango in ws_referencia.merged_cells.ranges:
+        if FILA_SECCIONES <= rango.min_row and rango.max_row <= FILA_ENCABEZADOS and rango.max_col <= ultima:
+            ws.merge_cells(str(rango))
+    ws.cell(1, col_denom, titulo).font = Font(name=FUENTE_TEXTO[0], size=FUENTE_TEXTO[1], bold=True)
+    ws.row_dimensions[1].height = ALTO_FILA_1
+
+    fuente_datos = Font(name=FUENTE_DATOS[0], size=FUENTE_DATOS[1])
+    fuente_texto = Font(name=FUENTE_TEXTO[0], size=FUENTE_TEXTO[1])
+    for r, f in filas.items():
+        for c in range(col_denom, ultima + 1):
+            celda = ws.cell(r, c)
+            if c in f:
+                celda.value = f[c]
+            if c == col_denom:
+                celda.font = fuente_texto
+            else:
+                celda.font = fuente_datos
+                if c >= primera:
+                    celda.number_format = FORMATO_CIFRAS
+                if c in derecha and celda.value != SOLO_RAMA:
+                    celda.alignment = Alignment(horizontal="right", vertical="center", wrap_text=True)
+
+    c_control, rotulos = ultima, (CONTROL_FILA_VI, CONTROL_FILA_TEMA, CONTROL_ERRORES, CONTROL_VACIAS)
+    cols_control = []
+    for salto, rotulo in zip(SEPARACION_CONTROL, rotulos):
+        c_control += salto
+        cols_control.append(c_control)
+        celda = ws.cell(FILA_ENCABEZADOS, c_control, rotulo)
+        celda.font = fuente_texto
+        celda.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    for r, (f_vi, f_tema) in control.items():
+        for c, v in zip(cols_control[:2], (f_vi, f_tema)):
+            if v is not None:
+                ws.cell(r, c, v).font = fuente_datos
+    errores = sum(1 for f in filas.values() for c, _, _ in columnas
+                  if isinstance(f[c], float) and not _es_cifra(f[c]))
+    for c, v in zip(cols_control[2:], (errores, len(vacias))):
+        ws.cell(PRIMERA_FILA_PLANTILLA, c, v).font = fuente_datos
+    for letra, ancho in ANCHOS_PLANTILLA.items():
+        ws.column_dimensions[letra].width = ancho
+    ws.freeze_panes = INMOVILIZAR_PLANTILLA
+    ws.sheet_view.zoomScale = ZOOM_PLANTILLA
+
+    notas = libro[HOJA_NOTAS] if HOJA_NOTAS in libro.sheetnames else libro.create_sheet(HOJA_NOTAS, 0)
+    r = notas.max_row + 2 if notas.max_row > 1 or notas["A1"].value is not None else 1
+    for texto in NOTA_PLANTILLA:
+        notas.cell(row=r, column=1, value=texto.format(hoja=nombre))
+        r += 1
+    notas.column_dimensions["A"].width = ANCHO_NOTAS
+    return {"hoja": ws, "filas": filas, "errores": errores, "vacias": len(vacias), "titulo": titulo}
+
+
+
+# =========================================================================== libro completo
+def leer_cuadros_industria(carpeta, codigos, avisar=None):
+    """({ID: Cuadro}, avisos) de los seis cuadros de HOJA_FUENTE: el 37 y el 31 leídos con los
+    códigos del catálogo y los cuatro de temas con codigos_temas (temas solo por rama). Los
+    archivos se localizan una vez; los de universo parcial se excluyen con aviso y tiene que
+    quedar uno por cuadro (tce.exigir_uno_por_cuadro). `avisar(texto)`, si se da, recibe el
+    nombre de cada archivo antes de leerlo (la lectura del 37 toma minutos)."""
+    candidatos, avisos = tce.localizar_cuadros(carpeta, OrderedDict((c, tce.CUADROS[c]) for c in HOJA_FUENTE))
+    propios = [_texto_codigo(e["codigo"]) for e in codigos]
+    de_temas = codigos_temas(codigos)
+    validos = OrderedDict()
+    for cid, fuentes in candidatos.items():
+        validos[cid] = []
+        for fuente in fuentes:
+            if avisar:
+                avisar(f"{fuente.ruta.name} ({cid})")
+            cuadro = tce.leer_cuadro(fuente, propios if cid in CON_AUXILIARES else de_temas)
+            if cuadro.universo_parcial:
+                avisos.append(f"{fuente!r}: se excluye, universo parcial ({'; '.join(cuadro.universo_parcial)}).")
+                continue
+            validos[cid].append(cuadro)
+    tce.exigir_uno_por_cuadro(validos)
+    return OrderedDict((cid, v[0]) for cid, v in validos.items()), avisos
+
+
+def construir_libro(clave, codigos, cuadros, ws_referencia):
+    """El libro completo de una industria en memoria: Notas, la Plantilla, las seis hojas Valores
+    y las seis hojas Fuente, en el orden del libro manual de Gráfica, sin la hoja vacía «Sheet» que
+    crea openpyxl. `cuadros`: {ID: Cuadro} de leer_cuadros_industria. Devuelve (libro, resultados de
+    las hojas Valores por nombre, resultado de la Plantilla). Si algo no se puede decidir, levanta
+    tce.ErrorTabulados y no devuelve nada."""
+    nombre_plantilla(clave, codigos)                     # se detiene antes de escribir nada
+    c37 = cuadros[CUADRO_VALORES_ABSOLUTOS]
+    libro = Workbook()
+    vacia = libro.active
+    for cid in HOJA_FUENTE:
+        escribir_fuente(libro, cuadros[cid])
+    resultados = OrderedDict([(HOJA_VALORES_ABSOLUTOS, escribir_valores_absolutos(libro, c37, codigos))])
+    resultados[HOJA_VALORES_INFORMALIDAD] = escribir_valores_informalidad(
+        libro, cuadros[CUADRO_VALORES_INFORMALIDAD], codigos, c37)
+    for cid, hoja in HOJAS_TEMA.items():
+        resultados[hoja.nombre] = escribir_valores_tema(libro, cuadros[cid], codigos, c37)
+    plantilla = escribir_plantilla(libro, clave, codigos, ws_referencia, resultados,
+                                   denominaciones(c37, codigos))
+    libro.remove(vacia)
+    return libro, resultados, plantilla

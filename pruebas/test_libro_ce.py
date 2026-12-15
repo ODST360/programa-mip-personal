@@ -2164,5 +2164,391 @@ class TemasQuimicaReal(unittest.TestCase):
         self.assertIn("325412 (la industria farmacéutica)", next(t for t in ramas if "Rama 3254" in t))
 
 
+
+# =========================================================================== Plantilla (15 dic 2026)
+# Contrato (pedido de Alejandro del 15 dic 2026; contrato del nombre en el #169): la hoja
+# Plantilla_<código del rector> (Plantilla_<clave> sin rector, con el bloque «Suma de las N …»)
+# lleva VALORES, no fórmulas, con el acomodo de la hoja Calzado y el formato de Plantilla_3231 del
+# libro manual. Cada cifra es la de la celda de Valores_* que usa el manual; «0 a 10» del 37 es la
+# suma de los tres micro; en el 31 y en los temas los micro dicen «Solo en 0 a 10»; los temas de
+# una clase y del bloque «Suma» dicen «Solo a nivel rama». Una celda vacía o con otro texto detiene
+# la hoja. Pruebas SINTÉTICAS (resultados de las hojas Valores armados a mano) y REALES (Gráfica
+# contra el manual y contra la base de datos/; Química).
+# datos/ no se versiona: en un worktree sin esos archivos se indica la carpeta con la variable de
+# entorno CE_DATOS (solo se lee). Si no están, las pruebas reales de la Plantilla salen OMITIDAS.
+CARPETA_DATOS = Path(os.environ.get("CE_DATOS", RAIZ / "datos"))
+REFERENCIA_CE = CARPETA_DATOS / "VariablesCE Requeridas_02NOV25.xlsx"
+BASE_GRAFICA = CARPETA_DATOS / "VariablesCE_Grafica_2026-11-21.xlsx"
+SHA256_BASE_GRAFICA = "42b39648d106f3d20728b9629c3c4a8015a551097172a2264518521c3b1820b0"
+LETRAS_VA, LETRAS_VI = "CDEFGH", "CDEF"
+HOJAS_VALORES = [lce.HOJA_VALORES_ABSOLUTOS, lce.HOJA_VALORES_INFORMALIDAD] + [h.nombre for h in lce.HOJAS_TEMA.values()]
+LETRAS_TEMA = {lce.HOJA_DISCAPACIDAD.nombre: "CDEFGH", lce.HOJA_TIC.nombre: "CDEFGHIJKLM",
+               lce.HOJA_VENTAS_INTERNET.nombre: "CDEFGH", lce.HOJA_FINANCIAMIENTO.nombre: "CDEFGHIJKLMNOPQ"}
+
+
+def referencia_sintetica():
+    """Hoja con el acomodo de la de Calzado (SINTÉTICA): B «Denominación», C «Estrato» y desde D las
+    columnas de COLUMNAS_PLANTILLA, con su sección combinada en la fila 2."""
+    ws = Workbook().active
+    ws.title = "Calzado"
+    ws["B3"], ws["C3"] = "Denominación", "Estrato"
+    grupos = []
+    for c, (seccion, encabezado, _, _) in enumerate(lce.COLUMNAS_PLANTILLA, 4):
+        ws.cell(3, c, encabezado)
+        if grupos and grupos[-1][0] == seccion:
+            grupos[-1][2] = c
+        else:
+            grupos.append([seccion, c, c])
+    for seccion, desde, hasta in grupos:
+        if seccion:
+            ws.cell(2, desde, seccion)
+            if hasta > desde:
+                ws.merge_cells(start_row=2, start_column=desde, end_row=2, end_column=hasta)
+    return ws
+
+
+def cifra_falsa(hoja, unidad, k, letra):
+    """Cifra SINTÉTICA distinta para cada hoja, unidad, renglón y columna."""
+    return 100000 * (1 + HOJAS_VALORES.index(hoja)) + 1000 * unidad + 10 * k + ord(letra) - 64
+
+
+def resultados_falsos(unidades, temas_de, suma=None, cambios=None):
+    """Resultados SINTÉTICOS de las seis hojas Valores. `unidades`: [(etiqueta, código)] en el orden
+    de Valores_Absolutos (código None = «Suma de …»); `temas_de`: códigos con bloque propio en las
+    hojas de tema; `suma`: rótulo del bloque «Suma de …» de las hojas de tema; `cambios`: {(hoja,
+    unidad, k, letra): valor}."""
+    cambios = cambios or {}
+
+    def valor(hoja, u, k, letra):
+        return cambios.get((hoja, u, k, letra), cifra_falsa(hoja, u, k, letra))
+
+    res = OrderedDict()
+    for hoja, letras, n, por_bloque in ((lce.HOJA_VALORES_ABSOLUTOS, LETRAS_VA, 7, 8),
+                                       (lce.HOJA_VALORES_INFORMALIDAD, LETRAS_VI, 5, 6)):
+        filas, bloques = OrderedDict(), []
+        for u, (etiqueta, codigo) in enumerate(unidades):
+            r0 = 2 + por_bloque * u
+            bloques.append((etiqueta, codigo, r0))
+            for k in range(n):
+                filas[r0 + k] = OrderedDict([("A", etiqueta), ("B", f"estrato {k}")]
+                                            + [(l, valor(hoja, u, k, l)) for l in letras])
+        res[hoja] = {"filas": filas, "bloques": bloques, "avisos": []}
+    for hoja, letras in LETRAS_TEMA.items():
+        filas, bloques, r0 = OrderedDict(), [], 2 + (6 if suma else 0)
+        for u, (etiqueta, codigo) in enumerate(unidades):
+            if codigo not in temas_de:
+                continue
+            bloques.append({"codigo": codigo, "nivel": tce.nivel_de_codigo(codigo), "etiqueta": etiqueta,
+                            "inicio": r0})
+            for k in range(5):
+                filas[r0 + k] = OrderedDict([("A", etiqueta), ("B", f"estrato {k}")]
+                                            + [(l, valor(hoja, u, k, l)) for l in letras])
+            r0 += 7
+        res[hoja] = {"filas": filas, "bloques": bloques, "avisos": [], "suma": suma}
+    return res
+
+
+CODIGOS_RECTOR = [{"codigo": "9999", "rol": "rector"}, {"codigo": "999911", "rol": "desglose"},
+                  {"codigo": "999912", "rol": "desglose"}]
+UNIDADES_RECTOR = [("Rama 9999", "9999"), ("Clase 999911", "999911"), ("Clase 999912", "999912")]
+NOMBRES_RECTOR = {"9999": "Rama 9999 Rama sintética", "999911": "Clase 999911 Clase uno",
+                  "999912": "Clase 999912 Clase dos"}
+
+
+class PlantillaSintetica(unittest.TestCase):
+    """escribir_plantilla con resultados SINTÉTICOS de las hojas Valores."""
+
+    def generar(self, clave="grafica", codigos=CODIGOS_RECTOR, unidades=UNIDADES_RECTOR, temas_de=("9999",),
+                suma=None, cambios=None, ref=None, nombres=NOMBRES_RECTOR, mover=None):
+        libro = Workbook()
+        res = resultados_falsos(unidades, temas_de, suma, cambios)
+        if mover:
+            res[mover]["bloques"][0]["inicio"] += 7
+        salida = lce.escribir_plantilla(libro, clave, codigos, ref or referencia_sintetica(), res, nombres)
+        return libro, res, salida
+
+    def test_nombre_y_titulo(self):
+        libro, _, salida = self.generar()
+        self.assertEqual(libro.sheetnames, ["Notas", "Plantilla_9999", "Sheet"])
+        ws = libro["Plantilla_9999"]
+        self.assertEqual((ws["B1"].value, ws["B1"].font.b), ("Industria gráfica", True))
+        self.assertEqual(salida["titulo"], "Industria gráfica")
+        self.assertEqual(lce.titulo_plantilla(catalogo.obtener("autotransporte_de_carga"), "x"),
+                         "Autotransporte de carga")
+        self.assertEqual(lce.titulo_plantilla(catalogo.obtener("mensajeria"), "x"),
+                         "Servicios de mensajería y paquetería")
+
+    def test_casos_sin_decidir_detienen(self):
+        for codigos in ([{"codigo": "312120"}], [{"codigo": "31-33", "rol": "rector"}],
+                        [{"codigo": "48", "rol": "rector"}, {"codigo": "484"}],
+                        [{"codigo": "3231", "rol": "rector"}, {"codigo": "3232", "rol": "rector"}]):
+            with self.subTest(codigos=codigos), self.assertRaises(tce.ErrorTabulados):
+                lce.nombre_plantilla("x", codigos)
+        with self.assertRaises(tce.ErrorTabulados):
+            lce.titulo_plantilla({"codigos": []}, "x")
+
+    def test_renglones_y_cifras(self):
+        libro, res, salida = self.generar()
+        ws = libro["Plantilla_9999"]
+        self.assertEqual([ws.cell(r, 3).value for r in range(4, 12)],
+                         [e[0] for e in lce.ESTRATOS_PLANTILLA])
+        self.assertEqual([ws.cell(4 + 8 * u, 2).value for u in range(3)], list(NOMBRES_RECTOR.values()))
+        self.assertEqual(ws.max_row, 3 + 3 * 8)
+        va, vi, disc = (lce.HOJA_VALORES_ABSOLUTOS, lce.HOJA_VALORES_INFORMALIDAD,
+                        lce.HOJA_DISCAPACIDAD.nombre)
+        for u in range(3):
+            r = 4 + 8 * u
+            self.assertEqual([ws[f"D{r + k}"].value for k in range(7)],
+                             [cifra_falsa(va, u, k, "C") for k in range(7)])
+            self.assertEqual(ws[f"J{r + 7}"].value, sum(cifra_falsa(va, u, k, "H") for k in (1, 2, 3)))
+            self.assertEqual([ws[f"M{r + k}"].value for k in range(8)],
+                             [cifra_falsa(vi, u, 0, "F")] + ["Solo en 0 a 10"] * 3
+                             + [cifra_falsa(vi, u, k, "F") for k in (2, 3, 4)] + [cifra_falsa(vi, u, 1, "F")])
+        self.assertEqual([ws[f"S{4 + k}"].value for k in range(8)],
+                         [cifra_falsa(disc, 0, 0, "H")] + ["Solo en 0 a 10"] * 3
+                         + [cifra_falsa(disc, 0, k, "H") for k in (2, 3, 4)] + [cifra_falsa(disc, 0, 1, "H")])
+        self.assertEqual(ws["AY4"].value, cifra_falsa(lce.HOJA_FINANCIAMIENTO.nombre, 0, 0, "Q"))
+        self.assertTrue(all(ws.cell(r, c).value == "Solo a nivel rama" for r in range(12, 28) for c in range(14, 52)))
+        self.assertTrue(all(_es_numero(ws.cell(r, c).value) for r in (4, 8, 12, 20) for c in range(4, 14)))
+        self.assertEqual((salida["errores"], salida["vacias"]), (0, 0))
+
+    def test_columnas_de_control(self):
+        libro, _, _ = self.generar()
+        ws = libro["Plantilla_9999"]
+        self.assertEqual([ws.cell(3, c).value for c in (53, 54, 56, 57)],
+                         [lce.CONTROL_FILA_VI, lce.CONTROL_FILA_TEMA, lce.CONTROL_ERRORES, lce.CONTROL_VACIAS])
+        self.assertEqual([ws.cell(r, 53).value for r in range(4, 12)], [2, None, None, None, 4, 5, 6, 3])
+        self.assertEqual([ws.cell(r, 54).value for r in range(4, 12)], [2, None, None, None, 4, 5, 6, 3])
+        self.assertEqual([ws.cell(r, 53).value for r in (12, 20)], [8, 14])
+        self.assertTrue(all(ws.cell(r, 54).value is None for r in range(12, 28)))
+        self.assertEqual((ws["BD4"].value, ws["BE4"].value), (0, 0))
+
+    def test_sin_formulas_y_formato_del_manual(self):
+        libro, _, _ = self.generar()
+        ws = libro["Plantilla_9999"]
+        self.assertFalse([c.coordinate for f in ws.iter_rows() for c in f
+                          if isinstance(c.value, str) and c.value.startswith("=")])
+        self.assertEqual((ws.freeze_panes, ws.sheet_view.zoomScale), ("N4", 70))
+        self.assertEqual({k: ws.column_dimensions[k].width for k in lce.ANCHOS_PLANTILLA}, dict(lce.ANCHOS_PLANTILLA))
+        self.assertEqual((ws["D4"].number_format, ws["D4"].font.name, ws["D4"].font.sz), ("#,##0", "Arial", 12))
+        self.assertEqual((ws["C4"].number_format, ws["AK4"].alignment.horizontal, ws["AJ4"].alignment.horizontal),
+                         ("General", "right", None))
+
+    def test_micro_no_disponible_deja_cero_a_diez_no_disponible(self):
+        libro, _, _ = self.generar(cambios={(lce.HOJA_VALORES_ABSOLUTOS, 1, 2, "E"): "No disponible"})
+        ws = libro["Plantilla_9999"]
+        self.assertEqual((ws["F14"].value, ws["F19"].value), ("No disponible", "No disponible"))
+        self.assertTrue(_es_numero(ws["E19"].value))
+
+    def test_cero_a_diez_sin_unidades_y_con_informalidad_detiene(self):
+        libro = Workbook()
+        res = resultados_falsos(UNIDADES_RECTOR, ("9999",),
+                                cambios={(lce.HOJA_VALORES_ABSOLUTOS, 1, 2, l): "No disponible" for l in LETRAS_VA})
+        with self.assertRaises(tce.ErrorTabulados) as e:
+            lce.escribir_plantilla(libro, "grafica", CODIGOS_RECTOR, referencia_sintetica(), res, NOMBRES_RECTOR)
+        texto = " ".join(e.exception.problemas)
+        self.assertIn("Clase 999911 Clase uno (fila 19)", texto)
+        self.assertIn("denominador", texto)
+        self.assertEqual(libro.sheetnames, ["Sheet"])
+
+    def test_cero_publicado_se_conserva(self):
+        libro, _, _ = self.generar(cambios={(lce.HOJA_VALORES_ABSOLUTOS, 0, k, "C"): 0 for k in (1, 2, 3)})
+        ws = libro["Plantilla_9999"]
+        self.assertEqual([ws[f"D{r}"].value for r in (5, 6, 7, 11)], [0, 0, 0, 0])
+
+    def test_celda_vacia_u_otro_texto_detienen_sin_hoja(self):
+        for valor in (None, "Sin comprobación", "C"):
+            with self.subTest(valor=valor):
+                libro = Workbook()
+                res = resultados_falsos(UNIDADES_RECTOR, ("9999",),
+                                        cambios={(lce.HOJA_VALORES_INFORMALIDAD, 2, 3, "D"): valor})
+                with self.assertRaises(tce.ErrorTabulados) as e:
+                    lce.escribir_plantilla(libro, "grafica", CODIGOS_RECTOR, referencia_sintetica(), res,
+                                           NOMBRES_RECTOR)
+                self.assertIn("K25", " ".join(e.exception.problemas))
+                self.assertEqual(libro.sheetnames, ["Sheet"])
+
+    def test_industria_sin_rector_con_bloque_suma(self):
+        codigos = [{"codigo": "999911"}, {"codigo": "999912"}]
+        unidades = [("Suma de las 2 clases", None), ("Clase 999911", "999911"), ("Clase 999912", "999912")]
+        libro, _, _ = self.generar(clave="quimica", codigos=codigos, unidades=unidades, temas_de=(),
+                                   suma="Suma de las 2 clases",
+                                   nombres={k: v for k, v in NOMBRES_RECTOR.items() if k != "9999"})
+        ws = libro["Plantilla_quimica"]
+        self.assertEqual((ws["B1"].value, ws["B4"].value, ws["B12"].value),
+                         ("Industria química", "Suma de las 2 clases", "Clase 999911 Clase uno"))
+        self.assertEqual(ws["D4"].value, cifra_falsa(lce.HOJA_VALORES_ABSOLUTOS, 0, 0, "C"))
+        self.assertTrue(all(ws.cell(r, c).value == "Solo a nivel rama" for r in range(4, 28) for c in range(14, 52)))
+        self.assertTrue(all(ws.cell(r, 54).value is None for r in range(4, 28)))
+
+    def test_falta_una_columna_en_la_referencia(self):
+        ref = referencia_sintetica()
+        ref["AY3"] = "Otra cosa"
+        with self.assertRaises(tce.ErrorTabulados) as e:
+            self.generar(ref=ref)
+        self.assertIn("Otra fuente", " ".join(e.exception.problemas))
+
+    def test_unidad_en_otra_fila_de_un_tema_detiene(self):
+        with self.assertRaises(tce.ErrorTabulados) as e:
+            self.generar(mover=lce.HOJA_TIC.nombre)
+        self.assertIn("misma fila", " ".join(e.exception.problemas))
+
+    def test_falta_una_hoja_valores(self):
+        libro = Workbook()
+        res = resultados_falsos(UNIDADES_RECTOR, ("9999",))
+        del res[lce.HOJA_VENTAS_INTERNET.nombre]
+        with self.assertRaises(tce.ErrorTabulados):
+            lce.escribir_plantilla(libro, "grafica", CODIGOS_RECTOR, referencia_sintetica(), res, NOMBRES_RECTOR)
+        self.assertEqual(libro.sheetnames, ["Sheet"])
+
+
+def _es_numero(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def como_se_guarda(v):
+    """El número como lo escribe openpyxl ("%.16g"; opción B del PASO 45.3)."""
+    return float("%.16g" % v) if isinstance(v, float) else v
+
+
+def libro_real(clave, carpeta):
+    """El libro completo de una industria real (construir_libro con los cuadros en caché)."""
+    cuadros = OrderedDict(cuadros_reales(clave, ["GENNCE24_02", "FORINCE24_01"]))
+    cuadros.update(cuadros_temas_reales(clave))
+    codigos = catalogo.obtener(clave)["codigos"]
+    libro, res, plantilla = lce.construir_libro(clave, codigos, cuadros, load_workbook(REFERENCIA_CE)["Calzado"])
+    ruta = Path(carpeta) / f"Libro_CE_{clave}.xlsx"
+    libro.save(ruta)
+    return ruta, res, plantilla
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir() and REFERENCIA_CE.is_file(),
+                     f"OMITIDA: falta la carpeta de tabulados {CARPETA_REAL} o la referencia {REFERENCIA_CE}")
+class PlantillaGraficaReal(unittest.TestCase):
+    """Plantilla_3231 generada contra la del libro manual: los valores que guardó Excel en B4:BE35
+    (sin fórmulas), el formato y la base limpia contra la de datos/."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.ruta, cls.res, cls.plantilla = libro_real("grafica", cls._tmp.name)
+        cls.gen = load_workbook(cls.ruta)["Plantilla_3231"]
+        cls.man = load_workbook(LIBRO_GRAFICA, data_only=True)["Plantilla_3231"]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_hojas_del_libro(self):
+        self.assertEqual(load_workbook(self.ruta).sheetnames,
+                         ["Notas", "Plantilla_3231", "Valores_Absolutos", "Valores_Informalidad",
+                          "Valores_Discapacidad", "Valores_TIC", "Valores_Ventas_Internet",
+                          "Valores_Financiamiento", "Fuente_37", "Fuente_31", "Fuente_22", "Fuente_80",
+                          "Fuente_25", "Fuente_18"])
+
+    def test_valores_iguales_al_manual(self):
+        distintas, n = [], 0
+        for r in range(1, 36):
+            for c in range(1, 58):
+                g, m = self.gen.cell(r, c).value, self.man.cell(r, c).value
+                if _es_numero(m):
+                    n += 1
+                if como_se_guarda(m) != g or type(como_se_guarda(m)) is not type(g) and not (
+                        _es_numero(m) and _es_numero(g) and float(m) == float(g) and float(g).is_integer()):
+                    distintas.append(f"{self.gen.cell(r, c).coordinate}: {g!r} / manual {m!r}")
+        self.assertEqual(distintas, [])
+        self.assertGreater(n, 300)
+        self.assertEqual(self.gen.max_row, 35)
+
+    def test_sin_formulas(self):
+        self.assertFalse([c.coordinate for f in load_workbook(self.ruta)["Plantilla_3231"].iter_rows() for c in f
+                          if isinstance(c.value, str) and c.value.startswith("=")])
+
+    def test_formato_igual_al_manual(self):
+        man = load_workbook(LIBRO_GRAFICA)["Plantilla_3231"]
+        self.assertEqual((self.gen.freeze_panes, self.gen.sheet_view.zoomScale), (man.freeze_panes, man.sheet_view.zoomScale))
+        self.assertEqual(sorted(map(str, self.gen.merged_cells.ranges)), sorted(map(str, man.merged_cells.ranges)))
+        for letra, d in man.column_dimensions.items():
+            if d.width:
+                self.assertEqual(self.gen.column_dimensions[letra].width, d.width, letra)
+        self.assertEqual(self.gen.row_dimensions[3].height, man.row_dimensions[3].height)
+        for r in (2, 3):
+            for c in range(1, 52):
+                g, m = self.gen.cell(r, c), man.cell(r, c)
+                if m.value is not None:
+                    self.assertEqual((g.font.name, g.font.sz, g.font.b, g.alignment.horizontal, g.alignment.wrap_text,
+                                      g.border.left.style, g.border.bottom.style, g.fill.fill_type),
+                                     (m.font.name, m.font.sz, m.font.b, m.alignment.horizontal, m.alignment.wrap_text,
+                                      m.border.left.style, m.border.bottom.style, m.fill.fill_type), g.coordinate)
+        for r in range(4, 36):
+            for c in range(3, 52):
+                g, m = self.gen.cell(r, c), man.cell(r, c)
+                self.assertEqual((g.number_format, g.font.name, g.font.sz, g.alignment.horizontal),
+                                 (m.number_format, m.font.name, m.font.sz, m.alignment.horizontal), g.coordinate)
+
+    @unittest.skipUnless(BASE_GRAFICA.is_file(), f"OMITIDA: no está {BASE_GRAFICA}")
+    def test_base_limpia_igual_a_la_de_datos(self):
+        self.assertEqual(hashlib.sha256(BASE_GRAFICA.read_bytes()).hexdigest(), SHA256_BASE_GRAFICA)
+        sys.path.insert(0, str(RAIZ))
+        import generar_base_limpia as gbl
+        from datetime import date
+        res = gbl.generar(self.ruta, "Grafica", REFERENCIA_CE, Path(self._tmp.name) / "base", date(2026, 11, 21))
+        nueva, datos = load_workbook(res["destino"]), load_workbook(BASE_GRAFICA)
+        self.assertEqual(nueva.sheetnames, datos.sheetnames)
+        a, b = nueva.worksheets[0], datos.worksheets[0]
+        self.assertEqual((a.max_row, a.max_column), (b.max_row, b.max_column))
+        distintas = [f"{x.coordinate}: {x.value!r} / {y.value!r}" for fa, fb in zip(a.iter_rows(), b.iter_rows())
+                     for x, y in zip(fa, fb) if x.value != y.value or type(x.value) is not type(y.value)]
+        self.assertEqual(distintas, [])
+        self.assertEqual(sorted(map(str, a.merged_cells.ranges)), sorted(map(str, b.merged_cells.ranges)))
+
+
+@unittest.skipUnless(CARPETA_REAL.is_dir() and REFERENCIA_CE.is_file(),
+                     f"OMITIDA: falta la carpeta de tabulados {CARPETA_REAL} o la referencia {REFERENCIA_CE}")
+class PlantillaQuimicaReal(unittest.TestCase):
+    """Química (sin rector, Plantilla_quimica) se detiene: 325220 y 325411 traen informalidad en «0 a
+    10» y el tabulado 37 no publica todos sus estratos micro (caso sin decidir, 15 dic 2026)."""
+
+    def test_se_detiene_por_cero_a_diez_sin_unidades(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(tce.ErrorTabulados) as e:
+            libro_real("quimica", tmp)
+        texto = " ".join(e.exception.problemas)
+        self.assertIn("Clase 325220", texto)
+        self.assertIn("Clase 325411", texto)
+        self.assertEqual(sum("la base no tendría denominador" in p for p in e.exception.problemas), 2)
+
+
+class GenerarLibroCE(unittest.TestCase):
+    """generar_libro_ce.py: los casos que el contrato no decide se detienen con código 1 antes de
+    leer los tabulados y sin escribir nada."""
+
+    def setUp(self):
+        sys.path.insert(0, str(RAIZ))
+        import generar_libro_ce
+        self.g = generar_libro_ce
+        self._tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def armar(self, clave):
+        with self.assertRaises(tce.ErrorTabulados) as e:
+            self.g.armar(clave, self._tmp.name, salida=Path(self._tmp.name) / "salida")
+        self.assertFalse((Path(self._tmp.name) / "salida").exists())
+        return " ".join(e.exception.problemas)
+
+    def test_industria_fuera_del_catalogo(self):
+        self.assertIn("no está en motores/catalogo_industrias.py", self.armar("no_existe"))
+
+    def test_sin_rector_y_una_sola_unidad(self):
+        self.assertIn("sin decidir", self.armar("cerveza"))
+
+    def test_main_devuelve_1(self):
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.g.main(["--industria", "no_existe", "--tabulados", self._tmp.name]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
