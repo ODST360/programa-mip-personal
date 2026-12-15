@@ -5,8 +5,8 @@ GRÁFICAS DE LOS ESTADOS E HISTÓRICOS DE LOS CENSOS (etapa 2; pendiente 9.67)
 Lee el libro CE_Estados_<industria>_Resultados.xlsx que escribe motores/estados_ce.py y dibuja
 los PNG que inserta el Word (word/estados.py), en la carpeta graficas/ junto al libro. No
 calcula ni redondea: dibuja las cifras tal como están en las hojas. Solo ordena las barras de la
-p. 78 como la maqueta (de mayor a menor participación de mujeres; en un empate, la industria
-primero).
+p. 78 como la maqueta (de mayor a menor participación de mujeres, con la columna «% Mujeres sin
+redondear»; en un empate exacto, la industria primero).
 
     e44_<unidad>.png  Hist_UE            barras, unidades económicas por año (VF pp. 44 a 46)
     e78.png           Mujeres_Sectores   barras horizontales Mujeres/Hombres por grupo (VF p. 78)
@@ -189,21 +189,24 @@ def generar_graficas_estados(ruta_excel, carpeta=None):
         generados.append(nombre_png("e79", unidad))
 
     enc, filas = _filas(wb["Mujeres_Sectores"])
-    j = {n: enc.index(n) for n in ("Grupo", "Códigos que se suman", "% Mujeres", "% Hombres")}
+    j = {n: enc.index(n) for n in ("Grupo", "Códigos que se suman", "% Mujeres", "% Hombres",
+                                   "% Mujeres sin redondear")}
     # Solo los renglones de grupos (traen sus códigos); la nota de abajo de la hoja no es un grupo.
     filas = [f for f in filas if f[j["Códigos que se suman"]]]
     # La industria es el ÚLTIMO renglón de la hoja (así la escribe motores/estados_ce.py); se toma
     # antes de quitar nada, para que un grupo sin cifra no ocupe su lugar.
     industria = filas[-1][j["Grupo"]] if filas else None
-    grupos = [(f[j["Grupo"]], f[j["% Mujeres"]], f[j["% Hombres"]]) for f in filas
-              if f[j["% Mujeres"]] is not None or f[j["% Hombres"]] is not None]
-    for g, m, h in grupos:
+    # (rótulo, % mujeres escrito, % hombres escrito, % mujeres sin redondear para ordenar)
+    grupos = [(f[j["Grupo"]], f[j["% Mujeres"]], f[j["% Hombres"]], f[j["% Mujeres sin redondear"]])
+              for f in filas if f[j["% Mujeres"]] is not None or f[j["% Hombres"]] is not None]
+    for g, m, h, _s in grupos:
         if m is None or h is None:
             avisos.append(f"e78.png: «{g}» sin el % de {'mujeres' if m is None else 'hombres'}; "
                           "va solo con la otra barra y al final")
-    # Orden de la maqueta (p. 78): de mayor a menor participación de mujeres; en un empate, la
-    # industria antes que el grupo de la economía; los grupos sin % de mujeres, al final.
-    grupos.sort(key=lambda g: (g[1] is None, -(g[1] or 0), g[0] != industria))
+    # Orden de la maqueta (p. 78): de mayor a menor participación de mujeres SIN REDONDEAR (Calzado
+    # 39.51 arriba de manufacturas 39.45, aunque las dos barras digan 39.5); en un empate exacto,
+    # la industria antes que el grupo de la economía; los grupos sin % de mujeres, al final.
+    grupos.sort(key=lambda g: (g[3] is None, -(g[3] or 0), g[0] != industria))
     if grupos:
         dibujar_sectores(destino / nombre_png("e78"), [(g[0][:1].upper() + g[0][1:], g[1], g[2]) for g in grupos])
         generados.append(nombre_png("e78"))

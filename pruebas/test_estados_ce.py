@@ -311,28 +311,49 @@ class GraficaP78(unittest.TestCase):
                    "% Hombres", "Origen"))
         ws.append(("999991", "Clase", 2003, 100, None, 70, None, 70.0, "x"))   # sin mujeres publicadas
         ws.append(("999991", "Clase", 2023, 100, 40, 60, 40.0, 60.0, "x"))
-        ws = wb.create_sheet("Mujeres_Sectores")
-        ws.append(("Grupo", "Códigos que se suman", "Personal ocupado", "Mujeres", "Hombres", "% Mujeres",
-                   "% Hombres"))
-        ws.append(("Economía total", "TOTAL DE SECTOR", 100, 43, 57, 43.0, 57.0))
-        ws.append(("Industrias manufactureras", "31-33", 100, 39, 61, 39.0, 61.0))
-        ws.append(("la industria sintética", "999991", 100, None, 60, None, 60.0))   # sin % mujeres
-        ws.append((None,))
-        ws.append(("«Servicios» = … nota de la hoja, no es un grupo",))
+        self.wb = wb
         self.libro = self.dir / "CE_Estados" / "libro.xlsx"
         self.libro.parent.mkdir()
-        wb.save(self.libro)
+
+    def sectores(self, filas):
+        ws = self.wb.create_sheet("Mujeres_Sectores")
+        ws.append(("Grupo", "Códigos que se suman", "Personal ocupado", "Mujeres", "Hombres", "% Mujeres",
+                   "% Hombres", "% Mujeres sin redondear", "% Hombres sin redondear"))
+        for f in filas:
+            ws.append(f)
+        ws.append((None,))
+        ws.append(("«Servicios» = … nota de la hoja, no es un grupo",))
+        self.wb.save(self.libro)
 
     def tearDown(self):
         shutil.rmtree(self.dir)
 
-    def test_orden_y_barras_incompletas(self):
+    def dibujar(self):
         import graficas_estados as ge
         dibujados = {}
         with mock.patch.object(ge, "dibujar_sectores", lambda ruta, g: dibujados.setdefault("e78", g)), \
                 mock.patch.object(ge, "dibujar_sexo_anios", lambda ruta, a, h, m: dibujados.setdefault("e79", (h, m))), \
                 mock.patch.object(ge, "dibujar_ue", lambda *x: None):
             generados, avisos = ge.generar_graficas_estados(self.libro)
+        return dibujados, generados, avisos
+
+    def test_orden_sin_redondear(self):
+        # Calzado contra manufacturas (maqueta p. 78): las dos barras dicen 39.5, pero 39.51 > 39.45
+        # y la industria va arriba; el orden sale de la columna sin redondear, no de la escrita.
+        self.sectores([("Economía total", "TOTAL DE SECTOR", 100, 43, 57, 43.2, 56.8, 43.2, 56.8),
+                       ("Industrias manufactureras", "31-33", 100, 39, 61, 39.5, 60.5, 39.45, 60.55),
+                       ("Comercios", "43 + 46", 100, 48, 52, 48.1, 51.9, 48.1, 51.9),
+                       ("Industria del calzado", "3162", 100, 40, 60, 39.5, 60.5, 39.51, 60.49)])
+        dibujados, _g, _a = self.dibujar()
+        self.assertEqual([g for g, _m, _h in dibujados["e78"]],
+                         ["Comercios", "Economía total", "Industria del calzado", "Industrias manufactureras"])
+        self.assertEqual(dibujados["e78"][2][1:], (39.5, 60.5))      # se escribe la cifra redondeada
+
+    def test_orden_y_barras_incompletas(self):
+        self.sectores([("Economía total", "TOTAL DE SECTOR", 100, 43, 57, 43.0, 57.0, 43.0, 57.0),
+                       ("Industrias manufactureras", "31-33", 100, 39, 61, 39.0, 61.0, 39.0, 61.0),
+                       ("la industria sintética", "999991", 100, None, 60, None, 60.0, None, 60.0)])  # sin % mujeres
+        dibujados, generados, avisos = self.dibujar()
         # la industria sin % de mujeres no se pierde ni cede su lugar a un grupo: va al final, con su
         # barra de hombres; la nota de la hoja no es un grupo
         self.assertEqual([g for g, _m, _h in dibujados["e78"]],
@@ -342,6 +363,35 @@ class GraficaP78(unittest.TestCase):
         self.assertEqual(dibujados["e79"], ([70.0, 60.0], [None, 40.0]))
         self.assertIn("e79_999991.png", generados)
         self.assertTrue(any("sin el % de mujeres" in a for a in avisos))
+
+
+class ComparacionP78(unittest.TestCase):
+    """Qué grupos van en cada parte de la oración de la p. 78 (etapa 1; el Word solo escribe)."""
+
+    GRUPOS = [("Economía total", 43.2), ("Industrias manufactureras", 39.45), ("Comercios", 48.1),
+              ("Servicios", 45.04)]
+
+    def test_calzado_dos_partes(self):
+        menores, mayores, motivo = ec.comparar_p78(39.51, self.GRUPOS)
+        self.assertEqual(motivo, "")
+        self.assertEqual(menores, ["Industrias manufactureras"])
+        self.assertEqual(mayores, ["Comercios", "Servicios", "Economía total"])    # de mayor a menor %
+
+    def test_cemento_una_parte(self):
+        menores, mayores, _m = ec.comparar_p78(12.3, self.GRUPOS)
+        self.assertEqual(menores, [])
+        self.assertEqual(mayores, ["Comercios", "Servicios", "Economía total", "Industrias manufactureras"])
+
+    def test_empate_exacto_o_grupo_sin_cifra(self):
+        self.assertEqual(ec.comparar_p78(39.45, self.GRUPOS)[:2], (None, None))
+        self.assertIn("empate exacto", ec.comparar_p78(39.45, self.GRUPOS)[2])
+        self.assertIn("Comercios", ec.comparar_p78(40.0, [("Comercios", None)])[2])
+        self.assertIn("la industria", ec.comparar_p78(None, self.GRUPOS)[2])
+
+    def test_termino(self):
+        self.assertEqual(ec.termino("la industria del cemento"), "Industria del cemento")
+        self.assertEqual(ec.termino("los servicios de mensajería y paquetería"), "Servicios de mensajería y paquetería")
+        self.assertEqual(ec.termino("Elaboración de tequila"), "Elaboración de tequila")
 
 
 CARPETA_REAL = Path(os.environ.get("CE_DATOS_ABIERTOS", ec.CARPETA_POR_OMISION))

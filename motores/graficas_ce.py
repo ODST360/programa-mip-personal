@@ -69,7 +69,8 @@ QUÉ HACE
 
     Aspecto (medido en la maqueta, prompt 05): azul #156082 para una serie; en el 01,
     azul, naranja #E97132 y verde #196B24; en las de sexo, mujeres azul y hombres
-    naranja; una cifra con un decimal sobre cada barra; letra Arial; fondo blanco;
+    naranja, salvo el 09 (VF p. 77: mujeres naranja y hombres azul, renglones de mayor a
+    menor % de mujeres; 15 dic 2026); una cifra con un decimal sobre cada barra; letra Arial; fondo blanco;
     200 ppp; sin título ni fuente dentro (los pone el Word). Cada PNG se dibuja al
     ancho de texto del Word (7.5" = 19.05 cm), así que el tamaño de letra de aquí es
     el que se imprime.
@@ -451,8 +452,9 @@ def _columnas(ruta, etiquetas, series, grupos=None, alto=3.0):
     plt.close(fig)
 
 
-def _barras_pares(ruta, nombres, mujeres, hombres):
-    """Barras horizontales, un par mujeres/hombres por renglón, en el orden recibido."""
+def _barras_pares(ruta, nombres, mujeres, hombres, colores=(AZUL, NARANJA)):
+    """Barras horizontales, un par mujeres/hombres por renglón, en el orden recibido.
+    colores: (mujeres, hombres); el 09 (p. 77) los lleva al revés que las demás de sexo."""
     _exigir_publicado(list(mujeres) + list(hombres))
     plt = _plt()
     n = len(nombres)
@@ -460,7 +462,8 @@ def _barras_pares(ruta, nombres, mujeres, hombres):
     alto = 0.38
     x_max = 112                                     # porcentajes: 100 más espacio para la cifra
     ys = list(range(n))[::-1]                       # el primer renglón arriba
-    for desp, color, nombre, vals in ((alto / 2, AZUL, "Mujeres", mujeres), (-alto / 2, NARANJA, "Hombres", hombres)):
+    for desp, color, nombre, vals in ((alto / 2, colores[0], "Mujeres", mujeres),
+                                      (-alto / 2, colores[1], "Hombres", hombres)):
         y = [v + desp for v in ys]
         ax.barh(y, [_alto(v) for v in vals], height=alto * 0.95, color=color, label=nombre)
         for yy, v in zip(y, vals):
@@ -790,7 +793,11 @@ def generar_graficas_ce(files, carpeta=CARPETA_PNG):
         cm, ch = _col_por_encabezado(ws, 1, "Mujeres"), _col_por_encabezado(ws, 1, "Hombres")
         filas = [(_norm(ws.cell(r, 1).value), _valor(ws.cell(r, cm).value), _valor(ws.cell(r, ch).value))
                  for r in range(2, ws.max_row + 1) if _norm(ws.cell(r, 1).value)]
-        _barras_pares(ruta, [f[0] for f in filas], [f[1] for f in filas], [f[2] for f in filas])
+        # Maqueta VF de Calzado, p. 77: la industria y sus clases de mayor a menor % de mujeres
+        # (orden estable: en un empate, el de la hoja); sin cifra de mujeres, al final.
+        filas.sort(key=lambda f: (_num(f[1]) is None, -(_num(f[1]) or 0)))
+        _barras_pares(ruta, [f[0] for f in filas], [f[1] for f in filas], [f[2] for f in filas],
+                      colores=(NARANJA, AZUL))
         return {f[0]: (f[1], f[2]) for f in filas}
 
     def g10(ruta):

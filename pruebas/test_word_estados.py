@@ -10,6 +10,7 @@ cuando la regla de certeza no se cumple, la tabla con «Total nacional» y «n.d
 
 Desde la raíz del proyecto:  python -m unittest pruebas.test_word_estados
 """
+import os
 import shutil
 import sys
 import tempfile
@@ -92,6 +93,89 @@ class ConLibro(unittest.TestCase):
         self.assertFalse(any("PENDIENTE" in x and "unidades económicas" in x for x in t))
         self.assertTrue(any(x.startswith("De 2003 a 2023, la participación de las mujeres en el personal "
                                          "ocupado de la industria sintética") for x in t))
+
+
+    def test_p78_sin_grupos_va_pendiente(self):
+        # los ZIP sintéticos no traen los renglones de los grupos: [PENDIENTE] con el motivo
+        doc = Document()
+        we.Estados(self.xls, IND).paginas_mujeres(doc)
+        pend = [x for x in textos(doc) if x.startswith("[PENDIENTE: oración de la comparación")]
+        self.assertEqual(len(pend), 1)
+        self.assertIn("sin % de mujeres de", pend[0])
+        self.assertFalse(any("T-3" in x for x in textos(doc)))
+
+
+class PlantillaP78(unittest.TestCase):
+    """La oración de la p. 78 con lo que la etapa 1 deja en la hoja Oraciones."""
+
+    def oracion(self, x, menores, mayores, ind="la industria del calzado"):
+        est = we.Estados.__new__(we.Estados)
+        est.IND, est.unidades, est.info = ind, [("3162", "x")], {"pendientes": []}
+        est.oraciones = {"Mujeres % de la industria, economía total y otros sectores (3162)": (x, "o"),
+                         "Grupos con menor % de mujeres que la industria (3162)": (menores, "o"),
+                         "Grupos con mayor % de mujeres que la industria (3162)": (mayores, "o")}
+        return est.oracion_p78()
+
+    def test_dos_partes_y_una_parte(self):
+        self.assertEqual(self.oracion(39.5, "las Industrias manufactureras", "los comercios; los servicios"),
+                         "El porcentaje de mujeres empleadas en la Industria del calzado (39.5%) fue mayor a "
+                         "la de las Industrias manufactureras y menor a los comercios, los servicios.")
+        self.assertEqual(self.oracion(60.0, "los comercios; los servicios", we.NINGUNO),
+                         "El porcentaje de mujeres empleadas en la Industria del calzado (60.0%) fue mayor a "
+                         "la de los comercios y los servicios.")
+
+
+CARPETA_REAL = Path(os.environ.get("CE_DATOS_ABIERTOS", ec.CARPETA_POR_OMISION))
+
+
+@unittest.skipUnless((CARPETA_REAL / "2024" / ec.nombre_zip("nac", "2024")).is_file(),
+                     "sin la carpeta de los Datos Abiertos (variable CE_DATOS_ABIERTOS)")
+class P78ContraLasMaquetas(unittest.TestCase):
+    """Oraciones de la p. 78 copiadas de prompts/referencias/maquetas_2026-12-09/revisados/
+    (MaquetaCalzado26_B.docx y Maqueta_Cemento26.docx), con los ZIP reales de los Censos 2024.
+    Solo el nombre de la industria es variable (CLAUDE.md): se pasa el de la maqueta. El catálogo
+    nombra a Cemento «la industria del cemento y productos de concreto»."""
+
+    MAQUETA = {
+        ("calzado", "la industria del calzado"):
+            "El porcentaje de mujeres empleadas en la Industria del calzado (39.5%) fue mayor a la de las "
+            "Industrias manufactureras y menor a los comercios, los servicios, la economía total.",
+        ("cemento", "la industria del cemento"):
+            "El porcentaje de mujeres empleadas en la Industria del cemento (12.3%) fue menor a la de los "
+            "comercios, los servicios, la economía total y las Industrias manufactureras.",
+    }
+    ORDEN_BARRAS = {"calzado": ["Comercios", "Servicios", "Economía total", "Industria del calzado",
+                                "Industrias manufactureras"],
+                    "cemento": ["Comercios", "Servicios", "Economía total", "Industrias manufactureras",
+                                "Industria del cemento y productos de concreto"]}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.fuente = ec.Fuente(CARPETA_REAL)
+        cls.tmp = Path(tempfile.mkdtemp())
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp)
+
+    def test_oraciones_y_orden_de_las_barras(self):
+        import graficas_estados as ge
+        for (clave, ind), esperada in self.MAQUETA.items():
+            with self.subTest(clave):
+                res = self.tmp / clave.capitalize()
+                (res / "MIP").mkdir(parents=True)
+                libro = res / "CE_Estados" / f"CE_Estados_{clave}_Resultados.xlsx"
+                ec.generar(clave, self.fuente, libro)
+                doc = Document()
+                we.Estados(res / "MIP" / "MIP_x.xlsx", ind).paginas_mujeres(doc)
+                self.assertIn(esperada, textos(doc))
+                self.assertFalse(any(x.startswith("[PENDIENTE: oración de la comparación") for x in textos(doc)))
+                dibujado = []
+                with mock.patch.object(ge, "dibujar_sectores", lambda ruta, g: dibujado.extend(g)), \
+                        mock.patch.object(ge, "dibujar_sexo_anios", lambda *x: None), \
+                        mock.patch.object(ge, "dibujar_ue", lambda *x: None):
+                    ge.generar_graficas_estados(libro)
+                self.assertEqual([g for g, _m, _h in dibujado], self.ORDEN_BARRAS[clave])
 
 
 class SinLibro(unittest.TestCase):

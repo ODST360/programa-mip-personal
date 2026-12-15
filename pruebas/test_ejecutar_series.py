@@ -3,7 +3,7 @@
 trimestral S1 y S2; EQUIPO EXCEL). Sin internet y en carpetas temporales del sistema: no escriben en datos/ ni en
 resultados/.
 
-Comprueban: qué industrias ofrece el menú, que se detiene si en datos/series/comunes/ hay dos
+Comprueban: qué industrias ofrece el menú (también las que no tienen Censos), que se detiene si en datos/series/comunes/ hay dos
 archivos para el mismo dato (issue #88), que cada corrida con --actualizar tiene su propia
 carpeta de copias y nunca reutiliza una, cómo se juntan las familias, y una industria de punta
 a punta (Calzado con las copias de datos/series/comunes/): libro, PNG, la hoja Validacion con
@@ -49,11 +49,18 @@ class EjecutarSeries(unittest.TestCase):
     def test_industrias_con_resultados_del_paso_1(self):
         for nombre in ("Calzado", "Cerveza", "Desconocida"):
             (self.tmp / nombre / "Indicadores_CE").mkdir(parents=True)
-        (self.tmp / "SinCensos" / "MIP").mkdir(parents=True)
+        (self.tmp / "Construccion" / "MIP").mkdir(parents=True)          # sin Censos: entra (14 dic 2026)
+        (self.tmp / "Vacia").mkdir()                                       # sin resultados del paso 1
+        solo_mip = self.tmp / "MIP_por_industria"
+        for nombre in ("quimica", "calzado", "sin_excel"):                # opción 2 de ejecutar.py
+            (solo_mip / nombre).mkdir(parents=True)
+        (solo_mip / "quimica" / "MIP_quimica_Resultados.xlsx").write_text("prueba")
+        (solo_mip / "calzado" / "MIP_calzado_Resultados.xlsx").write_text("prueba")
         pares, sin_clave = ejs.industrias(self.tmp)
-        self.assertEqual([c.name for c, _k in pares], ["Calzado", "Cerveza"])
-        self.assertEqual([k for _c, k in pares], ["calzado", "cerveza"])
-        self.assertEqual(sin_clave, ["Desconocida"])
+        self.assertEqual([c.relative_to(self.tmp).as_posix() for c, _k in pares],
+                         ["Calzado", "Cerveza", "Construccion", "MIP_por_industria/quimica"])
+        self.assertEqual([k for _c, k in pares], ["calzado", "cerveza", "construccion", "quimica"])
+        self.assertEqual(sin_clave, ["Desconocida"])                       # calzado repetida: se queda la de Censos
 
     def test_se_detiene_con_dos_archivos_para_el_mismo_dato(self):
         for nombre in ("S9_inpc_general_y_genericos_industrias.iqy", "S9_inpc_general_2026.iqy",

@@ -73,9 +73,13 @@ REGLAS (sección 4 del diseño; cifras DERIVADAS marcadas así)
     Origen de cada renglón: columna Origen de Estados_*, Hist_UE e Hist_Mujeres (archivo, columna
         y código; la suma de unidades y los porcentajes van marcados CIFRA DERIVADA).
     p. 78, grupos de la economía: TOTAL DE SECTOR; 31-33; comercios = 43 + 46; servicios = 48-49
-        + 51 a 56 + 61 + 62 + 71 + 72 + 81 (INFERENCIA: única suma que da el 45.0 de la maqueta;
-        pregunta T-3). La oración de esa página («similar a… menor a…») espera el criterio de la
-        tutora: sin valor.
+        + 51 + 52 + 53 + 54 + 55 + 56 + 61 + 62 + 71 + 72 + 81 (ver la nota de GRUPOS_P78). Los %
+        se guardan también sin redondear (columnas «sin redondear» de Mujeres_Sectores) y con
+        ellos se compara y se ordena (Calzado 39.51 > manufacturas 39.45, aunque los dos se
+        escriban 39.5). Oración de las maquetas de Calzado y Cemento: los grupos con menor % de
+        mujeres que la industria («mayor a la de…») y los de mayor % («menor a…»), cada lista de
+        mayor a menor %, como las barras (CÁLCULO de esta etapa); con un empate exacto o un
+        grupo sin cifra, sin valor.
     Clase dividida en el SCIAN 2023 (rasgo; CLASES_DIVIDIDAS): en la serie homologada la clase
         vieja quedó en uno de los códigos nuevos (312144 de 2003 a 2018 incluye al mezcal); esa
         unidad sola no tiene serie comparable antes de 2023 y se omite con aviso.
@@ -119,12 +123,24 @@ VARIABLES = ("UE", "H001A", "H001B", "H001C", "A111A")
 NOMBRE_VARIABLE = {"UE": "unidades económicas", "H001A": "personal ocupado",
                    "A111A": "producción bruta total (millones de pesos)"}
 TOTAL_ECONOMIA = "TOTAL DE SECTOR"
-GRUPOS_P78 = (   # (rótulo de la maqueta, códigos que se suman)
+# Grupos de la p. 78: (rótulo de la barra en la maqueta, códigos que se suman).
+# NOTA sobre «Servicios»: NO es la agrupación «Servicios privados no financieros» de los metadatos
+# del INEGI (sin 48-49 ni 52), que da 48.3 % de mujeres. Se usa 48-49 + 51 a 56 + 61 + 62 + 71 +
+# 72 + 81 porque reproduce la maqueta: con el ZIP nacional de los Censos 2024 da exactamente
+# 48.1 (comercios), 45.0 (servicios), 43.2 (economía total), 39.5 (manufacturas), Calzado 39.5 y
+# Cemento 12.3 (validado por Alejandro en Excel, 15 dic 2026; pregunta T-3).
+GRUPOS_P78 = (
     ("Economía total", (TOTAL_ECONOMIA,)),
     ("Industrias manufactureras", ("31-33",)),
     ("Comercios", ("43", "46")),
     ("Servicios", ("48-49", "51", "52", "53", "54", "55", "56", "61", "62", "71", "72", "81")),
 )
+# Cómo nombra cada grupo la oración de la p. 78 (maquetas de Calzado y Cemento, copiado tal cual).
+EN_ORACION_P78 = {"Economía total": "la economía total", "Industrias manufactureras": "las Industrias manufactureras",
+                  "Comercios": "los comercios", "Servicios": "los servicios"}
+# Valor de una lista vacía en la hoja Oraciones (ningún grupo por encima o por debajo de la
+# industria). word/estados.py lo reconoce con la misma constante; no es una cifra.
+NINGUNO = "ninguno"
 # Rasgo «clase dividida en el SCIAN 2023»: código nuevo que en la serie homologada (censos 2004 a
 # 2019) trae la clase vieja completa, con la otra parte incluida. Fuente: tabla comparativa SCIAN
 # 2018-2023 del INEGI (bitácora del 30 nov 2026) y los Datos Abiertos (312145 no existe antes de
@@ -284,6 +300,35 @@ def r1(x):
     if x is None:
         return None
     return float(Decimal(repr(x)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def termino(nombre):
+    """El nombre editorial como término, sin el artículo inicial y con mayúscula: «la industria del
+    cemento» → «Industria del cemento», como la etiqueta de la barra en la maqueta (p. 78) y como
+    word/inicio.py (_termino). Solo cambia el texto; el nombre lo da el catálogo."""
+    for articulo in ("la ", "el ", "los ", "las "):
+        if nombre.lower().startswith(articulo):
+            nombre = nombre[len(articulo):]
+            break
+    return nombre[:1].upper() + nombre[1:]
+
+
+def comparar_p78(industria, grupos):
+    """Oración de la p. 78. `industria`: % de mujeres sin redondear; `grupos`: [(rótulo, % sin
+    redondear)]. Devuelve (menores, mayores, motivo): los rótulos con MENOR % que la industria
+    (la industria «fue mayor a la de» ellos) y con MAYOR %, cada lista de mayor a menor %, como
+    las barras; o (None, None, motivo) si no se puede escribir. CÁLCULO de esta etapa."""
+    if industria is None:
+        return None, None, "la industria no tiene % de mujeres publicado"
+    sin = [g for g, p in grupos if p is None]
+    if sin:
+        return None, None, f"sin % de mujeres de {', '.join(sin)}"
+    iguales = [g for g, p in grupos if p == industria]
+    if iguales:
+        return None, None, (f"empate exacto con {', '.join(iguales)}: la oración de la maqueta solo "
+                            "dice «mayor» o «menor»")
+    orden = sorted(grupos, key=lambda g: -g[1])
+    return ([g for g, p in orden if p < industria], [g for g, p in orden if p > industria], "")
 
 
 def y_lista(nombres):
@@ -518,21 +563,41 @@ def generar(clave_industria, fuente, ruta):
 
     # --- p. 78: mujeres en la economía total y otros sectores
     ws = wb.create_sheet("Mujeres_Sectores")
+    # Los % van redondeados a un decimal (los que se escriben en las barras) y sin redondear (con
+    # los que se compara y se ordena: Calzado 39.51 > manufacturas 39.45).
     _encabezado(ws, 1, ("Grupo", "Códigos que se suman", "Personal ocupado", "Mujeres", "Hombres",
-                        "% Mujeres", "% Hombres"))
+                        "% Mujeres", "% Hombres", "% Mujeres sin redondear", "% Hombres sin redondear"))
     nac = fuente.tabla("nac", CENSO_ACTUAL)
-    grupos = list(GRUPOS_P78) + [(us[0][1], tuple(us[0][2]))]
+    # La industria es el ÚLTIMO renglón (graficas_estados.py la reconoce así), con su nombre como
+    # término, como la etiqueta de la maqueta: «Industria del cemento».
+    grupos = list(GRUPOS_P78) + [(termino(us[0][1]), tuple(us[0][2]))]
+    pm_grupo = {}
     for i, (g, cods) in enumerate(grupos, 2):
         # agregado nacional: si falta el renglón de alguna parte no se suman las presentes
         po, mu, ho = (valor(nac, cods, v, completo=True)[0] for v in ("H001A", "H001C", "H001B"))
-        for j, v in enumerate((g, " + ".join(cods), po, mu, ho, r1(pct(mu, po)), r1(pct(ho, po))), 1):
+        pm, ph = pct(mu, po), pct(ho, po)
+        pm_grupo[g] = pm
+        for j, v in enumerate((g, " + ".join(cods), po, mu, ho, r1(pm), r1(ph), pm, ph), 1):
             ws.cell(i, j, v)
-    ws.cell(len(grupos) + 3, 1, "«Servicios» = 48-49 + 51 a 56 + 61 + 62 + 71 + 72 + 81 es una INFERENCIA: es "
-            "la suma que da el 45.0 de la maqueta de Calzado (sin 48-49 ni 52 daría 48.3); pregunta T-3.")
-    _anchos(ws, (40, 40, 16, 14, 14, 11, 11))
-    ora("Personal ocupado en la economía total y otros sectores económicos según sexo", us[0],
-        "Comparación con los grupos", None, "criterio de «similar» y grupos por confirmar",
-        "sin valor: falta el criterio de la tutora (pregunta T-3); las cifras están en Mujeres_Sectores")
+    ws.cell(len(grupos) + 3, 1, "«Servicios» = 48-49 + 51 + 52 + 53 + 54 + 55 + 56 + 61 + 62 + 71 + 72 + 81 NO es "
+            "la agrupación «Servicios privados no financieros» del INEGI (sin 48-49 ni 52), que daría 48.3; se usa "
+            "porque reproduce la maqueta (48.1, 45.0, 43.2, 39.5; Calzado 39.5 y Cemento 12.3).")
+    _anchos(ws, (40, 40, 16, 14, 14, 11, 11, 22, 22))
+    ind_g = grupos[-1][0]
+    menores, mayores, motivo = comparar_p78(pm_grupo[ind_g], [(g, pm_grupo[g]) for g, _c in GRUPOS_P78])
+    seccion78 = "Personal ocupado en la economía total y otros sectores económicos según sexo"
+    origen78 = ("Mujeres_Sectores; H001C / H001A × 100 de " + nombre_zip("nac", CENSO_ACTUAL)
+                + ", columnas «sin redondear»")
+    regla78 = ("grupos con % de mujeres sin redondear menor (o mayor) que el de la industria, de mayor a "
+               f"menor %, separados por «; »; «{NINGUNO}» si no hay; empate exacto o grupo sin cifra: sin valor")
+    ora(seccion78, us[0], "Mujeres % de la industria, economía total y otros sectores", r1(pm_grupo[ind_g]),
+        "mujeres / personal ocupado total × 100, un decimal", origen78)
+    if motivo:
+        avisos.append(f"Mujeres_Sectores: sin la oración de la p. 78: {motivo}")
+    for rotulo, lista in (("Grupos con menor % de mujeres que la industria", menores),
+                          ("Grupos con mayor % de mujeres que la industria", mayores)):
+        val = None if lista is None else ("; ".join(EN_ORACION_P78[g] for g in lista) or NINGUNO)
+        ora(seccion78, us[0], rotulo, val, regla78, origen78 + (f"; sin valor: {motivo}" if motivo else ""))
 
     # --- Oraciones
     ws = wb.create_sheet("Oraciones")

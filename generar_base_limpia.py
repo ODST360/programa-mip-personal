@@ -10,7 +10,8 @@ usa el revisor, y del motor solo usa `validar_estructura` para comprobar que el 
 la base.
 
 QUÉ HACE
-    Lee la hoja `Plantilla_<código>` del libro del EQUIPO EXCEL (por ejemplo `Plantilla_3231`
+    Lee la hoja `Plantilla_<código>` (o `Plantilla_<clave>` en una industria sin rector; ver
+    NOMBRE DE LA HOJA) del libro del EQUIPO EXCEL (por ejemplo `Plantilla_3231`
     de IndustriaGrafica_3231_etapa2_final.xlsx), que ya tiene el acomodo de la hoja de Calzado
     de datos/VariablesCE Requeridas_02NOV25.xlsx pero con textos, un renglón extra "0 a 10" y
     columnas de control, y escribe una base que el motor de Censos puede leer:
@@ -53,10 +54,32 @@ REGLAS DE LA BASE (sección 6.4, incisos a a g)
     Una celda vacía en la plantilla sin texto que diga por qué falta queda vacía y se avisa
     (revisión humana); no detiene el programa.
 
+NOMBRE DE LA HOJA Y CÓDIGO DE CADA UNIDAD (14 dic 2026; contrato para la parte 1 del #151)
+    La hoja se llama de una de dos formas, según un rasgo de la industria en el catálogo:
+    - Plantilla_<código del rector>, de 2 a 6 dígitos: Plantilla_3231 (Gráfica), Plantilla_23
+      (Construcción), Plantilla_484 (Autotransporte de carga), Plantilla_492 (Mensajería). La
+      primera unidad de la hoja es la de ese código.
+    - Plantilla_<clave del catálogo> si la industria NO tiene rector, con la clave escrita como
+      en motores/catalogo_industrias.py (minúsculas, sin acentos): Plantilla_quimica. Su primer
+      bloque es el agregado «Suma de las N clases» y después van las clases (diseño del #141,
+      documentos/arquitectura/Diseno_generar_libro_ce_2026-11-30.md). La clave tiene que estar
+      en el catálogo y ser la misma industria que --industria; si el catálogo le da rector a
+      esa industria, la hoja se llama con el código del rector, no con la clave.
+    Cualquier otro nombre (Plantilla_3231_Porcentajes, Plantilla_Quimica, Plantilla_31-33) no
+    es la plantilla. Es la misma regla que es_plantilla de revisar_variables_ce.py, salvo que
+    aquí la clave se escribe exactamente como en el catálogo, para que haya un solo nombre.
+    El código de cada unidad sale del nivel y el número al inicio de la denominación, con la
+    forma de _RE_UNIDAD del motor («Rama 3231 …», «Subsector 484 …», «Sector 23 …»), y el
+    número de dígitos tiene que ser el de su nivel en el SCIAN (sector 2, subsector 3, rama 4,
+    subrama 5, clase 6). Así no se toman como código los números de un estrato («De 11 a 50»),
+    de un año ni el de «Suma de las 15 clases», y «Sector 31-33» o «Sector 48-49» (sectores
+    con guion, que el motor no lee como unidad) detienen el programa en vez de leerse como 31
+    o 48; tampoco vale «Sector 31» (ni 32, 33, 48 o 49) solo. Si la clave ya está en el catálogo, cada código tiene que estar en él (abajo).
+
 COMPROBACIONES
     Las columnas se reconocen por su ENCABEZADO y su sección (fila de arriba, extendida a todo
     su rango combinado), no por su letra; los renglones por su unidad (código en la
-    denominación) y su estrato. Si la clave de --industria ya está en
+    denominación, como se explica arriba) y su estrato. Si la clave de --industria ya está en
     motores/catalogo_industrias.py, sus códigos tienen que coincidir con los de la plantilla.
     Antes de guardar la base con su nombre definitivo se vuelve a abrir y se comprueba: una
     sola hoja, encabezados iguales a la referencia, ninguna fórmula, solo números, ningún
@@ -66,7 +89,8 @@ COMPROBACIONES
 Uso, desde la raíz del proyecto (en Windows se escribe python):
     python generar_base_limpia.py --industria Grafica
     python generar_base_limpia.py <ruta del libro> --industria Grafica
-Sin ruta, busca en documentos/industria_grafica/ el único libro con una hoja Plantilla_<código>.
+Sin ruta, busca en documentos/industria_grafica/ el único libro con una hoja Plantilla_<código>
+o Plantilla_<clave>.
 """
 import argparse
 import hashlib
@@ -102,8 +126,24 @@ HOJA_REFERENCIA = "Calzado"
 CARPETA_LIBROS = AQUI / "documentos" / "industria_grafica"
 SALIDA = AQUI / "resultados" / "base_limpia"
 
-PATRON_HOJA_PLANTILLA = re.compile(r"^Plantilla_(\d{4,6})$")
-PATRON_CODIGO = re.compile(r"\b(\d{4,6})\b")
+# Nombre de la hoja (ver NOMBRE DE LA HOJA Y CÓDIGO DE CADA UNIDAD): Plantilla_<código del
+# rector, de 2 a 6 dígitos> o Plantilla_<clave del catálogo> si la industria no tiene rector.
+PATRON_HOJA_PLANTILLA = re.compile(r"^Plantilla_(\S+)$")
+PATRON_CODIGO_HOJA = re.compile(r"^\d{2,6}$")
+# Código de una unidad: el nivel y el número al inicio de la denominación, con la misma forma
+# que _RE_UNIDAD del motor de Censos ("Rama 3231 Impresión…", "Subsector 484 Autotransporte…",
+# "Sector 23 Construcción"). Un número suelto en otra parte del texto no cuenta.
+PATRON_UNIDAD = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+(\d+)\s+(.+)$")
+# En el SCIAN el número de dígitos dice el nivel: sector 2, subsector 3, rama 4, subrama 5 y
+# clase 6. Un número con otra longitud (un año, un estrato) no es el código de esa unidad.
+DIGITOS_POR_NIVEL = {"Sector": 2, "Subsector": 3, "Rama": 4, "Subrama": 5, "Clase": 6}
+# Sectores que el SCIAN publica con guion (31-33 manufacturas, 48-49 transportes): agrupan
+# varios sectores y el motor no los lee como unidad; no se confunden con el sector 31 o 48.
+PATRON_CODIGO_CON_GUION = re.compile(r"^(Clase|Rama|Subrama|Subsector|Sector)\s+\d+-\d+")
+SECTORES_CON_GUION = {"31": "31-33", "32": "31-33", "33": "31-33", "48": "48-49", "49": "48-49"}
+# Bloque agregado de una industria sin rector («Suma de las 15 clases», acuerdo del #141):
+# no es una unidad SCIAN; solo puede ser el primer bloque de una hoja Plantilla_<clave>.
+AGREGADO = "Suma de"
 TOTAL = "Total de la actividad"
 # Renglón extra del libro con los tres estratos micro juntos, "0 a 10 (Hasta 2 + 3 a 5 + 6 a
 # 10)". Es un rasgo de la fuente (temas que el INEGI publica solo en "0 a 10"), no de una
@@ -165,6 +205,48 @@ def dentro_de(ruta, carpeta):
 
 def letra(col):
     return get_column_letter(col)
+
+
+def identificar_hoja(nombre):
+    """Qué identifica a una hoja Plantilla_<…>: ("codigo", "3231") si lleva el código del
+    rector (2 a 6 dígitos), ("clave", "quimica") si lleva una clave del catálogo, escrita
+    como la escribe el catálogo, o None si no es la plantilla ("Plantilla_3231_Porcentajes",
+    "Plantilla_Quimica" o "Plantilla_31-33" no lo son)."""
+    m = PATRON_HOJA_PLANTILLA.match(str(nombre).strip())
+    if not m:
+        return None
+    sufijo = m.group(1)
+    if PATRON_CODIGO_HOJA.match(sufijo):
+        return "codigo", sufijo
+    if sufijo in catalogo.CATALOGO:
+        return "clave", sufijo
+    return None
+
+
+def unidad_de(denominacion):
+    """Código de la unidad que nombra una denominación: (código, None), (AGREGADO, None) para
+    el bloque «Suma de …», o (None, motivo) si no se reconoce. El código sale solo del nivel y
+    el número al inicio (PATRON_UNIDAD), así que los números de un estrato ("De 11 a 50"), de
+    un año o de «Suma de las 15 clases» nunca se toman como código."""
+    t = " ".join(str(denominacion).split())
+    if t.startswith(AGREGADO + " "):
+        return AGREGADO, None
+    m = PATRON_UNIDAD.match(t)
+    if m:
+        nivel, codigo = m.group(1), m.group(2)
+        if len(codigo) != DIGITOS_POR_NIVEL[nivel]:
+            return None, (f"dice «{nivel} {codigo}», pero en el SCIAN un código de "
+                          f"{nivel.lower()} tiene {DIGITOS_POR_NIVEL[nivel]} dígitos")
+        if nivel == "Sector" and codigo in SECTORES_CON_GUION:
+            return None, (f"dice «Sector {codigo}», pero en el SCIAN ese sector es el "
+                          f"{SECTORES_CON_GUION[codigo]}, que agrupa varios; el motor no lo "
+                          "lee como una unidad")
+        return codigo, None
+    if PATRON_CODIGO_CON_GUION.match(t):
+        return None, ("trae un código con guion (como 31-33 o 48-49), que agrupa varios "
+                      "sectores; el motor no lo lee como una unidad")
+    return None, ("no empieza con el nivel y el código SCIAN (por ejemplo «Rama 3231 …», "
+                  "«Subsector 484 …» o «Sector 23 …»)")
 
 
 def como_se_guarda(valor):
@@ -271,7 +353,7 @@ def leer_referencia(ruta):
 
 # ------------------------------------------------------------------ libro del EQUIPO EXCEL
 def buscar_libro(carpeta=CARPETA_LIBROS):
-    """El único libro de la carpeta con una hoja Plantilla_<código>."""
+    """El único libro de la carpeta con una hoja Plantilla_<código> o Plantilla_<clave>."""
     carpeta = Path(carpeta)
     candidatos = []
     for f in sorted(carpeta.glob("*.xlsx")):
@@ -280,7 +362,7 @@ def buscar_libro(carpeta=CARPETA_LIBROS):
         wb = load_workbook(f, read_only=True)
         nombres = wb.sheetnames
         wb.close()
-        if any(PATRON_HOJA_PLANTILLA.match(n.strip()) for n in nombres):
+        if any(identificar_hoja(n) for n in nombres):
             candidatos.append(f)
     uso = "python generar_base_limpia.py <ruta del libro> --industria <Clave>"
     if not candidatos:
@@ -329,14 +411,23 @@ def leer_plantilla(ruta, ref):
     """Lee la hoja Plantilla_<código> y clasifica cada celda de cada renglón."""
     wb_f = load_workbook(ruta)                  # lo escrito en cada celda (fórmulas)
     wb_v = load_workbook(ruta, data_only=True)  # lo que Excel calculó y guardó
-    hojas = [h for h in wb_f.sheetnames if PATRON_HOJA_PLANTILLA.match(h.strip())]
+    hojas = [h for h in wb_f.sheetnames if identificar_hoja(h)]
     if len(hojas) != 1:
-        raise BaseNoGenerada([f"{Path(ruta).name}: se esperaba UNA hoja Plantilla_<código> y hay "
-                              f"{len(hojas)} ({', '.join(hojas) or 'ninguna'})."])
+        raise BaseNoGenerada([f"{Path(ruta).name}: se esperaba UNA hoja Plantilla_<código> o "
+                              f"Plantilla_<clave del catálogo> y hay {len(hojas)} "
+                              f"({', '.join(hojas) or 'ninguna'})."])
     nombre = hojas[0]
-    codigo_hoja = PATRON_HOJA_PLANTILLA.match(nombre.strip()).group(1)
+    tipo_hoja, ident_hoja = identificar_hoja(nombre)
     ws_f, ws_v = wb_f[nombre], wb_v[nombre]
     quien = f"Hoja '{nombre}'"
+    if tipo_hoja == "clave":
+        rectores = [c.get("codigo") for c in catalogo.CATALOGO[ident_hoja].get("codigos", [])
+                    if c.get("rol") == "rector"]
+        if rectores:
+            raise BaseNoGenerada([f"{quien}: la industria '{ident_hoja}' tiene rector "
+                                  f"({', '.join(rectores)}) en el catálogo; su hoja se llama "
+                                  f"Plantilla_{rectores[0]}. Plantilla_<clave> es solo para una "
+                                  "industria sin rector."])
     fila, col_denom, col_estrato = localizar_encabezados(ws_f, quien)
 
     # Columnas: cada variable de la referencia, buscada por (sección, encabezado).
@@ -374,18 +465,23 @@ def leer_plantilla(ruta, ref):
                                  "ni a qué estrato pertenecen.")
             continue
         if denom_t:
-            m = PATRON_CODIGO.search(denom_t)
+            codigo, motivo = unidad_de(denom_t)
             if est_n != total:
                 problemas.append(f"{quien}, fila {r}: la unidad '{denom_t}' empieza con el estrato "
                                  f"'{estrato}'; debe empezar con '{TOTAL}'.")
                 actual = None
                 continue
-            if not m:
-                problemas.append(f"{quien}, fila {r}: la denominación '{denom_t}' no trae su "
-                                 "código SCIAN.")
+            if codigo is None:
+                problemas.append(f"{quien}, fila {r}: la denominación '{denom_t}' {motivo}.")
                 actual = None
                 continue
-            actual = {"codigo": m.group(1), "denominacion": denom, "fila": r, "renglones": {}}
+            if codigo == AGREGADO and (tipo_hoja != "clave" or unidades):
+                problemas.append(f"{quien}, fila {r}: el bloque '{denom_t}' solo puede ser el "
+                                 "primer bloque de una hoja Plantilla_<clave del catálogo> "
+                                 "(industria sin rector).")
+                actual = None
+                continue
+            actual = {"codigo": codigo, "denominacion": denom, "fila": r, "renglones": {}}
             unidades.append(actual)
         elif actual is None:
             problemas.append(f"{quien}, fila {r}: el estrato '{estrato}' no tiene arriba una "
@@ -426,9 +522,14 @@ def leer_plantilla(ruta, ref):
 
     if not unidades:
         problemas.append(f"{quien}: no tiene ninguna unidad (renglón con denominación y '{TOTAL}').")
-    elif unidades[0]["codigo"] != codigo_hoja:
+    elif tipo_hoja == "codigo" and unidades[0]["codigo"] != ident_hoja:
         problemas.append(f"{quien}: la primera unidad es la {unidades[0]['codigo']} y la hoja dice "
-                         f"{codigo_hoja}.")
+                         f"{ident_hoja}.")
+    elif tipo_hoja == "clave" and unidades[0]["codigo"] != AGREGADO:
+        problemas.append(f"{quien}: una industria sin rector empieza con el bloque «{AGREGADO} "
+                         f"las N clases» y la primera unidad es la {unidades[0]['codigo']}.")
+    elif tipo_hoja == "clave" and len(unidades) < 2:
+        problemas.append(f"{quien}: después del bloque «{AGREGADO} …» no hay ninguna unidad SCIAN.")
     repetidas = [k for k, n in Counter(u["codigo"] for u in unidades).items() if n > 1]
     if repetidas:
         problemas.append(f"{quien}: las unidades {', '.join(repetidas)} aparecen más de una vez.")
@@ -473,7 +574,8 @@ def leer_plantilla(ruta, ref):
         raise BaseNoGenerada(problemas)
 
     titulo = ws_v.cell(1, col_denom).value
-    return {"hoja": nombre, "codigo": codigo_hoja, "titulo": titulo, "unidades": unidades,
+    return {"hoja": nombre, "tipo_hoja": tipo_hoja, "identificador": ident_hoja,
+            "titulo": titulo, "unidades": unidades,
             "control": control, "cero_a_diez": cero_a_diez, "vacios": vacios}
 
 
@@ -615,8 +717,7 @@ def verificar(ruta, clave, ref, plant):
                 problemas.append(f"Fila {r}: tiene datos sin estrato.")
             continue
         if den is not None:
-            m = PATRON_CODIGO.search(str(den))
-            unidad = m.group(1) if m else None
+            unidad = unidad_de(den)[0]
         en = normalizar(est)
         if en not in estratos_ref and est != ESTRATO_CERO_A_DIEZ:
             problemas.append(f"Fila {r}: el estrato '{est}' no es de la referencia ni '0 a 10'.")
@@ -661,8 +762,13 @@ def generar(ruta_libro, clave, ruta_referencia=REFERENCIA, carpeta_salida=SALIDA
     huella = sha256(ruta_libro)
     ref = leer_referencia(ruta_referencia)
     plant = leer_plantilla(ruta_libro, ref)
-    codigos = [u["codigo"] for u in plant["unidades"]]
+    # El bloque «Suma de …» no es una unidad SCIAN: no se compara con el catálogo.
+    codigos = [u["codigo"] for u in plant["unidades"] if u["codigo"] != AGREGADO]
     problemas = comprobar_titulo(plant["titulo"], ref)
+    if (plant["tipo_hoja"] == "clave"
+            and catalogo.obtener(clave) is not catalogo.CATALOGO[plant["identificador"]]):
+        problemas.append(f"La hoja {plant['hoja']} es de la industria '{plant['identificador']}' "
+                         f"del catálogo y --industria dice '{clave}': revisa --industria.")
     p_cat, avisos, estado_cat = comprobar_catalogo(clave, codigos)
     problemas += p_cat
     if problemas:
