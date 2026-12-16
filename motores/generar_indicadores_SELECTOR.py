@@ -562,6 +562,17 @@ def _renglon_vacio(rec):
             and all(v is None for v in rec["tech"]) and all(v is None for v in rec["sources"]))
 
 
+def _renglon_ausente(e):
+    """Renglón del estrato `e` que la base no trae (D3): todas sus columnas vacías (None, sin
+    dato), igual que un renglón vacío de la base. No es una cifra: completar_estratos_vacios
+    decide después si vale 0 (cuadre) o sigue como faltante."""
+    rec = {"estrato": e, "grupo": group_for(e)}
+    rec.update({k: None for k in CAMPOS_ABSOLUTOS})
+    rec["tech"] = [None] * len(TECH_COLS)
+    rec["sources"] = [None] * len(SOURCE_COLS)
+    return rec
+
+
 def completar_estratos_vacios(b):
     """Aplica el rasgo «estrato vacío sin unidades» a UN bloque recién leído. Un renglón de
     estrato (de b["rows"]; nunca el Total ni "0 a 10") con todas sus columnas vacías pasa a 0
@@ -572,26 +583,50 @@ def completar_estratos_vacios(b):
          decimales, los que publica el INEGI (sin otra tolerancia; DECIMALES_CUADRE_ESTRATO_VACIO);
       4. el bloque no trae un renglón «Estratos Agrupados» ni «99) Todos».
     Con dos o más renglones vacíos se ponen todos en 0 (decisión D1): si los demás ya suman el
-    Total, ninguna cifra puede ser negativa y todos valen 0. Un estrato SIN renglón (la base
-    no lo trae) no entra aquí (decisión D3, pendiente en la bitácora).
+    Total, ninguna cifra puede ser negativa y todos valen 0.
+    Un estrato SIN renglón (la base no lo trae; decisión D3 de Alejandro, 14 dic 2026, caso
+    Gráfica 323120) se agrega primero como renglón vacío (_renglon_ausente), en su lugar de
+    STRATA, y sigue la MISMA regla: 0 si cuadra, faltante si no. Razón: que la base limpia no
+    escriba un renglón sin ninguna cifra (generar_base_limpia.py, regla d) no dice nada más que
+    un renglón vacío; así las hojas finales traen siempre los seis estratos (en blanco si
+    faltan) y las gráficas y oraciones los tratan igual. Sus estratos quedan en
+    b["estratos_sin_renglon"]; sus celdas no se avisan una por una (un aviso por estrato).
+    Los estratos ausentes se completan solo si el bloque no trae «Estratos Agrupados» ni
+    «99) Todos» (regla 4): con estratos agrupados, el que falta está dentro del grupo, no es
+    un estrato sin renglón. Si el bloque trae «0 a 10» (sección 1-bis), los estratos esperados
+    son los de STRATA_0A10 (no se agregan las tres micro) y «0 a 10» queda después del Total;
+    un renglón que no es de STRATA ni «0 a 10» (por ejemplo, «Estratos Agrupados») va al final
+    y nunca se pone en 0 (revisión de Lázaro al #168, 15 dic 2026).
     Si aplica: escribe los 0, quita sus celdas de b["vacios"] (ya no son faltantes) y deja en
-    b["estratos_vacios_cero"] (estrato, fila de la base, cuadre) para la hoja Fuente y la
-    validación. Si hay renglones vacíos y no aplica, deja el motivo en
+    b["estratos_vacios_cero"] (estrato, fila de la base o None sin renglón, cuadre) para la
+    hoja Fuente y la validación. Si hay renglones vacíos y no aplica, deja el motivo en
     b["estratos_vacios_sin_cero"] y los renglones siguen como faltantes. Devuelve el bloque."""
     rows = b["rows"]
     if not rows or norm(rows[0]["estrato"]) != "Total de la actividad":
         return b
-    vacios = [r for r in rows[1:] if _renglon_vacio(r)]
+    # Regla 4: el renglón agrupado puede venir en no_reconocidos (así lo deja read_blocks_ws) o
+    # entre los renglones del bloque.
+    agrupados = [str(t).strip() for t in ([t for _c, t in b.get("no_reconocidos", [])]
+                                          + [r["estrato"] for r in rows[1:]])
+                 if "agrupad" in str(t).lower() or "todos" in str(t).lower()]
+    presentes = {norm(r["estrato"]) for r in rows[1:]}
+    esperados = STRATA_0A10 if ESTRATO_0A10 in presentes else STRATA
+    ausentes = [] if agrupados else [e for e in esperados if e not in presentes]
+    if ausentes:
+        orden = [ESTRATO_0A10] + STRATA
+        rows[1:] = sorted(rows[1:] + [_renglon_ausente(e) for e in ausentes],
+                          key=lambda r: (orden.index(norm(r["estrato"]))
+                                         if norm(r["estrato"]) in orden else len(orden)))
+        b["estratos_sin_renglon"] = ausentes
+    vacios = [r for r in rows[1:] if norm(r["estrato"]) in STRATA and _renglon_vacio(r)]
     if not vacios:
         return b
     nombres = [norm(r["estrato"]) for r in vacios]
     filas = {}
     for celda, _var, e in b.get("vacios", []):
         filas.setdefault(e, int(re.sub(r"\D", "", celda)))
-    total, otros = rows[0], [r for r in rows[1:] if not _renglon_vacio(r)]
+    total, otros = rows[0], [r for r in rows[1:] if not any(r is v for v in vacios)]
     motivo = None
-    agrupados = [t for _c, t in b.get("no_reconocidos", [])
-                 if "agrupad" in t.lower() or "todos" in t.lower()]
     if agrupados:
         motivo = f"el bloque trae el renglón «{agrupados[0]}» (estratos agrupados por confidencialidad)"
     else:
@@ -604,7 +639,12 @@ def completar_estratos_vacios(b):
             else:
                 suma = round(sum(r[k] for r in otros), DECIMALES_CUADRE_ESTRATO_VACIO)
                 tot = round(total[k], DECIMALES_CUADRE_ESTRATO_VACIO)
-                if suma != tot:
+                if suma != tot and ausentes:
+                    # Sin cifras (D3): un estrato que la base no trae puede ser confidencial (323120);
+                    # suma y Total juntos dejarían despejar lo que el INEGI protege (Lic., 10 dic 2026).
+                    motivo = (f"los demás estratos no suman el Total de {etiqueta} (comparados con "
+                              f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales)")
+                elif suma != tot:
                     motivo = (f"los demás estratos suman {_cifra_texto(suma)} de {etiqueta} y el Total "
                               f"es {_cifra_texto(tot)} (comparados con "
                               f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales)")
@@ -624,14 +664,22 @@ def completar_estratos_vacios(b):
     return b
 
 
+def donde_estrato_vacio(b, e, fila):
+    """'(hoja …, fila … de la base): el renglón viene vacío en la base' o, si la base no trae
+    el renglón (D3), '(hoja …): la base no trae el renglón'. Para la nota y la validación."""
+    if e in b.get("estratos_sin_renglon", []):
+        return f"(hoja '{b.get('hoja')}'): la base no trae el renglón"
+    return f"(hoja '{b.get('hoja')}', fila {fila} de la base): el renglón viene vacío en la base"
+
+
 def nota_estratos_vacios_cero(b):
     """Texto de una línea por renglón al que se aplicó el rasgo (hoja Fuente y validación)."""
     textos = []
     for e, fila, cuadre in b.get("estratos_vacios_cero", []):
         sumas = ", ".join(f"{_ETIQUETAS_CUADRE[k]} ({_cifra_texto(v)})" for k, v in cuadre.items())
         textos.append(
-            f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}', fila {fila} de la base): el renglón "
-            f"viene vacío en la base y los demás estratos suman el Total en {sumas} (comparados con "
+            f"'{b['title']}', estrato '{e}' {donde_estrato_vacio(b, e, fila)} "
+            f"y los demás estratos suman el Total en {sumas} (comparados con "
             f"{DECIMALES_CUADRE_ESTRATO_VACIO} decimales, los que publica el INEGI), sin estratos "
             f"agrupados. El programa lo toma como estrato sin unidades económicas: todas sus "
             f"variables valen 0 (cifra derivada) y sus porcentajes llevan «{MARCA_NO_APLICABLE}». "
@@ -1294,7 +1342,10 @@ def _estratos_con_unidades(rows):
     micro, 376 de 400 unidades), a la comparación le faltan estratos que SÍ tienen unidades:
     devuelve None y la oración no se escribe (decir "todos los estratos" con solo las micro
     sería falso; revisión de Alejandro al #108, 23 nov 2026). También None si el Total o un
-    estrato presente no trae sus unidades (faltante: bloquea, no se adivina)."""
+    estrato presente no trae sus unidades (faltante: bloquea, no se adivina). Desde la D3
+    (14 dic 2026) los bloques leídos de la base ya traen los seis renglones
+    (completar_estratos_vacios): en 323120 los tres de 11 o más llegan sin unidades (faltantes)
+    y el resultado es el mismo, None; la suma de arriba cubre los bloques armados de otro modo."""
     idx = {norm(r["estrato"]): r for r in rows[1:]}
     presentes = [e for e in orden_estratos(rows) if e in idx]
     ue_total = rows[0]["ue"] if rows else None
@@ -1890,6 +1941,11 @@ def verificar_ce(blocks, files):
     for b in blocks:
         res["metodologicos"].extend(nota_estratos_vacios_cero(b))
         for e, fila, motivo in b.get("estratos_vacios_sin_cero", []):
+            if e in b.get("estratos_sin_renglon", []):      # D3: un aviso por estrato
+                dat(f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}'): la base no trae el "
+                    f"renglón y NO se toma como estrato sin unidades porque {motivo}; sus celdas "
+                    f"quedan vacías (faltantes) en las hojas finales")
+                continue
             dat(f"'{b['title']}', estrato '{e}' (hoja '{b.get('hoja')}', fila {fila} de la base): el "
                 f"renglón viene vacío y NO se toma como estrato sin unidades porque {motivo}; sus "
                 f"celdas siguen como faltantes")
