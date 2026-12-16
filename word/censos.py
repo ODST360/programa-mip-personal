@@ -188,6 +188,12 @@ def png_unidad_ce(clave, codigo):
 # Word, en lugar de un [PENDIENTE], explica con una nota que la fuente no publica el tema por
 # clase. Se detecta en la hoja final del indicador: el bloque de la unidad no trae ninguna cifra
 # publicada (ni número ni "—") y el del agregado sí. Solo se mira si hay cifra; no se calcula.
+# El rasgo es «el tema solo se publica por rama», no «la industria tiene rector» (15 dic 2026):
+# en una industria sin rector y con clases de varias ramas (Química, 15 clases de seis ramas)
+# ninguna clase ni el bloque «Suma de …» traen cifras del tema, porque el INEGI solo publica los
+# tabulados 80, 25, 18 y 22 hasta rama (motores/libro_ce.py, «Solo a nivel rama»). El Word no
+# escribe una página por clase: va una nota por cada rama que contiene clases de la industria
+# (los cuatro primeros dígitos del código SCIAN de la clase), con las clases que agrupa.
 HOJA_FINAL_CE = {"02": "Hoja1", "03": "Hoja1", "04": "Hoja1", "06": "Tablas", "07": "Tablas",
                  "08": "Tablas", "10": "Final", "11": "Final"}
 _RE_BLOQUE_UNIDAD = re.compile(r"^(Rama|Clase|Subrama|Subsector|Sector)\s+(\d{2,6})\b")
@@ -231,6 +237,37 @@ def unidades_sin_cifra_ce(carpeta, num):
             if dueno:
                 cuenta[dueno[-1]] += 1
     return inicios[0][1], cuenta
+
+
+def unidades_sin_tema(leido, unidades):
+    """(unidades sin el tema, True si el tema va por rama) a partir de lo que devuelve
+    unidades_sin_cifra_ce. Rasgo «el tema solo se publica por rama»:
+    (a) el primer bloque (el agregado, «Rama 3254 …») trae cifras: faltan las unidades sin
+        cifras; la rama es la industria y basta una nota (Gráfica, Farmacéutica);
+    (b) el primer bloque es una de las unidades (no hay bloque de agregado con título SCIAN:
+        «Suma de las N clases» no lo tiene), todas son clases o subramas (código de 5 o 6
+        dígitos) y ninguna trae cifras: el tema existe solo por rama y la etapa 1 no lo trae
+        por rama (Química); va una nota por rama.
+    Cualquier otro caso (o una hoja que no se pudo leer): ninguna unidad falta."""
+    if leido is None or not unidades:
+        return set(), False
+    primero, cuenta = leido
+    vacias = {cod for cod in unidades if cuenta.get(cod, 0) == 0}
+    if cuenta.get(primero, 0) > 0:
+        return vacias - {primero}, False
+    if primero in unidades and vacias == set(unidades) and all(len(c) >= 5 for c in unidades):
+        return vacias, True
+    return set(), False
+
+
+def ramas_de_unidades(unidades):
+    """{rama: [códigos de sus unidades]} en el orden de `unidades`. La rama de una clase o
+    subrama es la de los cuatro primeros dígitos de su código SCIAN (estructura del
+    clasificador, no un cálculo con cifras)."""
+    ramas = {}
+    for cod in unidades:
+        ramas.setdefault(cod[:4], []).append(cod)
+    return ramas
 
 
 def carpeta_censos(xls, industria):
@@ -780,17 +817,19 @@ def capitulo_censos(doc, xls, industria, IND, estados=None, personal=None):
                      for cod in unidades}
     nivel = nombre_unidad[unidades[0]].split(" ")[1] if unidades else ""
     sin_tema_cache = {}
+    solo_por_rama = set()   # temas que el INEGI publica por rama y la etapa 1 no trae por rama
 
     def sin_tema(num):
-        """Unidades cuyo tema `num` no publica la fuente (rasgo «clase que una fuente no
-        publica»): su bloque en la hoja final no trae ninguna cifra y el del agregado sí."""
+        """Unidades cuyo tema `num` no publica la fuente (rasgo «el tema solo se publica por
+        rama»). Dos formas, leídas en la hoja final: (a) el bloque del agregado trae cifras y
+        el de la unidad no (Gráfica, Farmacéutica: la rama es la industria); (b) no hay bloque
+        de agregado con cifras y ninguna clase o subrama trae cifras del tema (Química: cada
+        rama que contiene clases va en `solo_por_rama`). Solo se mira si hay cifra."""
         if num not in sin_tema_cache:
             leido = unidades_sin_cifra_ce(carpeta, num) if unidades else None
-            faltan = set()
-            if leido is not None:
-                primero, cuenta = leido
-                if cuenta.get(primero, 0) > 0:
-                    faltan = {cod for cod in unidades if cod != primero and cuenta.get(cod, 0) == 0}
+            faltan, por_rama = unidades_sin_tema(leido, unidades)
+            if por_rama:
+                solo_por_rama.add(num)
             sin_tema_cache[num] = faltan
         return sin_tema_cache[num]
 
@@ -807,6 +846,19 @@ def capitulo_censos(doc, xls, industria, IND, estados=None, personal=None):
         info["sin_tema"].append(texto)
         parrafo(doc, texto)
 
+    def notas_por_rama():
+        """Una nota por rama (los cuatro primeros dígitos del código de la clase, en el orden de
+        la hoja Oraciones), con la misma oración que la nota por unidad: las clases que agrupa y
+        la rama en la que el INEGI publica el tema."""
+        ramas = ramas_de_unidades(unidades)
+        for rama, codigos in ramas.items():
+            nombres = [nombre_unidad[cod] for cod in codigos]
+            texto = (f"Los Censos Económicos no publican este tema para {lista_y(nombres)}: "
+                     f"el INEGI lo publica solo para la rama {rama}.")
+            info["sin_tema"].append(texto)
+            parrafo(doc, texto)
+        return len(ramas)
+
     def galeria_unidades(num, clave, ancho, que, nota=None, una_por_pagina=False, antes_de_cada=None):
         """Una gráfica (o tabla) por unidad, en página nueva después de la de la industria:
         el PNG por unidad del EQUIPO EXCEL con el título de la industria armado con la
@@ -816,9 +868,14 @@ def capitulo_censos(doc, xls, industria, IND, estados=None, personal=None):
             return
         faltan = sin_tema(num)
         if faltan and faltan == set(unidades):
-            # Ninguna unidad trae el tema: una sola nota, sin páginas por unidad.
-            nota_sin_tema()
-            info["incluidas"].append(f"{que}: no se publica por {nivel}")
+            # Ninguna unidad trae el tema: sin páginas por unidad. Si la rama es la industria,
+            # una sola nota; si las clases son de varias ramas, una nota por rama.
+            if num in solo_por_rama:
+                n = notas_por_rama()
+                info["incluidas"].append(f"{que}: no se publica por {nivel}; nota por rama ({n})")
+            else:
+                nota_sin_tema()
+                info["incluidas"].append(f"{que}: no se publica por {nivel}")
             return
         salto_pagina(doc)
         for cod in unidades:
