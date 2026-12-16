@@ -133,8 +133,8 @@ CARPETA_REAL = Path(os.environ.get("CE_DATOS_ABIERTOS", ec.CARPETA_POR_OMISION))
 class P78ContraLasMaquetas(unittest.TestCase):
     """Oraciones de la p. 78 copiadas de prompts/referencias/maquetas_2026-12-09/revisados/
     (MaquetaCalzado26_B.docx y Maqueta_Cemento26.docx), con los ZIP reales de los Censos 2024.
-    Solo el nombre de la industria es variable (CLAUDE.md): se pasa el de la maqueta. El catálogo
-    nombra a Cemento «la industria del cemento y productos de concreto»."""
+    Solo el nombre de la industria es variable (CLAUDE.md): se pasa el de la maqueta. Desde el #170
+    (15 dic 2026) el catálogo nombra a Cemento «la industria del cemento», como su maqueta."""
 
     MAQUETA = {
         ("calzado", "la industria del calzado"):
@@ -147,7 +147,7 @@ class P78ContraLasMaquetas(unittest.TestCase):
     ORDEN_BARRAS = {"calzado": ["Comercios", "Servicios", "Economía total", "Industria del calzado",
                                 "Industrias manufactureras"],
                     "cemento": ["Comercios", "Servicios", "Economía total", "Industrias manufactureras",
-                                "Industria del cemento y productos de concreto"]}
+                                "Industria del cemento"]}
 
     @classmethod
     def setUpClass(cls):
