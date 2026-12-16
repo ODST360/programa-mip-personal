@@ -83,8 +83,10 @@ REGLAS (sección 4 del diseño; cifras DERIVADAS marcadas así)
     Clase dividida en el SCIAN 2023 (rasgo; CLASES_DIVIDIDAS): en la serie homologada la clase
         vieja quedó en uno de los códigos nuevos (312144 de 2003 a 2018 incluye al mezcal); esa
         unidad sola no tiene serie comparable antes de 2023 y se omite con aviso.
-    Dato de 2025 de la p. 44 (DENUE): no está en esta fuente; su columna queda vacía y la
-        oración, sin valor (pregunta T-8).
+    Dato de 2025 de la p. 44 (DENUE): no está en esta fuente; su columna queda vacía (pregunta
+        T-8). Mientras, la oración «creció de X en 2003, a Y en 2025» llega a 2023, el último censo,
+        con «creció» o «disminuyó» (rótulo «Verbo unidades económicas», CÁLCULO de esta etapa;
+        propuesta de Alejandro del 15 dic 2026).
 """
 import argparse
 import csv
@@ -533,6 +535,17 @@ def generar(clave_industria, fuente, ruta):
         ora("Número de unidades económicas", u, f"Unidades económicas {a1}", h[a1]["UE"], regla, origen)
         ora("Número de unidades económicas", u, "Unidades económicas 2025", None, "DENUE",
             "sin valor: el dato de 2025 sale del DENUE, que esta fuente no trae (pregunta T-8)")
+        # Verbo de la oración de las pp. 44 a 46 (CÁLCULO de esta etapa, como el de la p. 79): la
+        # maqueta dice «creció de X en 2003, a Y en 2025»; mientras no llegue el dato del DENUE
+        # (T-8) la oración llega a 2023, el último censo (propuesta de Alejandro, 15 dic 2026).
+        u0, u1 = h[a0]["UE"], h[a1]["UE"]
+        if u0 is None or u1 is None or u0 == u1:
+            verbo_ue, nota_ue = None, "; sin valor: falta una de las dos cifras o son iguales"
+        else:
+            verbo_ue, nota_ue = ("creció" if u1 > u0 else "disminuyó"), ""
+        ora("Número de unidades económicas", u, "Verbo unidades económicas", verbo_ue,
+            f"«creció» si las unidades de {a1} son más que las de {a0}; «disminuyó» si son menos",
+            origen + nota_ue)
         m0, m1 = r1(pct(h[a0]["H001C"], h[a0]["H001A"])), r1(pct(h[a1]["H001C"], h[a1]["H001A"]))
         origen_m = f"Hist_Mujeres; H001C / H001A × 100 de {nombre_zip('nac', '2004')} y {nombre_zip('nac', '2024')}"
         regla_m = "mujeres / personal ocupado total × 100, un decimal"
