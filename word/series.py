@@ -87,6 +87,26 @@ NOTA_RANKING = ("Nota: El PIB total que se utiliza para compararlo con el PIB de
                 "medido a precios básicos, ya que no incluye impuestos ni subsidios. También se le conoce "
                 "como Valor Agregado a precios básicos.")
 
+# Notas de alcance de la etapa 1b (motores/series_pib.py y motores/series_scnm.py, 15 dic 2026):
+# cuando el SCNM no publica la industria tal cual, la etapa 1 usa la suma de sus unidades, la rama o
+# el subsector completo que la contiene, o el último año con dato completo, y escribe en Oraciones
+# una nota «Nota: …» con estos rótulos. El Word la copia tal cual bajo la gráfica, como las notas de
+# las clases que no se publican; si el rótulo no está, no hay nota.
+ROTULOS_NOTA = {"s01": ("Nota de alcance PIB",),
+                "s02": ("Nota de alcance participación", "Nota de total participación"),
+                "s03": ("Nota de alcance ranking",),
+                "s07": ("Nota de alcance puestos", "Nota de año puestos"),
+                "s08": ("Nota de alcance remuneraciones", "Nota de año remuneraciones")}
+# Rótulo que escribe la etapa 1b cuando la participación de la p. 6 se mide contra la economía total
+# (rasgo del catálogo "participacion_en", maqueta de Construcción); si está, la p. 6 lleva los textos
+# de esa maqueta en lugar de los de las manufacturas.
+R_PARTICIPACION_ECONOMIA = "Participación en la economía total, último trimestre"
+# Rótulo que escribe la etapa 1b cuando el ranking de la p. 7 no es entre las ramas sino entre los
+# subsectores (industria sin rector hecha de subsectores; maqueta de Textil): la p. 7 lleva los
+# textos de esa maqueta.
+R_NIVEL_RANKING = "Unidades del ranking"
+NIVEL_SUBSECTORES = "subsectores"
+
 PATRON_ENCABEZADO = re.compile(r"^\s*(\d{2}-\d{2}|\d{2,6})\s*-\s*(.+?)\s*$")
 PATRON_CLASE_ROTULO = re.compile(r", clase (\d{2,6})$")
 # Valor que la etapa 1 escribe en Oraciones cuando la fuente no publica la serie de un código
@@ -327,19 +347,31 @@ class _Paginas:
             self.marcar(f"{nombre_pagina}: la clase {codigo} no tiene valor ({motivo})")
 
     def grafica(self, clave, fuente_texto, nota=""):
+        """PNG de la página con su nota o notas (texto o lista) y la fuente debajo."""
+        notas = [n for n in ([nota] if isinstance(nota, str) else list(nota)) if n]
         ruta = imagen_series(self.carpeta, clave)
         if ruta is None:
             self.info["faltan_png"].append(IMAGENES_SERIES[clave])
             self.marcar(f"falta Series/graficas/{IMAGENES_SERIES[clave]} (la dibuja la etapa 1b, "
                         "motores/graficas_series.py del EQUIPO EXCEL)")
-            if nota:
-                nota_pie(self.doc, nota)
+            for n in notas:
+                nota_pie(self.doc, n)
             return False
         foto(self.doc.add_paragraph(), ruta, ANCHO_GRAFICA_SERIES)
-        if nota:
-            nota_pie(self.doc, nota)
+        for n in notas:
+            nota_pie(self.doc, n)
         parrafo(self.doc, fuente_texto, 10, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=8)
         return True
+
+    def notas_alcance(self, *rotulos):
+        """Las notas de alcance que escribió la etapa 1b en Oraciones (ROTULOS_NOTA), tal cual, en
+        el orden pedido; las que no están o vienen vacías no se ponen. No son cifras: no cuentan."""
+        notas = []
+        for rotulo in rotulos:
+            v = self.oraciones.get(rotulo, (None, ""))[0]
+            if isinstance(v, str) and v.strip():
+                notas.append(v.strip())
+        return notas
 
     def nota_no_publicadas(self, codigos, fuente):
         if not codigos:
@@ -390,7 +422,7 @@ def _pagina_pib(p):
         parrafo(doc, f"El PIB de {IND} registró una variación de {pct(var)} en el {periodo} respecto al mismo "
                      "trimestre del año anterior.")
     titulo_grafica(doc, f"Evolución del PIB de {IND}", unidad or "")
-    p.grafica("s01", FUENTE_SCNM)
+    p.grafica("s01", FUENTE_SCNM, p.notas_alcance(*ROTULOS_NOTA["s01"]))
     p.info["incluidas"].append("PIB trimestral")
     salto_pagina(doc)
     return True
@@ -403,6 +435,8 @@ def _pagina_participacion(p):
     motivo = hoja_sin_datos(p.wb, HOJA_S2)
     if motivo:
         return p.pagina_pendiente(f"Participación en manufacturas: {motivo}")
+    if R_PARTICIPACION_ECONOMIA in p.oraciones:
+        return _pagina_participacion_economia(p)
     subtitulo(doc, f"Participación de {IND} en las manufacturas")
     periodo, _ = p.valor("Periodo participación")
     part, motivo_part = p.valor("Participación en manufacturas, último trimestre")
@@ -412,8 +446,27 @@ def _pagina_participacion(p):
         parrafo(doc, f"En el {periodo}, el PIB de {IND} representó {pct(part)} del PIB de las Industrias "
                      "manufactureras.")
     titulo_grafica(doc, f"Participación del PIB de {IND} en el PIB de las manufacturas", "Porcentaje")
-    p.grafica("s02", FUENTE_SCNM)
+    p.grafica("s02", FUENTE_SCNM, p.notas_alcance(*ROTULOS_NOTA["s02"]))
     p.info["incluidas"].append("Participación en manufacturas")
+    salto_pagina(doc)
+    return True
+
+
+def _pagina_participacion_economia(p):
+    """Página 6 cuando la etapa 1b mide la participación contra la economía total (hoja S2,
+    valor agregado contra valor agregado a precios corrientes; rasgo del catálogo). Los textos son
+    los de la maqueta de Construcción (MaquetaConstrucción25.docx, p. 6), palabra por palabra."""
+    doc, IND = p.doc, p.IND
+    subtitulo(doc, f"Participación de {IND} en la economía total")
+    periodo, _ = p.valor("Periodo participación")
+    part, motivo_part = p.valor(R_PARTICIPACION_ECONOMIA)
+    if periodo is None or part is None:
+        p.marcar(f"Participación en la economía total: {motivo_part if part is None else 'sin periodo en la hoja Oraciones'}")
+    else:
+        parrafo(doc, f"En el {periodo}, {IND} representó {pct(part)} del PIB de la economía total.")
+    titulo_grafica(doc, f"Participación del PIB de {IND} en el PIB de la economía total", "Porcentaje")
+    p.grafica("s02", FUENTE_SCNM, p.notas_alcance(*ROTULOS_NOTA["s02"]))
+    p.info["incluidas"].append("Participación en la economía total")
     salto_pagina(doc)
     return True
 
@@ -431,16 +484,24 @@ def _pagina_ranking(p):
     part, motivo_part = p.valor("Participación en manufacturas, año del ranking")
     lugar, _ = p.valor("Lugar en el ranking")
     ramas, _ = p.valor("Número de ramas")
+    # Ranking entre los subsectores (rótulo R_NIVEL_RANKING): textos de la maqueta de Textil (p. 7),
+    # palabra por palabra; si no, los de la VF.
+    por_subsectores = p.oraciones.get(R_NIVEL_RANKING, (None, ""))[0] == NIVEL_SUBSECTORES
     if None in (anio, part, lugar, ramas):
         p.marcar(f"Ranking de las ramas manufactureras: {motivo_part if part is None else 'la hoja Oraciones no trae el año, el lugar o el número de ramas'}")
+    elif por_subsectores:
+        parrafo(doc, f"{mayuscula(IND)} contribuyó con {pct(part)} del PIB de las manufacturas en {anio}, "
+                     f"posicionándose en el lugar {miles(lugar)} entre los subsectores que conforman las "
+                     "industrias manufactureras, según el SCIAN.")
     else:
         parrafo(doc, f"{mayuscula(IND)} contribuyó con {pct(part)} del PIB de las manufacturas en {anio}, "
                      f"posicionándose en el lugar {miles(lugar)} entre las {miles(ramas)} ramas que conforman "
                      "las industrias manufactureras, según el SCIAN.")
-    titulo_grafica(doc, f"Importancia del PIB de {IND} en las Industrias manufactureras"
+    titulo_grafica(doc, (f"Importancia de {IND} en las Industrias manufactureras" if por_subsectores
+                         else f"Importancia del PIB de {IND} en las Industrias manufactureras")
                         + (f", {anio}" if anio is not None else ""),
                    "Participación porcentual con respecto al PIB de las manufacturas")
-    p.grafica("s03", FUENTE_SCNM, NOTA_RANKING)
+    p.grafica("s03", FUENTE_SCNM, p.notas_alcance(*ROTULOS_NOTA["s03"]) + [NOTA_RANKING])
     p.info["incluidas"].append("Ranking de las ramas")
     salto_pagina(doc)
     return True
@@ -462,7 +523,7 @@ def _pagina_puestos(p):
         parrafo(doc, f"En {anio}, se registraron {miles(puestos)} puestos de trabajo en {IND}, lo que representó "
                      f"la variación de {pct(var)} respecto al año inmediato anterior.")
     titulo_grafica(doc, f"Puestos de trabajo de {IND}", "Número de puestos")
-    p.grafica("s07", FUENTE_SCNM)
+    p.grafica("s07", FUENTE_SCNM, p.notas_alcance(*ROTULOS_NOTA["s07"]))
     p.info["incluidas"].append("Puestos de trabajo")
     salto_pagina(doc)
     return True
@@ -486,7 +547,7 @@ def _pagina_remuneraciones_anuales(p):
                      f"mensuales, este valor representó una variación de {pct(var)} respecto al año inmediato "
                      "anterior.")
     titulo_grafica(doc, f"Promedio de las remuneraciones mensuales por año, de {IND}", "Pesos a precios de 2018")
-    p.grafica("s08", FUENTE_S8)
+    p.grafica("s08", FUENTE_S8, p.notas_alcance(*ROTULOS_NOTA["s08"]))
     p.info["incluidas"].append("Remuneraciones anuales")
     salto_pagina(doc)
     return True

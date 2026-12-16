@@ -130,5 +130,76 @@ class SinExcelDeSeries(unittest.TestCase):
                              and "no hay Excel de series" in x], titulo)
 
 
+def agregar(ruta, hojas=(), oraciones=()):
+    """Agrega al libro SINTÉTICO hojas con datos y filas de Oraciones (cifras inventadas)."""
+    from openpyxl import load_workbook
+    wb = load_workbook(ruta)
+    for hoja in hojas:
+        h = wb.create_sheet(hoja)
+        h.append(["Periodo", "Marca", "9999 - Industria sintética", "Unidad"])
+        h.append(["2026/03", None, 1.0, "sintética"])
+    for rotulo, valor in oraciones:
+        wb["Oraciones"].append(["sintética", rotulo, valor, "sintética", "prueba sintética"])
+    wb.save(ruta)
+
+
+class NotasDeAlcance(unittest.TestCase):
+    """Notas de alcance de la etapa 1b (15 dic 2026): el Word copia tal cual, bajo la gráfica, la
+    nota que escribió la etapa 1 en Oraciones; y la p. 6 con los textos de la maqueta de Construcción
+    cuando la participación es contra la economía total."""
+    IND = "la industria sintética"
+    NOTA_RAMA = ("Nota: el SCNM no publica la clase 999999 en los puestos de trabajo; la cifra es de la rama "
+                 "completa 9999 Rama sintética, que incluye otras actividades.")
+    NOTA_ANIO = "Nota: 2025 sin dato publicado (ND) de los no dependientes; se presenta 2021, el último año con dato completo."
+
+    def generar(self, hojas=(), oraciones=()):
+        with tempfile.TemporaryDirectory() as tmp:
+            agregar(libro_sintetico(tmp, True), hojas, oraciones)
+            doc = Document()
+            info = ws.capitulo_series_produccion(doc, None, "sintetica", self.IND, carpeta_forzada=tmp)
+            ws.capitulo_series_personal_precios(doc, None, "sintetica", self.IND, carpeta_forzada=tmp)
+            return textos(doc), info
+
+    def test_notas_bajo_la_grafica_en_su_orden(self):
+        t, _i = self.generar(oraciones=(("Nota de año puestos", self.NOTA_ANIO),
+                                        ("Nota de alcance puestos", self.NOTA_RAMA),
+                                        ("Nota de alcance ranking", "Nota: sintética del ranking.")))
+        self.assertLess(t.index(self.NOTA_RAMA), t.index(self.NOTA_ANIO))       # alcance, luego año
+        self.assertLess(t.index("Nota: sintética del ranking."), t.index(ws.NOTA_RANKING))
+
+    def test_sin_notas_no_se_agrega_nada(self):
+        t, _i = self.generar()
+        self.assertFalse([x for x in t if x.startswith("Nota:") and x != ws.NOTA_RANKING])
+
+    def test_participacion_contra_la_economia_total(self):
+        t, info = self.generar(hojas=(ws.HOJA_S2,), oraciones=(("Periodo participación", "tercer trimestre de 2026"),
+                                                                (ws.R_PARTICIPACION_ECONOMIA, 7.1)))
+        self.assertIn("Participación de la industria sintética en la economía total", t)
+        self.assertIn("En el tercer trimestre de 2026, la industria sintética representó 7.1% del PIB de la "
+                      "economía total.", t)
+        self.assertIn("Participación del PIB de la industria sintética en el PIB de la economía total", t)
+        self.assertFalse([x for x in t if "PIB de las Industrias manufactureras" in x])
+        self.assertIn("Participación en la economía total", info["incluidas"])
+
+    def test_no_manufacturera_lleva_la_nota_del_total(self):
+        nota = ("Nota: la industria no forma parte de las industrias manufactureras; su participación se mide "
+                "contra el valor agregado bruto total de la economía, a precios corrientes.")
+        t, _i = self.generar(hojas=(ws.HOJA_S2,), oraciones=(("Periodo participación", "tercer trimestre de 2026"),
+                                                             (ws.R_PARTICIPACION_ECONOMIA, 1.3),
+                                                             ("Nota de total participación", nota)))
+        self.assertIn(nota, t)
+        self.assertLess(t.index("Participación del PIB de la industria sintética en el PIB de la economía total"),
+                        t.index(nota))
+
+    def test_ranking_por_subsectores_con_el_texto_de_textil(self):
+        # MaquetaTextil_y_Confecc26, p. 7, palabra por palabra.
+        t, _i = self.generar(oraciones=((ws.R_NIVEL_RANKING, ws.NIVEL_SUBSECTORES),))
+        self.assertIn("La industria sintética contribuyó con 0.3% del PIB de las manufacturas en 2024, "
+                      "posicionándose en el lugar 59 entre los subsectores que conforman las industrias "
+                      "manufactureras, según el SCIAN.", t)
+        self.assertIn("Importancia de la industria sintética en las Industrias manufactureras, 2024", t)
+        self.assertFalse([x for x in t if "entre las 86 ramas" in x])
+
+
 if __name__ == "__main__":
     unittest.main()
