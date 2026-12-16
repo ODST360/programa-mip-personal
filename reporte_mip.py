@@ -191,7 +191,7 @@ except ImportError:
 #   word/formato.py   estilo del Word, imágenes y mapa de encadenamientos
 #   word/censos.py    capítulo de Censos Económicos (prompt 05)
 #   word/clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
-#   word/inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
+#   word/inicio.py    introducción y tarjetas, delimitación, importancia de las clases y clasificadores (W-F)
 #   word/series.py    páginas de series del INEGI: PIB, EMIM, INPC e INPP (W-C y W-E, 1-2 nov 2026)
 #   word/textos_industria.py  frases propias de cada industria que escribe la tutora (24 nov 2026)
 # Se importan con * para que todo siga disponible como reporte_mip.<nombre>
@@ -667,8 +667,8 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     SIN_COMP = ("requiere la hoja «Comparativos» del Excel MIP, que produce el "
                 "EQUIPO EXCEL; ver PLAN_EQUIPO.md, 5.2")
 
-    # 0. Apertura según la maqueta final de Calzado (tarea W-F, 22 oct 2026):
-    # "Delimitación" (p. 2) e "Importancia de las clases" (p. 3), antes del
+    # 0. Apertura según la maqueta final de Calzado (tarea W-F, 22 oct 2026): página 1
+    # (Introducción y tarjetas), "Delimitación" (p. 2) e "Importancia de las clases" (p. 3), antes del
     # capítulo de cadenas de valor. Leen Validacion e InsTot del Excel MIP y la
     # hoja Importancia_clases del Excel 01 de Censos; lo que falta se omite y
     # se avisa (word/inicio.py). "Clasificadores" (p. 97) va al final.
@@ -678,8 +678,16 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # Alejandro: redibujada hasta el capítulo de Censos, la página salía sin gráfica).
     avisos_redibujo += png_temporales_ce(carpeta_ce_inicio)
     avisos_inicio = []
-    ok_d, av = pagina_delimitacion(doc, wb, IND, IND_C)
+    # Página 1 (15 dic 2026, maquetas revisadas del 9 dic): título «Conociendo …», Introducción y
+    # tarjetas. El primer párrafo y el organismo son propios de cada industria y vienen de
+    # word/textos_industria.py; si faltan, lo automático y un [PENDIENTE] (word/inicio.py).
+    av, pend_a = pagina_apertura(doc, wb, xls, IND, carpeta_series_arg)
     avisos_inicio += av
+    pendientes += pend_a
+    incluidas.append("Introducción y tarjetas")
+    ok_d, av, pend_d = pagina_delimitacion(doc, wb, IND, IND_C)
+    avisos_inicio += av
+    pendientes += pend_d
     if ok_d:
         incluidas.append("Delimitación")
     ok_i, av, pend_i = pagina_importancia_clases(doc, carpeta_ce_inicio, IND, IND_C)
