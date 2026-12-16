@@ -106,6 +106,48 @@ class PaginasSCNM(unittest.TestCase):
             self.assertTrue([x for x in t if "PENDIENTE" in x and pagina in x and hoja in x], pagina)
 
 
+    def test_pp_75_76_dentro_de_censos_y_sin_repetir(self):
+        # 15 dic 2026: las pp. 75 y 76 van dentro del capítulo de Censos (paginas_personal); el tramo
+        # de remuneraciones y precios ya no repite el encabezado «Personal ocupado» ni los puestos.
+        with tempfile.TemporaryDirectory() as tmp:
+            libro_sintetico(tmp, True)
+            doc = Document()
+            ws.paginas_personal(doc, None, "sintetica", self.IND, carpeta_forzada=tmp)
+            ws.capitulo_series_personal_precios(doc, None, "sintetica", self.IND, carpeta_forzada=tmp,
+                                                con_personal=False)
+            t = textos(doc)
+        self.assertNotIn("Personal ocupado", t)                 # el título lo pone el capítulo de Censos
+        self.assertEqual(sum(x.startswith("En 2024, se registraron 101,521 puestos de trabajo") for x in t), 1)
+        self.assertLess(t.index("Evolución del número de personas ocupadas"), t.index("Remuneraciones"))
+
+
+class NoAplica(unittest.TestCase):
+    """Rasgo «no aplica a la industria» (15 dic 2026): nota con el motivo, sin [PENDIENTE]. Los textos
+    que reconoce el Word son los que escribe la etapa 1; si allá cambian, esta prueba lo avisa."""
+
+    def test_motivos_de_la_etapa_1(self):
+        sys.path.insert(0, str(RAIZ / "motores"))
+        import inspect
+        import series_s6
+        import series_scnm
+        self.assertTrue(ws.no_aplica(series_s6.MOTIVO_NO_MANUFACTURA))
+        self.assertIn(ws.NO_APLICA[1], inspect.getsource(series_scnm))
+        # una decisión pendiente no es «no aplica»
+        self.assertFalse(ws.no_aplica("la industria (722) no es manufacturera: la participación en el PIB de las "
+                                      "manufacturas no aplica; contra qué total se mide es una decisión pendiente (9.49)"))
+        self.assertFalse(ws.no_aplica("no aplica: el ranking es por rama y la industria es la clase 312144; la "
+                                      "rama que la contiene es 3121 y usarla en su lugar es una decisión pendiente (9.49)"))
+
+    def test_nota_sin_pendiente(self):
+        doc = Document()
+        p = ws._Paginas(doc, None, {}, None, ws._info_vacia(), "la industria sintética")
+        p.nota_no_aplica("Personal ocupado (EMIM)", "la EMIM cubre solo la industria manufacturera (31-33)")
+        t = textos(doc)
+        self.assertEqual(t, ["Nota: Personal ocupado (EMIM), no aplica: la EMIM cubre solo la industria "
+                             "manufacturera (31-33)."])
+        self.assertEqual(p.info["pendientes"], [])
+        self.assertEqual(len(p.info["no_aplica"]), 1)
+
 
 class SinExcelDeSeries(unittest.TestCase):
     """Pendiente 9.62 (26 nov 2026): si la carpeta Series/ no trae el Excel, cada tramo lleva su
@@ -128,6 +170,18 @@ class SinExcelDeSeries(unittest.TestCase):
             self.assertIn(titulo, t)
             self.assertTrue([x for x in t if "PENDIENTE" in x and x.find(titulo) >= 0
                              and "no hay Excel de series" in x], titulo)
+
+    def test_sin_excel_con_las_pp_75_76_en_censos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = Document()
+            info1 = ws.paginas_personal(doc, None, "sintetica", "la industria sintética", carpeta_forzada=tmp)
+            info2 = ws.capitulo_series_personal_precios(doc, None, "sintetica", "la industria sintética",
+                                                        carpeta_forzada=tmp, con_personal=False)
+        t = textos(doc)
+        self.assertIn("pp. 75 y 76", info1["pendientes"][0])
+        self.assertIn("Remuneraciones", t)
+        self.assertNotIn("Personal ocupado", t)
+        self.assertIn("pp. 90 a 95", info2["pendientes"][0])
 
 
 def agregar(ruta, hojas=(), oraciones=()):

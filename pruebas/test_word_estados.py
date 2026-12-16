@@ -64,7 +64,7 @@ class ConLibro(unittest.TestCase):
         est = we.Estados(self.xls, IND)
         est.paginas_estados(doc)
         t = textos(doc)
-        oracion = next(x for x in t if x.startswith("En 2023, la Producción bruta de la industria sintética"))
+        oracion = next(x for x in t if x.startswith("En 2023, la Producción bruta de la Industria sintética"))
         self.assertIn("seis entidades federativas, las cuales representaron el 85.7% de la producción nacional", oracion)
         self.assertIn(we.LEYENDA_ND, t)
         tabla = doc.tables[0]
@@ -87,9 +87,12 @@ class ConLibro(unittest.TestCase):
         est.pagina_numero_ue(doc)
         est.paginas_mujeres(doc)
         t = textos(doc)
-        self.assertTrue(any("del DENUE" in x for x in t))         # sin el dato de 2025, [PENDIENTE]
+        # sin el dato de 2025 del DENUE (T-8) la oración de la maqueta llega a 2023 (15 dic 2026)
+        self.assertTrue(any(x.startswith("El número de unidades económicas de la Industria sintética ")
+                            and x.endswith(" en 2023.") for x in t), t)
+        self.assertFalse(any("PENDIENTE" in x and "unidades económicas" in x for x in t))
         self.assertTrue(any(x.startswith("De 2003 a 2023, la participación de las mujeres en el personal "
-                                         "ocupado de la industria sintética") for x in t))
+                                         "ocupado de la Industria sintética") for x in t))
 
 
     def test_p78_sin_grupos_va_pendiente(self):
@@ -130,8 +133,8 @@ CARPETA_REAL = Path(os.environ.get("CE_DATOS_ABIERTOS", ec.CARPETA_POR_OMISION))
 class P78ContraLasMaquetas(unittest.TestCase):
     """Oraciones de la p. 78 copiadas de prompts/referencias/maquetas_2026-12-09/revisados/
     (MaquetaCalzado26_B.docx y Maqueta_Cemento26.docx), con los ZIP reales de los Censos 2024.
-    Solo el nombre de la industria es variable (CLAUDE.md): se pasa el de la maqueta. El catálogo
-    nombra a Cemento «la industria del cemento y productos de concreto»."""
+    Solo el nombre de la industria es variable (CLAUDE.md): se pasa el de la maqueta. Desde el #170
+    (15 dic 2026) el catálogo nombra a Cemento «la industria del cemento», como su maqueta."""
 
     MAQUETA = {
         ("calzado", "la industria del calzado"):
@@ -144,7 +147,7 @@ class P78ContraLasMaquetas(unittest.TestCase):
     ORDEN_BARRAS = {"calzado": ["Comercios", "Servicios", "Economía total", "Industria del calzado",
                                 "Industrias manufactureras"],
                     "cemento": ["Comercios", "Servicios", "Economía total", "Industrias manufactureras",
-                                "Industria del cemento y productos de concreto"]}
+                                "Industria del cemento"]}
 
     @classmethod
     def setUpClass(cls):
@@ -183,7 +186,7 @@ class SinLibro(unittest.TestCase):
             est = we.Estados(res / "MIP" / "MIP_x.xlsx", IND)
             est.paginas_estados(doc)
             t = textos(doc)
-            self.assertEqual(t[0], "La industria sintética en los estados")
+            self.assertEqual(t[0], "La Industria sintética en los estados")
             self.assertIn("motores/estados_ce.py", t[1])
         finally:
             shutil.rmtree(res)
@@ -194,7 +197,9 @@ class Formato(unittest.TestCase):
         self.assertEqual(we.pct_tabla(83.1546), "83.2")
         self.assertEqual(we.pct_tabla(0.06), "0.06")
         self.assertEqual(we.pct_tabla(0.0003), "0.0003")
+        self.assertEqual(we.Estados(Path("/no/existe/MIP_x.xlsx"), IND).IND, "la Industria sintética")   # como la maqueta
         self.assertEqual(we.pct_tabla(0.0957), "0.1")         # Sinaloa en Calzado: no «0.10»
+        self.assertEqual(we.pct_tabla(0.00996), "0.01")       # Durango en Calzado: no «0.010»
         self.assertEqual(we.pct_tabla(None), "")        # % vacío (decisión 5): en blanco, no «n.d.»
         self.assertEqual(we.pct_tabla("n.d."), "n.d.")
 

@@ -272,7 +272,25 @@ def clases_con_valor(oraciones, rotulo_base, nombres):
 # ----------------------------------------------------------------------- capítulos
 def _info_vacia():
     return {"carpeta": None, "excel": None, "incluidas": [], "faltan_png": [], "pendientes": [],
-            "oraciones": 0, "sin_valor": 0}
+            "no_aplica": [], "oraciones": 0, "sin_valor": 0}
+
+
+# Rasgo «no aplica a la industria» (reparto con Alejandro, 14 dic 2026): una página que, por la
+# naturaleza de la industria, no puede tener dato (la EMIM solo cubre manufacturas; el ranking de
+# la p. 7 es entre ramas manufactureras) no lleva [PENDIENTE], que pide que alguien llene algo,
+# sino una nota con el motivo que escribió la etapa 1, como las notas de las clases que la EMIM
+# no publica. Se reconoce por el texto exacto de esos motivos en la etapa 1:
+#   motores/series_mensuales.py y motores/series_s6.py (MOTIVO_NO_MANUFACTURA) para la EMIM, y
+#   motores/series_scnm.py (motivo del ranking cuando la industria no es manufacturera).
+# Lo que es una decisión pendiente (contra qué total medir la participación, 9.49; usar la rama
+# que contiene a una clase) sigue con [PENDIENTE]. Prueba: pruebas/test_word_series.py.
+NO_APLICA = ("la EMIM cubre solo la industria manufacturera",
+             "no aplica: el ranking es entre las ramas de las industrias manufactureras")
+
+
+def no_aplica(motivo):
+    """True si el motivo de la etapa 1 dice que la página no aplica a la industria (ver NO_APLICA)."""
+    return any(m in str(motivo or "") for m in NO_APLICA)
 
 
 def _abrir(xls, industria, carpeta_forzada=None):
@@ -341,6 +359,14 @@ class _Paginas:
         """True solo si la etapa 1 escribió "No se publica" en el rótulo (B1)."""
         return rotulo in self.oraciones and es_no_publicada(self.oraciones[rotulo][0])
 
+    def nota_no_aplica(self, nombre_pagina, motivo):
+        """Página que no aplica a la industria (ver NO_APLICA): nota con el motivo de la etapa 1, sin
+        [PENDIENTE] ni salto de página, y aviso en la consola. Devuelve False, como las páginas que
+        no se escriben."""
+        self.info["no_aplica"].append(f"{nombre_pagina}: {motivo}")
+        nota_pie(self.doc, f"Nota: {nombre_pagina}, no aplica: {motivo}.")
+        return False
+
     def marcar_sin_dato(self, nombre_pagina, sin_dato):
         """[PENDIENTE] por cada clase sin valor que no sea "No se publica", con su motivo."""
         for codigo, motivo in sin_dato:
@@ -384,6 +410,8 @@ def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, no
     """Páginas 5 y 76: oración con industria, clases publicadas y manufacturas; gráfica."""
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, hoja)
+    if motivo and no_aplica(motivo):
+        return p.nota_no_aplica(nombre_pagina, motivo)
     if motivo:
         return p.pagina_pendiente(f"{nombre_pagina}: sin datos de la EMIM ({motivo})")
     periodo, _ = p.valor("Periodo EMIM")
@@ -477,6 +505,8 @@ def _pagina_ranking(p):
     etapa 1b con valor agregado a precios corrientes, prompt 07). Tabla PNG de la maqueta."""
     doc, IND = p.doc, p.IND
     motivo = hoja_sin_datos(p.wb, HOJA_S3)
+    if motivo and no_aplica(motivo):
+        return p.nota_no_aplica("Ranking de las ramas manufactureras", motivo.replace("no aplica: ", "", 1))
     if motivo:
         return p.pagina_pendiente(f"Ranking de las ramas manufactureras: {motivo}")
     subtitulo(doc, f"Importancia de {IND} en las Industrias manufactureras")
@@ -588,17 +618,11 @@ def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
     return info
 
 
-def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=None):
-    """Páginas 75, 76 y 90 a 95 de la maqueta: puestos de trabajo (SCNM), personal ocupado
-    EMIM, remuneraciones anuales (SCNM) y medias (EMIM), INPC e INPP. Van después del
-    capítulo de Censos y antes de "Clasificadores"."""
-    carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
-    if wb is None:
-        return _sin_excel(doc, info, "Personal ocupado", "pp. 75, 76 y 90 a 95: personal ocupado, "
-                          "remuneraciones y precios")
-    p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
+def _paginas_75_76(p):
+    """Páginas 75 (puestos de trabajo, hoja S7) y 76 (personal ocupado EMIM, hoja S5). El
+    encabezado «Personal ocupado» lo pone quien las llama."""
+    IND = p.IND
 
-    # 76. Personal ocupado EMIM.
     def redactar_personal(periodo, ind, clases, man):
         tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} {t}")
         texto = (f"En {periodo} respecto al mismo mes del año anterior, el personal ocupado de {IND} "
@@ -612,13 +636,48 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
             texto += f" Las industrias manufactureras mostraron una variación de {f1(man)} por ciento."
         return texto
 
-    # Encabezado como la maqueta (p. 75, "Personal ocupado"), la página 75 (puestos, hoja S7)
-    # y, en página nueva, el subtítulo de la p. 76.
-    encabezado(doc, "Personal ocupado")
     _pagina_puestos(p)
-    subtitulo(doc, "Evolución del número de personas ocupadas")
+    subtitulo(p.doc, "Evolución del número de personas ocupadas")
     _pagina_emim(p, HOJA_S5, "Variación anual personal EMIM", f"Personal ocupado en {IND}",
                  "Índice Base 2018 = 100", "s05", redactar_personal, "Personal ocupado (EMIM)")
+
+
+def paginas_personal(doc, xls, industria, IND, carpeta_forzada=None):
+    """Páginas 75 y 76 DENTRO del capítulo de Censos, bajo su título «Personal ocupado» y antes
+    de «Personal ocupado según sexo» (p. 77), en el orden de la maqueta: Personal ocupado →
+    puestos de trabajo (SCNM) → personal ocupado (EMIM) → según sexo (pedido de Alejandro al #166,
+    15 dic 2026; antes salían después de todo el capítulo de Censos, en la p. 88). Sin Excel de
+    series, un [PENDIENTE] con el motivo en su lugar."""
+    carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
+    if wb is None:
+        motivo = ("Personal ocupado (maqueta pp. 75 y 76): no hay Excel de series en "
+                  "resultados/<Industria>/Series/; falta correr python3 ejecutar_series.py (paso 1b)")
+        info["pendientes"].append(motivo)
+        pendiente(doc, motivo)
+        salto_pagina(doc)
+        return info
+    _paginas_75_76(_Paginas(doc, wb, oraciones, carpeta, info, IND))
+    return info
+
+
+def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=None, con_personal=True):
+    """Páginas 75, 76 y 90 a 95 de la maqueta: puestos de trabajo (SCNM), personal ocupado
+    EMIM, remuneraciones anuales (SCNM) y medias (EMIM), INPC e INPP. Van después del
+    capítulo de Censos y antes de "Clasificadores". Con con_personal=False las pp. 75 y 76 ya
+    salieron dentro del capítulo de Censos (paginas_personal) y aquí empieza en la p. 90."""
+    carpeta, ruta, wb, oraciones, info = _abrir(xls, industria, carpeta_forzada)
+    if wb is None:
+        if con_personal:
+            return _sin_excel(doc, info, "Personal ocupado", "pp. 75, 76 y 90 a 95: personal ocupado, "
+                              "remuneraciones y precios")
+        return _sin_excel(doc, info, "Remuneraciones", "pp. 90 a 95: remuneraciones y precios")
+    p = _Paginas(doc, wb, oraciones, carpeta, info, IND)
+
+    if con_personal:
+        # Sin capítulo de Censos: encabezado como la maqueta (p. 75, "Personal ocupado") y las
+        # pp. 75 y 76 aquí, como antes.
+        encabezado(doc, "Personal ocupado")
+        _paginas_75_76(p)
 
     # 91. Remuneraciones medias EMIM (hoja S6, motores/series_s6.py). El periodo es el del
     # tabulado de remuneraciones ("Periodo remuneraciones EMIM"), que puede ir un mes por
@@ -630,7 +689,9 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
     encabezado(doc, "Remuneraciones")
     _pagina_remuneraciones_anuales(p)
     titulo = ("Remuneraciones medias mensuales", "Pesos a precios de 2018")
-    if motivo:
+    if motivo and no_aplica(motivo):
+        p.nota_no_aplica("Remuneraciones medias EMIM", motivo)
+    elif motivo:
         titulo_grafica(doc, *titulo)
         p.marcar(f"Remuneraciones medias EMIM: {motivo}")
     else:

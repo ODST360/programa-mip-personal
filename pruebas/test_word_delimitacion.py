@@ -4,8 +4,9 @@ la maqueta (word/textos_industria.py, campo «acordada_entre»; P-16 del prompt 
 
 Arma un libro MIP SINTÉTICO en memoria (hoja Validacion con el rector; las unidades de InsTot se
 simulan) y escribe la página en un documento de Word en memoria. Comprueba: la oración de la
-maqueta con el organismo para una industria que lo trae, la oración sin organismo y su aviso para
-una que no, y que el texto del organismo es el de la maqueta, sin cambios.
+maqueta con el organismo para una industria que lo trae, el [PENDIENTE] en lugar de la oración
+para una que no (15 dic 2026: la oración sin organismo no venía de ninguna maqueta), y que el
+texto del organismo es el de la maqueta, sin cambios.
 
 Desde la raíz del proyecto:  python -m unittest pruebas.test_word_delimitacion
 """
@@ -38,20 +39,22 @@ def libro():
 def delimitacion(IND):
     doc = Document()
     with mock.patch.object(inicio, "_unidades", return_value=UNIDADES):
-        escrita, avisos = inicio.pagina_delimitacion(doc, libro(), IND, IND[0].upper() + IND[1:])
-    parrafo = next(p.text for p in doc.paragraphs if p.text.startswith("La delimitación de"))
-    return escrita, avisos, parrafo
+        escrita, avisos, pend = inicio.pagina_delimitacion(doc, libro(), IND, IND[0].upper() + IND[1:])
+    textos = [p.text for p in doc.paragraphs]
+    parrafo = next((t for t in textos if t.startswith("La delimitación de")), None)
+    return escrita, pend, parrafo, textos
 
 
 class Delimitacion(unittest.TestCase):
     def test_con_organismo_de_la_maqueta(self):
-        escrita, avisos, parrafo = delimitacion("la industria del calzado")
+        escrita, pend, parrafo, _ = delimitacion("la industria del calzado")
         self.assertTrue(escrita)
-        # MaquetaCalzado26_B.docx (9 dic 2026), p. 2
-        self.assertEqual(parrafo, "La delimitación de la industria del calzado se acordó entre el INEGI "
+        # MaquetaCalzado26_B.docx (9 dic 2026), p. 2; «(SCIAN)» con el paréntesis de cierre que
+        # traen las maquetas de Farmacéutica, Textil y Automotriz
+        self.assertEqual(parrafo, "La delimitación de la Industria del calzado se acordó entre el INEGI "
                                   "y la Cámara Nacional de la Industria del calzado (CANAICAL) con base "
                                   "en el Sistema de Clasificación Industrial de América del Norte (SCIAN).")
-        self.assertFalse([a for a in avisos if "organismo" in a])
+        self.assertFalse([m for m in pend if "organismo" in m])
 
     def test_dos_organismos_como_la_maqueta(self):
         # MaquetaTextil_y_Confecc26.docx: «entre el INEGI, la … y la …»
@@ -59,12 +62,13 @@ class Delimitacion(unittest.TestCase):
                          "el INEGI, la Cámara Nacional de la Industria textil (CANAINTEX) y la Cámara "
                          "Nacional de la Industria del Vestido (CANAIVE)")
 
-    def test_sin_organismo_va_sin_el_y_avisa(self):
-        escrita, avisos, parrafo = delimitacion("la industria sintética")
+    def test_sin_organismo_va_pendiente_y_no_una_oracion(self):
+        escrita, pend, parrafo, textos = delimitacion("la industria sintética")
         self.assertTrue(escrita)
-        self.assertEqual(parrafo, "La delimitación de la industria sintética se hizo con base en el Sistema "
-                                  "de Clasificación Industrial de América del Norte (SCIAN).")
-        self.assertTrue([a for a in avisos if "organismo" in a and "P-16" in a])
+        self.assertIsNone(parrafo)
+        self.assertIn("[PENDIENTE: organismo: lo da la tutora (lista por escrito)]", textos)
+        self.assertEqual(pend, ["organismo: lo da la tutora (lista por escrito)"])
+        self.assertFalse([t for t in textos if "se hizo con base" in t])
 
     def test_frases_de_cerveza_intactas(self):
         # agregar el organismo no borra las frases propias que ya tenía la cerveza
