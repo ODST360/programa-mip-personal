@@ -112,6 +112,9 @@ y las actividades. El Word de la cerveza coincide con ella, salvo lo que pregunt
    las actividades de su cuadro de Origen que son 100% nacionales (en la cerveza salen las tres
    de su maqueta). En Automotriz, Chocolate y Confitería, Juguete y Textil y Confección ninguna lo
    es. ¿Qué oración va en ese caso? Hoy queda marcado como pendiente.
+   **Atendida (15 dic 2026, revisión de Alejandro):** la maqueta VF de Calzado no trae esa frase; si
+   ninguna actividad es 100 % nacional, la frase no aplica, se omite y la consola lo avisa, como las
+   notas «no aplica». Ya no va [PENDIENTE]. No hace falta preguntarla a la tutora.
 3. **Consumo privado de los hogares.** Su maqueta dice «41.7% al consumo privado de los
    hogares». Esa cifra incluye también el consumo de gobierno (así la entrega la Matriz que usa
    el programa); en la cerveza el gobierno casi no compra, pero en otras industrias sí. ¿Usamos
@@ -136,7 +139,7 @@ y las actividades. El Word de la cerveza coincide con ella, salvo lo que pregunt
    presentación.» El suministro de personal (561330, o servicios de empleo 5613 cuando se trabaja
    por rama) no se cita en «Destacan por ser 100% insumos nacionales». En Gráfica era la única
    actividad 100 % nacional, así que su oración queda sin actividades, como en Automotriz,
-   Chocolate, Juguete y Textil: sigue abierta D-2.
+   Chocolate, Juguete y Textil (D-2, atendida el 15 dic: la frase se omite con aviso).
 8. **Concordancia con nombres en plural.** En industrias como «los servicios de lavandería y
    tintorería», las oraciones de la maqueta quedan «la participación… que requirió los
    servicios…» y «también participa como proveedora». ¿Cambiamos el verbo a plural
