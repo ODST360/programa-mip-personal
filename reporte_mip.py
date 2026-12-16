@@ -191,7 +191,7 @@ except ImportError:
 #   word/formato.py   estilo del Word, imágenes y mapa de encadenamientos
 #   word/censos.py    capítulo de Censos Económicos (prompt 05)
 #   word/clases.py    páginas y oraciones por clase de cadenas de valor (W-D)
-#   word/inicio.py    delimitación, importancia de las clases y clasificadores (W-F)
+#   word/inicio.py    introducción y tarjetas, delimitación, importancia de las clases y clasificadores (W-F)
 #   word/series.py    páginas de series del INEGI: PIB, EMIM, INPC e INPP (W-C y W-E, 1-2 nov 2026)
 #   word/textos_industria.py  frases propias de cada industria que escribe la tutora (24 nov 2026)
 # Se importan con * para que todo siga disponible como reporte_mip.<nombre>
@@ -667,8 +667,8 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     SIN_COMP = ("requiere la hoja «Comparativos» del Excel MIP, que produce el "
                 "EQUIPO EXCEL; ver PLAN_EQUIPO.md, 5.2")
 
-    # 0. Apertura según la maqueta final de Calzado (tarea W-F, 22 oct 2026):
-    # "Delimitación" (p. 2) e "Importancia de las clases" (p. 3), antes del
+    # 0. Apertura según la maqueta final de Calzado (tarea W-F, 22 oct 2026): página 1
+    # (Introducción y tarjetas), "Delimitación" (p. 2) e "Importancia de las clases" (p. 3), antes del
     # capítulo de cadenas de valor. Leen Validacion e InsTot del Excel MIP y la
     # hoja Importancia_clases del Excel 01 de Censos; lo que falta se omite y
     # se avisa (word/inicio.py). "Clasificadores" (p. 97) va al final.
@@ -678,8 +678,16 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # Alejandro: redibujada hasta el capítulo de Censos, la página salía sin gráfica).
     avisos_redibujo += png_temporales_ce(carpeta_ce_inicio)
     avisos_inicio = []
-    ok_d, av = pagina_delimitacion(doc, wb, IND, IND_C)
+    # Página 1 (15 dic 2026, maquetas revisadas del 9 dic): título «Conociendo …», Introducción y
+    # tarjetas. El primer párrafo y el organismo son propios de cada industria y vienen de
+    # word/textos_industria.py; si faltan, lo automático y un [PENDIENTE] (word/inicio.py).
+    av, pend_a = pagina_apertura(doc, wb, xls, IND, carpeta_series_arg)
     avisos_inicio += av
+    pendientes += pend_a
+    incluidas.append("Introducción y tarjetas")
+    ok_d, av, pend_d = pagina_delimitacion(doc, wb, IND, IND_C)
+    avisos_inicio += av
+    pendientes += pend_d
     if ok_d:
         incluidas.append("Delimitación")
     ok_i, av, pend_i = pagina_importancia_clases(doc, carpeta_ce_inicio, IND, IND_C)
@@ -1070,13 +1078,28 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
 
     # Capítulo de Censos Económicos (prompt 05; C-3: va en este mismo Word). Sus
     # PNG temporales ya se redibujaron, si faltaban, antes de la página 3.
-    ce = capitulo_censos(doc, xls, industria, IND, estados=est)
+    # Pp. 75 y 76 (puestos y personal ocupado EMIM): dentro del capítulo de Censos, después de su
+    # título «Personal ocupado», como la maqueta. Si el capítulo no llega ahí (sin Censos), salen
+    # con las series de remuneraciones y precios, como antes.
+    personal = {"info": None}
+
+    def paginas_75_76(doc_):
+        personal["info"] = paginas_personal(doc_, xls, industria, IND, carpeta_series_arg)
+
+    ce = capitulo_censos(doc, xls, industria, IND, estados=est, personal=paginas_75_76)
     # Solo las secciones de estados que se agregaron dentro del capítulo de Censos: las de las
     # pp. 8 a 20 ya se anotaron arriba (antes se comparaba sin el prefijo y salían repetidas).
     incluidas += [f"Estados: {s_}" for s_ in est.info["incluidas"] if f"Estados: {s_}" not in incluidas]
 
     # Series del INEGI, personal y precios (maqueta pp. 76, 91 a 95; W-E, 1 nov 2026).
-    se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg)
+    se2 = capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_series_arg,
+                                           con_personal=personal["info"] is None)
+    if personal["info"] is not None:            # lo de las pp. 75 y 76 cuenta con las series
+        for k in ("incluidas", "pendientes", "faltan_png", "no_aplica"):
+            if isinstance(se2.get(k), list) and isinstance(personal["info"].get(k), list):
+                se2[k] = personal["info"][k] + [x for x in se2[k] if x not in personal["info"][k]]
+        for k in ("oraciones", "sin_valor"):
+            se2[k] = se2.get(k, 0) + personal["info"].get(k, 0)
     if se2["excel"] is not None:
         incluidas += [f"Series: {s_}" for s_ in se2["incluidas"]]
 
@@ -1208,6 +1231,10 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             con.aviso(f"Gráficas NO insertadas ({len(faltan_s)}; faltan en Series/graficas/, las dibuja "
                       "graficas_series.py del EQUIPO EXCEL): " + ", ".join(faltan_s))
             problemas.append(f"{len(faltan_s)} PNG de series")
+        no_aplican = se.get("no_aplica", []) + se2.get("no_aplica", [])
+        if no_aplican:
+            con.nota("No aplican a esta industria (van como nota en el Word, sin [PENDIENTE]): "
+                     + " | ".join(no_aplican))
         otros_s = [p_ for p_ in se["pendientes"] + se2["pendientes"] if not p_.startswith("falta Series/graficas/")]
         if otros_s:
             con.aviso("PENDIENTES de series: " + " | ".join(otros_s))

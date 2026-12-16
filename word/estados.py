@@ -101,8 +101,11 @@ def pct_tabla(v):
     if v >= 0.1 or v == 0:
         return f1(v)
     d = -int(math.floor(math.log10(v)))
-    if round(v, d) >= 0.1:              # 0.0957 → 0.1, no «0.10»: al redondear ya es ≥ 0.1
+    r = round(v, d)
+    if r >= 0.1:                        # 0.0957 → 0.1, no «0.10»: al redondear ya es ≥ 0.1
         return f1(v)
+    if r >= 10 ** (1 - d):              # 0.00996 → 0.01, no «0.010»: el redondeo subió una cifra
+        d -= 1
     return f"{v:.{d}f}"
 
 
@@ -129,7 +132,9 @@ class Estados:
     """Lee el libro una sola vez y escribe las páginas. `info` va al resumen de la consola."""
 
     def __init__(self, xls, IND):
-        self.IND = IND
+        # «la Industria del calzado», con mayúscula, como la maqueta en todas estas páginas (oraciones,
+        # títulos y encabezados; revisión a mano de Alejandro, 15 dic 2026). Solo cambia el texto.
+        self.IND = articulo_y_termino(IND)
         self.info = {"excel": None, "incluidas": [], "pendientes": [], "faltan_png": []}
         self.carpeta = carpeta_estados(xls)
         ruta, motivo = excel_estados(self.carpeta)
@@ -264,12 +269,22 @@ class Estados:
             salto_pagina(doc)
             return
         subtitulo(doc, "Número de unidades económicas")
-        a0 = self.anios[0]
-        _v, motivo = self.valor(f"Unidades económicas 2025 ({self.unidades[0][0]})")
-        # La oración de la maqueta va de 2003 a 2025; sin el dato de 2025 no se puede escribir.
-        self.marcar(f"oraciones del número de unidades económicas de {a0} a 2025: {motivo}")
+        a0, a1 = self.anios[0], self.anios[-1]
         for k, (codigo, nombre) in enumerate(self.unidades):
             u = self.nombre(codigo, nombre, clase_mayuscula=True)
+            # Oración de la maqueta: «El número de unidades económicas de … creció de X en 2003, a
+            # Y en 2025.» Sin el dato de 2025 del DENUE (T-8) llega a 2023, el último censo; el
+            # verbo («creció» o «disminuyó») lo escribe la etapa 1 (propuesta de Alejandro, 15 dic).
+            x0, m0 = self.valor(f"Unidades económicas {a0} ({codigo})")
+            x25, _m = self.valor(f"Unidades económicas 2025 ({codigo})")
+            x1, m1 = (x25, None) if x25 is not None else self.valor(f"Unidades económicas {a1} ({codigo})")
+            anio1 = 2025 if x25 is not None else a1
+            verbo, mv = self.valor(f"Verbo unidades económicas ({codigo})")
+            if x0 is None or x1 is None or verbo is None:
+                self.marcar(f"oración del número de unidades económicas de {codigo}: {m0 or m1 or mv}")
+            else:
+                parrafo(doc, f"El número de unidades económicas de {u} {verbo} de {miles(x0)} en {a0}, "
+                             f"a {miles(x1)} en {anio1}.", 12)
             self.grafica(f"e44_{codigo}.png", f"Evolución de las unidades económicas de {u}",
                          "Número de unidades económicas", FUENTE_HISTORICO)
             if k == 0 or k % 2 == 0 or k == len(self.unidades) - 1:

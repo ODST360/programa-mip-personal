@@ -63,8 +63,12 @@ CATALOGO = {
         ],
         "inpc": {"nombre": "38 Calzado", "tipo": "agrupación"},
     },
+    # Nombre editorial como la maqueta revisada de la tutora (Maqueta_Cemento26.docx, 9 dic 2026:
+    # «Conociendo la industria del cemento»; pedido de Alejandro, 15 dic 2026). El nombre de la
+    # rama 3273 es el oficial del SCIAN que publica la MIP («Fabricación de cemento y productos de
+    # concreto»): el de la maqueta («…, concreto y sus productos») no sale de ninguna fuente.
     "cemento": {
-        "nombre_editorial": "la industria del cemento y productos de concreto",
+        "nombre_editorial": "la industria del cemento",
         "planeacion": {"id": 7, "tipo": "individual"},
         "codigos": [
             {"codigo": "3273", "rol": "rector"},
