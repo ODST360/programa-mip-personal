@@ -722,9 +722,9 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # pruebas/prueba_word_maqueta_mip.py. La línea «Clave SCIAN 2018 de la industria» se quitó
     # porque la maqueta no la trae (la clave sigue en Validacion y en la Delimitación).
     # Título de capítulo «Cadenas de valor», como la maqueta VF (p. 21; pedido de Alejandro, 15 dic
-    # 2026). Debajo, el título de la maqueta de la matriz como subtítulo de la sección.
+    # 2026). Ahí sigue el texto directo, sin subtítulo: «Encadenamientos productivos y generación de
+    # valor» era el título del documento de la maqueta de la matriz (24 nov) y ya no va (16 dic).
     encabezado(doc, "Cadenas de valor")
-    subtitulo(doc, "Encadenamientos productivos y generación de valor")
     parrafo(doc, f"Las cadenas de valor* se refieren a las interacciones productivas "
             f"que tiene {IND} con otras actividades económicas, es decir, muestran "
             "cómo la producción de una industria es utilizada como insumo en otras "
