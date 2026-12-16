@@ -706,7 +706,7 @@ def tabla_rangos(doc):
     return t
 
 
-def capitulo_censos(doc, xls, industria, IND, estados=None):
+def capitulo_censos(doc, xls, industria, IND, estados=None, personal=None):
     """Escribe el capítulo de Censos Económicos al final del Word (decisión C-3
     del prompt 05: un solo Word por industria). Sigue la tabla "Estructura
     según la maqueta" del prompt 05, sección por sección, una por página.
@@ -1090,6 +1090,10 @@ def capitulo_censos(doc, xls, industria, IND, estados=None):
     # 9. Personal ocupado según sexo (indicador 09, hoja Tablas, renglón del
     # agregado, columnas Mujeres y Hombres). LECTURA.
     titulo_capitulo(doc, "Personal ocupado")
+    # Pp. 75 y 76 (puestos de trabajo SCNM y personal ocupado EMIM, word/series.py) van aquí, entre
+    # el título «Personal ocupado» y «Personal ocupado según sexo», como la maqueta (15 dic 2026).
+    if personal is not None:
+        personal(doc)
     encabezado_ce(doc, "Personal ocupado según sexo")
     if agregado:
         mh, motivo = personal_por_sexo_ce(carpeta, agregado)
