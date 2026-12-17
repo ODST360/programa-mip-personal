@@ -104,7 +104,7 @@ de uno de estos tipos; ninguno se arregla en el Word:
 
 | [PENDIENTE] | Industrias | Quién | Cómo se cierra |
 |---|---|---|---|
-| Organismo («lo da la tutora») | Cemento, Gráfica, Hule, Juguete, Lavanderías, Restaurantes | a mano | sección J, punto 9: se conservan los de las maquetas y los que faltan se escriben a mano al final del documento. Falta decidir si el Word deja el renglón en blanco con nota o sigue con [PENDIENTE] |
+| Organismo de la Delimitación | las que no lo traen en `textos_industria.py` | la tutora, a mano | sección J, punto 9. Con la rama `word-organismo-omitir-2026-12-17`, la oración se omite y la consola avisa que va en la p. 2 (ya no es [PENDIENTE]) |
 | INPC sin genérico (campo `inpc` del catálogo) | Gráfica, Textil, Lavanderías | enero | CCIF a 3 dígitos (sección J, punto 13). La p. 92 sale con el INPC general |
 | Oración de estados con una sola entidad de 1 % o más | Hule, Juguete | tutora | la maqueta solo trae la oración en plural («las N entidades…»); preguntarle cómo va con una |
 | Oraciones de Censos sin valor y 2 PNG | Gráfica (323120), Hule | EQUIPO EXCEL | celdas que la base no trae (E11, 9.25); P3 de la sección J (omitir sin nota) la tomaste tú |
@@ -134,7 +134,6 @@ detalle. Lo marcado «dudoso» se confirma con la tutora antes de programarlo.
 | DENUE (P8 y P9) | directorio por estado de la p. 20 con el programa en Python de Felipe (pedírselo). Las pp. 44 a 46 con el dato de 2025: dudoso | `word/inicio.py` (p. 20); las pp. 44 a 46 siguen con los Censos 2003-2023 |
 | Bebidas de agave (P5) | Tequila y Mezcal en un solo documento: separados donde la fuente los separa (Censos), juntos donde no (matriz 312142, EMIM). Nota al inicio, escrita a mano | `motores/catalogo_industrias.py` |
 | Base de 12 industrias (P6) | la tutora ofreció mandar el archivo; revisar la diferencia de Hule | `datos/` |
-| Organismo correcto (P12) | confirmar con la tutora el nombre de la cámara que dijo | `word/textos_industria.py` |
 | API del INEGI | la tutora pidió revisar la API para el INPC y el comercio exterior. Hoy el equipo no usa API, tokens ni registro: decidirlo antes de empezar | decisión del equipo |
 | Año de corte de S7 y S8 | la P16 ya lo resolvió (último dato disponible), que es lo que hace el programa. Sobra la nota «fecha de corte pendiente con la tutora (S-11)» de `NOTA_CORTE` | `motores/series_scnm.py` |
 
