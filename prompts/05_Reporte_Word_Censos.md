@@ -622,3 +622,6 @@ oct 2026 y espera la revisión de la tutora a los criterios (PLAN 9.43).
   de 251 y más) es la de la industria. Para comercio y servicios (Restaurantes,
   Lavanderías) el acuerdo del DOF de 2009 usa otros cortes. ¿Se muestra la misma tabla
   para todas, se ajusta por sector o se omite en esas industrias?
+  **Resuelta (respuesta de la tutora a la pregunta 4, 16 dic 2026):** en servicios, el estrato
+  agrupado de 51 a 250 se llama «Medianas», como en la industria. Es lo que ya hacía el programa
+  (tabla de rangos, gráficas y oraciones); no cambia nada.
