@@ -233,6 +233,44 @@ class NoPublicadas(unittest.TestCase):
         self.assertEqual(v["Variación anual volumen EMIM, industria"][0], 2.0)
         self.assertEqual(v["Variación anual volumen EMIM, clase 316212"][0], sm.NO_SE_PUBLICA)
 
+    def test_emim_usa_la_variacion_publicada_p13(self):
+        # P13 (16 dic 2026): si el tabulado trae «Variación anual (Porcentaje)», se usa esa, no la
+        # calculada (aquí la calculada sería 2.0 y 2.0; la publicada, 1.7 y NC). Datos SINTÉTICOS.
+        tabla = tabla_sintetica(["31-33 Industrias manufactureras", "3162 Fabricación de calzado"],
+                                [("2025/08", "", ["100", "80"]), ("2026/08", "", ["102", "81.6"])])
+        tabulado = {"variaciones": {"x": 1}}
+        publicadas = {"31-33": {"2026/08": "1.7"}, "3162": {"2026/08": "NC"}}
+        with mock.patch.object(sm.emim, "tabla_indice", return_value={"tabla": tabla, "avisos": []}), \
+                mock.patch.object(sm.emim, "buscar_indice", return_value=sm.INDICE_VOLUMEN), \
+                mock.patch.object(sm.emim, "variaciones_publicadas",
+                                  side_effect=lambda _t, _n, c: publicadas.get(c)):
+            _t, oraciones, _f, avisos = sm.hoja_emim(tabulado, sm.INDICE_VOLUMEN, sm.HOJA_S4,
+                                                     "Variación anual volumen EMIM", "Producción (página 5)",
+                                                     "3162", [], "", "prueba.xlsx")
+        v = valores_por_rotulo(oraciones)
+        self.assertEqual(v["Variación anual volumen EMIM, manufacturas"][0], 1.7)
+        self.assertIn("tal como lo publica el INEGI", v["Variación anual volumen EMIM, manufacturas"][1])
+        self.assertIsNone(v["Variación anual volumen EMIM, industria"][0])      # NC no se calcula
+        self.assertIn("NC", v["Variación anual volumen EMIM, industria"][1])
+        self.assertFalse([a for a in avisos if "se calculó" in a])
+
+    def test_emim_sin_variacion_publicada_calcula_y_avisa(self):
+        tabla = tabla_sintetica(["31-33 Industrias manufactureras", "3162 Fabricación de calzado"],
+                                [("2025/08", "", ["100", "80"]), ("2026/08", "", ["104", "81.6"])])
+        with mock.patch.object(sm.emim, "tabla_indice", return_value={"tabla": tabla, "avisos": []}):
+            _t, oraciones, _f, avisos = sm.hoja_emim({"variaciones": {}}, sm.INDICE_VOLUMEN, sm.HOJA_S4,
+                                                     "Variación anual volumen EMIM", "Producción (página 5)",
+                                                     "3162", [], "", "viejo.xlsx")
+        v = valores_por_rotulo(oraciones)
+        self.assertEqual(v["Variación anual volumen EMIM, industria"][0], 2.0)
+        self.assertIn("se calcula", v["Variación anual volumen EMIM, industria"][1])
+        self.assertTrue([a for a in avisos if "se calculó" in a and "P13" in a])
+
+    def test_variacion_publicada_lee_sin_calcular(self):
+        self.assertEqual(sm.variacion_publicada({"2026/10": "-3.46"}, "2026/10"), (-3.5, ""))
+        self.assertIsNone(sm.variacion_publicada({"2026/10": ""}, "2026/10")[0])
+        self.assertIsNone(sm.variacion_publicada({}, "2026/10")[0])
+
 
 class HojaSinTabla(unittest.TestCase):
     """B2: si el recorte deja la hoja sin tabla, todos sus rótulos llevan el motivo real."""
