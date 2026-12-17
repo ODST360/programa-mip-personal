@@ -138,6 +138,23 @@ detalle. Lo marcado «dudoso» se confirma con la tutora antes de programarlo.
 | API del INEGI | la tutora pidió revisar la API para el INPC y el comercio exterior. Hoy el equipo no usa API, tokens ni registro: decidirlo antes de empezar | decisión del equipo |
 | Año de corte de S7 y S8 | la P16 ya lo resolvió (último dato disponible), que es lo que hace el programa. Sobra la nota «fecha de corte pendiente con la tutora (S-11)» de `NOTA_CORTE` | `motores/series_scnm.py` |
 
+**Interfaz para quien no programa.** Ya hay archivos de doble clic (rama
+`doble-clic-2026-12-17`): `1_Excel`, `1b_Series` y `2_Word`, en `.bat` para Windows y `.command`
+para Mac. Abren el mismo menú de cada paso sin escribir comandos y no calculan nada. Faltan dos
+cosas tuyas: meterlos en `ARCHIVOS_RAIZ` de `empaquetar.py` (con el permiso de ejecución del
+`.command`) y probar los `.bat` en Windows. Si la tutora quiere botones, estas son las opciones
+para enero, de menos a más trabajo:
+
+| Opción | A favor | En contra |
+|---|---|---|
+| Ventana de escritorio con tkinter (viene con Python) | sin dependencias nuevas; doble clic en Windows; solo llamaría a los programas de siempre | se ve algo anticuada; es código nuevo que hay que mantener; confirmar que el Python de la tutora trae tkinter |
+| App web local (Streamlit o Dash) | lo más usual hoy en equipos de datos; se ve moderna y se abre en el navegador | dependencia nueva (va contra `requirements.txt`) e instalación en cada equipo |
+| Programa instalable (.exe) | el usuario no necesita Python | mucho trabajo para empaquetar y actualizar; excesivo para este proyecto |
+
+Lázaro dejó una maqueta navegable de la ventana (industrias, pasos con «Córrelo» y «Sáltalo»,
+avance, error con «Reintentar solo este paso», confirmación antes de reemplazar Word y cancelar).
+Las capturas se le mandan a la tutora; la decisión es de ella y tuya.
+
 Ya se cumplen y no hay que tocarlas: P4 («Medianas» en servicios), P11 (servicios en la p. 78),
 P15 (remuneraciones deflactadas con el INPC general, `series_scnm.py` → `deflactar`) y P16
 (último dato disponible).
