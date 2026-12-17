@@ -138,11 +138,12 @@ detalle. Lo marcado «dudoso» se confirma con la tutora antes de programarlo.
 | API del INEGI | la tutora pidió revisar la API para el INPC y el comercio exterior. Hoy el equipo no usa API, tokens ni registro: decidirlo antes de empezar | decisión del equipo |
 | Año de corte de S7 y S8 | la P16 ya lo resolvió (último dato disponible), que es lo que hace el programa. Sobra la nota «fecha de corte pendiente con la tutora (S-11)» de `NOTA_CORTE` | `motores/series_scnm.py` |
 
-**Interfaz para quien no programa.** Ya hay archivos de doble clic (rama
-`doble-clic-2026-12-17`): `1_Excel`, `1b_Series` y `2_Word`, en `.bat` para Windows y `.command`
-para Mac. Abren el mismo menú de cada paso sin escribir comandos y no calculan nada. Faltan dos
-cosas tuyas: meterlos en `ARCHIVOS_RAIZ` de `empaquetar.py` (con el permiso de ejecución del
-`.command`) y probar los `.bat` en Windows. Si la tutora quiere botones, estas son las opciones
+**Interfaz para quien no programa.** Ya hay un archivo de doble clic (rama
+`doble-clic-2026-12-17`): `Programa_MIP`, en `.bat` para Windows y `.command` para Mac, con un
+menú (1 Excel, 1b Series, 2 Word, 3 todo en orden, 0 salir). Cada opción abre el programa de
+siempre, sin escribir comandos, y no calcula nada. Faltan dos
+cosas tuyas: meter los dos en `ARCHIVOS_RAIZ` de `empaquetar.py` (con el permiso de ejecución del
+`.command`) y probar el `.bat` en Windows. Si la tutora quiere botones, estas son las opciones
 para enero, de menos a más trabajo:
 
 | Opción | A favor | En contra |
