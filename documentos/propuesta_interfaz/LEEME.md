@@ -12,6 +12,6 @@ que se ven son **de ejemplo**, no de una corrida.
 | `3_corrida_en_curso.png` | Barra de avance, estado de cada paso, botón «Cancelar corrida» y bitácora |
 | `4_resultado_con_error.png` | Resultado por industria (completo, con pendientes o con error), qué falló, qué hacer y «Reintentar solo este paso» |
 
-Cómo se programaría y sus opciones (ventana con tkinter, aplicación web local o instalable):
+Cómo se programaría, pieza por pieza: `Arquitectura_interfaz.md`, en esta carpeta. Las opciones (ventana con tkinter, aplicación web local o instalable):
 `documentos/Traspaso_Word_2026-12.md`, sección 8. Cualquiera de ellas solo llamaría a los
 programas de siempre y no calcularía nada.
