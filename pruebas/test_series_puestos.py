@@ -5,10 +5,12 @@ motores/series_scnm.py (páginas 75 y 90 de la maqueta VF de Calzado; prompt 07,
 1. Con tablas SINTÉTICAS en memoria (cifras inventadas, con la forma de la tabla del núcleo
    series_inegi.py): total = dependientes + no dependientes, participación de los no
    dependientes y variación anual; un «ND» queda vacío y nunca 0, y deja vacío el total de ese
-   año; si el año de corte no trae dato, las cifras de Oraciones van vacías con su motivo y no
-   se corre el año; año de corte fijado; la deflactación de S8 con el INPC promedio de 12 meses
-   y el año con INPC incompleto; los rasgos por los que no hay S7 ni S8 (clase, clases sin
-   rector, varias unidades sin rector, unidad que no trae la consulta, con su desglose).
+   año; si el año de corte no trae dato, se presenta el último año con dato completo con su nota
+   (regla F, 15 dic 2026); año de corte fijado; la deflactación de S8 con el INPC promedio de 12
+   meses y el año con INPC incompleto; qué unidad es la industria (rama que contiene a la clase,
+   con nota; unidad que no trae la consulta, con su desglose); varias unidades sin rector: S7 suma
+   los puestos y S8 pondera la remuneración media por los puestos dependientes (nunca suma medias),
+   con su nota (15 dic 2026).
 2. Con las copias CSV REALES del 9 dic 2026 de datos/series/comunes/ (sin consultar al INEGI):
    - Calzado contra la maqueta VF (pp. 75 y 90; pruebas/vf_calzado_s7_s8.csv): 2003 a 2023
      iguales; en los dos años con diferencia registrada el 25 oct (S7 2021, S8 2011) se
@@ -21,7 +23,8 @@ motores/series_scnm.py (páginas 75 y 90 de la maqueta VF de Calzado; prompt 07,
    - el libro que escribe motores/excel_series.py trae las dos hojas y los seis rótulos que
      lee el Word (word/series.py, sin cambiarlo);
    - cada industria del catálogo sale con datos o con su motivo; Lavanderías (una sola unidad,
-     8122): S8 completo y S7 con 2022 a 2025 vacíos por los no dependientes en ND.
+     8122): S8 completo y S7 con 2022 a 2025 vacíos por los no dependientes en ND, y la página
+     con 2021 y su nota.
 
 No consulta al INEGI ni escribe en datos/ (el libro va a una carpeta temporal).
 
@@ -124,15 +127,37 @@ class PuestosSintetico(unittest.TestCase):
         self.assertTrue(any("no dependientes en 2023" in n for n in fila["notas"]))
         self.assertTrue(any("2023" in a for a in avisos))
 
-    def test_anio_de_corte_sin_dato_no_se_corre(self):
-        _t, ors, _f, _a, motivo = puestos(fuente_puestos([["2023", "", "900", "100"],
-                                                           ["2024", "p1", "990", "ND"]]))
+    def test_anio_de_corte_sin_dato_usa_el_ultimo_completo_con_nota(self):
+        # Regla F (notas de alcance, 15 dic 2026): el último año con total, con su nota; la tabla
+        # sigue hasta el año de corte con la celda vacía.
+        tabla, ors, fila, avisos, motivo = puestos(fuente_puestos([["2022", "", "800", "100"],
+                                                                   ["2023", "", "900", "100"],
+                                                                   ["2024", "p1", "990", "ND"]]))
+        self.assertEqual(motivo, "")
+        self.assertEqual((tabla["filas"][-1][0], tabla["filas"][-1][5]), ("2024", ""))
+        o = oraciones(ors)
+        self.assertEqual(o[ss.R_ANIO_PUESTOS]["valor"], "2023")
+        self.assertEqual(o[ss.R_PUESTOS]["valor"], 1000.0)
+        self.assertEqual(o[ss.R_VARIACION_PUESTOS]["valor"], 11.1)            # 1000 / 900 − 1
+        nota = "Nota: 2024 sin dato publicado (ND) de los no dependientes; se presenta 2023, el último año con dato completo."
+        self.assertEqual(o[ss.ROTULO_NOTA_ANIO_S7]["valor"], nota)
+        self.assertNotIn(ss.ROTULO_NOTA_S7, o)
+        self.assertIn(nota, fila["notas"])
+        self.assertTrue(any("se presenta 2023" in a for a in avisos))
+
+    def test_ningun_anio_completo_queda_vacio(self):
+        _t, ors, _f, _a, motivo = puestos(fuente_puestos([["2023", "", "900", "ND"], ["2024", "p1", "990", "ND"]]))
         self.assertEqual(motivo, "")
         o = oraciones(ors)
-        self.assertEqual(o[ss.R_ANIO_PUESTOS]["valor"], "2024")
         self.assertIsNone(o[ss.R_PUESTOS]["valor"])
-        self.assertIsNone(o[ss.R_VARIACION_PUESTOS]["valor"])
-        self.assertIn("no dependientes en ND", o[ss.R_PUESTOS]["origen"])
+        self.assertIn("ningún año anterior", o[ss.R_PUESTOS]["origen"])
+        self.assertNotIn(ss.ROTULO_NOTA_ANIO_S7, o)
+
+    def test_anio_completo_no_lleva_nota(self):
+        _t, ors, _f, _a, _m = puestos(fuente_puestos([["2023", "", "900", "100"], ["2024", "", "990", "110"]]))
+        o = oraciones(ors)
+        self.assertNotIn(ss.ROTULO_NOTA_ANIO_S7, o)
+        self.assertNotIn(ss.ROTULO_NOTA_S7, o)
 
     def test_anio_de_corte_fijado(self):
         filas = [["2023", "", "900", "100"], ["2024", "", "990", "110"], ["2025", "p1", "1000", "100"]]
@@ -186,15 +211,27 @@ class RemuneracionesSintetico(unittest.TestCase):
                          float(((esperado / anterior - 1) * 100).quantize(Decimal("0.1"), ROUND_HALF_UP)))
         self.assertTrue(any("S9_INPC" in n for n in fila["notas"]))
 
-    def test_inpc_incompleto_deja_el_anio_vacio(self):
+    def test_inpc_incompleto_usa_el_ultimo_anio_completo_con_nota(self):
         inpc = fuente_inpc({"2023": "120", "2024": ["130"] * 9})
         tabla, ors, _f, avisos, _m = ss.hoja_remuneraciones(
             self.fuente_rem([["2023", "", "144000"], ["2024", "p1", "162600"]]), inpc, "S9_prueba.iqy", CALZADO,
             "3162", [], "", "S8_prueba.iqy", None)
-        self.assertEqual(tabla["filas"][-1][5], "")
-        self.assertIsNone(oraciones(ors)[ss.R_REMUNERACION]["valor"])
-        self.assertIn("12 meses", oraciones(ors)[ss.R_REMUNERACION]["origen"])
+        self.assertEqual(tabla["filas"][-1][5], "")                       # la celda de 2024 sigue vacía
+        o = oraciones(ors)
+        self.assertEqual(o[ss.R_ANIO_REMUNERACION]["valor"], "2023")
+        self.assertEqual(o[ss.R_REMUNERACION]["valor"], 10000.0)          # 144000 / 12 / 1.20
+        self.assertEqual(o[ss.ROTULO_NOTA_ANIO_S8]["valor"],
+                         "Nota: 2024 sin los 12 meses del INPC para deflactar; se presenta 2023, el último año con "
+                         "dato completo.")
         self.assertTrue(any("9 meses" in a for a in avisos))
+
+    def test_remuneracion_nd_usa_el_ultimo_anio_con_dato(self):
+        inpc = fuente_inpc({"2023": "120", "2024": "130"})
+        _t, ors, _f, _a, _m = ss.hoja_remuneraciones(
+            self.fuente_rem([["2023", "", "144000"], ["2024", "p1", "ND"]]), inpc, "S9_prueba.iqy", CALZADO,
+            "3162", [], "", "S8_prueba.iqy", None)
+        self.assertIn("2024 sin dato publicado (ND) de la remuneración media; se presenta 2023",
+                      oraciones(ors)[ss.ROTULO_NOTA_ANIO_S8]["valor"])
 
     def test_sin_inpc_no_se_deflacta(self):
         tabla, ors, _f, _a, motivo = ss.hoja_remuneraciones(
@@ -205,15 +242,40 @@ class RemuneracionesSintetico(unittest.TestCase):
 
 
 class Rasgos(unittest.TestCase):
-    def test_motivos_por_rasgo(self):
-        clase = {"codigos": [{"codigo": "312120", "rol": None}]}
-        self.assertIn("la clase 312120", ss.motivo_por_rasgo_s7_s8(clase, "312120", ""))
-        clases = {"codigos": [{"codigo": "311350"}, {"codigo": "311340"}]}
-        self.assertIn("son clases", ss.motivo_por_rasgo_s7_s8(clases, None, "9.42"))
-        ramas = {"codigos": [{"codigo": "3361"}, {"codigo": "3362"}]}
-        self.assertEqual(ss.motivo_por_rasgo_s7_s8(ramas, None, "motivo 9.42"), "motivo 9.42")
-        self.assertEqual(ss.motivo_por_rasgo_s7_s8(CALZADO, "3162", ""), "")
-        self.assertEqual(ss.motivo_por_rasgo_s7_s8({"codigos": [{"codigo": "23"}]}, "23", ""), "")
+    """Qué unidad publicada es la industria (notas de alcance, 15 dic 2026, regla C)."""
+    CONCEPTOS = (ss.CONCEPTO_DEPENDIENTES, ss.CONCEPTO_NO_DEPENDIENTES)
+
+    def tabla(self, *nombres):
+        series = []
+        for nombre in nombres:
+            for concepto in self.CONCEPTOS:
+                series.append(serie(concepto, nombre, 3 + len(series)))
+        return fuente(series, [["2025", "p1"] + ["1"] * len(series)])["tabla"]
+
+    def unidad(self, tabla, codigos, industria, motivo_ind=""):
+        entrada = {"codigos": [{"codigo": c} for c in codigos]}
+        return ss.unidad_s7_s8(tabla, entrada, industria, [], motivo_ind, self.CONCEPTOS, "S7_prueba.iqy", "2025",
+                               "los puestos de trabajo")
+
+    def test_publicada_tal_cual(self):
+        self.assertEqual(self.unidad(self.tabla("3162 Calzado"), ["3162", "316211"], "3162"), (["3162"], "", ""))
+
+    def test_clase_usa_su_rama_con_nota(self):
+        unidad, nota, motivo = self.unidad(self.tabla("3121 Industria de las bebidas"), ["312120"], "312120")
+        self.assertEqual((unidad, motivo), (["3121"], ""))
+        self.assertEqual(nota, "Nota: el SCNM no publica la clase 312120 en los puestos de trabajo; la cifra es de "
+                               "la rama completa 3121 Industria de las bebidas, que incluye otras actividades.")
+
+    def test_dos_clases_de_una_rama_sin_rector(self):
+        unidad, nota, motivo = self.unidad(self.tabla("3113 Azúcares"), ["311350", "311340"], None, "9.42")
+        self.assertEqual((unidad, motivo), (["3113"], ""))
+        self.assertIn("las clases 311350 y 311340", nota)
+
+    def test_varias_unidades_van_juntas_con_nota(self):
+        unidades, nota, motivo = self.unidad(self.tabla("3361 Autos", "3362 Carrocerías"), ["3361", "3362"], None,
+                                             "motivo 9.42")
+        self.assertEqual((unidades, motivo), (["3361", "3362"], ""))
+        self.assertEqual(nota, "Nota: la cifra es la suma de las ramas 3361 Autos y 3362 Carrocerías.")
 
     def test_unidad_ausente_dice_que_pasa_con_su_desglose(self):
         f = fuente([serie(ss.CONCEPTO_DEPENDIENTES, "4841 General", 3), serie(ss.CONCEPTO_NO_DEPENDIENTES, "4841 General", 4),
@@ -226,6 +288,74 @@ class Rasgos(unittest.TestCase):
         self.assertIn("no trae la unidad 484", motivo)
         self.assertIn("(ND) en 2025: 4842", motivo)
         self.assertIn("tampoco se puede armar", motivo)
+
+
+class VariasUnidades(unittest.TestCase):
+    """Sin rector (notas de alcance, 15 dic 2026): S7 suma los puestos de las unidades; S8 pondera la
+    remuneración media por los puestos dependientes de cada una (regla del 9 dic: nunca sumar medias).
+    Cifras SINTÉTICAS."""
+    ENTRADA = {"codigos": [{"codigo": "3361"}, {"codigo": "3362"}]}
+
+    def fuente7(self, filas):
+        return fuente([serie(ss.CONCEPTO_DEPENDIENTES, "3361 Autos", 3), serie(ss.CONCEPTO_NO_DEPENDIENTES, "3361 Autos", 4),
+                       serie(ss.CONCEPTO_DEPENDIENTES, "3362 Carrocerías", 5),
+                       serie(ss.CONCEPTO_NO_DEPENDIENTES, "3362 Carrocerías", 6)], filas)
+
+    def test_s7_suma_los_puestos_con_nota(self):
+        f = self.fuente7([["2023", "", "100", "10", "300", "30"], ["2024", "p1", "110", "10", "330", "ND"]])
+        tabla, ors, fila, _a, motivo = ss.hoja_puestos(f, self.ENTRADA, None, [], "9.42", "S7_prueba.iqy", None)
+        self.assertEqual(motivo, "")
+        primera = tabla["filas"][0]
+        self.assertEqual((Decimal(primera[3]), Decimal(primera[4]), Decimal(primera[5])),
+                         (Decimal(400), Decimal(40), Decimal(440)))
+        self.assertEqual(tabla["filas"][-1][4], "")          # una unidad en ND: la suma queda vacía, nunca 0
+        o = oraciones(ors)
+        self.assertEqual((o[ss.R_ANIO_PUESTOS]["valor"], o[ss.R_PUESTOS]["valor"]), ("2023", 440.0))
+        self.assertEqual(o[ss.ROTULO_NOTA_S7]["valor"],
+                         "Nota: la cifra es la suma de las ramas 3361 Autos y 3362 Carrocerías.")
+        self.assertIn(ss.ROTULO_NOTA_ANIO_S7, o)
+        self.assertTrue(tabla["series"][0]["nombre"].endswith("Suma de 3361 Autos y 3362 Carrocerías"))
+        self.assertEqual(len(tabla["series"]), 5 + 4)        # las cuatro series sumadas, al final
+        self.assertEqual(fila["codigos_recibidos"], ["3361", "3362"])
+
+    def test_s8_promedio_ponderado_por_los_dependientes(self):
+        f7 = self.fuente7([["2024", "p1", "100", "10", "300", "30"]])
+        f8 = fuente([serie(ss.CONCEPTO_REMUNERACION, "3361 Autos", 3, PESOS),
+                     serie(ss.CONCEPTO_REMUNERACION, "3362 Carrocerías", 4, PESOS)],
+                    [["2024", "p1", "120000", "240000"]])
+        inpc = fuente_inpc({"2024": "100"})
+        tabla, ors, _f, _a, motivo = ss.hoja_remuneraciones(f8, inpc, "S9_prueba.iqy", self.ENTRADA, None, [], "9.42",
+                                                            "S8_prueba.iqy", None, fuente_puestos=f7,
+                                                            archivo_puestos="S7_prueba.iqy")
+        self.assertEqual(motivo, "")
+        # (120000 × 100 + 240000 × 300) / 400 = 210000; nunca (120000 + 240000) / 2 = 180000.
+        self.assertEqual(Decimal(tabla["filas"][-1][3]), Decimal(210000))
+        o = oraciones(ors)
+        self.assertEqual(o[ss.R_REMUNERACION]["valor"], 17500.0)          # 210000 / 12 / 1.00
+        self.assertEqual(o[ss.ROTULO_NOTA_S8]["valor"],
+                         "Nota: la cifra es el promedio de las remuneraciones medias, ponderado por los puestos "
+                         "dependientes de la razón social, de las ramas 3361 Autos y 3362 Carrocerías.")
+        self.assertEqual(len(tabla["series"]), 4 + 4)        # dos remuneraciones y dos dependientes, al final
+
+    def test_s8_sin_los_puestos_no_se_pondera(self):
+        f8 = fuente([serie(ss.CONCEPTO_REMUNERACION, "3361 Autos", 3, PESOS),
+                     serie(ss.CONCEPTO_REMUNERACION, "3362 Carrocerías", 4, PESOS)],
+                    [["2024", "p1", "120000", "240000"]])
+        tabla, ors, _f, _a, motivo = ss.hoja_remuneraciones(f8, fuente_inpc({"2024": "100"}), "S9_prueba.iqy",
+                                                            self.ENTRADA, None, [], "9.42", "S8_prueba.iqy", None)
+        self.assertIsNone(tabla)
+        self.assertIn("puestos dependientes de S7", motivo)
+        self.assertTrue(all(o["valor"] is None for o in ors))
+
+    def test_ponderada_vacia_si_falta_una_parte(self):
+        f7 = self.fuente7([["2024", "p1", "100", "10", "ND", "30"]])
+        f8 = fuente([serie(ss.CONCEPTO_REMUNERACION, "3361 Autos", 3, PESOS),
+                     serie(ss.CONCEPTO_REMUNERACION, "3362 Carrocerías", 4, PESOS)],
+                    [["2024", "p1", "120000", "240000"]])
+        t7, t8 = f7["tabla"], f8["tabla"]
+        salida = ss.ponderada_por_periodo([(t8, t8["series"][0]), (t8, t8["series"][1])],
+                                          [(t7, t7["series"][0]), (t7, t7["series"][2])])
+        self.assertIsNone(salida["2024"])
 
 
 # ------------------------------------------------------------------- copias reales
@@ -315,8 +445,10 @@ class CopiasReales(unittest.TestCase):
 
     def test_cada_industria_con_datos_o_motivo(self):
         con_datos = {k for k, r in self.r.items() if r["hojas"][ss.HOJA_S8]["tabla"] is not None}
-        self.assertEqual(con_datos, {"calzado", "cemento", "hule", "farmaceutica", "grafica", "construccion",
-                                     "lavanderias"})
+        # Desde el 15 dic 2026: con la rama que las contiene (cerveza, tequila, mezcal, chocolate), con
+        # las claves de 722, 484 y 492 en los IQY de S7 y S8, y las industrias sin rector con la suma
+        # (S7) o el promedio ponderado (S8) de sus unidades: todas salen con datos.
+        self.assertEqual(con_datos, set(catalogo.CATALOGO))
         for k, r in self.r.items():
             for hoja in (ss.HOJA_S7, ss.HOJA_S8):
                 d = r["hojas"][hoja]
@@ -327,8 +459,11 @@ class CopiasReales(unittest.TestCase):
         self.assertTrue(all(s7[a] == "" for a in ("2022", "2023", "2024", "2025")))
         self.assertTrue(all(s7[a] for a in s7 if a < "2022"))
         o = oraciones(self.r["lavanderias"]["oraciones"])
-        self.assertIsNone(o[ss.R_PUESTOS]["valor"])
-        self.assertIn("no dependientes en ND", o[ss.R_PUESTOS]["origen"])
+        # Regla F: 2021, el último año con los dos conceptos, con su nota.
+        self.assertEqual((o[ss.R_ANIO_PUESTOS]["valor"], o[ss.R_PUESTOS]["valor"]), ("2021", float(Decimal(s7["2021"]))))
+        self.assertTrue(o[ss.ROTULO_NOTA_ANIO_S7]["valor"].startswith(
+            "Nota: 2025 sin dato publicado (ND) de los no dependientes; se presenta 2021"))
+        self.assertNotIn(ss.ROTULO_NOTA_ANIO_S8, o)
         s8 = self.columna("lavanderias", ss.HOJA_S8, 5)
         self.assertTrue(all(s8.values()))
         self.assertIsNotNone(o[ss.R_REMUNERACION]["valor"])

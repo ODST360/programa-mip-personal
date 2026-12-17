@@ -4,7 +4,8 @@
 No necesitan internet ni archivos de datos/: las tablas y los IQY se arman a mano con la
 forma del núcleo (cifras inventadas, identificadas como sintéticas) en una carpeta temporal.
 Comprueban las reglas escritas en el módulo y en el prompt 07: nombre SCIAN de los totales
-del Banco, búsqueda exacta del código (sin sustituir por el nivel superior), recorte de los
+del Banco, búsqueda exacta del código, notas de alcance (15 dic 2026: suma de las unidades o
+la rama que contiene a la clase, con nota; participación contra la economía total), recorte de los
 trimestres iniciales sin dato, variación anual del último trimestre, participación a
 precios corrientes con cuatro decimales en la hoja y un decimal en la oración (sin doble
 redondeo), industrias no manufactureras o sin rector y archivos que faltan.
@@ -26,6 +27,11 @@ RUTA_3162 = ("Prueba > Actividades secundarias > 31-33 Industrias manufactureras
              "3162 Fabricación de calzado")
 RUTA_3121 = "Prueba > Actividades secundarias > 31-33 Industrias manufactureras > 312 Bebidas > 3121 Industria de las bebidas"
 RUTA_23 = "Prueba > Actividades secundarias > 23 Construcción > Total sector 23"
+RUTA_3361 = ("Prueba > Actividades secundarias > 31-33 Industrias manufactureras > 336 Equipo de transporte > "
+             "3361 Fabricación de automóviles y camiones")
+RUTA_3362 = ("Prueba > Actividades secundarias > 31-33 Industrias manufactureras > 336 Equipo de transporte > "
+             "3362 Fabricación de carrocerías y remolques")
+RUTA_VAB = "Prueba > Valores a precios corrientes > Valor agregado bruto"
 
 
 def tabla_sintetica(rutas, filas, unidad="Millones de pesos a precios corrientes"):
@@ -102,14 +108,61 @@ class HojaPib(unittest.TestCase):
         self.assertEqual(len(tabla["series"]), 1)
         self.assertEqual(fila["ultimo_periodo"], "2026/02 r1")
 
-    def test_codigo_no_publicado_queda_vacio_con_el_nivel_que_lo_contiene(self):
-        t = tabla_sintetica([RUTA_3121], [("2026/02", "", ["5"])])
-        tabla, ors, _f, avisos, motivo = sp.hoja_pib(fuente_de(t), "312120", "", "prueba.iqy")
+    def test_codigo_no_publicado_usa_la_rama_que_lo_contiene_con_nota(self):
+        # Regla C (notas de alcance, 15 dic 2026): la rama completa, con su nota.
+        t = tabla_sintetica([RUTA_3121], [("2025/02", "", ["4"]), ("2026/02", "", ["5"])])
+        tabla, ors, fila, avisos, motivo = sp.hoja_pib(fuente_de(t), "312120", "", "prueba.iqy", ["312120"])
+        o = oraciones(ors)
+        self.assertEqual(motivo, "")
+        self.assertEqual(tabla["series"][0]["nombre"], "3121 Industria de las bebidas")
+        self.assertEqual(o["Variación anual PIB, último trimestre"]["valor"], 25.0)
+        self.assertEqual(o[sp.ROTULO_NOTA_S1]["valor"],
+                         "Nota: el SCNM no publica la clase 312120 en el PIB trimestral; la cifra es de la rama "
+                         "completa 3121 Industria de las bebidas, que incluye otras actividades.")
+        self.assertIn(o[sp.ROTULO_NOTA_S1]["valor"], fila["notas"])
+        self.assertTrue(avisos)
+
+    def test_codigo_sin_nivel_publicado_que_lo_contenga_queda_vacio(self):
+        t = tabla_sintetica([RUTA_3162], [("2026/02", "", ["5"])])
+        tabla, ors, _f, avisos, motivo = sp.hoja_pib(fuente_de(t), "312120", "", "prueba.iqy", ["312120"])
         self.assertIsNone(tabla)
-        self.assertIn("3121 Industria de las bebidas", motivo)
-        self.assertIn("9.49", motivo)
+        self.assertIn("312120", motivo)
         self.assertTrue(all(o["valor"] is None for o in ors))
         self.assertTrue(avisos)
+
+    def test_industria_publicada_tal_cual_no_lleva_nota(self):
+        t = tabla_sintetica([RUTA_3162], [("2026/02", "", ["5"])])
+        _t, ors, _f, _a, _m = sp.hoja_pib(fuente_de(t), "3162", "", "prueba.iqy", ["3162", "316211"])
+        self.assertNotIn(sp.ROTULO_NOTA_S1, oraciones(ors))
+
+    def test_sin_rector_suma_sus_ramas_con_nota(self):
+        # Regla B: la suma de las ramas publicadas; vacía (nunca 0) si falta una.
+        t = tabla_sintetica([RUTA_3361, RUTA_3362], [("2025/02", "", ["10", "30"]), ("2026/01", "", ["11", ""]),
+                                                     ("2026/02", "p1", ["12", "33"])],
+                            unidad="Millones de pesos a precios de 2018")
+        tabla, ors, fila, _a, motivo = sp.hoja_pib(fuente_de(t), None, "sin rector (9.42)", "prueba.iqy",
+                                                  ["3361", "3362"])
+        o = oraciones(ors)
+        self.assertEqual(motivo, "")
+        self.assertEqual(tabla["series"][-1]["nombre"], "Suma de las ramas 3361 y 3362")
+        self.assertEqual([f[-1] for f in tabla["filas"]], ["40", "", "45"])
+        self.assertEqual(o["Variación anual PIB, último trimestre"]["valor"], 12.5)
+        self.assertEqual(o[sp.ROTULO_NOTA_S1]["valor"],
+                         "Nota: la cifra es la suma de las ramas 3361 Fabricación de automóviles y camiones y "
+                         "3362 Fabricación de carrocerías y remolques.")
+        self.assertEqual(fila["codigos_recibidos"], ["3361", "3362"])
+
+    def test_clases_de_dos_ramas_suman_las_ramas_completas(self):
+        t = tabla_sintetica([RUTA_3361, RUTA_3362], [("2026/02", "", ["1", "2"])])
+        _t, ors, _f, _a, motivo = sp.hoja_pib(fuente_de(t), None, "sin rector (9.42)", "prueba.iqy",
+                                             ["336110", "336210"])
+        self.assertEqual(motivo, "")
+        self.assertIn("la suma de las ramas completas que las contienen", oraciones(ors)[sp.ROTULO_NOTA_S1]["valor"])
+
+    def test_sin_rector_sin_codigos_usa_el_motivo_del_catalogo(self):
+        t = tabla_sintetica([RUTA_3162], [("2026/02", "", ["5"])])
+        _t, ors, _f, _a, motivo = sp.hoja_pib(fuente_de(t), None, "sin rector (9.42)", "prueba.iqy")
+        self.assertEqual(motivo, "sin rector (9.42)")
 
     def test_sin_rector_usa_el_motivo_del_catalogo(self):
         t = tabla_sintetica([RUTA_3162], [("2026/02", "", ["5"])])
@@ -144,6 +197,101 @@ class HojaParticipacion(unittest.TestCase):
         o = oraciones(ors)["Participación en manufacturas, último trimestre"]
         self.assertIsNone(o["valor"])
         self.assertIn("2026/02", o["origen"])
+
+
+    def test_suma_de_ramas_en_manufacturas(self):
+        t = tabla_sintetica([RUTA_31, RUTA_3361, RUTA_3362], [("2026/02", "", ["200", "10", "40"])])
+        tabla, ors, _f, _a, motivo = sp.hoja_participacion(fuente_de(t), None, "sin rector (9.42)", "prueba.iqy",
+                                                          ["3361", "3362"])
+        self.assertEqual(motivo, "")
+        self.assertEqual(tabla["series"][-1]["nombre"], "Participación de la suma de 3361 y 3362 en 31-33 (%)")
+        self.assertEqual(oraciones(ors)["Participación en manufacturas, último trimestre"]["valor"], 25.0)
+        self.assertIn(sp.ROTULO_NOTA_S2, oraciones(ors))
+
+
+class Alcance(unittest.TestCase):
+    """Reglas B y C de las notas de alcance (series_pib.py, 15 dic 2026)."""
+
+    def test_clases_de_una_rama(self):
+        a = sp.alcance(["311350", "311340"], None, {"3113": "3113 Azúcares"})
+        self.assertEqual(a, {"usar": ["3113"], "sustituidos": [("311350", "3113"), ("311340", "3113")], "motivo": ""})
+
+    def test_clases_de_dos_ramas(self):
+        a = sp.alcance(["339930", "336992"], None, {"3369": "x", "3399": "y"})
+        self.assertEqual(a["usar"], ["3369", "3399"])
+        self.assertEqual(a["motivo"], "")
+
+    def test_codigos_que_se_contienen_no_se_suman(self):
+        a = sp.alcance(["3254", "325411"], None, {"3254": "x", "325411": "y"})
+        self.assertIn("contaría dos veces", a["motivo"])
+
+    def test_sin_nivel_publicado(self):
+        self.assertIn("812", sp.alcance(["812"], "812", {"3162": "x"})["motivo"])
+
+    def test_rama_no_publicada_usa_el_subsector(self):
+        a = sp.alcance(["8122"], "8122", {"812": "812 Servicios personales"})
+        self.assertEqual(a["usar"], ["812"])
+        nota = sp.nota_alcance(a, {"812": "812 Servicios personales"}, "el PIB trimestral")
+        self.assertEqual(nota, "Nota: el SCNM no publica la rama 8122 en el PIB trimestral; la cifra es del subsector "
+                               "completo 812 Servicios personales, que incluye otras actividades.")
+
+    def test_aditividad_en_validacion(self):
+        t = tabla_sintetica([RUTA_31, RUTA_3361, RUTA_3362], [("2026/01", "", ["50", "10", "40"]),
+                                                              ("2026/02", "", ["51", "10", "40"])])
+        texto = sp.comprobar_aditividad(t)
+        self.assertIn("suma de sus 2 ramas en 2 periodos: mayor diferencia 1", texto)
+
+
+class ParticipacionEconomiaTotal(unittest.TestCase):
+    """Rasgo del catálogo "participacion_en": "economía total" (maqueta de Construcción, p. 6): la
+    industria contra el valor agregado bruto total, los dos a precios corrientes."""
+
+    def test_contra_el_valor_agregado_bruto_total(self):
+        t = tabla_sintetica([RUTA_VAB, RUTA_23], [("2026/02", "p1", ["1000", "71"])])
+        tabla, ors, fila, _a, motivo = sp.hoja_participacion_economia(fuente_de(t), "23", "", "prueba.iqy")
+        o = oraciones(ors)
+        self.assertEqual(motivo, "")
+        self.assertEqual(o[sp.R_PARTICIPACION_ECONOMIA]["valor"], 7.1)
+        self.assertEqual(tabla["series"][-1]["nombre"], "Participación de 23 en el valor agregado bruto total (%)")
+        self.assertNotIn("Participación en manufacturas, último trimestre", o)
+        self.assertEqual(fila["codigos_recibidos"], [sp.NOMBRE_VAB_TOTAL, "23"])
+
+    def test_sin_el_total_queda_vacio(self):
+        t = tabla_sintetica([RUTA_23], [("2026/02", "", ["71"])])
+        tabla, ors, _f, _a, motivo = sp.hoja_participacion_economia(fuente_de(t), "23", "", "prueba.iqy")
+        self.assertIsNone(tabla)
+        self.assertIn(sp.NOMBRE_VAB_TOTAL, motivo)
+
+    def test_no_manufacturera_con_nota_del_total(self):
+        # Rasgo detectado (15 dic 2026): una industria fuera de 31-33 que el catálogo no declara se mide
+        # igual que Construcción, contra el VAB total a precios corrientes, y lleva la nota.
+        t = tabla_sintetica([RUTA_VAB, RUTA_23], [("2026/02", "p1", ["1000", "13"])])
+        tabla, ors, fila, avisos, motivo = sp.hoja_participacion_economia(fuente_de(t), "23", "", "prueba.iqy",
+                                                                         con_nota=True)
+        o = oraciones(ors)
+        self.assertEqual(motivo, "")
+        self.assertEqual(o[sp.R_PARTICIPACION_ECONOMIA]["valor"], 1.3)
+        self.assertEqual(o[sp.ROTULO_NOTA_TOTAL_S2]["valor"], sp.NOTA_ECONOMIA_TOTAL)
+        self.assertIn(sp.NOTA_ECONOMIA_TOTAL, fila["notas"])
+        self.assertTrue(avisos)
+        _t, ors, _f, _a, _m = sp.hoja_participacion_economia(fuente_de(t), "23", "", "prueba.iqy")
+        self.assertNotIn(sp.ROTULO_NOTA_TOTAL_S2, oraciones(ors))      # Construcción: sin nota
+
+    def test_no_manufactureras_reales_contra_el_total(self):
+        for clave, nota in (("restaurantes", True), ("lavanderias", True), ("mensajeria", True),
+                            ("autotransporte_de_carga", True), ("construccion", False)):
+            with self.subTest(industria=clave):
+                r = sp.series_pib(clave, solo_copias=True)
+                o = oraciones(r["oraciones"])
+                self.assertIsNotNone(o[sp.R_PARTICIPACION_ECONOMIA]["valor"])
+                self.assertEqual(sp.ROTULO_NOTA_TOTAL_S2 in o, nota)
+        o = oraciones(sp.series_pib("construccion", solo_copias=True)["oraciones"])
+        self.assertEqual(o[sp.R_PARTICIPACION_ECONOMIA]["valor"], 7.1)       # como su maqueta
+
+    def test_el_catalogo_lo_declara_para_construccion(self):
+        import catalogo_industrias as catalogo
+        self.assertEqual(catalogo.obtener("construccion").get("participacion_en"), sp.ECONOMIA_TOTAL)
+        self.assertIsNone(catalogo.obtener("calzado").get("participacion_en"))
 
 
 class SeriesPib(unittest.TestCase):
