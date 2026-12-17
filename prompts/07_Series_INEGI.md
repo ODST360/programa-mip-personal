@@ -1,6 +1,6 @@
 | **Etapa**       | 1b: series del INEGI por industria (SCNM, EMIM, INPC, INPP)              |
 |-----------------|------------------------------------------------------------------------|
-| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales. 0.4, 30 oct 2026 (EQUIPO EXCEL): hallazgo de la fila vacía. 0.5, 1 nov 2026 (EQUIPO EXCEL): archivos faltantes y tarjeta de instrucciones (9.48 e). 9 dic 2026 (EQUIPO EXCEL): S7 y S8 implementados en `motores/series_scnm.py` con IQY comunes; regla nueva de columnas repetidas (ruta completa). Mismo día: S6 en `motores/series_s6.py` con el método de Cemento (decisión de la tutora) |
+| **Versión**     | 0.1 BORRADOR, 22 de octubre de 2026. Escrito por el EQUIPO WORD a partir de `documentos/Maqueta_Calzado_y_plan_2026-10-22.md` y del acuerdo Lázaro–Alejandro de ese día (PLAN_EQUIPO.md, 6.3). Lo corrige el EQUIPO EXCEL como dueño de la etapa; pasa a contrato cuando los dos lo acepten y exista el IQY de muestra (pendiente 9.44). 0.2, 23 de octubre de 2026 (EQUIPO EXCEL): periodos con marca p1/r1 y decisión de la tutora de usar siempre el último periodo; hallazgo del 4T 2025 de 3162 (−6.0 % en la maqueta, −6.2 % al 23 oct). 0.3, 25 de octubre de 2026 (EQUIPO EXCEL, tarea S-A): IQY de S3 y de S7-S8, catálogo `claves_series.xlsx`, reglas de S3, S7 y S8 comprobadas contra la maqueta (D-6 resuelta para las series anuales), páginas FIJAS y hallazgo del lector que quita columnas por valores iguales. 0.4, 30 oct 2026 (EQUIPO EXCEL): hallazgo de la fila vacía. 0.5, 1 nov 2026 (EQUIPO EXCEL): archivos faltantes y tarjeta de instrucciones (9.48 e). 9 dic 2026 (EQUIPO EXCEL): S7 y S8 implementados en `motores/series_scnm.py` con IQY comunes; regla nueva de columnas repetidas (ruta completa). Mismo día: S6 en `motores/series_s6.py` con el método de Cemento (decisión de la tutora). 15 dic 2026 (EQUIPO EXCEL): notas de alcance (reglas B, C y F) y participación de Construcción contra la economía total |
 | **Programa**    | `series_inegi.py` + `motores/series_inegi.py` (núcleo) + `motores/series_scnm.py` + `motores/series_mensuales.py` + `motores/graficas_series.py`. Ninguno existe todavía |
 | **Responsable** | EQUIPO EXCEL (PLAN_EQUIPO.md, sección 3). La familia mensual la escribe el EQUIPO WORD con acuerdo previo y revisión del EQUIPO EXCEL en el PR |
 
@@ -76,7 +76,9 @@ divide.
 | Remuneración media | Remuneración media anual por puesto que publica el INEGI (786172) / 12. Esa serie es la remuneración de asalariados entre los puestos remunerados dependientes de la razón social (comprobado en los 23 años) | Convierte el pago anual en un pago mensual por puesto, que es lo que lee la maqueta. Se divide entre puestos remunerados y no entre puestos totales porque a los no dependientes les paga otra razón social (con los totales, el deflactor que reproduciría la maqueta valdría 93.7 en 2018, imposible) | S8 |
 | Puestos de trabajo | Puestos remunerados dependientes de la razón social (785434) + puestos no dependientes de la razón social (785803). Si en un año falta uno de los dos («ND» o celda sin número), el total de ese año queda vacío, nunca 0 | La maqueta cuenta a todos los que trabajan en la rama, también a los que contrata otra razón social; la suma reproduce la página 75 de 2003 a 2023 | S7 |
 | Participación de los no dependientes | No dependientes / total de puestos × 100, un decimal, en la hoja S7 (no va al Word) | Muestra cuánto del empleo de la rama lo contrata otra razón social; en Calzado cae de 10.3 % (2003) a 1.8 % (2024), sobre todo después de la reforma de subcontratación de 2021, y explica parte de la caída del total en 2024 | S7 |
-| Varias unidades | Para armar una industria con varias unidades se suman absolutos (puestos, remuneraciones totales), nunca medias. No se hace todavía: el 9 dic 2026 solo se calculan las industrias cuya unidad (rector o única) publica el Banco | Una media de medias pesaría igual a una rama chica que a una grande | S7, S8 |
+| Varias unidades | Para armar una industria con varias unidades se suman absolutos, nunca medias (regla del 9 dic 2026). S7: suma de los puestos dependientes y de los no dependientes de cada unidad, año por año. S8: Σ(remuneración media_i × puestos dependientes_i) / Σ puestos dependientes_i, con los puestos de la consulta de S7; vacío si falta una parte, nunca 0 (15 dic 2026, sección «Notas de alcance») | La remuneración media del SCNM es por puesto dependiente: media × puestos es la remuneración total de cada unidad, y el cociente es la media del conjunto. Una media de medias pesaría igual a una rama chica que a una grande | S7, S8 |
+| Suma de unidades (regla B) | Industria sin rector con varias unidades publicadas: suma, periodo por periodo, de sus series a precios de 2018 (S1) o corrientes (S2), en la columna `Suma de <nivel> <códigos>`; vacía si falta una, nunca 0 | El PIB trimestral base 2018 es aditivo también a precios constantes (comprobado el 15 dic 2026, sección «Notas de alcance») | S1, S2 |
+| Participación en la economía total | Rasgo del catálogo `"participacion_en": "economía total"` (Construcción) o industria fuera de 31-33 (rasgo detectado en sus códigos; 15 dic 2026): PIB de la industria / valor agregado bruto total × 100, los dos a precios corrientes, un decimal. La no manufacturera que el catálogo no declara lleva la nota «Nota de total participación» | Valor agregado contra valor agregado (tutora, 3 nov 2026): el PIB a precios de mercado incluye los impuestos a los productos netos de subsidios. Reproduce la gráfica de la maqueta de Construcción; es el método de esa maqueta, la única de una industria fuera de manufacturas que trae la página | S2 |
 
 La deflactación se escribe una sola vez, en `motores/series_mensuales.py` (familia que
 trae el INPC), y `series_scnm.py` la reutiliza para S8 (`deflactar(anual=True)`).
@@ -85,7 +87,36 @@ Año de corte de S7 y S8 (9 dic 2026): el último año publicado en la consulta,
 (hoy 2025 p1). La constante `ANIO_CORTE_SCNM` de `motores/series_scnm.py` (None por omisión)
 permite fijar otro año en una sola línea si la tutora decide otra fecha de corte (S-11); el
 Origen de cada cifra de Oraciones dice que la fecha de corte está pendiente. Si el año de
-corte no trae dato, la cifra queda vacía con su motivo y no se corre el año hacia atrás.
+corte no trae dato completo, se presenta el último año que sí lo trae, con su nota (regla F
+de la sección siguiente, 15 dic 2026); si ningún año lo trae, la cifra queda vacía con su motivo.
+
+# Notas de alcance (15 dic 2026)
+
+Criterio de la tutora: «se pone hasta donde llegue; el programa debe entender el alcance» (3 dic
+2026) y «se usa lo disponible, se pone una nota y el programa sigue y avisa» (3 nov 2026, 9.51 b).
+Cuando el SCNM no publica la industria tal cual, la etapa 1b usa lo publicado con una regla escrita
+y deja una nota «Nota: …» en Oraciones; el Word la copia tal cual bajo la gráfica, como las notas
+de las clases que no se publican. Las reglas van por rasgo del catálogo y de la consulta, nunca por
+el nombre de la industria (`motores/series_pib.py`, `alcance` y `nota_alcance`; `motores/series_scnm.py`,
+`unidad_s7_s8` y `nota_ultimo_anio`).
+
+| Regla | Cuándo | Qué hace | Series | Rótulo de la nota |
+|---|---|---|---|---|
+| B | Industria sin rector con varias unidades (9.42) | S1 y S2: suma sus unidades publicadas. S7: suma los puestos. S8: promedio de las remuneraciones medias ponderado por los puestos dependientes (nunca se suman medias). La nota dice cuáles unidades. S3: si las unidades son subsectores manufactureros, el ranking es entre los 21 subsectores con un renglón más para la industria (maqueta de Textil, p. 7); si la maqueta de la industria arma la página de otra forma que la etapa 1b no reproduce, el campo `ranking_pendiente` del catálogo da el motivo; si son ramas sin maqueta, «Sin datos» | S1, S2, S3, S7, S8 | «Nota de alcance PIB», «Nota de alcance participación», «Nota de alcance ranking», «Nota de alcance puestos», «Nota de alcance remuneraciones» |
+| C | La consulta no publica el nivel de la unidad (una clase; la rama 8122 en el PIB trimestral, que en servicios llega a subsector) | Usa la rama o el subsector publicado más fino que la contiene; la nota dice que la cifra es de esa rama o subsector COMPLETO, que incluye otras actividades. Si las unidades caen en varias ramas, se juntan como en B (en S3, «Sin datos») | S1, S2, S3, S7, S8 | los mismos de B |
+| F | El año de corte de S7 o S8 viene sin dato completo (ND, o el INPC sin sus 12 meses) | Presenta el último año con dato completo; la tabla sigue hasta el año de corte con la celda vacía | S7, S8 | «Nota de año puestos», «Nota de año remuneraciones» |
+
+Si con esto no se puede (ningún nivel publicado la contiene, o un código contendría a otro y se
+contaría dos veces), la hoja queda «Sin datos» con su motivo y el Word pone [PENDIENTE]. Una nota
+solo se escribe cuando hace falta: las industrias que el SCNM publica tal cual no cambian.
+
+Aditividad (comprobada el 15 dic 2026 con las copias de `datos/series/comunes/`): en el PIB
+trimestral base 2018 a precios de 2018, en los 134 trimestres de 1993 a 2026, «Total sector 31-33»
+es igual a la suma de sus 21 subsectores y a la de sus 86 ramas, y 311, 312, 313, 314, 315, 325,
+336 y 339 a la de sus ramas; la mayor diferencia es de 0.0000000015 millones de pesos (el redondeo
+a tres decimales con que publica el INEGI). Igual a precios corrientes. Por eso B suma las series
+a precios de 2018 sin ajuste. La hoja Validacion de S1 repite
+la comprobación con la consulta de cada corrida cuando la industria se suma.
 
 # Especificación del Excel de series (propuesta de contrato, sección 5.7 del plan)
 
@@ -107,8 +138,16 @@ Un libro por industria. Mientras el EQUIPO EXCEL no lo confirme, el Word no lo l
   Banco, su monto y 100.0) y «Resto de las ramas» (suma de los montos de las ramas que siguen
   a la industria / total × 100, un decimal; no va si la industria es la última); y la nota de
   origen dos renglones abajo del último. No es serie de tiempo: `motores/excel_series.py` la escribe tal cual ("tipo":
-  "tabla"). Si el ranking no aplica (sin rector, 9.42; no manufacturera; clase, subrama o
-  subsector, 9.49) o no se puede calcular, la hoja va "Sin datos: <motivo>". Implementado
+  "tabla"). Una clase o subrama, o varias clases de una misma rama, se ubican por la rama que
+  las contiene, con su nota (regla C, «Notas de alcance»). Industria sin rector hecha de
+  subsectores manufactureros (15 dic 2026, maqueta de Textil, p. 7): columnas `Lugar`, `Código`,
+  `Subsector`, `PIB <año> (<unidad>)`, `Participación %`, `Industria`; los 21 subsectores y un
+  renglón de la industria (código vacío, su nombre del catálogo, la suma de sus subsectores),
+  que se quedan también en la lista, ordenados de mayor a menor; el pie solo con el total (la
+  maqueta no trae «Resto»), y en Oraciones «Unidades del ranking» = «subsectores» y su nota.
+  Si el ranking no aplica (no manufacturera; subsector; varias ramas, cuya suma no tiene lugar;
+  `ranking_pendiente` del catálogo) o no se puede calcular, la hoja va "Sin datos: <motivo>".
+  Implementado
   el 30 nov 2026 en `motores/series_scnm.py`; las cuatro cifras de la página 7 van en
   Oraciones: «Año del ranking», «Participación en manufacturas, año del ranking», «Lugar en
   el ranking» y «Número de ramas».
@@ -124,6 +163,16 @@ Un libro por industria. Mientras el EQUIPO EXCEL no lo confirme, el Word no lo l
   último año», «Variación anual puestos» (p. 75) y «Año remuneraciones», «Remuneración media
   mensual, último año» (sin decimales), «Variación anual remuneración media» (p. 90). Sin datos
   de la industria, la hoja va «Sin datos: <motivo>» y los rótulos vacíos con su motivo.
+- Notas de alcance (15 dic 2026): filas de Oraciones con el texto de la nota en Valor, solo
+  cuando hacen falta; rótulos en la sección «Notas de alcance». Con la regla B, S1 y S2 traen las
+  series sumadas y la columna `Suma de <nivel> <códigos>` (S2: `Participación de la suma de …`),
+  y `graficas_series.py` dibuja solo la suma. Con el rasgo «economía total», S2 trae «Valor
+  agregado bruto», la industria y `Participación de <código> en el valor agregado bruto total
+  (%)`, y Oraciones el rótulo «Participación en la economía total, último trimestre» en lugar de
+  «Participación en manufacturas, último trimestre» (y, si la industria no está declarada en el
+  catálogo, «Nota de total participación»). Con varias unidades, S7 trae `Suma de …` en
+  dependientes y no dependientes y S8 `Promedio ponderado de …` en la remuneración media, con
+  su regla en el encabezado; las series de cada unidad van al final de la hoja como respaldo.
 - Hoja `Oraciones`: columnas `Sección del Word`, `Rótulo`, `Valor`, `Regla`,
   `Origen (serie, periodo)`, como la hoja Oraciones de Censos (5.6). Rótulos exactos, uno por
   cifra del texto automático: "Variación anual PIB, último trimestre", "Periodo PIB",
@@ -394,6 +443,29 @@ fuentes.
   Sin datos, con su motivo por rasgo: Cerveza, Tequila, Mezcal (clase), Chocolate, Juguetes y
   Química (clases sin rector), Textil y Automotriz (sin rector, 9.42), Restaurantes (la consulta
   no trae 722), Autotransporte y Mensajería (no trae 484 ni 492, y 4842 y 4922 son ND).
+- 2026-12-15 (Alejandro, notas de alcance). S7 y S8: se agregaron 484, 492 y 722 a los IQY
+  (sección de INSTRUCCIONES.md); la copia nueva trae las 150 series anteriores iguales, celda por
+  celda y con las mismas marcas. Los tres subsectores traen 2025 completo (dependientes 484:
+  1,107,750; 492: 101,375; 722: 1,307,560), así que Autotransporte, Mensajería y Restaurantes ya
+  no necesitan la regla F. Con la regla C salen Cerveza, Tequila y Mezcal (rama 3121) y Chocolate
+  (3113); Lavanderías, con la F, presenta 2021 (8122 no publica los no dependientes de 2022 a
+  2025). Automotriz, Textil, Juguetes y Química: S7 suma los puestos de sus unidades y S8
+  pondera la remuneración media por los puestos dependientes (2025: Textil 407,840 puestos y
+  8,560 pesos; Automotriz 960,464 en 2024, porque 2025 trae un no dependiente en ND, y 22,117
+  pesos en 2025). S2 de las no manufactureras (Restaurantes 1.3, Lavanderías 1.1 con 812,
+  Mensajería 0.1, Autotransporte 4.3, 3T 2026 p1): contra el valor agregado bruto total, como
+  Construcción, con su nota. S3: Textil por subsectores reproduce su maqueta (1.8%, lugar 15 de
+  los 21 subsectores, mismos 22 renglones). Automotriz (subsectores de toda la economía, 4.6%,
+  lugar 2 de 78) y Chocolate (producción bruta de los Censos 2024 entre ramas) no se
+  reproducen: la cifra de Automotriz sí (4.61) pero la lista de la maqueta omite 7 subsectores
+  y con los 79 publicados el lugar sería 6; la de Chocolate no (clases 311340 + 311350 = 0.89%
+  del total de las ramas manufactureras, no 1.2): quedan en `ranking_pendiente` para la tutora.
+  S2 de Construcción: su maqueta mide contra la economía total, y su gráfica es
+  23 / valor agregado bruto total a precios corrientes (1T 1993 5.6, 2T 1993 5.1, 3T 1994 7.0, 2T
+  1995 4.5, 2T 2020 5.0, 4T 2023 7.4); contra el PIB a precios de mercado daría 5.4, 4.9, 6.7, 4.3,
+  4.7 y 6.9. El 3T 2025 de la maqueta (6.8) ya fue revisado por el INEGI (r1): hoy da 6.6; el
+  último trimestre, 3T 2026 p1, da 7.1. Claves: VAB total 734409, Total sector 23 734424 (precios
+  corrientes).
 - 2026-12-09 (Alejandro, S6 implementado; propuesta y scripts en
   `C:\INEGI\referencias\s6_scripts\`). Decisión de la tutora: el procedimiento de su libro de
   Cemento `REmuneracionesEMIM_3.xlsx`, «pagados por esa razón social». Media nominal =

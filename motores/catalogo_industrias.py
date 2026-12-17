@@ -39,6 +39,16 @@ import unicodedata
 # roles y tipo contra la Planeación y falla si difieren fuera de sus diferencias aprobadas.
 # Ningún programa lo usa para calcular.
 
+# Campo "participacion_en" (15 dic 2026): contra qué total mide la página 6 la participación de la
+# industria. Sin el campo, contra las manufacturas (31-33). "economía total": contra el valor
+# agregado bruto total, como la maqueta de Construcción; lo lee motores/series_pib.py. Una industria
+# que no es manufacturera se mide contra la economía total aunque no lo declare (con una nota).
+
+# Campo "ranking_pendiente" (15 dic 2026): la maqueta de la industria arma la página 7 de otra forma
+# que no se reproduce con los datos publicados. El texto dice qué hace la maqueta y qué se comprobó;
+# motores/series_scnm.py deja la hoja S3 sin datos con ese motivo y el Word pone [PENDIENTE]. Se
+# quita cuando la tutora diga cómo va la página.
+
 CATALOGO = {
     "automotriz": {
         "nombre_editorial": "la industria automotriz",
@@ -49,6 +59,14 @@ CATALOGO = {
             {"codigo": "3363"},
         ],
         "inpc": {"nombre": "206 Automóviles", "tipo": "genérico"},
+        # Comprobado el 15 dic 2026 con el valor agregado anual 2024 de los 80 subsectores del SCNM.
+        "ranking_pendiente": (
+            "la maqueta de la industria (MaquetaAutomotriz25, p. 7) la ubica, como suma de sus tres ramas, "
+            "entre los subsectores de toda la economía en 2024 (4.6% del PIB, segundo lugar entre 78); la "
+            "cifra de la industria se reproduce (4.6% del valor agregado bruto total), pero la lista no: con "
+            "los 79 subsectores con dato que publica el SCNM la industria queda en el lugar 6, porque la "
+            "tabla de la maqueta no trae los subsectores 430, 460, 236, 336, 611, 931 ni 541 y en otros no "
+            "coincide (221: 1.5 y no 2.3); cómo se arma la página es una pregunta para la tutora"),
     },
     "calzado": {
         "nombre_editorial": "la industria del calzado",
@@ -98,6 +116,14 @@ CATALOGO = {
             {"codigo": "311340"},
         ],
         "inpc": {"nombre": "24 Chocolates y golosinas", "tipo": "agrupación"},
+        # Comprobado el 15 dic 2026 con los Datos Abiertos de los Censos Económicos 2024 (nacional).
+        "ranking_pendiente": (
+            "la maqueta de la industria (MaquetaChocolate25, p. 7) la ubica entre las ramas manufactureras "
+            "por su producción bruta de los Censos Económicos 2024 (año 2023), sin la rama 3113 que la "
+            "contiene: 1.2% y lugar 23 en la tabla (24 en el texto); con los Datos Abiertos de los Censos "
+            "2024 las ramas coinciden con la tabla de la maqueta, pero la industria (clases 311340 + 311350) "
+            "da 0.9% de la producción bruta manufacturera y no 1.2%; cómo se arma la página es una pregunta "
+            "para la tutora"),
     },
     "construccion": {
         "nombre_editorial": "la industria de la construcción",
@@ -111,6 +137,9 @@ CATALOGO = {
         # DECISIÓN DEL 30 OCT: el consumidor no compra lo que la industria produce; página 92
         # con el INPC general y nota.
         "inpc": None,
+        # 15 dic 2026: la participación de la p. 6 va contra la economía total, como su maqueta
+        # (MaquetaConstrucción25.docx; motores/series_pib.py, «S2 contra la economía total»).
+        "participacion_en": "economía total",
     },
     "farmaceutica": {
         "nombre_editorial": "la industria farmacéutica",
