@@ -306,14 +306,22 @@ class ColumnasRepetidas(unittest.TestCase):
         t = self.tabla([(self.DEP, "3162 Calzado", ["10", "20"]), (self.DEP, "3162 Calzado", ["10", "21"])])
         self.assertEqual(len(series_inegi.quitar_repetidas(t, 2)["series"]), 2)
 
-    def test_copia_real_de_s7_conserva_las_100_series(self):
-        copia = next((RAIZ / "datos" / "series" / "comunes").glob(
-            "S7_puestos_dependientes_y_no_dependientes_*.csv"), None)
+    def test_copia_real_de_s7_conserva_las_106_series(self):
+        # La misma copia que usa el programa: la de fecha más reciente en el nombre. Con
+        # glob() el orden depende del sistema y podía tocar la del 9 dic (100 series).
+        iqy = RAIZ / "datos" / "series" / "comunes" / "S7_puestos_dependientes_y_no_dependientes.iqy"
+        copia, _fecha = series_inegi.ultima_copia(iqy)
         if copia is None:
             self.skipTest("no está la copia de S7 en datos/series/comunes/")
-        r = series_inegi.quitar_repetidas(series_inegi.leer_copia(copia), 100)
-        self.assertEqual(len(r["series"]), 100)
+        r = series_inegi.quitar_repetidas(series_inegi.leer_copia(copia), 106)
+        # 106 = 100 del 9 dic + «Total subsector» 484, 492 y 722 en dependientes y no
+        # dependientes (15 dic 2026; claves 785530, 785557, 785689, 785899, 785926, 786058).
+        self.assertEqual(len(r["series"]), 106)
         self.assertEqual(r["columnas_quitadas"], [])
+        for sub in ("484", "492", "722"):
+            for concepto in ("ocupados remunerados", "no dependientes"):
+                self.assertEqual(sum(1 for s in r["series"] if s["nombre"] == f"Total subsector {sub}"
+                                     and concepto in s["encabezado"]), 1, (sub, concepto))
 
         def valor(tramo_concepto, nombre, anio):
             s = next(s for s in r["series"] if s["nombre"] == nombre and tramo_concepto in s["encabezado"])

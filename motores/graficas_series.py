@@ -196,6 +196,10 @@ def leer_hoja(ws, columnas):
     if columnas == "series":
         cols = [(encabezados[j], j) for j in range(j_marca + 1, j_unidad)
                 if not encabezados[j].startswith(PREFIJO_PARTICIPACION)]
+        # Notas de alcance (15 dic 2026, series_pib.py regla B): si la industria es la suma de varias
+        # series, la gráfica es la de la suma; las series sumadas quedan en la hoja como respaldo.
+        if any(n.startswith(sp.PREFIJO_SUMA) for n, _j in cols):
+            cols = [(n, j) for n, j in cols if n.startswith(sp.PREFIJO_SUMA)]
     elif columnas == "participacion":
         cols = [(encabezados[j], j) for j in range(j_marca + 1, j_unidad)
                 if encabezados[j].startswith(PREFIJO_PARTICIPACION)]
@@ -279,6 +283,9 @@ def leer_ranking(ws):
     if not filas or primera.startswith(es.PREFIJO_SIN_DATOS.strip()):
         return None, primera or "hoja vacía"
     encabezados = [str(e).strip() if e is not None else "" for e in filas[0]]
+    # La columna del concepto se llama «Rama» o, en el ranking por subsectores (maqueta de Textil,
+    # 15 dic 2026), «Subsector».
+    encabezados = ["Rama" if e == "Subsector" else e for e in encabezados]
     necesarios = ("Lugar", "Código", "Rama", "Participación %", "Industria")
     faltan = [n for n in necesarios if n not in encabezados]
     if faltan:
@@ -300,16 +307,21 @@ def leer_ranking(ws):
     marcadas = [i for i, f in enumerate(cuerpo) if celda(f, "Industria") == ss.MARCA_INDUSTRIA]
     if len(marcadas) != 1:
         return None, f"la hoja marca {len(marcadas)} ramas como la industria; tiene que marcar una"
-    renglones = [(celda(f, "Lugar"), f"{celda(f, 'Código')} - {celda(f, 'Rama')}", celda(f, "Participación %"),
-                  i == marcadas[0]) for i, f in enumerate(cuerpo[:marcadas[0] + 1])]
     total = next((f for f in pie if celda(f, "Código") == ss.TOTAL_MANUFACTURAS), None)
     if total is None:
         return None, f"la hoja no trae en su pie el total {ss.TOTAL_MANUFACTURAS}"
     resto = next((f for f in pie if celda(f, "Rama") == ss.RESTO), None)
+    # Con «Resto» en el pie, la tabla va del lugar 1 al de la industria y el resto (VF p. 7); sin él
+    # van todos los renglones de la hoja (la industria es la última, o la maqueta de Textil, que los
+    # muestra todos). Un renglón sin código (la industria como suma) va solo con su nombre.
+    hasta = marcadas[0] + 1 if resto else len(cuerpo)
+    renglones = [(celda(f, "Lugar"),
+                  f"{celda(f, 'Código')} - {celda(f, 'Rama')}" if not _vacio(celda(f, "Código")) else celda(f, "Rama"),
+                  celda(f, "Participación %"), i == marcadas[0]) for i, f in enumerate(cuerpo[:hasta])]
     return {"renglones": renglones,
             "total": (f"{celda(total, 'Código')} - {celda(total, 'Rama')}", celda(total, "Participación %")),
             "resto": (ss.RESTO, celda(resto, "Participación %")) if resto else None,
-            "lugar": renglones[-1][0]}, ""
+            "lugar": celda(cuerpo[marcadas[0]], "Lugar")}, ""
 
 
 def _familia_tabla():
