@@ -76,7 +76,7 @@ Con el catálogo y los parámetros, el programa arma sin ayuda:
 | Qué | Dónde se anota | Si todavía no lo da |
 |---|---|---|
 | Primer párrafo de la Introducción | `word/textos_industria.py`, `introduccion` | Sale la lista de las clases de la industria, que es texto completo como en las maquetas. Si la industria es una sola actividad (como la cerveza), no lleva este párrafo |
-| Organismo con el que se acordó la delimitación | `word/textos_industria.py`, `acordada_entre` | Sale un [PENDIENTE]: «organismo: lo da la tutora (lista por escrito)» |
+| Organismo con el que se acordó la delimitación | `word/textos_industria.py`, `acordada_entre` | Se omite la oración y la consola avisa que va en la p. 2: la tutora la agrega a mano (pregunta 12, 16 dic 2026) |
 | Frases de cadenas de valor propias de la industria | `word/textos_industria.py` | La oración se omite y la consola lo avisa |
 | Índice de precios al consumidor que la representa | `motores/catalogo_industrias.py`, `inpc` | La tarjeta de precios lleva [PENDIENTE] |
 

@@ -36,12 +36,14 @@ def libro():
     return wb
 
 
-def delimitacion(IND):
+def delimitacion(IND, con_avisos=False):
     doc = Document()
     with mock.patch.object(inicio, "_unidades", return_value=UNIDADES):
         escrita, avisos, pend = inicio.pagina_delimitacion(doc, libro(), IND, IND[0].upper() + IND[1:])
     textos = [p.text for p in doc.paragraphs]
     parrafo = next((t for t in textos if t.startswith("La delimitación de")), None)
+    if con_avisos:
+        return escrita, pend, parrafo, textos, avisos
     return escrita, pend, parrafo, textos
 
 
@@ -62,12 +64,15 @@ class Delimitacion(unittest.TestCase):
                          "el INEGI, la Cámara Nacional de la Industria textil (CANAINTEX) y la Cámara "
                          "Nacional de la Industria del Vestido (CANAIVE)")
 
-    def test_sin_organismo_va_pendiente_y_no_una_oracion(self):
-        escrita, pend, parrafo, textos = delimitacion("la industria sintética")
+    def test_sin_organismo_se_omite_con_aviso(self):
+        # pregunta 12 (16 dic 2026): el organismo lo agrega la tutora a mano; sin él no va la oración
+        # ni [PENDIENTE], y la consola dice en qué página va
+        escrita, pend, parrafo, textos, avisos = delimitacion("la industria sintética", con_avisos=True)
         self.assertTrue(escrita)
         self.assertIsNone(parrafo)
-        self.assertIn("[PENDIENTE: organismo: lo da la tutora (lista por escrito)]", textos)
-        self.assertEqual(pend, ["organismo: lo da la tutora (lista por escrito)"])
+        self.assertFalse([t for t in textos if "PENDIENTE" in t])
+        self.assertEqual(pend, [])
+        self.assertTrue([a for a in avisos if "p. 2" in a and "a mano" in a])
         self.assertFalse([t for t in textos if "se hizo con base" in t])
 
     def test_frases_de_cerveza_intactas(self):

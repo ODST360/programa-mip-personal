@@ -31,9 +31,11 @@ Qué lee (nunca calcula):
     PIB (S1), participación en las manufacturas (S2) y precios del genérico del INPC (S9).
 
 El organismo con el que se acordó la delimitación (en Calzado, la CANAICAL) viene de
-word/textos_industria.py, copiado de la maqueta de cada industria (P-16, 10 dic 2026); si
-la industria no lo trae, en lugar de la oración va un [PENDIENTE] (15 dic 2026: la oración
-sin organismo no venía de ninguna maqueta).
+word/textos_industria.py, copiado de la maqueta de cada industria (P-16, 10 dic 2026). Si la
+industria no lo trae, la oración se omite y la consola avisa en qué página va: la tutora lo
+agrega a mano, porque elegir el organismo es una decisión política (respuesta del 16 dic 2026,
+pregunta 12; propuesta de Alejandro del 17 dic). Nunca se escribe una oración sin organismo:
+no viene de ninguna maqueta (15 dic 2026).
 
 Qué NO tiene y por eso se omite con aviso (pendientes P-17 y P-18 del prompt 03): la
 descripción SCIAN de cada clase y la gráfica de barras de importancia de las
@@ -263,7 +265,9 @@ ANCHO_TARJETA = 2.5          # pulgadas: tres tarjetas por renglón en el ancho 
 PT_TARJETA = (10, 20, 9, 9, 8)   # título, cifra, unidad, periodo y fuente
 MOTIVO_INTRODUCCION = ("primer párrafo de la Introducción: InsTot no trae las unidades de la industria "
                        "para listarlas y word/textos_industria.py no trae su «introduccion»")
-MOTIVO_ORGANISMO = "organismo: lo da la tutora (lista por escrito)"
+AVISO_ORGANISMO = ("Delimitación (p. 2): sin organismo en word/textos_industria.py («acordada_entre»); "
+                   "se omite la oración «La delimitación de … se acordó entre …». La tutora lo agrega a mano "
+                   "(respuesta del 16 dic, pregunta 12)")
 
 
 def _celda_tarjeta(celda, lineas):
@@ -446,15 +450,15 @@ def pagina_delimitacion(doc, wb, IND, IND_C):
                     f"{_nivel_de_actividad(nivel)} {cod} {_minuscula(nom)}. Para hacer referencia a esta "
                     f"Industria se utilizarán los términos {nom} y {nombre} como sinónimos.")
     # Con quién se acordó la delimitación: texto de la maqueta de cada industria
-    # (word/textos_industria.py, campo «acordada_entre»; P-16). Sin él, [PENDIENTE]: nunca se
-    # escribe un organismo que la maqueta no traiga ni una oración que no venga de ella.
+    # (word/textos_industria.py, campo «acordada_entre»; P-16). Sin él, la oración se omite con aviso
+    # en consola (la tutora lo agrega a mano, pregunta 12): nunca se escribe un organismo que la
+    # maqueta no traiga ni una oración que no venga de ella.
     entre = texto_propio(IND, "acordada_entre")
     if entre:
         parrafo(doc, f"La delimitación de {nombre} se acordó entre {entre} con base en el Sistema "
                 "de Clasificación Industrial de América del Norte (SCIAN)." + (f" {una_sola}" if una_sola else ""))
     else:
-        pend.append(MOTIVO_ORGANISMO)
-        pendiente(doc, MOTIVO_ORGANISMO)
+        avisos.append(AVISO_ORGANISMO)
         if una_sola:
             parrafo(doc, una_sola)
     parrafo(doc, NIVELES_SCIAN_TEXTO)
