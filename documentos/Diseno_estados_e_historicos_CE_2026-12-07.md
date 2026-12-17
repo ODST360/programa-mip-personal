@@ -109,7 +109,15 @@ programa deriva en lugar de leer van marcadas como tales.
   esta sección casi no ocurre: el denominador es el total nacional (nunca 0 si la industria
   existe) o el personal de la unidad en un censo (`H001A`), que solo vale 0 si la unidad no
   tuvo personal; entonces el % de mujeres queda vacío y se avisa en Validacion.
-- **Tabla:** «Total nacional 100.0» y las entidades con unidades, de mayor a menor; las
+- **Respuesta de la tutora a las preguntas 7 y 10 (16 dic 2026), que sustituye lo de abajo para
+  la tabla y la oración:** la tabla lleva «Total nacional 100.0», las entidades con cifra publicada
+  de 1 % o más (un decimal), de mayor a menor, y al final «Resto de las entidades federativas» =
+  100 − suma de sus porcentajes (CIFRA DERIVADA), que junta las de menos de 1 % y las
+  confidenciales: «la misma solución para dos problemas». Sin número fijo de entidades («yo nunca
+  hice seis»); la oración dice cuántas son. Si el «Resto» fuera la cifra de una sola confidencial,
+  va «n.d.». El Excel conserva todas las entidades con la columna «En el Word». Ya no aplican la
+  regla de certeza para la oración, el empate en el sexto lugar ni T-2, T-6 y T-9.
+- **Tabla (hasta el 15 dic):** «Total nacional 100.0» y las entidades con unidades, de mayor a menor; las
   confidenciales al final con «n.d.». Una entidad sin renglón no tiene unidades de esa
   actividad y no aparece (la maqueta omite Baja California Sur en Calzado).
 - **«Se concentró en seis entidades federativas… representaron el X%»:** el porcentaje es la

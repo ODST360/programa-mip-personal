@@ -4,6 +4,12 @@ entidades confidenciales («resto» de la regla de certeza) no se escribe en NIN
 hoja del libro de estados ni en los avisos que se imprimen en la consola, ni como cifra ni como
 porcentaje, y con una sola confidencial la regla no se aplica.
 
+16 dic 2026 (respuesta de la tutora a las preguntas 7 y 10): la tabla lleva al final «Resto de las
+entidades federativas» = 100 − suma de las entidades de 1 % o más, que junta las de menos de 1 % y
+las confidenciales. Ese renglón PUEDE traer lo que pesan juntas las confidenciales (es lo que pidió
+la tutora y junta varias entidades); en cualquier otra celda o aviso sigue sin aparecer, y con una
+sola confidencial el «Resto» va «n.d.» (nunca revela la cifra de una entidad).
+
 Se recorren todas las celdas: las numéricas se comparan con el resto y con su porcentaje; en las de
 texto se sacan todos los números escritos y se comparan igual, a 0, 1, 2, 3 y 4 decimales.
 
@@ -47,12 +53,15 @@ def numeros_del_libro(ruta, avisos):
     for ws in wb.worksheets:
         enc = [c.value for c in ws[1]]
         omitir = (enc.index("Valor"), enc.index("Estado")) if ws.title.startswith("Estados_") else None
+        j_clave = enc.index("Clave") if ws.title.startswith("Estados_") else None
         for fila in ws.iter_rows(values_only=True):
             for j, v in enumerate(fila):
                 if isinstance(v, bool) or v is None:
                     continue
                 if omitir and j == omitir[0] and fila[omitir[1]] == "publicado":
                     continue
+                if j_clave is not None and fila[j_clave] == "resto" and j == enc.index("%"):
+                    continue          # el «Resto de las entidades federativas» (16 dic 2026, ver arriba)
                 if isinstance(v, (int, float)):
                     salida.append(repr(v))
                 else:

@@ -27,7 +27,7 @@ Alejandro al #157, 14 dic 2026; sustituye la decisión del 11 dic de dejarlas so
 REGLA (CLAUDE.md): el Word no calcula ni ordena. Las cifras de las oraciones salen de la hoja
 Oraciones por su rótulo exacto; las tablas, de las hojas Estados_* en su orden; las gráficas
 son los PNG. Si un rótulo no trae valor, la oración va [PENDIENTE] con el motivo de la columna
-Origen (regla de certeza de las seis entidades, empates, DENUE, empate o grupo sin cifra en la
+Origen (regla de certeza de las entidades principales, DENUE, empate o grupo sin cifra en la
 p. 78). Si no hay
 libro, cada tramo lleva su encabezado y un [PENDIENTE] que pide correr el motor.
 Formato de los porcentajes de las tablas: un decimal; los menores de 0.1, con su primera cifra
@@ -54,6 +54,14 @@ LEYENDA_ND = "n.d. (no disponible por confidencialidad)"          # leyenda apro
 ANCHO_GRAFICA = 5.0
 ANCHOS_TABLA = (3.4, 0.9)
 ESTADO_ND = "n.d."
+# Número de entidades con palabra, como la maqueta («se concentró en seis entidades federativas»):
+# solo da formato al número que escribió la etapa 1 (el número de entidades principales).
+NUMEROS = {2: "dos", 3: "tres", 4: "cuatro", 5: "cinco", 6: "seis", 7: "siete", 8: "ocho", 9: "nueve",
+           10: "diez", 11: "once", 12: "doce", 13: "trece", 14: "catorce", 15: "quince", 16: "dieciséis",
+           17: "diecisiete", 18: "dieciocho", 19: "diecinueve", 20: "veinte", 21: "veintiuna",
+           22: "veintidós", 23: "veintitrés", 24: "veinticuatro", 25: "veinticinco", 26: "veintiséis",
+           27: "veintisiete", 28: "veintiocho", 29: "veintinueve", 30: "treinta", 31: "treinta y una",
+           32: "treinta y dos"}         # en femenino: «veintiuna entidades»
 NINGUNO = "ninguno"     # lista vacía en la hoja Oraciones (motores/estados_ce.py, NINGUNO)
 
 
@@ -155,8 +163,14 @@ class Estados:
         for hoja in ("Estados_PB", "Estados_PO", "Estados_UE"):
             enc, filas = _filas(wb[hoja])
             j = {n: enc.index(n) for n in ("Unidad", "Entidad federativa", "%", "Estado")}
+            # «En el Word» (preguntas 7 y 10, 16 dic 2026): la etapa 1 marca qué renglones van a la
+            # tabla (total, entidades de 1 % o más y «Resto de las entidades federativas»). Un libro
+            # anterior sin esa columna se lee completo, como antes.
+            j_w = enc.index("En el Word") if "En el Word" in enc else None
             por = self.tablas.setdefault(hoja, {})
             for f in filas:
+                if j_w is not None and f[j_w] != "Sí":
+                    continue
                 por.setdefault(str(f[j["Unidad"]]), []).append((f[j["Entidad federativa"]], f[j["%"]], f[j["Estado"]]))
         wb.close()
 
@@ -174,6 +188,20 @@ class Estados:
             return v, origen
         origen = str(origen or f"sin valor en «{rotulo}»")
         return None, origen.split("sin valor: ", 1)[1] if "sin valor: " in origen else origen
+
+    def entidades(self, corto, codigo):
+        """(porcentaje, entidades, número con palabra, motivo) de la oración de las entidades
+        principales (etapa 1, preguntas 7 y 10). La maqueta solo tiene la oración en plural: con una
+        sola entidad, o con más de las que tiene NUMEROS, va [PENDIENTE] con el motivo."""
+        x, motivo = self.valor(f"Porcentaje de las entidades principales, {corto} ({codigo})")
+        ent, _ = self.valor(f"Entidades principales, {corto} ({codigo})")
+        if x is None or ent is None:
+            return None, None, None, motivo
+        ent = str(ent).split("; ")
+        if len(ent) not in NUMEROS:
+            return None, None, None, (f"{len(ent)} entidad(es) llegan a 1 %; la maqueta solo tiene la oración "
+                                      "en plural, de dos o más")
+        return x, ent, NUMEROS[len(ent)], ""
 
     def nombre(self, codigo, nombre, clase_mayuscula=False):
         """La industria por su nombre editorial; una unidad como «la clase 316211 Fabricación…»."""
@@ -218,16 +246,17 @@ class Estados:
             return self._sin_libro(doc, titulo, "pp. 8 a 20")
         anio = self.anios[-1]
         encabezado(doc, titulo)
+        # «seis» de la maqueta = número de entidades de 1 % o más (preguntas 7 y 10, 16 dic 2026).
         secciones = (
             ("Estados_PB", "producción bruta", "Producción bruta en los estados", FUENTE_ESTADOS_PB,
-             lambda u, x, ent: (f"En {anio}, la Producción bruta de {u} se concentró en seis entidades "
-                                f"federativas, las cuales representaron el {f1(x)}% de la producción nacional. "
-                                f"Estas entidades fueron {ent}."),
+             lambda u, x, ent, n: (f"En {anio}, la Producción bruta de {u} se concentró en {n} entidades "
+                                   f"federativas, las cuales representaron el {f1(x)}% de la producción nacional. "
+                                   f"Estas entidades fueron {ent}."),
              lambda u: f"Producción bruta de {u} según estado, {anio}"),
             ("Estados_PO", "personal ocupado", "Personal ocupado en los estados", FUENTE_CE_2024,
-             lambda u, x, ent: (f"En {anio}, el Personal ocupado de {u} se concentró en seis entidades "
-                                f"federativas, las cuales representaron el {f1(x)} por ciento. "
-                                f"Estas entidades fueron {ent}."),
+             lambda u, x, ent, n: (f"En {anio}, el Personal ocupado de {u} se concentró en {n} entidades "
+                                   f"federativas, las cuales representaron el {f1(x)} por ciento. "
+                                   f"Estas entidades fueron {ent}."),
              lambda u: f"Personal ocupado de {u} según estado, {anio}"),
         )
         for hoja, corto, sub, fuente_texto, oracion, titulo_tabla in secciones:
@@ -235,26 +264,24 @@ class Estados:
                 if k == 0:
                     subtitulo(doc, sub)
                 u = self.nombre(codigo, nombre)
-                x, motivo = self.valor(f"Porcentaje de las seis entidades, {corto} ({codigo})")
-                ent, _ = self.valor(f"Seis entidades, {corto} ({codigo})")
-                if x is None or ent is None:
-                    self.marcar(f"oración de las seis entidades, {corto}, {codigo}: {motivo}")
+                x, ent, n, motivo = self.entidades(corto, codigo)
+                if x is None:
+                    self.marcar(f"oración de las entidades principales, {corto}, {codigo}: {motivo}")
                 else:
-                    parrafo(doc, oracion(u, x, lista_y(str(ent).split("; "))))
+                    parrafo(doc, oracion(u, x, lista_y(ent), n))
                 self.tabla(hoja, codigo, titulo_tabla(u), fuente_texto)
                 salto_pagina(doc)
             self.info["incluidas"].append(sub)
         # p. 20: solo la industria, como MaquetaCerveza25 (la única maqueta que trae texto aquí).
         codigo = self.unidades[0][0]
         subtitulo(doc, "Unidades económicas en los estados")
-        x, motivo = self.valor(f"Porcentaje de las seis entidades, unidades económicas ({codigo})")
-        ent, _ = self.valor(f"Seis entidades, unidades económicas ({codigo})")
-        if x is None or ent is None:
-            self.marcar(f"oración de las seis entidades, unidades económicas: {motivo}")
+        x, ent, n, motivo = self.entidades("unidades económicas", codigo)
+        if x is None:
+            self.marcar(f"oración de las entidades principales, unidades económicas: {motivo}")
         else:
-            parrafo(doc, f"En {anio}, las Unidades económicas de {self.IND} de las seis entidades federativas "
+            parrafo(doc, f"En {anio}, las Unidades económicas de {self.IND} de las {n} entidades federativas "
                          f"más relevantes representaron el {f1(x)} % del total nacional. Estas entidades "
-                         f"fueron {lista_y(str(ent).split('; '))}.")
+                         f"fueron {lista_y(ent)}.")
         self.tabla("Estados_UE", codigo, f"Unidades económicas en {self.IND} según estado, {anio}", FUENTE_CE_2024)
         self.info["incluidas"].append("Unidades económicas en los estados")
         salto_pagina(doc)

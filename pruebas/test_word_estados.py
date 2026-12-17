@@ -59,27 +59,28 @@ class ConLibro(unittest.TestCase):
         self.assertIn("CE_Estados_hule_Resultados.xlsx", est.motivo)
         self.assertIn("no es de esta industria", est.motivo)
 
-    def test_oracion_tabla_y_leyenda(self):
+    def test_oracion_tabla_y_resto(self):
+        # preguntas 7 y 10 (16 dic 2026): entidades de 1 % o más y «Resto de las entidades federativas»
         doc = Document()
         est = we.Estados(self.xls, IND)
         est.paginas_estados(doc)
         t = textos(doc)
         oracion = next(x for x in t if x.startswith("En 2023, la Producción bruta de la Industria sintética"))
-        self.assertIn("seis entidades federativas, las cuales representaron el 85.7% de la producción nacional", oracion)
-        self.assertIn(we.LEYENDA_ND, t)
+        self.assertIn("ocho entidades federativas, las cuales representaron el 99.0% de la producción nacional", oracion)
+        self.assertNotIn(we.LEYENDA_ND, t)                       # las confidenciales van en el resto
         tabla = doc.tables[0]
         self.assertEqual([c.text for c in tabla.rows[0].cells], ["Entidad federativa", "%"])
         self.assertEqual([c.text for c in tabla.rows[1].cells], ["Total nacional", "100.0"])
-        self.assertEqual(tabla.rows[-1].cells[1].text, "n.d.")
+        self.assertEqual(tabla.rows[-1].cells[0].text, "Resto de las entidades federativas")
+        self.assertEqual(len(tabla.rows), 1 + 1 + 8 + 1)          # encabezado, total, 8 y el resto
 
-    def test_pendiente_solo_con_el_motivo(self):
-        doc = Document()
+    def test_una_sola_entidad_va_pendiente_con_el_motivo(self):
         est = we.Estados(self.xls, IND)
-        est.paginas_estados(doc)
-        pend = [x for x in textos(doc) if x.startswith("[PENDIENTE: oración de las seis entidades, unidades")]
-        self.assertEqual(len(pend), 1)
-        self.assertIn("empate en el sexto lugar", pend[0])
-        self.assertNotIn("conjunto_de_datos", pend[0])           # el origen técnico se queda en el Excel
+        est.oraciones = {"Porcentaje de las entidades principales, producción bruta (999991)": (99.0, ""),
+                         "Entidades principales, producción bruta (999991)": ("Aguascalientes", "")}
+        x, ent, n, motivo = est.entidades("producción bruta", "999991")
+        self.assertIsNone(x)
+        self.assertIn("1 entidad(es) llegan a 1 %", motivo)
 
     def test_paginas_de_censos(self):
         doc = Document()
