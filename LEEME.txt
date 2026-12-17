@@ -41,9 +41,10 @@ uno intermedio opcional:
   Paso 1b:  python3 ejecutar_series.py   (series del INEGI; opcional)
   Paso 2:   python3 reporte_mip.py       (reporte Word por industria)
   Aparte:   python3 exportar_csv.py      (CSV para la maqueta; opcional)
-Sin escribir comandos: doble clic en 1_Excel, 1b_Series o 2_Word (en
-Windows los .bat; en Mac los .command, y la primera vez macOS pide
-permiso: clic derecho > Abrir). Abren el mismo menu de cada paso.
+Sin escribir comandos: doble clic en Programa_MIP (en Windows el .bat;
+en Mac el .command, y la primera vez macOS pide permiso: clic derecho >
+Abrir). Muestra un menu: 1 Excel, 1b Series, 2 Word, 3 todo en orden,
+0 salir. Cada opcion abre el mismo programa de siempre.
 Cada uno muestra un menu; con puro Enter se toman las opciones
 recomendadas. La consola va avisando que industria se esta procesando,
 marca con un simbolo lo que salio bien (OK), lo que conviene saber (!!)
