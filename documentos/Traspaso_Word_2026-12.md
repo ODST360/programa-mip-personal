@@ -117,7 +117,7 @@ Word) con salida 0 y ningún ✖. [PENDIENTE] por Word: Calzado, Cemento, Cervez
 Automotriz 1 y Chocolate 1 (ranking: la maqueta las compara de otra forma, decide la tutora);
 Juguete 2 (ranking con dos ramas y estados con una sola entidad); Hule 2 (estados con una sola
 entidad); Lavanderías 2 y Textil 2 (genérico del INPC); Gráfica 4 (INPC y oraciones de Censos de
-323120). Antes de estos PR eran unos 70.
+323120): 14 en total. Con los Word del 16 dic (antes del #175 y de estos PR) eran 78.
 
 ## 7. PR abiertos al 16 dic
 
