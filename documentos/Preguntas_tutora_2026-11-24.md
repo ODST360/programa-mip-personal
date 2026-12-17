@@ -457,9 +457,10 @@ Estas instrucciones valen desde el 16 dic 2026.
    2003-2023 (#157) y no se cambian hasta confirmarlo con ella.
 8. **Servicios en la p. 78 (11).** Del 48-49 al 81, sin comercios, que van aparte. Confirma lo que
    ya hace el programa (#171).
-9. **Organismos (12).** Se conservan los de las maquetas; los que faltan se agregan a mano al final
-   (a veces es una decisión política: qué cámaras participan). Dijo que el de su maqueta era un
-   error suyo y nombró la cámara correcta (dudoso: confirmar el nombre con ella).
+9. **Organismos (12).** Se conservan los de las maquetas; los que faltan los agrega ella a mano
+   (a veces es una decisión política: qué cámaras participan), también la cámara correcta que
+   nombró en la reunión. En el programa: sin organismo, la oración de la Delimitación se omite y la
+   consola avisa que va en la p. 2 (rama `word-organismo-omitir-2026-12-17`).
 10. **EMIM por clase (13).** Usar las variaciones porcentuales que publica el INEGI, no calcularlas;
     la encuesta corrige cifras hacia atrás y la variación publicada ya trae el ajuste.
 11. **Remuneraciones (15).** En pesos constantes, deflactadas con el INPC general. Producción y
