@@ -44,7 +44,8 @@ INEGI no responde, usa la última copia CSV fechada que guardó en la misma carp
 
 | Qué | Fuente | Estado |
 |---|---|---|
-| Directorio por estado (p. 20) y unidades económicas de 2025 (pp. 44 a 46) | DENUE: https://www.inegi.org.mx/app/mapa/denue/ | La tutora indicó usar el DENUE (más actual). Felipe tiene un programa en Python que lo baja; falta pedírselo e integrarlo |
+| Directorio por estado (p. 20) | DENUE: https://www.inegi.org.mx/app/mapa/denue/ | La tutora indicó usar el DENUE (más actual). Felipe tiene un programa en Python que lo baja; falta pedírselo e integrarlo |
+| Unidades económicas de 2025 (pp. 44 a 46) | DENUE: https://www.inegi.org.mx/app/mapa/denue/ | Por confirmar con la Lic. (sección J, punto 7): hoy salen de los Censos 2003 a 2023 y no se cambian hasta confirmarlo |
 | Genérico del INPC de cada industria | INPC por la Clasificación del consumo individual por finalidades (CCIF), mensual, a 3 dígitos | Por automatizar: bajar la clasificación completa e identificar los genéricos de cada industria |
 | Comercio exterior (p. 96) | Balanza comercial de mercancías de México (cubos por fracción arancelaria y NICO, desde enero de 2023) y la tabla de correlación TIGIE–SCIAN | Por hacer; dirección exacta de los cubos por documentar al empezar |
 | Uso de la API del INEGI | — | La tutora pidió buscarla para el INPC y comercio exterior; hasta hoy el proyecto no la usa (solo descargas públicas sin registro). Lo decide el equipo |
