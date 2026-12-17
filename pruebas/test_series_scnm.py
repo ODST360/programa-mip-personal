@@ -218,8 +218,55 @@ class CopiaReal(unittest.TestCase):
                     self.assertTrue(hoja["motivo"])
                     self.assertTrue(all(o["valor"] is None for o in r["oraciones"]))
                 else:
-                    self.assertEqual(len(r["codigo_industria"]), 4)
                     self.assertTrue(all(o["valor"] is not None for o in r["oraciones"]))
+                    notas = [o["valor"] for o in r["oraciones"] if o["rotulo"] == ss.ROTULO_NOTA_S3]
+                    if len(r["codigo_industria"] or "") == 4:
+                        self.assertEqual(notas, [])       # una rama: se publica tal cual, sin nota
+                    elif r["codigo_industria"]:
+                        # notas de alcance (15 dic 2026): la rama completa que contiene a la industria
+                        self.assertEqual(len(notas), 1)
+                        self.assertIn("de la rama completa", notas[0])
+                    else:
+                        # sin rector, por subsectores (maqueta de Textil): la suma, con su nota
+                        self.assertEqual(len(notas), 1)
+                        self.assertIn("la suma de los subsectores", notas[0])
+
+    def test_notas_de_alcance_del_ranking(self):
+        """Regla C (una rama contiene a la clase o a las clases): lugar de la rama, con nota. Sin
+        rector: por subsectores si la industria es una suma de subsectores manufactureros (maqueta de
+        Textil, p. 7); si la maqueta arma la página de otra forma que no se reproduce, el motivo del
+        catálogo (ranking_pendiente); varias ramas sin maqueta: sin datos."""
+        cerveza = ss.series_scnm("cerveza", solo_copias=True)
+        nota = [o["valor"] for o in cerveza["oraciones"] if o["rotulo"] == ss.ROTULO_NOTA_S3]
+        self.assertEqual(nota, ["Nota: el SCNM no publica la clase 312120 en el valor agregado por rama; la cifra "
+                                "y el lugar son de la rama completa 3121 Industria de las bebidas, que incluye "
+                                "otras actividades."])
+        for clave, texto in (("automotriz", "MaquetaAutomotriz25"), ("chocolate_y_confiteria", "MaquetaChocolate25"),
+                             ("juguetes", "su suma no tiene un lugar")):
+            with self.subTest(industria=clave):
+                r = ss.series_scnm(clave, solo_copias=True)
+                self.assertIsNone(r["hojas"][ss.HOJA_S3]["tabla"])
+                self.assertIn(texto, r["hojas"][ss.HOJA_S3]["motivo"])
+
+    def test_textil_por_subsectores_como_su_maqueta(self):
+        """MaquetaTextil_y_Confecc26, p. 7: 1.8% del PIB de las manufacturas en 2024, lugar 15 entre los
+        subsectores; la tabla trae los 21 subsectores y el renglón de la industria (22 renglones)."""
+        r = ss.series_scnm("textil_y_confeccion", solo_copias=True)
+        valores = {o["rotulo"]: o["valor"] for o in r["oraciones"]}
+        self.assertEqual((valores[ss.R_ANIO], valores[ss.R_PARTICIPACION], valores[ss.R_LUGAR]), ("2024", 1.8, 15))
+        self.assertEqual(valores[ss.R_NIVEL], ss.NIVEL_SUBSECTORES)
+        self.assertEqual(valores[ss.ROTULO_NOTA_S3],
+                         "Nota: la cifra es la suma de los subsectores 313 Fabricación de insumos textiles y acabado "
+                         "de textiles, 314 Fabricación de productos textiles, excepto prendas de vestir y 315 "
+                         "Fabricación de prendas de vestir.")
+        tabla = r["hojas"][ss.HOJA_S3]["tabla"]
+        self.assertEqual(tabla["encabezados"][2], "Subsector")
+        self.assertEqual(len(tabla["filas"]), 22)
+        industria = [f for f in tabla["filas"] if f[5] == "Sí"]
+        self.assertEqual(len(industria), 1)
+        self.assertEqual((industria[0][0], industria[0][1]), (15, ""))
+        self.assertEqual({f[1] for f in tabla["filas"]} >= {"313", "314", "315"}, True)
+        self.assertEqual([f[2] for f in tabla["pie"]], ["Industrias manufactureras"])   # sin «Resto»
 
     def test_sin_el_iqy_la_hoja_dice_que_falta(self):
         with tempfile.TemporaryDirectory() as tmp:
