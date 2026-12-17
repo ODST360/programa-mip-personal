@@ -429,9 +429,9 @@ Estas instrucciones valen desde el 16 dic 2026.
 
 1. **Química, temas que solo se publican por rama (1) y clase 325411 (2).** Presentar hasta el
    nivel de desagregación disponible y construir los totales solo con las clases delimitadas.
-   Por confirmar entre Lázaro y Alejandro si «solo con las clases delimitadas» vale también para
-   las series (el #175 usa la rama completa con nota cuando no hay rector) o solo para Censos.
-   Aplicado: temas por rama en Química (#151).
+   Confirmado entre Lázaro y Alejandro (16 dic): en Censos, los totales solo con las clases
+   delimitadas; en las series, hasta donde llegue la fuente, con nota (#175). Dudoso: el caso de
+   la clase 325411, por confirmar con la Lic. Aplicado: temas por rama en Química (#151).
 2. **Denominador cero y estratos sin unidades (3).** Se omiten, sin nota. Por confirmar si el «—»
    aprobado el 13 nov también se quita. Lo programa el EQUIPO EXCEL (`graficas_ce.py`,
    `generar_indicadores_SELECTOR.py`).
@@ -451,7 +451,10 @@ Estas instrucciones valen desde el 16 dic 2026.
    correo, pero dijo que la mejor solución es el «Resto». Aplicado: rama `estados-resto-2026-12-16`.
 7. **DENUE (8 y 9).** Lo que se publica es el DENUE, más actual (2026); los Censos sirven como
    referencia y comparación. Felipe tiene un programa en Python que baja el DENUE (unidades,
-   personal y mapa); pedírselo. En las pp. 44 a 46 va el dato de 2025 del DENUE, como su maqueta.
+   personal y mapa); pedírselo. Dudoso, no es instrucción: si en las pp. 44 a 46 va el dato de
+   2025 del DENUE, como su maqueta (Lázaro lo anotó como «entiendo»; Alejandro tiene pendiente
+   recuperar su respuesta sobre la comparación histórica). Hoy esas páginas salen de los Censos
+   2003-2023 (#157) y no se cambian hasta confirmarlo con ella.
 8. **Servicios en la p. 78 (11).** Del 48-49 al 81, sin comercios, que van aparte. Confirma lo que
    ya hace el programa (#171).
 9. **Organismos (12).** Se conservan los de las maquetas; los que faltan se agregan a mano al final
