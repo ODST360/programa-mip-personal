@@ -678,6 +678,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # Alejandro: redibujada hasta el capítulo de Censos, la página salía sin gráfica).
     avisos_redibujo += png_temporales_ce(carpeta_ce_inicio)
     avisos_inicio = []
+    omitidas = []        # oraciones de la maqueta que no aplican a la industria (se omiten y se avisan)
     # Página 1 (15 dic 2026, maquetas revisadas del 9 dic): título «Conociendo …», Introducción y
     # tarjetas. El primer párrafo y el organismo son propios de cada industria y vienen de
     # word/textos_industria.py; si faltan, lo automático y un [PENDIENTE] (word/inicio.py).
@@ -720,7 +721,10 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # tutora) y se omiten en las industrias que no las traen. Prueba de fidelidad:
     # pruebas/prueba_word_maqueta_mip.py. La línea «Clave SCIAN 2018 de la industria» se quitó
     # porque la maqueta no la trae (la clave sigue en Validacion y en la Delimitación).
-    encabezado(doc, "Encadenamientos productivos y generación de valor")
+    # Título de capítulo «Cadenas de valor», como la maqueta VF (p. 21; pedido de Alejandro, 15 dic
+    # 2026). Ahí sigue el texto directo, sin subtítulo: «Encadenamientos productivos y generación de
+    # valor» era el título del documento de la maqueta de la matriz (24 nov) y ya no va (16 dic).
+    encabezado(doc, "Cadenas de valor")
     parrafo(doc, f"Las cadenas de valor* se refieren a las interacciones productivas "
             f"que tiene {IND} con otras actividades económicas, es decir, muestran "
             "cómo la producción de una industria es utilizada como insumo en otras "
@@ -802,9 +806,10 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
     # actividades del cuadro cuya Nacional % vale 100.0. En la cerveza son exactamente las
     # tres que cita la maqueta (111193, 561330 y 484111). El Word no elige ni compara: solo
     # lee la marca. Si el Excel no trae la columna (paso 1 anterior al #135), la oración va
-    # sin las actividades y la página lleva [PENDIENTE]. Si ninguna fila está marcada, la
-    # maqueta no dice qué escribir: [PENDIENTE] y pregunta a la tutora
-    # (Preguntas_tutora_2026-11-24.md, D-2).
+    # sin las actividades y la página lleva [PENDIENTE]. Si ninguna fila está marcada, la frase
+    # «Destacan por ser 100% insumos nacionales» no aplica: se omite y se avisa en la consola, como
+    # las notas «no aplica» del #173 (propuesta de Alejandro, 15 dic 2026; antes [PENDIENTE] con
+    # la pregunta D-2).
     encabezado(doc, "Integración nacional e importada de insumos")
     fo = res.get("origen_filas")
     di = df = None
@@ -827,9 +832,8 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
             marcar_pendiente("la hoja Origen no trae la columna «Destacado»; vuelve a correr "
                              "python3 ejecutar.py (paso 1)")
         elif not nacionales:
-            marcar_pendiente("ninguna actividad del cuadro de Origen está marcada como "
-                             "«Destacado» (100% nacional) y la maqueta no dice qué escribir en "
-                             "ese caso (pregunta D-2 a la tutora)")
+            omitidas.append("«Destacan por ser 100% insumos nacionales» (sección 3): ninguna "
+                            "actividad del cuadro de Origen es 100% nacional")
         titulo_grafica(doc, f"Integración nacional e importada de insumos de {IND}")
         cierre(grafica("origen", 7.0), ["origen"])
         if res.get("origen_nd"):
@@ -1253,6 +1257,8 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         problemas.append(f"{len(otros_ce)} pendiente(s) de Censos")
     if avisos_inicio:
         con.nota("Apertura y cierre (W-F): " + " | ".join(avisos_inicio))
+    if omitidas:
+        con.nota("Oraciones que no aplican a esta industria (se omiten): " + " | ".join(omitidas))
     if uc:
         con.nota(f"Por {nivel_clases} (W-D): {pag_clases} páginas (proveedores, origen y "
                  f"clientes) y {ora_clases} oraciones en demandas y demanda final, "
