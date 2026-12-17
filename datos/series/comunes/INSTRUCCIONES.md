@@ -77,6 +77,43 @@ Qué hace el programa con él: participación del PIB de la industria en el de
   las manufacturas, trimestre por trimestre (página 6 de la maqueta;
   motores/series_pib.py).
 
+## Valor agregado bruto total a precios corrientes, S2 de las industrias fuera de manufacturas (Banco de Indicadores)
+
+Archivo: S2_vab_total_*.iqy
+Qué es: seis series del PIB trimestral base 2018 a precios corrientes, cifras
+  originales, en millones de pesos: el "Valor agregado bruto" total de la
+  economía (clave 734409), "Total sector 23" Construcción (734424) y los
+  subsectores 484 Autotransporte de carga (734543), 492 Servicios de
+  mensajería y paquetería (734549), 722 Servicios de preparación de alimentos
+  y bebidas (734584) y 812 Servicios personales (734587). Se agregó
+  el 15 dic 2026: la maqueta de Construcción (MaquetaConstrucción25.docx,
+  página 6) mide la participación de la industria contra la economía total, y
+  su gráfica es igual, trimestre por trimestre, a 23 / valor agregado bruto
+  total a precios corrientes (1T 1993 5.6, 3T 1994 7.0, 2T 2020 5.0); contra
+  el PIB a precios de mercado no lo es. Va aparte del archivo de S2 de arriba
+  para que el numerador y el denominador sean de la misma publicación sin
+  cambiar la copia de las demás industrias.
+Herramienta: Banco de Indicadores del INEGI (inegi.org.mx, menú Datos, Banco
+  de Indicadores).
+Cómo se descarga:
+  1) En el Banco de Indicadores entra al tema Cuentas nacionales, Producto
+     interno bruto trimestral, base 2018, Valores a precios corrientes, cifras
+     originales.
+  2) Marca "Valor agregado bruto"; en Actividades secundarias, "Total sector
+     23" de 23 Construcción; y en Actividades terciarias los subsectores 484,
+     492, 722 y 812.
+  3) En el periodo pide desde el primer año disponible hasta el último.
+  4) Exportar, formato IQY. Guarda el archivo aquí con el nombre que indica el
+     patrón de arriba.
+Cada cuánto: una sola vez. El programa trae las cifras nuevas solo al correr.
+Qué hace el programa con él: participación de la industria en la economía
+  total (página 6) para las industrias cuyo catálogo dice "participacion_en":
+  "economía total" (Construcción) y para las que no forman parte de las
+  manufacturas (31-33), con una nota que lo dice (15 dic 2026; el mismo método
+  de la maqueta de Construcción). Si la industria es una rama que el PIB
+  trimestral no publica (8122), se usa el subsector que la contiene, con nota
+  (motores/series_pib.py).
+
 ## Valor agregado anual por rama manufacturera, ranking (Banco de Indicadores)
 
 Archivo: S3_vab_anual_ramas_*.iqy
@@ -117,6 +154,12 @@ Qué es: puestos de trabajo ocupados remunerados DEPENDIENTES de la razón socia
   2026 juntando, sin repetir, las claves de las seis descargas definitivas del
   respaldo BIE_S7_S8_INPC_09dic2026_v3 (sin la clave 785487, que era 3339 y no
   3399). Cada clave se comprobó pidiéndola sola al Banco.
+  El 15 dic 2026 se agregaron los subsectores de servicios que son el código de
+  su industria en el catálogo, 484, 492 y 722 (claves 785530 y 785899, 785557 y
+  785926, 785689 y 786058: dependientes y no dependientes), ahora 53 unidades
+  (106 claves); cada clave se comprobó pidiéndola sola al Banco
+  (pruebas/nombres_por_clave.py) y la copia nueva trae iguales, celda por celda,
+  las 150 series que ya estaban.
 Herramienta: Banco de Indicadores del INEGI (inegi.org.mx, menú Datos, Banco
   de Indicadores).
 Cómo se descarga:
@@ -134,15 +177,20 @@ Cada cuánto: una sola vez; se agregan unidades cuando entra una industria nueva
   el último año llega como preliminar (p1).
 Qué hace el programa con él: puestos de trabajo de la industria = dependientes +
   no dependientes, y su variación anual (página 75 de la maqueta;
-  motores/series_scnm.py). Un "ND" del INEGI queda vacío, nunca en 0.
+  motores/series_scnm.py). Un "ND" del INEGI queda vacío, nunca en 0; si el
+  último año viene en ND, la página usa el último año con dato completo, con
+  una nota. Si el Banco no publica la industria (una clase), se usa la rama que
+  la contiene, con una nota.
 
 ## Remuneración media anual por puesto, S8 (Banco de Indicadores)
 
 Archivo: S8_remuneracion_media_*.iqy
 Qué es: remuneración media anual de los puestos de trabajo ocupados,
   dependientes de la razón social, en pesos corrientes por puesto, anual desde
-  2003: las mismas 50 unidades de S7 (50 claves). Se armó el 9 dic 2026 con las
-  cuatro descargas definitivas del respaldo BIE_S7_S8_INPC_09dic2026_v3.
+  2003: las mismas unidades de S7, una clave por unidad. Se armó el 9 dic 2026 con
+  las cuatro descargas definitivas del respaldo BIE_S7_S8_INPC_09dic2026_v3 (50
+  claves); el 15 dic 2026 se agregaron 484, 492 y 722 (786268, 786295 y 786427),
+  53 claves.
 Herramienta: Banco de Indicadores del INEGI (inegi.org.mx, menú Datos, Banco
   de Indicadores).
 Cómo se descarga:

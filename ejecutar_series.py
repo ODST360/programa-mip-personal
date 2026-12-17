@@ -61,7 +61,7 @@ DESCARGAS = RESULTADOS / "series_descargas"
 # Patrones de los archivos comunes que leen las familias (series_mensuales.py, series_pib.py y
 # series_scnm.py; todas leen de la misma carpeta, datos/series/comunes/).
 PATRONES_COMUNES = (sm.PATRON_EMIM_INDICES, sm.PATRON_INPC, sm.PATRON_INPP,
-                    sp.PATRON_PIB_CONSTANTES, sp.PATRON_PIB_CORRIENTES, ss.PATRON_S3,
+                    sp.PATRON_PIB_CONSTANTES, sp.PATRON_PIB_CORRIENTES, sp.PATRON_VAB_TOTAL, ss.PATRON_S3,
                     ss.PATRON_S7, ss.PATRON_S8, s6.PATRON_EMIM_DEPENDIENTE)
 
 

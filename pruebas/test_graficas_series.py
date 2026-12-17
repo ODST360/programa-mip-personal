@@ -316,5 +316,27 @@ class TablaDelRanking(unittest.TestCase):
         self.assertTrue([a for a in avisos if "no trae en su pie el total" in a])
 
 
+class GraficaDeLaSuma(unittest.TestCase):
+    """Notas de alcance (15 dic 2026, regla B): si la hoja trae la columna «Suma de …», la gráfica
+    de la serie es la de la suma; las series sumadas quedan en la hoja como respaldo."""
+
+    def test_solo_la_columna_de_la_suma(self):
+        from openpyxl import Workbook
+        ws = Workbook().active
+        ws.append(["Periodo", "Marca", "3361 - Autos", "3362 - Carrocerías",
+                   f"{sp.PREFIJO_SUMA}las ramas 3361 y 3362", "Unidad"])
+        ws.append(["2026/01", None, 1.0, 2.0, 3.0, "sintética"])       # cifras SINTÉTICAS
+        periodos, series = gs.leer_hoja(ws, "series")
+        self.assertEqual(periodos, ["2026/01"])
+        self.assertEqual(series, [(f"{sp.PREFIJO_SUMA}las ramas 3361 y 3362", [3.0])])
+
+    def test_sin_suma_todas_las_series(self):
+        from openpyxl import Workbook
+        ws = Workbook().active
+        ws.append(["Periodo", "Marca", "3162 - Calzado", "Unidad"])
+        ws.append(["2026/01", None, 1.0, "sintética"])
+        self.assertEqual(gs.leer_hoja(ws, "series")[1], [("3162 - Calzado", [1.0])])
+
+
 if __name__ == "__main__":
     unittest.main()

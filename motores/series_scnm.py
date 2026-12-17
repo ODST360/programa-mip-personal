@@ -89,6 +89,13 @@ R_ANIO = "Año del ranking"
 R_PARTICIPACION = "Participación en manufacturas, año del ranking"
 R_LUGAR = "Lugar en el ranking"
 R_RAMAS = "Número de ramas"
+ROTULO_NOTA_S3 = "Nota de alcance ranking"
+# Ranking por subsectores (15 dic 2026, maqueta de Textil, p. 7): rótulo que dice entre qué unidades
+# se ordena; solo se escribe cuando no son las ramas, para que el Word use el texto de esa maqueta.
+R_NIVEL = "Unidades del ranking"
+NIVEL_SUBSECTORES = "subsectores"
+ENCABEZADOS_RANKING_SUBSECTORES = ("Lugar", "Código", "Subsector", "PIB {anio} ({unidad})", "Participación %",
+                                   "Industria")
 REGLA_ANIO = ("año del último periodo con dato del total 31-33 en el IQY, con su marca (la página 7 "
               "es FIJA en 2024: el IQY pide solo ese año)")
 REGLA_PARTICIPACION = ("valor agregado bruto de la rama / valor agregado bruto del total 31-33 × 100, "
@@ -301,19 +308,40 @@ def _oraciones(valores, origen):
     return [sm._oracion(SECCION_S3, r, valores.get(r), regla, origen) for r, regla in reglas]
 
 
-def hoja_ranking(fuente, industria, motivo_ind, archivo):
+def hoja_ranking(fuente, industria, motivo_ind, archivo, codigos=None, nombre="", pendiente=""):
     """S3: tabla del ranking de las ramas y las cuatro cifras de la página 7. Devuelve
-    (tabla para el Excel o None, oraciones, fila de Validacion, avisos, motivo)."""
+    (tabla para el Excel o None, oraciones, fila de Validacion, avisos, motivo). codigos: los
+    del catálogo, para las industrias que no son una rama (notas de alcance, 15 dic 2026: la
+    rama publicada que contiene a sus unidades, con nota; si son varias ramas, la suma no tiene
+    un lugar entre las ramas y la hoja queda sin datos con ese motivo). Una industria sin rector
+    hecha de subsectores manufactureros se ubica entre los subsectores, como la maqueta de Textil
+    (`_ranking_subsectores`; nombre: el nombre editorial, para su renglón). pendiente: el campo
+    "ranking_pendiente" del catálogo (la maqueta de la industria arma la página de otra forma que
+    no se reproduce con los datos publicados): la hoja queda sin datos con ese motivo."""
     avisos = list(fuente.get("avisos", []))
-    pedidos = [TOTAL_MANUFACTURAS] + ([industria] if industria else [])
+    pedidos = [TOTAL_MANUFACTURAS] + ([industria] if industria else list(codigos or []))
 
     def sin_datos(motivo, tabla_val=None, recibidos=(), no_publicados=None):
         fila = sm._fila_validacion(HOJA_S3, fuente, tabla_val, pedidos, list(recibidos),
                                    pedidos if no_publicados is None else no_publicados)
         return None, _oraciones({}, f"{HOJA_S3}: {motivo}"), fila, avisos, motivo
 
+    if pendiente:
+        return sin_datos(pendiente)
     motivo = motivo_no_aplica(industria, motivo_ind)
-    if motivo:
+    # Notas de alcance (series_pib.py, reglas B y C): una clase o subrama, o varias unidades sin
+    # rector de las manufacturas, se ubican por la rama publicada que las contiene. Lo demás (no
+    # manufacturera) sigue con su motivo.
+    propios = [industria] if industria else list(codigos or [])
+    manufactureras = bool(propios) and all(c.startswith(("31", "32", "33")) and c.isdigit() for c in propios)
+    if industria is None and manufactureras and all(len(c) == 3 for c in propios):
+        return _ranking_subsectores(fuente, propios, archivo, nombre, pedidos, avisos, sin_datos)
+    if industria is None and manufactureras and any(len(c) < 4 for c in propios):
+        return sin_datos(f"la industria se forma con {sp._nivel(propios)} {sp._lista(propios)}, que agrupan "
+                         "varias ramas; el ranking ordena las ramas una por una y su suma no tiene un lugar "
+                         "entre ellas")
+    por_rama = manufactureras and (industria is None or nivel_de(industria) in ("clase", "subrama"))
+    if motivo and not por_rama:
         return sin_datos(motivo)
     r = ranking_ramas(fuente)
     avisos += r["avisos"]
@@ -322,6 +350,22 @@ def hoja_ranking(fuente, industria, motivo_ind, archivo):
         avisos.append(f"{HOJA_S3}: {motivo}")
         return sin_datos(motivo)
     tabla_val = {"series": fuente["tabla"]["series"], "filas": [r["fila"]]}
+    nota_alc = ""
+    if por_rama:
+        ramas = {x["codigo"]: f"{x['codigo']} {x['rama']}" for x in r["ranking"]}
+        alc = sp.alcance(codigos or [], industria, ramas)
+        if alc["motivo"]:
+            motivo = f"{alc['motivo']} entre las {len(r['ranking'])} ramas de {archivo}"
+            avisos.append(f"{HOJA_S3}: {motivo}")
+            return sin_datos(motivo, tabla_val, [TOTAL_MANUFACTURAS], propios)
+        if len(alc["usar"]) > 1:
+            motivo = (f"la industria se representa con {len(alc['usar'])} ramas ({sp._lista(alc['usar'])}); el "
+                      "ranking ordena las ramas una por una y su suma no tiene un lugar entre ellas")
+            avisos.append(f"{HOJA_S3}: {motivo}")
+            return sin_datos(motivo, tabla_val, [TOTAL_MANUFACTURAS], propios)
+        industria = alc["usar"][0]
+        nota_alc = sp.nota_alcance(alc, ramas, "el valor agregado por rama", "la cifra y el lugar son")
+        avisos.append(f"{HOJA_S3}: {nota_alc[len('Nota: '):]}")
     ind = next((x for x in r["ranking"] if x["codigo"] == industria), None)
     if ind is None:
         motivo = f"la rama {industria} no está entre las {len(r['ranking'])} ramas de {archivo}"
@@ -369,7 +413,87 @@ def hoja_ranking(fuente, industria, motivo_ind, archivo):
         f"Comprobación: {c['comprobacion']}: suma {_cifra(c['suma'])} contra {_cifra(c['publicado'])} "
         f"(diferencia {_cifra(c['diferencia'])}, tolerancia {_cifra(c['tolerancia'])})"
         for c in r["comprobaciones"]]
-    return tabla, _oraciones(valores, origen), fila, avisos, ""
+    oraciones = _oraciones(valores, origen)
+    if nota_alc:
+        oraciones.append(sm._oracion(SECCION_S3, ROTULO_NOTA_S3, nota_alc, sp.REGLA_NOTA, origen))
+        fila["notas"].append(nota_alc)
+    return tabla, oraciones, fila, avisos, ""
+
+
+def nombre_renglon(nombre_editorial):
+    """«la industria textil y de la confección» → «Industria textil y de la confección», como el
+    renglón de la industria en la tabla de la maqueta de Textil (p. 7). Solo quita el artículo."""
+    texto = re.sub(r"^(la|el|los|las)\s+", "", str(nombre_editorial).strip(), flags=re.IGNORECASE)
+    return texto[:1].upper() + texto[1:]
+
+
+def _ranking_subsectores(fuente, propios, archivo, nombre, pedidos, avisos, sin_datos):
+    """S3 de una industria sin rector hecha de subsectores manufactureros (15 dic 2026), como la
+    maqueta de Textil (p. 7): los 21 subsectores y un renglón más con la industria (la SUMA de sus
+    subsectores, CIFRA DERIVADA; el PIB trimestral es aditivo, series_pib.py), ordenados de mayor a
+    menor valor agregado; sus subsectores siguen en la lista, como en la maqueta. La tabla muestra
+    todos los renglones (sin «Resto»). Mismas comprobaciones que el ranking de ramas."""
+    r = ranking_ramas(fuente)
+    avisos += r["avisos"]
+    if r["problemas"]:
+        motivo = f"{archivo}: el ranking no se calcula: {'; '.join(r['problemas'])}"
+        avisos.append(f"{HOJA_S3}: {motivo}")
+        return sin_datos(motivo)
+    tabla_val = {"series": fuente["tabla"]["series"], "filas": [r["fila"]]}
+    _t, subsectores, _r, _o = clasificar_columnas(fuente["tabla"]["series"])
+    faltan = [c for c in propios if c not in subsectores]
+    if faltan:
+        motivo = f"la consulta {archivo} no trae {sp._nivel(faltan)} {sp._lista(faltan)}"
+        avisos.append(f"{HOJA_S3}: {motivo}")
+        return sin_datos(motivo, tabla_val, [TOTAL_MANUFACTURAS], faltan)
+    fila_datos, total = r["fila"], r["total"]
+    nombres = {c: sp.con_nombre_scian(lista[0])["nombre"] for c, lista in subsectores.items()}
+    concepto = {c: re.sub(rf"^{c}\s+", "", nombres[c]) for c in subsectores}
+    montos = {c: sm.a_decimal(fila_datos[lista[0]["columna"]]) for c, lista in subsectores.items()}
+    renglon = nombre_renglon(nombre) or f"Suma de {sp._nivel(propios, True)} {sp._lista(propios)}"
+    monto_ind = sum((montos[c] for c in propios), Decimal(0))
+    # La industria va como una unidad más; en un empate, después de los subsectores.
+    unidades = [(montos[c], c, concepto[c], False) for c in subsectores] + [(monto_ind, "~", renglon, True)]
+    orden = sorted(unidades, key=lambda u: (-u[0], u[1]))
+    filas, ind = [], None
+    for lugar, (monto, codigo, texto, es_ind) in enumerate(orden, 1):
+        part = sm.redondear(monto / total["monto"] * 100)
+        filas.append([lugar, "" if es_ind else codigo, texto, float(monto), part, MARCA_INDUSTRIA if es_ind else ""])
+        if es_ind:
+            ind = {"lugar": lugar, "participacion_1d": part}
+    periodo, marca = r["periodo"], r["marca"]
+    anio = sm.periodo_en_texto(periodo, "Anual")
+    unidad = total["unidad"]
+    nombre_total = sp.con_nombre_scian({"nombre": total["nombre"], "encabezado": total["encabezado"]})["nombre"]
+    m_total = re.match(rf"^{re.escape(TOTAL_MANUFACTURAS)}\s+(.+)$", nombre_total)
+    nota = (f"Valor agregado bruto en valores básicos, a precios corrientes, {anio}{' ' + marca if marca else ''}; "
+            f"participación = monto del subsector / «{total['nombre']}» ({float(total['monto']):,.3f}) × 100, un "
+            f"decimal. «{renglon}» = suma de {sp._nivel(propios, True)} {sp._lista(propios)} (cálculo de la etapa "
+            "1b); como la maqueta de Textil (p. 7), sus subsectores siguen en la lista y la tabla los muestra todos.")
+    tabla = {"tipo": "tabla",
+             "encabezados": [h.format(anio=anio, unidad=unidad) for h in ENCABEZADOS_RANKING_SUBSECTORES],
+             "filas": filas,
+             "pie": [["", TOTAL_MANUFACTURAS, m_total.group(1) if m_total else total["nombre"],
+                      float(total["monto"]), 100.0, ""]],
+             "nota": nota}
+    origen = (f"{HOJA_S3}: {len(subsectores)} subsectores de «{total['nombre']}» ({unidad}) y la suma de "
+              f"{sp._lista(propios)}, periodo {periodo}{' ' + marca if marca else ''}; {archivo}")
+    valores = {R_ANIO: anio, R_PARTICIPACION: ind["participacion_1d"], R_LUGAR: ind["lugar"],
+               R_RAMAS: len(subsectores)}
+    nota_alc = sp.nota_alcance({"usar": list(propios), "sustituidos": []},
+                               {c: nombres[c] for c in propios}, "el valor agregado por subsector")
+    oraciones = _oraciones(valores, origen) + [
+        sm._oracion(SECCION_S3, R_NIVEL, NIVEL_SUBSECTORES, "entre qué unidades se ordena la industria cuando no "
+                    "son las ramas (maqueta de Textil, p. 7)", origen),
+        sm._oracion(SECCION_S3, ROTULO_NOTA_S3, nota_alc, sp.REGLA_NOTA, origen)]
+    fila = sm._fila_validacion(HOJA_S3, fuente, tabla_val, pedidos, [TOTAL_MANUFACTURAS] + list(propios), [],
+                               base="valor agregado bruto en valores básicos, precios corrientes")
+    fila["notas"] = list(fila["notas"]) + [
+        f"Comprobación: {c['comprobacion']}: suma {_cifra(c['suma'])} contra {_cifra(c['publicado'])} "
+        f"(diferencia {_cifra(c['diferencia'])}, tolerancia {_cifra(c['tolerancia'])})"
+        for c in r["comprobaciones"]] + [nota_alc]
+    avisos.append(f"{HOJA_S3}: {nota_alc[len('Nota: '):]}")
+    return tabla, oraciones, fila, avisos, ""
 
 
 def _cifra(d):
@@ -413,7 +537,10 @@ def series_scnm(clave_industria, carpeta_comunes=None, carpeta_copias=None, solo
     for nombre in fuente.get("archivos_faltantes", []):
         if nombre not in salida["archivos_faltantes"]:
             salida["archivos_faltantes"].append(nombre)
-    tabla, oraciones, fila, avisos, motivo = hoja_ranking(fuente, industria, motivo_ind, ruta.name)
+    tabla, oraciones, fila, avisos, motivo = hoja_ranking(fuente, industria, motivo_ind, ruta.name,
+                                                          [c["codigo"] for c in entrada["codigos"]],
+                                                          entrada["nombre_editorial"],
+                                                          entrada.get("ranking_pendiente", ""))
     salida["hojas"][HOJA_S3] = {"tabla": tabla, "fuente": fila, "motivo": motivo}
     salida["oraciones"].extend(oraciones)
     salida["validacion"].append(fila)
@@ -450,17 +577,20 @@ def series_scnm(clave_industria, carpeta_comunes=None, carpeta_copias=None, solo
 #   «ND» o celda sin número = sin dato: queda VACÍA, nunca 0, y su motivo va en Validacion y, si es el
 #   año de corte, en Oraciones. Si en un año falta un componente de S7, el total de ese año queda vacío.
 #   Año de corte: el último publicado en la consulta, con su marca (hoy 2025 p1); ANIO_CORTE_SCNM permite
-#   fijar otro año mientras la tutora decide la fecha de corte (S-11). Si el año de corte no trae dato,
-#   no se corre el año hacia atrás.
+#   fijar otro año mientras la tutora decide la fecha de corte (S-11). Regla F (notas de alcance, 15 dic
+#   2026; 9.51 b): si el año de corte no trae el dato completo (ND), se presenta el último año que sí, con
+#   una nota que dice por qué (nota_ultimo_anio); la tabla sigue hasta el año de corte, con sus celdas
+#   vacías.
 #
 # QUÉ UNIDAD ES LA INDUSTRIA (por rasgo, nunca por el nombre de la industria)
 #   El código de la industria es el de la familia mensual (series_mensuales.codigos_industria: el rector
-#   del catálogo o, si la industria tiene una sola unidad, esa). Sin datos, con su motivo:
-#     - unidades que son clases o subramas: el SCNM publica estas series por rama (9.49);
-#     - varias unidades sin rector (9.42);
-#     - la consulta no trae la unidad: el motivo dice qué pasa con su desglose del catálogo (publicado o
-#       ND). Para varias unidades se sumarían absolutos, nunca medias; armar la industria con sus ramas
-#       no se hace todavía (alcance del 9 dic 2026).
+#   del catálogo o, si la industria tiene una sola unidad, esa). Si la consulta no lo trae (el SCNM
+#   publica estas series por rama), se usa la rama publicada que lo contiene, con nota (regla C de
+#   series_pib.py, unidad_s7_s8). Sin datos, con su motivo:
+#     - la industria queda en varias unidades publicadas (sin rector, 9.42): aquí no se suman, porque la
+#       suma de unidades (regla B) es solo de S1 a S3 y la remuneración media no se suma;
+#     - ni la unidad ni una rama o subsector que la contenga vienen en la consulta: el motivo dice qué pasa
+#       con su desglose del catálogo (publicado o ND).
 # =================================================================================================
 PATRON_S7 = "S7_puestos_*.iqy"
 PATRON_S8 = "S8_remuneracion_media_*.iqy"
@@ -497,6 +627,14 @@ R_VARIACION_PUESTOS = "Variación anual puestos"
 R_ANIO_REMUNERACION = "Año remuneraciones"
 R_REMUNERACION = "Remuneración media mensual, último año"
 R_VARIACION_REMUNERACION = "Variación anual remuneración media"
+# Notas de alcance (15 dic 2026): la rama que contiene a la industria (regla C) y el último año con
+# dato completo (regla F). Solo se escriben cuando hacen falta; el Word las pone bajo la gráfica.
+ROTULO_NOTA_S7 = "Nota de alcance puestos"
+ROTULO_NOTA_ANIO_S7 = "Nota de año puestos"
+ROTULO_NOTA_S8 = "Nota de alcance remuneraciones"
+ROTULO_NOTA_ANIO_S8 = "Nota de año remuneraciones"
+REGLA_NOTA_ANIO = ("el año de corte no trae dato completo publicado (ND): se presenta el último año que sí, "
+                   "con su nota; vacía si no hace falta")
 NOTA_CORTE = "fecha de corte pendiente con la tutora (S-11)"
 REGLA_ANIO_SCNM = ("último año publicado en la consulta, con su marca (p1 = preliminar), salvo que "
                    f"ANIO_CORTE_SCNM fije otro; {NOTA_CORTE}")
@@ -529,24 +667,116 @@ def series_de(tabla, codigo, concepto):
             if sm.codigo_de(s2["nombre"]) == codigo and _concepto(s2) == concepto]
 
 
-def motivo_por_rasgo_s7_s8(entrada, industria, motivo_ind):
-    """Motivo por el que la industria no tiene S7 ni S8 antes de mirar los datos, o "" si se puede
-    buscar. Por rasgo del catálogo (nivel de sus unidades y si tiene rector)."""
-    if industria is None:
-        codigos = [c["codigo"] for c in entrada["codigos"]]
-        if codigos and all(nivel_de(c) in ("clase", "subrama") for c in codigos):
-            ramas = sorted({c[:4] for c in codigos})
-            return (f"el SCNM publica los puestos de trabajo y las remuneraciones por rama, y las unidades de "
-                    f"la industria son clases ({', '.join(codigos)}); las ramas que las contienen "
-                    f"({', '.join(ramas)}) incluyen otras actividades y usarlas en su lugar es una decisión "
-                    "pendiente (9.49)")
-        return motivo_ind
-    nivel = nivel_de(industria)
-    if nivel in ("clase", "subrama"):
-        return (f"el SCNM publica los puestos de trabajo y las remuneraciones por rama, y la industria es la "
-                f"{nivel} {industria}; la rama que la contiene, {industria[:4]}, incluye otras actividades y "
-                "usarla en su lugar es una decisión pendiente (9.49)")
-    return ""
+def publicados_s7_s8(tabla, conceptos):
+    """{código: «3121 Industria de las bebidas»} de las unidades que la consulta trae con TODOS los
+    conceptos pedidos (S7: dependientes y no dependientes; S8: remuneración media)."""
+    por_codigo = {}
+    for s in tabla["series"]:
+        s2 = sp.con_nombre_scian(s)
+        codigo, concepto = sm.codigo_de(s2["nombre"]), _concepto(s2)
+        if codigo and concepto in conceptos:
+            por_codigo.setdefault(codigo, {})[concepto] = s2["nombre"]
+    return {c: next(iter(d.values())) for c, d in por_codigo.items() if len(d) == len(conceptos)}
+
+
+QUE_PONDERADA = ("el promedio de las remuneraciones medias, ponderado por los puestos dependientes de la "
+                 "razón social, de")
+REGLA_PONDERADA = ("Σ(remuneración media anual × puestos dependientes de la razón social) / Σ puestos "
+                   "dependientes de la razón social")
+
+
+def unidad_s7_s8(tabla, entrada, industria, desglose, motivo_ind, conceptos, archivo, periodo, fuente_texto,
+                 que="la suma de"):
+    """([códigos publicados que representan a la industria], nota de alcance, motivo). Notas de
+    alcance (series_pib.py, reglas B y C; 15 dic 2026): si la consulta no trae la unidad de la
+    industria, se usa la rama publicada que la contiene, con nota; si la industria queda en VARIAS
+    unidades (sin rector), quien llama suma los puestos (S7) o pondera la remuneración media por los
+    puestos dependientes (S8; nunca se suman medias, regla del 9 dic 2026), con nota (que: cómo lo
+    dice la nota). motivo != "" = sin datos."""
+    if industria and any(series_de(tabla, industria, c) for c in conceptos):
+        return [industria], "", ""    # se publica tal cual (si le falta un concepto, quien llama lo dice)
+    publicados = publicados_s7_s8(tabla, conceptos)
+    alc = sp.alcance([c["codigo"] for c in entrada["codigos"]], industria, publicados)
+    if alc["motivo"]:
+        if industria:
+            return [], "", _motivo_unidad_ausente(tabla, industria, desglose, conceptos, archivo, periodo)
+        return [], "", f"{alc['motivo']} en {archivo} ({motivo_ind})"
+    return list(alc["usar"]), sp.nota_alcance(alc, publicados, fuente_texto, que=que), ""
+
+
+def con_columna(tabla, nombre, unidad, encabezado, valores):
+    """Copia de la tabla con una columna derivada más al final (valores: {periodo: Decimal o None};
+    None = celda vacía, nunca 0) y su serie. Devuelve (tabla nueva, serie)."""
+    columna = len(tabla["encabezados"])
+    filas = [list(f) + [_texto(valores.get(f[0]))] for f in tabla["filas"]]
+    serie = _serie_derivada(nombre, unidad, encabezado, columna, filas)
+    return dict(tabla, encabezados=list(tabla["encabezados"]) + [encabezado], filas=filas,
+                series=list(tabla["series"]) + [serie]), serie
+
+
+def suma_por_periodo(tablas_series):
+    """{periodo: suma} de varias series [(tabla, serie)]; None en el periodo en que falte alguna
+    (nunca se suman partes). CIFRA DERIVADA."""
+    por_serie = [{f[0]: sm.a_decimal(f[s["columna"]]) for f in t["filas"]} for t, s in tablas_series]
+    periodos = [f[0] for f in tablas_series[0][0]["filas"]]
+    salida = {}
+    for p in periodos:
+        valores = [d.get(p) for d in por_serie]
+        salida[p] = None if any(v is None for v in valores) else sum(valores, Decimal(0))
+    return salida
+
+
+def ponderada_por_periodo(remuneraciones, dependientes):
+    """{periodo: Σ(remuneración media_i × puestos dependientes_i) / Σ puestos dependientes_i} de
+    varias unidades (S8 sin rector; regla del 9 dic 2026: nunca se suman ni se promedian medias sin
+    peso). La remuneración media del SCNM es por puesto dependiente, así que el numerador es la
+    remuneración total de cada unidad y el cociente es la media del conjunto. None en el periodo en
+    que falte alguna parte o la suma de puestos sea 0. CIFRA DERIVADA.
+    remuneraciones y dependientes: listas [(tabla, serie)] en el mismo orden de unidades."""
+    rem = [{f[0]: sm.a_decimal(f[s["columna"]]) for f in t["filas"]} for t, s in remuneraciones]
+    dep = [{f[0]: sm.a_decimal(f[s["columna"]]) for f in t["filas"]} for t, s in dependientes]
+    salida = {}
+    for p in [f[0] for f in remuneraciones[0][0]["filas"]]:
+        r, d = [x.get(p) for x in rem], [x.get(p) for x in dep]
+        if any(v is None for v in r + d) or sum(d, Decimal(0)) == 0:
+            salida[p] = None
+        else:
+            salida[p] = sum((ri * di for ri, di in zip(r, d)), Decimal(0)) / sum(d, Decimal(0))
+    return salida
+
+
+def series_por_unidad(tabla, unidades, concepto, archivo, hoja):
+    """([(tabla, serie)] de cada unidad, motivo). Una sola serie por unidad; si falta o hay más de
+    una, el motivo dice cuál y no se arma la suma ni el promedio (nunca se elige una a ciegas)."""
+    partes = []
+    for codigo in unidades:
+        series = series_de(tabla, codigo, concepto)
+        if len(series) != 1:
+            que = "más de una serie" if series else "sin la serie"
+            return [], (f"la consulta {archivo} trae {que} «{concepto}» de la unidad {codigo}; {hoja} de "
+                        f"{' + '.join(unidades)} no se arma")
+        partes.append((tabla, series[0]))
+    return partes, ""
+
+
+def _anexar_componentes(tabla, componentes):
+    """Agrega al final de la tabla de la hoja las series de cada unidad usada (respaldo de la suma o
+    del promedio). componentes: [(tabla de origen, serie, nombre)]. No cambian las columnas que leen
+    la gráfica (por el inicio de su encabezado) ni las oraciones."""
+    for t, s, nombre in componentes:
+        valores = {f[0]: f[s["columna"]] for f in t["filas"]}
+        columna = len(tabla["encabezados"])
+        tabla["encabezados"].append(s["encabezado"])
+        for f in tabla["filas"]:
+            f.append(valores.get(f[0], ""))
+        tabla["series"].append(dict(s, nombre=nombre, columna=columna))
+
+
+def nota_ultimo_anio(periodo, causa, anio):
+    """Regla F (notas de alcance, 15 dic 2026; 9.51 b: «se usa lo disponible, se pone una nota y el
+    programa sigue y avisa»): el año de corte no trae dato completo y se presenta el último que sí.
+    causa: «sin dato publicado (ND) de los no dependientes»…"""
+    return f"Nota: {periodo} {causa}; se presenta {anio}, el último año con dato completo."
 
 
 def fila_de_corte(tabla, anio_corte):
@@ -639,9 +869,6 @@ def hoja_puestos(fuente, entrada, industria, desglose, motivo_ind, archivo, anio
                                    pedidos if no_publicados is None else no_publicados)
         return None, oraciones, fila, avisos, motivo
 
-    motivo = motivo_por_rasgo_s7_s8(entrada, industria, motivo_ind)
-    if motivo:
-        return sin_datos(motivo)
     tabla_completa = fuente.get("tabla")
     if tabla_completa is None:
         return sin_datos(f"sin datos ({archivo})")
@@ -649,28 +876,54 @@ def hoja_puestos(fuente, entrada, industria, desglose, motivo_ind, archivo, anio
     if corte is None:
         return sin_datos(motivo)
     periodo_corte = tabla_completa["filas"][corte][0]
-    dep = series_de(tabla_completa, industria, CONCEPTO_DEPENDIENTES)
-    nod = series_de(tabla_completa, industria, CONCEPTO_NO_DEPENDIENTES)
-    if len(dep) > 1 or len(nod) > 1:
-        return sin_datos(f"la consulta {archivo} trae más de una serie de la unidad {industria} para el mismo "
-                         "concepto; no se elige una a ciegas", recibidos=[industria], no_publicados=[])
-    if not dep and not nod:
-        motivo = _motivo_unidad_ausente(tabla_completa, industria, desglose,
-                                        (CONCEPTO_DEPENDIENTES, CONCEPTO_NO_DEPENDIENTES), archivo, periodo_corte)
-        avisos.append(f"{HOJA_S7}: {motivo}")
-        return sin_datos(motivo, no_publicados=[industria])
-    if not dep or not nod:
-        falta = CONCEPTO_DEPENDIENTES if not dep else CONCEPTO_NO_DEPENDIENTES
-        motivo = f"la consulta {archivo} trae la unidad {industria} sin la serie «{falta}»; el total no se arma"
-        avisos.append(f"{HOJA_S7}: {motivo}")
-        return sin_datos(motivo, recibidos=[industria], no_publicados=[industria])
-    dep, nod = dep[0], nod[0]
+    conceptos = (CONCEPTO_DEPENDIENTES, CONCEPTO_NO_DEPENDIENTES)
+    unidades, nota_alc, motivo = unidad_s7_s8(tabla_completa, entrada, industria, desglose, motivo_ind,
+                                              conceptos, archivo, periodo_corte, "los puestos de trabajo")
+    if motivo:
+        if industria:
+            avisos.append(f"{HOJA_S7}: {motivo}")
+        return sin_datos(motivo, no_publicados=pedidos)
+    if nota_alc:
+        avisos.append(f"{HOJA_S7}: {nota_alc[len('Nota: '):]}")
+    componentes = []
+    if len(unidades) == 1:
+        industria = unidades[0]
+        dep = series_de(tabla_completa, industria, CONCEPTO_DEPENDIENTES)
+        nod = series_de(tabla_completa, industria, CONCEPTO_NO_DEPENDIENTES)
+        if len(dep) > 1 or len(nod) > 1:
+            return sin_datos(f"la consulta {archivo} trae más de una serie de la unidad {industria} para el mismo "
+                             "concepto; no se elige una a ciegas", recibidos=[industria], no_publicados=[])
+        if not dep or not nod:
+            falta = CONCEPTO_DEPENDIENTES if not dep else CONCEPTO_NO_DEPENDIENTES
+            motivo = f"la consulta {archivo} trae la unidad {industria} sin la serie «{falta}»; el total no se arma"
+            avisos.append(f"{HOJA_S7}: {motivo}")
+            return sin_datos(motivo, recibidos=[industria], no_publicados=[industria])
+        dep, nod = dep[0], nod[0]
+    else:
+        # Sin rector (notas de alcance, 15 dic 2026): los puestos de la industria son la suma de los de
+        # sus unidades publicadas, año por año; un año en que falte una unidad queda vacío, nunca 0.
+        # CIFRA DERIVADA; las series de cada unidad quedan al final de la hoja como respaldo.
+        industria = " + ".join(unidades)
+        nombres = publicados_s7_s8(tabla_completa, conceptos)
+        nombre_suma = f"{sp.PREFIJO_SUMA}{sp._lista([nombres[c] for c in unidades])}"
+        suma = {}
+        for concepto in conceptos:
+            partes, motivo = series_por_unidad(tabla_completa, unidades, concepto, archivo, "la suma de puestos")
+            if motivo:
+                avisos.append(f"{HOJA_S7}: {motivo}")
+                return sin_datos(motivo, recibidos=unidades, no_publicados=[])
+            componentes += [(t, s, f"{concepto}: {nombres[c]}") for (t, s), c in zip(partes, unidades)]
+            tabla_completa, suma[concepto] = con_columna(
+                tabla_completa, nombre_suma, partes[0][1]["unidad"],
+                f"Cálculo de la etapa 1b: suma de «{concepto}» de {sp._lista(unidades)}", suma_por_periodo(partes))
+        dep, nod = suma[CONCEPTO_DEPENDIENTES], suma[CONCEPTO_NO_DEPENDIENTES]
+    recibidos = list(unidades)
 
     filas = _filas_hasta_corte(tabla_completa, corte, [dep["columna"], nod["columna"]])
     if not filas:
         motivo = f"la consulta {archivo} no trae ningún año con dato de la unidad {industria} hasta {periodo_corte}"
         avisos.append(f"{HOJA_S7}: {motivo}")
-        return sin_datos(motivo, recibidos=[industria], no_publicados=[industria])
+        return sin_datos(motivo, recibidos=recibidos, no_publicados=recibidos)
     totales, sin_total = {}, []
     for f in filas:
         d, n = sm.a_decimal(f[3]), sm.a_decimal(f[4])
@@ -702,15 +955,25 @@ def hoja_puestos(fuente, entrada, industria, desglose, motivo_ind, archivo, anio
                                filas)]
     tabla = {"encabezados": encabezados, "series": series, "filas": filas,
              "notas": list(tabla_completa.get("notas", [])), "avisos": []}
+    _anexar_componentes(tabla, componentes)
 
     periodo, marca = filas[-1][0], filas[-1][1]
+    nota_anio = ""
+    if sm.a_decimal(totales[periodo]) is None:
+        # Regla F (nota_ultimo_anio): el último año con total, con su nota.
+        previo = next((f for f in reversed(filas) if sm.a_decimal(totales[f[0]]) is not None), None)
+        if previo is not None:
+            nota_anio = nota_ultimo_anio(periodo, f"sin dato publicado (ND) de los {dict(sin_total)[periodo]}",
+                                         previo[0])
+            avisos.append(f"{HOJA_S7}: {industria}: {nota_anio[len('Nota: '):]}")
+            periodo, marca = previo[0], previo[1]
     origen = (f"{HOJA_S7}: series «{CONCEPTO_DEPENDIENTES}» y «{CONCEPTO_NO_DEPENDIENTES}» de {nombre_ind} "
               f"({dep['unidad']}), año {periodo}{' ' + marca if marca else ''}; {archivo}; {NOTA_CORTE}")
     total_corte = sm.a_decimal(totales[periodo])
     falta_corte = dict(sin_total).get(periodo)
     if total_corte is None:
         motivo_corte = (f"; sin dato publicado en {periodo}: {falta_corte} en ND, así que el total queda vacío "
-                        "(no se corre el año hacia atrás)")
+                        "y ningún año anterior trae el total completo")
         valor_puestos, valor_var, origen_var = None, None, origen + motivo_corte
         origen_puestos = origen + motivo_corte
     else:
@@ -724,9 +987,14 @@ def hoja_puestos(fuente, entrada, industria, desglose, motivo_ind, archivo, anio
         sm._oracion(SECCION_S7, R_PUESTOS, valor_puestos, REGLA_PUESTOS, origen_puestos),
         sm._oracion(SECCION_S7, R_VARIACION_PUESTOS, valor_var, sm.REGLA_VARIACION, origen_var),
     ]
-    fila = sm._fila_validacion(HOJA_S7, fuente, tabla, pedidos, [industria], [],
+    if nota_alc:
+        oraciones.append(sm._oracion(SECCION_S7, ROTULO_NOTA_S7, nota_alc, sp.REGLA_NOTA, origen))
+    if nota_anio:
+        oraciones.append(sm._oracion(SECCION_S7, ROTULO_NOTA_ANIO_S7, nota_anio, REGLA_NOTA_ANIO, origen))
+    fila = sm._fila_validacion(HOJA_S7, fuente, tabla, pedidos, recibidos, [],
                                base="puestos dependientes + no dependientes de la razón social")
-    fila["notas"] = list(fila["notas"]) + [f"Año de corte: {periodo}{' ' + marca if marca else ''} ({NOTA_CORTE})"]
+    fila["notas"] = (list(fila["notas"]) + [f"Año de corte: {periodo}{' ' + marca if marca else ''} ({NOTA_CORTE})"]
+                     + [n for n in (nota_alc, nota_anio) if n])
     if sin_total:
         por_motivo = {}
         for anio, falta in sin_total:
@@ -748,10 +1016,12 @@ def inpc_promedio_anual(mensual, anio):
 
 
 def hoja_remuneraciones(fuente, fuente_inpc, archivo_inpc, entrada, industria, desglose, motivo_ind, archivo,
-                        anio_corte):
+                        anio_corte, fuente_puestos=None, archivo_puestos=""):
     """S8: remuneración media anual por puesto dependiente (pesos corrientes), el INPC promedio del año,
     la remuneración media mensual a pesos de 2018 y su variación anual; las tres cifras de la página
-    90. Devuelve (tabla o None, oraciones, fila de Validacion, avisos, motivo)."""
+    90. fuente_puestos / archivo_puestos: la consulta de S7, de la que salen los puestos dependientes
+    que ponderan la media cuando la industria tiene varias unidades (sin rector). Devuelve (tabla o
+    None, oraciones, fila de Validacion, avisos, motivo)."""
     avisos = _avisos_de_la_fuente(fuente)
     pedidos = [industria] if industria else [c["codigo"] for c in entrada["codigos"]]
     reglas = ((R_ANIO_REMUNERACION, REGLA_ANIO_SCNM), (R_REMUNERACION, REGLA_REMUNERACION),
@@ -763,9 +1033,6 @@ def hoja_remuneraciones(fuente, fuente_inpc, archivo_inpc, entrada, industria, d
                                    pedidos if no_publicados is None else no_publicados)
         return None, oraciones, fila, avisos, motivo
 
-    motivo = motivo_por_rasgo_s7_s8(entrada, industria, motivo_ind)
-    if motivo:
-        return sin_datos(motivo)
     tabla_completa = fuente.get("tabla")
     if tabla_completa is None:
         return sin_datos(f"sin datos ({archivo})")
@@ -773,30 +1040,67 @@ def hoja_remuneraciones(fuente, fuente_inpc, archivo_inpc, entrada, industria, d
     if corte is None:
         return sin_datos(motivo)
     periodo_corte = tabla_completa["filas"][corte][0]
-    rem = series_de(tabla_completa, industria, CONCEPTO_REMUNERACION)
-    if len(rem) > 1:
-        return sin_datos(f"la consulta {archivo} trae más de una serie de remuneración media de la unidad "
-                         f"{industria}; no se elige una a ciegas", recibidos=[industria], no_publicados=[])
-    if not rem:
-        motivo = _motivo_unidad_ausente(tabla_completa, industria, desglose, (CONCEPTO_REMUNERACION,), archivo,
-                                        periodo_corte)
-        avisos.append(f"{HOJA_S8}: {motivo}")
-        return sin_datos(motivo, no_publicados=[industria])
-    rem = rem[0]
+    unidades, nota_alc, motivo = unidad_s7_s8(tabla_completa, entrada, industria, desglose, motivo_ind,
+                                              (CONCEPTO_REMUNERACION,), archivo, periodo_corte,
+                                              "las remuneraciones", que=QUE_PONDERADA)
+    if motivo:
+        if industria:
+            avisos.append(f"{HOJA_S8}: {motivo}")
+        return sin_datos(motivo, no_publicados=pedidos)
+    if nota_alc:
+        avisos.append(f"{HOJA_S8}: {nota_alc[len('Nota: '):]}")
+    recibidos = list(unidades)
+    componentes = []
+    if len(unidades) == 1:
+        industria = unidades[0]
+        rem = series_de(tabla_completa, industria, CONCEPTO_REMUNERACION)
+        if len(rem) > 1:
+            return sin_datos(f"la consulta {archivo} trae más de una serie de remuneración media de la unidad "
+                             f"{industria}; no se elige una a ciegas", recibidos=[industria], no_publicados=[])
+        rem = rem[0]
+    else:
+        # Sin rector (notas de alcance, 15 dic 2026; regla del 9 dic 2026: nunca se suman medias): la
+        # remuneración media de la industria es el promedio de las de sus unidades ponderado por los
+        # puestos dependientes de la razón social de cada una (consulta de S7), año por año
+        # (ponderada_por_periodo). CIFRA DERIVADA; las series usadas quedan al final de la hoja.
+        industria = " + ".join(unidades)
+        tabla_puestos = (fuente_puestos or {}).get("tabla")
+        if tabla_puestos is None:
+            motivo = (f"la industria se representa con {sp._lista(unidades)} y el promedio ponderado necesita "
+                      f"los puestos dependientes de S7, que no se leyeron ({archivo_puestos or PATRON_S7})")
+            avisos.append(f"{HOJA_S8}: {motivo}")
+            return sin_datos(motivo, recibidos=recibidos, no_publicados=[])
+        rems, motivo = series_por_unidad(tabla_completa, unidades, CONCEPTO_REMUNERACION, archivo,
+                                         "el promedio ponderado")
+        deps, motivo_d = (series_por_unidad(tabla_puestos, unidades, CONCEPTO_DEPENDIENTES, archivo_puestos,
+                                            "el promedio ponderado") if not motivo else ([], ""))
+        if motivo or motivo_d:
+            avisos.append(f"{HOJA_S8}: {motivo or motivo_d}")
+            return sin_datos(motivo or motivo_d, recibidos=recibidos, no_publicados=[])
+        nombres = publicados_s7_s8(tabla_completa, (CONCEPTO_REMUNERACION,))
+        nombres_dep = publicados_s7_s8(tabla_puestos, (CONCEPTO_DEPENDIENTES,))
+        componentes = ([(t, s, f"{CONCEPTO_REMUNERACION}: {nombres[c]}") for (t, s), c in zip(rems, unidades)]
+                       + [(t, s, f"{CONCEPTO_DEPENDIENTES} ({archivo_puestos}): {nombres_dep[c]}")
+                          for (t, s), c in zip(deps, unidades)])
+        tabla_completa, rem = con_columna(
+            tabla_completa, f"Promedio ponderado de {sp._lista([nombres[c] for c in unidades])}",
+            rems[0][1]["unidad"],
+            f"Cálculo de la etapa 1b: {REGLA_PONDERADA} de {sp._lista(unidades)}",
+            ponderada_por_periodo(rems, deps))
     tabla_inpc = (fuente_inpc or {}).get("tabla")
     general = sm.buscar_serie(tabla_inpc, nombre=sm.NOMBRE_INPC_GENERAL) if tabla_inpc else None
     if general is None:
         motivo = (f"sin el INPC general para deflactar: {archivo_inpc} o su copia no trae «{sm.NOMBRE_INPC_GENERAL}»"
                   if tabla_inpc else f"sin el INPC general para deflactar: falta {archivo_inpc} o su copia CSV")
         avisos.append(f"{HOJA_S8}: {motivo}")
-        return sin_datos(motivo, recibidos=[industria], no_publicados=[])
+        return sin_datos(motivo, recibidos=recibidos, no_publicados=[])
     mensual = sm.valores_por_periodo(tabla_inpc, general["columna"])
 
     filas = _filas_hasta_corte(tabla_completa, corte, [rem["columna"]])
     if not filas:
         motivo = f"la consulta {archivo} no trae ningún año con dato de la unidad {industria} hasta {periodo_corte}"
         avisos.append(f"{HOJA_S8}: {motivo}")
-        return sin_datos(motivo, recibidos=[industria], no_publicados=[industria])
+        return sin_datos(motivo, recibidos=recibidos, no_publicados=recibidos)
     anios = {f[0] for f in filas}
     corrientes_mes = {f[0]: _texto(sm.a_decimal(f[3]) / 12) for f in filas if sm.a_decimal(f[3]) is not None}
     reales, avisos_deflactor = sm.deflactar(corrientes_mes,
@@ -828,8 +1132,19 @@ def hoja_remuneraciones(fuente, fuente_inpc, archivo_inpc, entrada, industria, d
                               UNIDAD_PORCENTAJE, encabezados[6], 6, filas)]
     tabla = {"encabezados": encabezados, "series": series, "filas": filas,
              "notas": list(tabla_completa.get("notas", [])), "avisos": []}
+    _anexar_componentes(tabla, componentes)
 
     periodo, marca = filas[-1][0], filas[-1][1]
+    nota_anio = ""
+    if reales.get(periodo) is None:
+        # Regla F (nota_ultimo_anio): el último año con remuneración real, con su nota.
+        previo = next((f for f in reversed(filas) if reales.get(f[0]) is not None), None)
+        if previo is not None:
+            causa = ("sin dato publicado (ND) de la remuneración media" if periodo in sin_dato
+                     else "sin los 12 meses del INPC para deflactar")
+            nota_anio = nota_ultimo_anio(periodo, causa, previo[0])
+            avisos.append(f"{HOJA_S8}: {industria}: {nota_anio[len('Nota: '):]}")
+            periodo, marca = previo[0], previo[1]
     origen = (f"{HOJA_S8}: serie «{CONCEPTO_REMUNERACION}» de {nombre_ind} ({rem['unidad']}), año "
               f"{periodo}{' ' + marca if marca else ''}, {archivo}; INPC «{general['nombre']}» ({general['unidad']}), "
               f"promedio de los 12 meses, {archivo_inpc}; {NOTA_CORTE}")
@@ -838,7 +1153,7 @@ def hoja_remuneraciones(fuente, fuente_inpc, archivo_inpc, entrada, industria, d
         motivo_corte = (f"; sin dato publicado en {periodo}" if periodo in sin_dato
                         else f"; el INPC de {periodo} no trae los 12 meses")
         valor_rem, valor_var = None, None
-        origen_rem = origen_var = origen + motivo_corte + " (no se corre el año hacia atrás)"
+        origen_rem = origen_var = origen + motivo_corte + " (y ningún año anterior trae el dato completo)"
     else:
         valor_rem = sm.redondear(real, 0)
         valor_var, motivo_v = sm.variacion_anual(reales_texto, periodo)
@@ -850,12 +1165,17 @@ def hoja_remuneraciones(fuente, fuente_inpc, archivo_inpc, entrada, industria, d
         sm._oracion(SECCION_S8, R_REMUNERACION, valor_rem, REGLA_REMUNERACION, origen_rem),
         sm._oracion(SECCION_S8, R_VARIACION_REMUNERACION, valor_var, REGLA_VARIACION_S8, origen_var),
     ]
-    fila = sm._fila_validacion(HOJA_S8, fuente, tabla, pedidos, [industria], [],
+    if nota_alc:
+        oraciones.append(sm._oracion(SECCION_S8, ROTULO_NOTA_S8, nota_alc, sp.REGLA_NOTA, origen))
+    if nota_anio:
+        oraciones.append(sm._oracion(SECCION_S8, ROTULO_NOTA_ANIO_S8, nota_anio, REGLA_NOTA_ANIO, origen))
+    fila = sm._fila_validacion(HOJA_S8, fuente, tabla, pedidos, recibidos, [],
                                base=f"pesos de 2018: INPC general, {general['unidad']}, promedio de los 12 meses")
     fila["notas"] = list(fila["notas"]) + [
         f"INPC: {archivo_inpc}, copia {Path(str(fuente_inpc.get('copia'))).name}, datos del "
         f"{fuente_inpc.get('fecha_datos')} (la misma copia que la hoja S9_INPC)",
-        f"Año de corte: {periodo}{' ' + marca if marca else ''} ({NOTA_CORTE})"]
+        f"Año de corte: {periodo}{' ' + marca if marca else ''} ({NOTA_CORTE})"] + [
+        n for n in (nota_alc, nota_anio) if n]
     if sin_dato:
         texto = f"{industria}: sin dato publicado (ND) en {_anios(sin_dato)}; esas celdas quedan vacías, nunca 0"
         fila["notas"].append(texto)
@@ -907,7 +1227,8 @@ def series_puestos_remuneraciones(clave_industria, carpeta_comunes=None, carpeta
     fuente_inpc = sm._fuente_precios(ruta_inpc, carpeta_copias, True) if ruta_inpc else None
     archivo_inpc = ruta_inpc.name if ruta_inpc else sm.PATRON_INPC
     resultado8 = hoja_remuneraciones(fuente8, fuente_inpc, archivo_inpc, entrada, industria, desglose,
-                                     motivo_ind, archivo8, anio_corte)
+                                     motivo_ind, archivo8, anio_corte, fuente_puestos=fuente7,
+                                     archivo_puestos=archivo7)
 
     for hoja, (tabla, oraciones, fila, avisos, motivo) in ((HOJA_S7, resultado7), (HOJA_S8, resultado8)):
         salida["hojas"][hoja] = {"tabla": tabla, "fuente": fila, "motivo": motivo}
