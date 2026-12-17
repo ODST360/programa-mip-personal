@@ -43,8 +43,10 @@ uno intermedio opcional:
   Aparte:   python3 exportar_csv.py      (CSV para la maqueta; opcional)
 Sin escribir comandos: doble clic en Programa_MIP (en Windows el .bat;
 en Mac el .command, y la primera vez macOS pide permiso: clic derecho >
-Abrir). Muestra un menu: 1 Excel, 1b Series, 2 Word, 3 todo en orden,
-0 salir. Cada opcion abre el mismo programa de siempre.
+Abrir), o python3 menu.py. Muestra un menu con la fecha de la ultima
+corrida de cada paso y cual conviene correr: 1 Excel, 1b Series, 2 Word,
+3 todo en orden, p pendientes de los Word, w abrir la carpeta de los
+Word, ? ayuda y 0 salir. Cada paso abre el mismo programa de siempre.
 Cada uno muestra un menu; con puro Enter se toman las opciones
 recomendadas. La consola va avisando que industria se esta procesando,
 marca con un simbolo lo que salio bien (OK), lo que conviene saber (!!)
