@@ -128,7 +128,7 @@ detalle. Lo marcado «dudoso» se confirma con la tutora antes de programarlo.
 
 | Tema | Qué hay que hacer | Dónde se toca |
 |---|---|---|
-| EMIM por clase (P13) | HECHO en la rama `word-p13-emim-publicada`: S4 y S5 leen la variación anual que publica el tabulado en lugar de calcularla; «NC» queda sin valor. Al bajar cada mes el tabulado de índices, que traiga «Dato» y «Variación anual» (si no, se calcula y avisa). Queda por decidir si S6 (remuneraciones, tuyo) también usa la publicada | `motores/series_mensuales.py` |
+| EMIM por clase (P13) | HECHO en la rama `word-p13-emim-publicada`: S4 y S5 leen la variación anual que publica el tabulado en lugar de calcularla; «NC» queda sin valor. Al bajar cada mes el tabulado de índices, que traiga «Dato» y «Variación anual» (si no, se calcula y avisa). S6 (remuneraciones por persona en pesos de 2018) sigue calculada: esa variación no la publica el INEGI | `motores/series_mensuales.py` |
 | INPC (P14) | genérico o agrupación por CCIF (INPC 2018a) para cada industria; llena el campo `inpc` del catálogo. Lavanderías: genéricos 131 y 132; Gráfica no tiene genérico de impresión (decide la tutora); Textil: 03.1.2 y 05.2.1 | `motores/catalogo_industrias.py`, `motores/series_mensuales.py` (S9) |
 | Comercio exterior (P17 y P18), p. 96 | balanza comercial por fracción y NICO (cubo mensual desde enero de 2023) y la tabla de correlación TIGIE–SCIAN (XLSX, contra SCIAN 2023: revisar clases que cambiaron) | módulo nuevo; hoy la p. 96 no tiene datos |
 | DENUE (P8 y P9) | directorio por estado de la p. 20 con el programa en Python de Felipe (pedírselo). Las pp. 44 a 46 con el dato de 2025: dudoso | `word/inicio.py` (p. 20); las pp. 44 a 46 siguen con los Censos 2003-2023 |
