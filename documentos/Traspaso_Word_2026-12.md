@@ -110,6 +110,15 @@ de uno de estos tipos; ninguno se arregla en el Word:
 | Oraciones de Censos sin valor y 2 PNG | Gráfica (323120), Hule | EQUIPO EXCEL | celdas que la base no trae (E11, 9.25); P3 de la sección J (omitir sin nota) la tomaste tú |
 | Series que la fuente no publica a ese nivel | industrias de varias unidades o de clase | ya con nota | el #175 cambió casi todos estos [PENDIENTE] por una nota de alcance; los que queden piden el código rector en el catálogo (9.42) |
 
+**Ensayo de la corrida final (17 dic 2026).** `main` (873e9b0) más #151, #176, #177, #179, #180,
+#181, #182 y #183, juntos en una copia aparte: sin conflictos salvo la bitácora; 633 pruebas OK
+(108 omitidas por datos que esa copia no tenía); pasos 1 (14 industrias), 1b, estados y 2 (11
+Word) con salida 0 y ningún ✖. [PENDIENTE] por Word: Calzado, Cemento, Cerveza y Restaurantes 0;
+Automotriz 1 y Chocolate 1 (ranking: la maqueta las compara de otra forma, decide la tutora);
+Juguete 2 (ranking con dos ramas y estados con una sola entidad); Hule 2 (estados con una sola
+entidad); Lavanderías 2 y Textil 2 (genérico del INPC); Gráfica 4 (INPC y oraciones de Censos de
+323120). Antes de estos PR eran unos 70.
+
 ## 7. PR abiertos al 16 dic
 
 | PR | Qué | Estado |
