@@ -175,6 +175,22 @@ class Estados(unittest.TestCase):
         finally:
             d.borrar()
 
+    def test_una_confidencial_con_publicada_abajo_del_corte_tambien_va_nd(self):
+        # revisión de Alejandro al #176: 1 confidencial (vale 6) y 1 publicada de menos de 1 % (2 de
+        # 530 = 0.4 %). La publicada sale con su cifra en el Excel; si el «Resto» llevara su %,
+        # Resto − ella despejaría la confidencial. Va «n.d.».
+        datos = dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, 10, 2),
+                                          ec.CLAVES_ENTIDAD[9]: (1, None, None)})
+        d = Datos((42, 510, 530), datos)
+        try:
+            t = ec.estados(d.fuente, ["999991"], "A111A")
+            self.assertEqual(len(t["bajo_corte"]), 1)
+            self.assertEqual(t["confidenciales"], 1)
+            self.assertIsNone(t["resto_fila"]["pct"])
+            self.assertEqual(t["resto_fila"]["estado"], "n.d.")
+        finally:
+            d.borrar()
+
     def test_resto_negativo_mayor_que_el_redondeo_no_es_seguro(self):
         # las publicadas suman 520 y el nacional dice 400: inconsistencia, no «seguro»
         d = Datos((41, 500, 400), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None)}))

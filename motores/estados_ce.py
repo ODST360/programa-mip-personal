@@ -56,8 +56,9 @@ REGLAS (sección 4 del diseño; cifras DERIVADAS marcadas así)
         confidenciales (16 dic 2026; antes la regla de certeza omitía la oración si una
         confidencial podía llegar al corte).
         CONFIDENCIALIDAD: el «Resto» junta varias entidades, así que no revela ninguna. Si fuera
-        UNA sola confidencial y ninguna publicada abajo del corte, el «Resto» sería su cifra: va
-        «n.d.» (revisión de Alejandro al #150, 11 dic). Los avisos y Origen nunca dicen cuánto
+        UNA sola confidencial, el «Resto» va «n.d.» aunque haya publicadas abajo del corte: esas se
+        escriben con su cifra en el mismo Excel y «Resto» menos ellas daría la de la confidencial
+        (revisión de Alejandro al #150, 11 dic, y al #176, 16 dic). Los avisos y Origen nunca dicen cuánto
         pesan las confidenciales; con una sola confidencial la oración queda sin valor.
     Participación de mujeres = H001C / H001A × 100; de hombres = H001B / H001A × 100. Verbo de la
         p. 79: «aumentó» o «disminuyó» comparando las dos cifras ya redondeadas a un decimal
@@ -383,11 +384,12 @@ def estados(fuente, codigos, variable):
         # publicadas de 1 % o más y del porcentaje que suman, que no depende de las confidenciales.
         seguro, motivo = True, ""
     # Renglón «Resto de las entidades federativas» (preguntas 7 y 10): 100 − suma de las principales.
-    # Junta las de menos de 1 % y las confidenciales. Si fuera solo UNA confidencial (ninguna
-    # publicada abajo del corte), su porcentaje sería la cifra de esa entidad: va «n.d.».
+    # Junta las de menos de 1 % y las confidenciales. Con UNA sola confidencial va «n.d.», haya o no
+    # publicadas abajo del corte: esas salen con su cifra en el Excel (renglones «En el Word: No»)
+    # y «Resto» menos ellas sería la cifra de la confidencial (revisión de Alejandro al #176).
     resto_fila = None
     if den is not None and resto is not None and resto >= 0 and (bajo or nd):
-        revela = len(nd) == 1 and not bajo
+        revela = len(nd) == 1
         resto_fila = {"clave": "resto", "entidad": RESTO, "valor": None,
                       "pct": None if revela else 100 - sum(f["pct"] for f in principales),
                       "estado": "n.d." if revela else "resto"}

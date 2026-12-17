@@ -114,8 +114,8 @@ programa deriva en lugar de leer van marcadas como tales.
   de 1 % o más (un decimal), de mayor a menor, y al final «Resto de las entidades federativas» =
   100 − suma de sus porcentajes (CIFRA DERIVADA), que junta las de menos de 1 % y las
   confidenciales: «la misma solución para dos problemas». Sin número fijo de entidades («yo nunca
-  hice seis»); la oración dice cuántas son. Si el «Resto» fuera la cifra de una sola confidencial,
-  va «n.d.». El Excel conserva todas las entidades con la columna «En el Word». Ya no aplican la
+  hice seis»); la oración dice cuántas son. Con una sola confidencial el «Resto» va «n.d.», haya o
+  no publicadas abajo del corte: esas salen con su cifra en el Excel y la restarían (Alejandro, #176). El Excel conserva todas las entidades con la columna «En el Word». Ya no aplican la
   regla de certeza para la oración, el empate en el sexto lugar ni T-2, T-6 y T-9.
 - **Tabla (hasta el 15 dic):** «Total nacional 100.0» y las entidades con unidades, de mayor a menor; las
   confidenciales al final con «n.d.». Una entidad sin renglón no tiene unidades de esa
