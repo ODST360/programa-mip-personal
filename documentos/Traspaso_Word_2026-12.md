@@ -154,7 +154,7 @@ para enero, de menos a más trabajo:
 
 Lázaro dejó una maqueta navegable de la ventana (industrias, pasos con «Córrelo» y «Sáltalo»,
 avance, error con «Reintentar solo este paso», confirmación antes de reemplazar Word y cancelar).
-Las capturas se le mandan a la tutora; la decisión es de ella y tuya.
+Las capturas están en `documentos/propuesta_interfaz/`; la decisión es de la tutora y tuya.
 
 Ya se cumplen y no hay que tocarlas: P4 («Medianas» en servicios), P11 (servicios en la p. 78),
 P15 (remuneraciones deflactadas con el INPC general, `series_scnm.py` → `deflactar`) y P16
