@@ -97,6 +97,21 @@ def nivel_unidad(codigo):
     return NIVEL_SCIAN.get(len(codigo), "unidad").lower()
 
 
+def articulo_nivel(nivel):
+    """«el» para sector y subsector; «la» para rama, subrama y clase (concordancia; 18 dic 2026:
+    Textil y Construcción salían con «la subsector»)."""
+    return "el" if (nivel or "").strip().lower() in ("sector", "subsector") else "la"
+
+
+PLURALES_NIVEL = {"clase": "clases", "rama": "ramas", "subrama": "subramas",
+                  "subsector": "subsectores", "sector": "sectores", "unidad": "unidades"}
+
+
+def plural_nivel(nivel):
+    nivel = (nivel or "").strip().lower()
+    return PLURALES_NIVEL.get(nivel, nivel + "s")
+
+
 def bloques_instot(ws):
     """[{codigo, nombre, filas:[(cod, concepto, pct)], resto}] de cada bloque de
     unidad de InsTot (sin el agregado). Mismo anclaje que parse_instot: fila
@@ -312,7 +327,12 @@ def _nd(v):
 
 
 def _etiqueta(nivel, cod, nombre):
-    return f"la {nivel} {cod} {nombre}"
+    """«la clase 316211 …», «el subsector 313 …». Tras «de» o «a», `parrafo` hace la contracción."""
+    return f"{articulo_nivel(nivel)} {nivel} {cod} {nombre}"
+
+
+def _propia(nivel):
+    return f"el propio {nivel}" if articulo_nivel(nivel) == "el" else f"la propia {nivel}"
 
 
 # ----------------------------------------------------------------------
@@ -331,7 +351,7 @@ def paginas_proveedores_clases(doc, bloques):
             continue
         nivel = nivel_unidad(cod)
         c1, con1, p1 = filas[0]
-        quien = (f"la propia {nivel}, {con1} ({c1})" if c1 == cod
+        quien = (f"{_propia(nivel)}, {con1} ({c1})" if c1 == cod
                  else f"{con1} ({c1})")
         parrafo(doc, f"La actividad principal que provee insumos a "
                 f"{_etiqueta(nivel, cod, nombre)} fue {quien}, con {f1(p1)}% del total.")
@@ -397,7 +417,7 @@ def paginas_clientes_clases(doc, bloques):
         den1, p1 = filas[0]
         m = _RE_TITULO.match(den1)
         c1 = scian_str(m.group(1)) if m else ""
-        quien = (f"la propia {nivel}, {sin_codigo(den1)} ({c1})" if c1 == cod
+        quien = (f"{_propia(nivel)}, {sin_codigo(den1)} ({c1})" if c1 == cod
                  else f"{sin_codigo(den1)}" + (f" ({c1})" if c1 else ""))
         parrafo(doc, f"En {_etiqueta(nivel, cod, nombre)}, la actividad que sobresale "
                 f"como la más importante como cliente fue {quien}, con {f1(p1)}% de la "

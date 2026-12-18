@@ -41,7 +41,7 @@ from pathlib import Path
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from openpyxl import load_workbook
 
-from word.clases import tabla_word, nivel_unidad, ENCABEZADO_INSUMOS
+from word.clases import tabla_word, nivel_unidad, articulo_nivel, ENCABEZADO_INSUMOS
 from word.formato import parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina, nota_pie
 from word.inicio import _termino
 from word.lectores import f1, es_num
@@ -208,7 +208,8 @@ class Estados:
         if codigo == self.unidades[0][0]:
             return self.IND
         nivel = nivel_unidad(codigo)
-        return f"la {nivel.capitalize() if clase_mayuscula else nivel} {codigo} {nombre}"
+        # «el» para sector y subsector; tras «de», `parrafo` hace la contracción («del subsector»)
+        return f"{articulo_nivel(nivel)} {nivel.capitalize() if clase_mayuscula else nivel} {codigo} {nombre}"
 
     def grafica(self, png, titulo, unidades, fuente_texto):
         titulo_grafica(self.doc, titulo, unidades)

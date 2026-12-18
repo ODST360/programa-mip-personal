@@ -1044,7 +1044,7 @@ def generar_reporte(xls, outdir, industria_arg=None, marcador=None, carpeta_seri
         nota_pie(doc, "** La composición mostrada no incluye la formación bruta de capital "
                  f"fijo ni la variación de existencias, que en {IND} representan "
                  f"{f1(C['FBKF'])}% y {f1(varex) if es_num(varex) else 'n.d.'}% de la "
-                 "demanda final (hoja Demandas, bloque C).")
+                 "demanda final.")
         incluidas.append("Nota de inversión en la demanda final")
     salto_pagina(doc)
 
