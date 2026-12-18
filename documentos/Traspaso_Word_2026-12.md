@@ -150,8 +150,33 @@ ningún error; paso 2 con 16 Word. [PENDIENTE] propios de las nuevas, sin contar
 no corrió el motor de estados) ni organismo (no tenía el #182): Construcción 0, Autotransporte de
 carga 0, Farmacéutica 2 (oraciones de la clase 325411 sin valor), Mensajería 6 (oraciones de la
 rama 4922 sin valor) y Química más de 40 (PNG de Censos que faltan por no tener código rector,
-oraciones sin valor, campo `inpc` del catálogo y ranking con 6 ramas). También son de un ensayo:
-se confirman con la corrida final.
+oraciones sin valor, campo `inpc` del catálogo y ranking con 6 ramas).
+
+**Corrida completa del 18 dic 2026.** `main` (0ad3343, ya con #183, #176, #182, #177, #179 y #181)
+en una copia aparte, con las bases de `datos/` más las cinco nuevas: pasos 1 (19 hojas de
+industria), 1b, estados y 2 con salida 0 y ningún ✖; 16 Word. [PENDIENTE] por Word, contados con
+la opción «p» de `menu.py` (textos distintos):
+
+| Industria | [PENDIENTE] | De qué |
+|---|---|---|
+| Calzado, Cemento, Cerveza, Restaurantes | 0 | |
+| Construcción, Autotransporte de carga (nuevas) | 0 | |
+| Automotriz | 1 | ranking |
+| Chocolate | 1 | ranking |
+| Juguete | 2 | ranking con dos ramas; estados con una sola entidad |
+| Hule | 2 | estados con una sola entidad |
+| Lavanderías | 2 | genérico del INPC (tarjeta y p. 92) |
+| Textil | 2 | genérico del INPC |
+| Gráfica | 4 | genérico del INPC (2); oraciones de Censos de 323120 (2) |
+| Farmacéutica (nueva) | 2 | oraciones de Censos de la clase 325411 sin valor |
+| Mensajería (nueva) | 6 | oraciones de Censos de la rama 4922 sin valor |
+| Química (nueva) | 48 | oraciones de Censos sin valor (31), PNG de Censos que faltan (10), estados con una sola entidad (4), genérico del INPC (2), ranking con 6 ramas (1) |
+
+Total 70: 14 en las 11 industrias de antes, igual que en el ensayo del 17 dic, y 56 en las cinco
+nuevas (48 de Química). En Química conviene revisar primero los 4 de estados («1 entidad llega a
+1 %» en la industria y en la clase 325110): puede venir de cifras confidenciales en los Datos
+Abiertos y no de la maqueta. Cuando copies las cinco bases a `datos/` y repitas la corrida en tu
+equipo debe salir lo mismo; si no, corrige esta tabla.
 
 ## 7. Estado de los PR al 18 dic
 
