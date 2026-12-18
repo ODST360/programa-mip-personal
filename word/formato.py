@@ -413,6 +413,15 @@ def estilo_base(doc, titulo):
     cp.comments = "Generado por reporte_mip.py a partir del Excel MIP de la industria."
 
 
+def contraer(texto):
+    """Contracciones del español: «de el» → «del» y «a el» → «al». Hacen falta cuando el nombre
+    editorial o el nivel SCIAN es masculino («el autotransporte de carga», «el subsector 313»)
+    y la oración de la maqueta lo antecede con «de» o «a». No cambia cifras ni palabras; el
+    artículo con mayúscula de un nombre propio («de El Salvador») no se toca."""
+    texto = re.sub(r"\b([Dd])e el\b", r"\1el", texto)
+    return re.sub(r"\b([Aa]) el\b", r"\1l", texto)
+
+
 def parrafo(doc, texto, pt=12, bold=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
             space_after=8, color=None):
     """Párrafo Arial. Cualquier tramo entre corchetes ([PENDIENTE: ...]) se
@@ -426,7 +435,7 @@ def parrafo(doc, texto, pt=12, bold=False, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
         # (ver salto_pagina), no un carácter suelto al final de la anterior
         p.paragraph_format.page_break_before = True
         doc._salto_pendiente = False
-    for trozo in re.split(r"(\[[^\]]+\])", texto):
+    for trozo in re.split(r"(\[[^\]]+\])", contraer(texto)):
         if not trozo:
             continue
         r = p.add_run(trozo)

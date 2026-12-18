@@ -55,7 +55,7 @@ from word.lectores import _celda_txt
 from word.formato import *                       # noqa: F401,F403
 from word.formato import _borde_celda, _margenes_celda, _sombrear_celda
 from word.censos import *                        # noqa: F401,F403
-from word.clases import tabla_word, nivel_unidad, ENCABEZADO_INSUMOS
+from word.clases import tabla_word, nivel_unidad, plural_nivel, ENCABEZADO_INSUMOS
 from word.series import carpeta_series, excel_series, leer_oraciones_series, es_no_publicada, sin_numero
 from word.textos_industria import texto_propio
 
@@ -173,10 +173,13 @@ def _nivel_de_actividad(nivel, n=1):
     """Cómo nombran las maquetas cada nivel: "clase de actividad" (Cerveza, Chocolate), "ramas de
     actividad" (Automotriz), "subsectores" (Textil)."""
     nivel = (nivel or "").strip().lower()
-    plurales = {"clase": "clases", "rama": "ramas", "subrama": "subramas",
-                "subsector": "subsectores", "sector": "sectores"}
-    texto = nivel if n == 1 else plurales.get(nivel, nivel + "s")
+    texto = nivel if n == 1 else plural_nivel(nivel)
     return f"{texto} de actividad" if nivel in ("clase", "rama", "subrama") else texto
+
+
+def _las_nivel(nivel):
+    """«los» para sector y subsector; «las» para los demás niveles."""
+    return "los" if _articulo_nivel(nivel) == "el" else "las"
 
 
 def _articulo_nivel(nivel):
@@ -277,6 +280,7 @@ def _celda_tarjeta(celda, lineas):
     _borde_celda(celda, LAVANDA_BORDE.lstrip("#"))
     _margenes_celda(celda)
     for k, (texto, pt) in enumerate(zip(lineas, PT_TARJETA)):
+        texto = contraer(texto)          # «PIB de el autotransporte» → «PIB del autotransporte»
         p = celda.paragraphs[0] if k == 0 else celda.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.space_after = Pt(4)
@@ -540,11 +544,15 @@ def pagina_importancia_clases(doc, carpeta_ce, IND, IND_C):
     titulo, encab, datos, nota = lectura
     if len(datos) < 2:
         return False, ["Importancia de las clases: la hoja trae una sola unidad; página omitida"], pend
-    nivel_pl = nivel_unidad(datos[0][0]) + "s" if datos[0][0] else "unidades"
+    # Concordancia con el nivel (18 dic 2026): «las tres clases de actividad», «los tres subsectores»
+    nivel = nivel_unidad(datos[0][0]) if datos[0][0] else ""
+    nivel_pl = plural_nivel(nivel) if nivel else "unidades"
+    nivel_pl_act = _nivel_de_actividad(nivel, 2) if nivel else "unidades de actividad"
+    las = _las_nivel(nivel)
     n_letra = NUMERO_UNIDADES.get(len(datos), str(len(datos)))
     nombre = _nombre_industria(IND)
-    tabla_presenta = (f"La siguiente tabla presenta las participaciones porcentuales de las {n_letra} "
-                      f"{nivel_pl} de actividad que conforman {nombre}.")
+    tabla_presenta = (f"La siguiente tabla presenta las participaciones porcentuales de {las} {n_letra} "
+                      f"{nivel_pl_act} que conforman {nombre}.")
     campos, _motivo = oraciones_ce(carpeta_ce) if carpeta_ce else (None, "sin carpeta")
     campos = campos or {}
     destaca = campos.get(R_CLASE_DESTACA)
@@ -558,7 +566,7 @@ def pagina_importancia_clases(doc, carpeta_ce, IND, IND_C):
                 f"ocupado de la industria.")
     elif destaca and all(_num_o_none(v) is not None for v in pcts[:2]) and criterio:
         ue, pb = (f1(_num_o_none(v)) for v in pcts[:2])
-        parrafo(doc, f"De las {n_letra} {nivel_pl} de actividad que integran {nombre} destaca {destaca} "
+        parrafo(doc, f"De {las} {n_letra} {nivel_pl_act} que integran {nombre} destaca {destaca} "
                 f"que con {ue}% de las unidades económicas* de toda la industria generó el {pb}% de la "
                 "producción.")
     else:
@@ -567,7 +575,7 @@ def pagina_importancia_clases(doc, carpeta_ce, IND, IND_C):
                   "su criterio y sus porcentajes (la escribe la etapa 1, C-A1)")
         pend.append(motivo)
         pendiente(doc, motivo)
-    titulo_grafica(doc, f"Importancia de las {nivel_pl} que componen {nombre}")
+    titulo_grafica(doc, f"Importancia de {las} {nivel_pl} que componen {nombre}")
     # Columnas de la hoja: Clase, Denominación, Unidades económicas, Producción
     # bruta, Personal ocupado. Se presentan en el orden de la maqueta (unidades,
     # personal, producción) uniendo código y denominación en una sola columna.
@@ -588,7 +596,7 @@ def pagina_importancia_clases(doc, carpeta_ce, IND, IND_C):
     _fuente_ce(doc)
     png = Path(carpeta_ce) / "graficas" / PNG_IMPORTANCIA
     if png.is_file():
-        titulo_grafica(doc, f"Importancia de las {nivel_pl} que componen {nombre}")
+        titulo_grafica(doc, f"Importancia de {las} {nivel_pl} que componen {nombre}")
         foto(doc.add_paragraph(), png, ANCHO_GRAFICA_CE)
         _fuente_ce(doc)
     else:
@@ -641,17 +649,18 @@ def pagina_clasificadores(doc, wb, IND, IND_C):
     if not unidades:
         return False, ["Clasificadores: sin unidades en InsTot; página omitida"]
     encabezado(doc, "Clasificadores")
-    partes = [f"{nivel_unidad(c).capitalize()} {c} {n}" for c, n in unidades
-              if not (rec.get("codigo") and c == rec["codigo"])]
+    resto = [(c, n) for c, n in unidades if not (rec.get("codigo") and c == rec["codigo"])]
+    partes = [f"{nivel_unidad(c).capitalize()} {c} {n}" for c, n in resto]
     if len(partes) > 1:
-        nivel_pl = nivel_unidad(unidades[0][0]) + "s"
+        nivel_pl = plural_nivel(nivel_unidad(unidades[0][0]))
         parrafo(doc, f"{IND_C} se divide en {NUMERO_UNIDADES.get(len(partes), str(len(partes)))} "
                 f"{nivel_pl} de actividad económica: {lista_y(partes)}.")
     elif partes:
-        parrafo(doc, f"{IND_C} corresponde a la {_minuscula(partes[0])}.")
+        parrafo(doc, f"{IND_C} corresponde a {_articulo_nivel(nivel_unidad(resto[0][0]))} {_minuscula(partes[0])}.")
     elif rec.get("codigo") and rec.get("nombre"):
         # una sola unidad, que es a la vez el rector (Cerveza)
-        parrafo(doc, f"{IND_C} corresponde a la {nivel_unidad(rec['codigo'])} {rec['codigo']} "
+        parrafo(doc, f"{IND_C} corresponde a {_articulo_nivel(nivel_unidad(rec['codigo']))} "
+                f"{nivel_unidad(rec['codigo'])} {rec['codigo']} "
                 f"{rec['nombre']}.")
     titulo_grafica(doc, f"Estructura de {IND} según el SCIAN", None)
     cuerpo = []

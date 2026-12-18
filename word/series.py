@@ -48,6 +48,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from word.lectores import f1, es_num, hoja_a_filas
+from word.clases import nivel_unidad, articulo_nivel, plural_nivel
 from word.formato import (parrafo, encabezado, titulo_grafica, foto, pendiente, salto_pagina, nota_pie,
                           WD_ALIGN_PARAGRAPH)
 
@@ -288,6 +289,32 @@ NO_APLICA = ("la EMIM cubre solo la industria manufacturera",
              "no aplica: el ranking es entre las ramas de las industrias manufactureras")
 
 
+# NOTAS PARA QUIEN LEE (revisión de Alejandro, 18 dic 2026). El motivo que escribe la etapa 1b en
+# Oraciones sirve al equipo: nombra la hoja («S9_INPC:»), el pendiente del plan, la página de la
+# maqueta o el catálogo. En la nota del Word eso no se imprime. Aquí SOLO se quita texto; no se
+# agrega ni se cambia ninguna palabra. Si aun así el motivo nombra piezas internas, la nota no se
+# pone (el [PENDIENTE] de la tarjeta y el resumen de la consola ya lo dicen).
+_RE_NOTA_HOJA = re.compile(r"^S\d+\w*:\s*")
+_RE_NOTA_PLAN = re.compile(r"\s*\((?:pendiente|tarea)[^)]*\)")
+_RE_NOTA_PAGINA = re.compile(r";\s*la página \d+ va solo con el INPC general")
+_NOTA_INTERNOS = ("catálogo", "IQY", "campo `", "EQUIPO", "hoja ", ".py")
+
+
+def nota_lector(motivo):
+    """El motivo de la etapa 1b sin lo que solo le sirve al equipo; "" si no queda nota que poner."""
+    t = _RE_NOTA_HOJA.sub("", str(motivo or "").strip())
+    t = _RE_NOTA_PLAN.sub("", t)
+    t = _RE_NOTA_PAGINA.sub("", t)
+    t = t.replace(" en el catálogo", "").strip().rstrip(".").strip()
+    return "" if any(x in t for x in _NOTA_INTERNOS) else t
+
+
+def poner_nota(doc, motivo):
+    nota = nota_lector(motivo)
+    if nota:
+        nota_pie(doc, f"Nota: {nota}.")
+
+
 def no_aplica(motivo):
     """True si el motivo de la etapa 1 dice que la página no aplica a la industria (ver NO_APLICA)."""
     return any(m in str(motivo or "") for m in NO_APLICA)
@@ -402,8 +429,12 @@ class _Paginas:
     def nota_no_publicadas(self, codigos, fuente):
         if not codigos:
             return ""
-        return (f"Nota: la clase {codigos[0]} no se publica en {fuente}." if len(codigos) == 1
-                else f"Nota: las clases {', '.join(codigos[:-1])} y {codigos[-1]} no se publican en {fuente}.")
+        # el nivel sale del código (18 dic 2026): «la clase 316211», «los subsectores 236, 237 y 238»
+        nivel = nivel_unidad(codigos[0])
+        el = articulo_nivel(nivel)
+        return (f"Nota: {el} {nivel} {codigos[0]} no se publica en {fuente}." if len(codigos) == 1
+                else f"Nota: {'los' if el == 'el' else 'las'} {plural_nivel(nivel)} "
+                     f"{', '.join(codigos[:-1])} y {codigos[-1]} no se publican en {fuente}.")
 
 
 def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, nombre_pagina):
@@ -424,7 +455,7 @@ def _pagina_emim(p, hoja, rotulo_base, titulo, unidades, clave_png, redactar, no
     else:
         parrafo(doc, redactar(periodo, ind, clases, man))
         if ind is None:
-            nota_pie(doc, f"Nota: {motivo_ind}.")
+            poner_nota(doc, motivo_ind)
     p.marcar_sin_dato(nombre_pagina, sin_dato)
     titulo_grafica(doc, titulo, unidades)
     p.grafica(clave_png, FUENTE_EMIM, p.nota_no_publicadas(no_publicadas, "la EMIM"))
@@ -740,7 +771,7 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
         else:
             parrafo(doc, f"En {periodo} con respecto al mismo mes del año anterior, la tasa de inflación general "
                          f"fue del {f1(var_gral)} por ciento.")
-            nota_pie(doc, f"Nota: {motivo_gen}.")
+            poner_nota(doc, motivo_gen)
         titulo_grafica(doc, f"Inflación y variación del precio del {nombre}" if nombre else "Inflación general",
                        "Variación porcentual respecto al año anterior")
         p.grafica("s09v", FUENTE_INPC)
@@ -794,7 +825,7 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
             cierre = "."
         parrafo(doc, texto + cierre)
         if var_ind is None:
-            nota_pie(doc, f"Nota: {motivo_ind}.")
+            poner_nota(doc, motivo_ind)
     p.marcar_sin_dato("Precios productor", sin_dato)
     titulo_grafica(doc, f"Variaciones porcentuales del INPP y de las clases de {IND}",
                    "Variación porcentual respecto al año anterior")
