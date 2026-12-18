@@ -65,6 +65,11 @@ ARCHIVOS_RAIZ = [
     # opcional: CSV para la maqueta (prompt 06, 15 oct 2026; PLAN_EQUIPO.md 9.39)
     "exportar_csv.py",
     "consola.py",            # mensajes de consola de los dos pasos (compartido)
+    # menú de doble clic (17 dic 2026): LEEME.txt manda a abrir Programa_MIP, así que
+    # tiene que viajar con su menú. El ZIP conserva el permiso de ejecución del .command.
+    "menu.py",
+    "Programa_MIP.bat",
+    "Programa_MIP.command",
     "requirements.txt",
     # este mismo programa viaja en el ZIP: quien reciba la carpeta puede
     # volver a empaquetarla (p. ej. despues de actualizar un Excel de datos/)
@@ -74,7 +79,14 @@ ARCHIVOS_RAIZ = [
 
 # word/: módulos del paso 2 (EQUIPO WORD; en la raíz hasta el 1 nov 2026 como word_*.py);
 # sin ellos reporte_mip.py se detiene con un aviso.
-CARPETAS = ["datos", "motores", "word", "prompts", "documentos"]
+# herramientas/ (18 dic 2026): trae bajar_datos_abiertos_ce.py y la dirección de descarga
+# (datos_abiertos_ce.txt). Sin ellos, quien reciba el paquete no puede bajar los Datos Abiertos
+# de los Censos y motores/estados_ce.py no arma las páginas de estados (pp. 8 a 20, 44 a 46 y
+# 78 a 81): el Word las deja en [PENDIENTE].
+# OJO: de estas carpetas viaja TODO lo que haya dentro, esté o no versionado en git. Conviene
+# empaquetar desde una copia limpia de main (más datos/), no desde una carpeta de trabajo con
+# archivos personales en documentos/.
+CARPETAS = ["datos", "motores", "word", "prompts", "documentos", "herramientas"]
 
 # ---------------------------------------------------------------------
 # ENTRADAS QUE NO PUEDEN FALTAR
@@ -223,7 +235,8 @@ def main():
     print(f"\nLISTO: {destino.name} ({mb:.1f} MB)")
     print(f"SHA-256: {sha256(destino)}")
     print("\nAl descomprimirlo queda la carpeta "
-          f"{RAIZ_INTERNA}/, lista para correr con python3 ejecutar.py")
+          f"{RAIZ_INTERNA}/, lista para correr con doble clic en Programa_MIP\n"
+          "(o con python3 ejecutar.py)")
     print("=" * 60)
 
 
