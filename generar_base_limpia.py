@@ -34,6 +34,13 @@ DE DÓNDE SALE CADA CIFRA (CLAUDE.md, origen de los datos)
     del tabulado 37, y coincide con el universo que publican los tabulados 80, 25, 18 y 22
     para "0 a 10" (comprobaciones del libro); el motor y el revisor vuelven a comprobar la
     suma. Si ninguna columna se publica solo en "0 a 10", el renglón no se escribe.
+    Unidades de "0 a 10" no disponibles (algún micro del 37 confidencial; decisión del 15 dic
+    2026): nunca se despejan por resta, porque revelarían lo confidencial. El denominador de
+    cada indicador de "0 a 10" es el total de unidades del tabulado de su tema, y si ese
+    tabulado no lo trae, el indicador va «n.d.» y el programa sigue con aviso. Si el renglón
+    solo trae informalidad (tabulado 31), se escribe sin D y con aviso: ningún indicador del
+    motor la divide entre D. Si trae cifras de un tema, se detiene: la base (acomodo de
+    Calzado) no tiene columna para el total de unidades del 80 ni del 18 (sin decidir).
 
 REGLAS DE LA BASE (sección 6.4, incisos a a g)
     a) Una sola hoja, con la clave de la industria como pestaña (--industria). Las filas de
@@ -151,6 +158,9 @@ TOTAL = "Total de la actividad"
 # columnas que la fuente publica así (ver DE DÓNDE SALE CADA CIFRA).
 PATRON_CERO_A_DIEZ = re.compile(r"^0 a 10\b")
 ESTRATO_CERO_A_DIEZ = "0 a 10"
+# Columnas de informalidad (tabulado 31) del mapa C del motor: ningún indicador del motor las
+# divide entre las unidades de "0 a 10" (05 y 12 usan el Total y Hasta 2 + 3 a 5).
+COLS_INFORMALIDAD = {C[k] for k in ("inf_ue", "inf_pers", "inf_muj", "inf_hom")}
 MICRO = ("hasta 2", "3 a 5", "de 6 a 10")          # normalizados, como los de la referencia
 SOLO_EN_CERO_A_DIEZ = "Solo en 0 a 10"
 
@@ -560,12 +570,17 @@ def leer_plantilla(ruta, ref):
             tipo, dato = c10["clasif"].get(COL_UE, ("vacio", None))
             if tipo == "cifra":
                 valores[COL_UE] = dato
-            else:
+            # Solo informalidad y sin D (decisión del 15 dic 2026, ver DE DÓNDE SALE CADA CIFRA):
+            # D no se despeja por resta y queda vacía; generar() lo avisa ("sin_ue").
+            elif not set(valores) <= COLS_INFORMALIDAD:
                 problemas.append(f"{quien}, fila {c10['fila']} (unidad {u['codigo']}, 0 a 10): "
-                                 "trae cifras que solo se publican en '0 a 10', pero no las "
-                                 "unidades económicas (columna D), que el motor usa de denominador.")
+                                 "trae cifras de los temas que solo se publican en '0 a 10', pero no "
+                                 "las unidades económicas (columna D), que el motor usa de denominador; "
+                                 "la base no tiene columna para el total de unidades del tabulado del "
+                                 "tema (caso sin decidir).")
         cero_a_diez.append({"codigo": u["codigo"], "fila": c10["fila"], "valores": valores,
-                            "columnas": [letra(c) for c in sorted(valores)], "sin_cifra": sin_cifra})
+                            "columnas": [letra(c) for c in sorted(valores)], "sin_cifra": sin_cifra,
+                            "sin_ue": bool(valores) and COL_UE not in valores})
         if valores:
             u["renglones"][normalizar(ESTRATO_CERO_A_DIEZ)] = {
                 "fila": c10["fila"], "estrato": ESTRATO_CERO_A_DIEZ, "valores": valores,
@@ -814,6 +829,11 @@ def generar(ruta_libro, clave, ruta_referencia=REFERENCIA, carpeta_salida=SALIDA
         por_unidad.append((u["codigo"], escritos))
         if total not in u["renglones"]:
             avisos.append(f"La unidad {u['codigo']} no trae el renglón '{TOTAL}'.")
+        avisos += [f"La unidad {u['codigo']} trae informalidad en '0 a 10' (fila {x['fila']} del libro), "
+                   "pero no sus unidades económicas (algún estrato micro del tabulado 37 no está "
+                   "disponible): la columna D de '0 a 10' queda vacía; no se despeja por resta y "
+                   "ningún indicador del motor la usa para la informalidad."
+                   for x in plant["cero_a_diez"] if x["codigo"] == u["codigo"] and x["sin_ue"]]
         faltan = [lit for en, lit in ref["estratos"] if en not in u["renglones"]]
         if faltan and total in u["renglones"]:
             avisos.append(f"La unidad {u['codigo']} no trae en la plantilla los estratos: "
