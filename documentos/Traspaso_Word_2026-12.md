@@ -1,6 +1,6 @@
 # Traspaso del Word: de Lázaro a Alejandro (diciembre de 2026)
 
-Escrito el 10 dic 2026 y actualizado el 16 dic 2026 para Alejandro, que desde el 18 dic queda como dueño del EQUIPO WORD
+Escrito el 10 dic 2026 y actualizado el 18 dic 2026 para Alejandro, que desde el 18 dic queda como dueño del EQUIPO WORD
 (PLAN_EQUIPO.md, sección 6.5 y 9.58). Dice qué recibes, cómo está armado, qué hacer en los casos
 que se repiten y qué queda abierto. Lo que ya está en los prompts no se repite aquí: se señala
 dónde está. Si algo de este documento contradice al código o a un prompt, mandan ellos; corrige
@@ -94,9 +94,10 @@ resumen. Casi siempre es una hoja o un rótulo que no llegó del paso 1 o 1b: co
 desde el #162). Fuente bajo la gráfica: `fuente` o la constante `FUENTE_*` del módulo. Que algo
 no se separe de su gráfica: `keep_with_next`, ya puesto en `titulo_grafica`.
 
-## 6. Estado al 16 dic 2026
+## 6. Estado al 18 dic 2026
 
-En `main` (873e9b0) ya están el motor de estados (#157), la herramienta de Datos Abiertos (#150),
+En `main` (0cd010a) ya están el motor de estados (#157), la herramienta de Datos Abiertos (#150),
+el generador del libro de Censos (#151),
 las notas de alcance de las series S1 a S8 (#175), «Cadenas de valor» sin subtítulo (#174), los
 servicios del 48-49 al 81 en la p. 78 (#171) y las frases de las maquetas del 9 dic. Con eso y
 el #176, Calzado sale sin ningún [PENDIENTE]. Lo que todavía sale en amarillo en las demás industrias es
@@ -104,10 +105,11 @@ de uno de estos tipos; ninguno se arregla en el Word:
 
 | [PENDIENTE] | Industrias | Quién | Cómo se cierra |
 |---|---|---|---|
-| Organismo de la Delimitación | las que no lo traen en `textos_industria.py` | la tutora, a mano | sección J, punto 9. Con la rama `word-organismo-omitir-2026-12-17`, la oración se omite y la consola avisa que va en la p. 2 (ya no es [PENDIENTE]) |
+| Organismo de la Delimitación | las que no lo traen en `textos_industria.py` | la tutora, a mano | sección J, punto 9. Con el #182 (rama `word-organismo-omitir-2026-12-17`), la oración se omite y la consola avisa que va en la p. 2 (ya no es [PENDIENTE]) |
 | INPC sin genérico (campo `inpc` del catálogo) | Gráfica, Textil, Lavanderías | enero | CCIF a 3 dígitos (sección J, punto 13). La p. 92 sale con el INPC general |
 | Oración de estados con una sola entidad de 1 % o más | Hule, Juguete | tutora | la maqueta solo trae la oración en plural («las N entidades…»); preguntarle cómo va con una |
 | Oraciones de Censos sin valor y 2 PNG | Gráfica (323120), Hule | EQUIPO EXCEL | celdas que la base no trae (E11, 9.25); P3 de la sección J (omitir sin nota) la tomaste tú |
+| Ranking de las ramas | Automotriz, Chocolate, Juguete | tutora | su maqueta las compara de otra forma (Juguete, con dos ramas); decide ella cómo va |
 | Series que la fuente no publica a ese nivel | industrias de varias unidades o de clase | ya con nota | el #175 cambió casi todos estos [PENDIENTE] por una nota de alcance; los que queden piden el código rector en el catálogo (9.42) |
 
 **Ensayo de la corrida final (17 dic 2026).** `main` (873e9b0) más #151, #176, #177, #179, #180,
@@ -119,32 +121,54 @@ Juguete 2 (ranking con dos ramas y estados con una sola entidad); Hule 2 (estado
 entidad); Lavanderías 2 y Textil 2 (genérico del INPC); Gráfica 4 (INPC y oraciones de Censos de
 323120): 14 en total. Con los Word del 16 dic (antes del #175 y de estos PR) eran 78.
 
-**Industrias del catálogo sin Word al 17 dic 2026 (6 de 17).** El catálogo trae 18 claves; Tequila
+Estos 14 son del ENSAYO, hecho en una copia aparte y con las 11 industrias que tenían Excel MIP ese
+día. No son la cifra final: se confirman con la corrida final sobre `main`, ya con todos los PR
+fusionados y las bases nuevas en `datos/`, y el resultado por industria se anota aquí.
+
+**Industrias del catálogo sin Word al 18 dic 2026 (6 de 17).** El catálogo trae 18 claves; Tequila
 y Mezcal cuentan como una sola industria, «bebidas de agave» (P5). El Word arranca del Excel MIP,
 así que una industria sin ese Excel no tiene Word:
 
 | Industria | Qué tiene hoy | Qué le falta para el Word |
 |---|---|---|
 | Bebidas de agave (Tequila y Mezcal) | Censos, series y estados por separado (paso 1 «solo CE») | Excel MIP (la matriz 2018 trae la clase 312142, las dos juntas) y decidir cómo se arma el documento único con la nota inicial a mano (P5) |
-| Construcción | catálogo | base de Censos revisada con `revisar_variables_ce.py` y copiada a `datos/`; después pasos 1, 1b, estados y 2 |
-| Autotransporte de carga | catálogo | lo mismo |
-| Farmacéutica | catálogo | lo mismo |
-| Mensajería | catálogo | lo mismo |
-| Química | catálogo y temas por rama (#151) | lo mismo |
+| Construcción | catálogo y base de Censos APROBADA el 18 dic | que Alejandro copie la base a `datos/`; después pasos 1, 1b, estados y 2 |
+| Autotransporte de carga | lo mismo | lo mismo |
+| Mensajería | lo mismo | lo mismo |
+| Farmacéutica | lo mismo; APROBADA con la corrección del revisor (rama `revisor-0a10-confidencial`) | lo mismo, y fusionar esa rama |
+| Química | lo mismo, y temas por rama (#151) | lo mismo; es la que más [PENDIENTE] deja (ver abajo) |
 
-Las cinco últimas se revisan el 17 dic; si salen APROBADA, Alejandro las copia a `datos/` y entran a la
-corrida final.
+**Revisión de las cinco bases nuevas (18 dic 2026).** Lázaro revisó las bases del 17 dic de Alejandro,
+cada una contra su libro, con `revisar_variables_ce.py`: las cinco salen APROBADA. Farmacéutica y
+Química salían NO USAR por un hueco del revisor, no de las bases: en la clase 325411 (y en la 325220
+de Química) «3 a 5» y «De 6 a 10» son confidenciales, así que las unidades económicas de «0 a 10»
+también lo son y la base las deja vacías; el revisor exigía ahí una cifra. Está corregido, con dos
+pruebas, en la rama `revisor-0a10-confidencial` (PR por abrir).
 
-## 7. PR abiertos al 16 dic
+Prueba en una copia aparte con las cinco bases (sin tocar `datos/`): paso 1 con 19 industrias y
+ningún error; paso 2 con 16 Word. [PENDIENTE] propios de las nuevas, sin contar estados (esa copia
+no corrió el motor de estados) ni organismo (no tenía el #182): Construcción 0, Autotransporte de
+carga 0, Farmacéutica 2 (oraciones de la clase 325411 sin valor), Mensajería 6 (oraciones de la
+rama 4922 sin valor) y Química más de 40 (PNG de Censos que faltan por no tener código rector,
+oraciones sin valor, campo `inpc` del catálogo y ranking con 6 ramas). También son de un ensayo:
+se confirman con la corrida final.
+
+## 7. Estado de los PR al 18 dic
 
 | PR | Qué | Estado |
 |---|---|---|
-| #151 (tuyo) | generador del libro CE y temas por rama en Química | aprobado por Lázaro; falta que confirmes las 94 pruebas con los tabulados |
-| #176 | estados: entidades de 1 % o más y «Resto de las entidades federativas» (P7 y P10) | con tu ajuste de la línea 390 (una sola confidencial → «Resto» n.d.); espera tu Approve |
-| #177 | sección J: respuestas de la tutora del 16 dic como instrucciones | con tus ajustes J-1 y J-7; espera tu Approve |
-| #179 | `documentos/Fuentes_de_datos.md`: fuente, enlace y si es automática o manual | con tu ajuste del DENUE; espera tu Approve |
+| #151 (tuyo) | generador del libro CE y temas por rama en Química | fusionado el 17 dic (`main` 0cd010a) |
+| #183 | P13: la EMIM (S4 y S5) usa la variación anual que publica el INEGI | aprobado por ti; por fusionar |
+| #176 | estados: entidades de 1 % o más y «Resto de las entidades federativas» (P7 y P10); con una sola confidencial el «Resto» va n.d. | aprobado por ti; por fusionar |
+| #182 | sin organismo, la oración de la Delimitación se omite con aviso en lugar de [PENDIENTE] | aprobado por ti; por fusionar |
+| #177 | sección J: respuestas de la tutora del 16 dic como instrucciones (J-1, J-7 y J-9 ajustadas) | aprobado por ti; por fusionar |
+| #179 | `documentos/Fuentes_de_datos.md`: fuente, enlace y si es automática o manual; DENUE pp. 44 a 46 «por confirmar» | aprobado por ti; por fusionar |
+| #181 | menú de doble clic (`menu.py`, `Programa_MIP.bat` y `.command`) | aprobado por ti; por fusionar. Te quedan `empaquetar.py` y la prueba en Windows |
+| #180 | este documento, el acta para la tutora y la propuesta de interfaz | en revisión |
+| rama `revisor-0a10-confidencial` | el revisor acepta vacías las unidades de «0 a 10» cuando una micro es confidencial | PR por abrir; lo necesitan Farmacéutica y Química |
 
-Chocan entre sí solo en la bitácora: el que se fusiona segundo junta las dos filas.
+Orden de fusión acordado: #183, #176, #182, #177, #179, #181 y al final #180. Chocan entre sí solo
+en la bitácora: el que se fusiona después junta las filas.
 
 ## 8. Lo que queda para enero de 2027
 
@@ -153,7 +177,7 @@ detalle. Lo marcado «dudoso» se confirma con la tutora antes de programarlo.
 
 | Tema | Qué hay que hacer | Dónde se toca |
 |---|---|---|
-| EMIM por clase (P13) | HECHO en la rama `word-p13-emim-publicada`: S4 y S5 leen la variación anual que publica el tabulado en lugar de calcularla; «NC» queda sin valor. Al bajar cada mes el tabulado de índices, que traiga «Dato» y «Variación anual» (si no, se calcula y avisa). S6 (remuneraciones por persona en pesos de 2018) sigue calculada: esa variación no la publica el INEGI | `motores/series_mensuales.py` |
+| EMIM por clase (P13) | HECHO en el #183 (rama `word-p13-emim-publicada`): S4 y S5 leen la variación anual que publica el tabulado en lugar de calcularla; «NC» queda sin valor. Al bajar cada mes el tabulado de índices, que traiga «Dato» y «Variación anual» (si no, se calcula y avisa). S6 (remuneraciones por persona en pesos de 2018) sigue calculada: esa variación no la publica el INEGI | `motores/series_mensuales.py` |
 | INPC (P14) | genérico o agrupación por CCIF (INPC 2018a) para cada industria; llena el campo `inpc` del catálogo. Lavanderías: genéricos 131 y 132; Gráfica no tiene genérico de impresión (decide la tutora); Textil: 03.1.2 y 05.2.1 | `motores/catalogo_industrias.py`, `motores/series_mensuales.py` (S9) |
 | Comercio exterior (P17 y P18), p. 96 | balanza comercial por fracción y NICO (cubo mensual desde enero de 2023) y la tabla de correlación TIGIE–SCIAN (XLSX, contra SCIAN 2023: revisar clases que cambiaron) | módulo nuevo; hoy la p. 96 no tiene datos |
 | DENUE (P8 y P9) | directorio por estado de la p. 20 con el programa en Python de Felipe (pedírselo). Las pp. 44 a 46 con el dato de 2025: dudoso | `word/inicio.py` (p. 20); las pp. 44 a 46 siguen con los Censos 2003-2023 |
