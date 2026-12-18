@@ -119,6 +119,22 @@ Juguete 2 (ranking con dos ramas y estados con una sola entidad); Hule 2 (estado
 entidad); Lavanderías 2 y Textil 2 (genérico del INPC); Gráfica 4 (INPC y oraciones de Censos de
 323120): 14 en total. Con los Word del 16 dic (antes del #175 y de estos PR) eran 78.
 
+**Industrias del catálogo sin Word al 17 dic 2026 (6 de 17).** El catálogo trae 18 claves; Tequila
+y Mezcal cuentan como una sola industria, «bebidas de agave» (P5). El Word arranca del Excel MIP,
+así que una industria sin ese Excel no tiene Word:
+
+| Industria | Qué tiene hoy | Qué le falta para el Word |
+|---|---|---|
+| Bebidas de agave (Tequila y Mezcal) | Censos, series y estados por separado (paso 1 «solo CE») | Excel MIP (la matriz 2018 trae la clase 312142, las dos juntas) y decidir cómo se arma el documento único con la nota inicial a mano (P5) |
+| Construcción | catálogo | base de Censos revisada con `revisar_variables_ce.py` y copiada a `datos/`; después pasos 1, 1b, estados y 2 |
+| Autotransporte de carga | catálogo | lo mismo |
+| Farmacéutica | catálogo | lo mismo |
+| Mensajería | catálogo | lo mismo |
+| Química | catálogo y temas por rama (#151) | lo mismo |
+
+Las cinco últimas se revisan el 17 dic; si salen APROBADA, Alejandro las copia a `datos/` y entran a la
+corrida final.
+
 ## 7. PR abiertos al 16 dic
 
 | PR | Qué | Estado |
