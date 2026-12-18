@@ -3,3 +3,6 @@
 
 # Referencias de la tutora (15 oct 2026): se guardan byte por byte, sin convertir finales de línea
 prompts/referencias/csv_tutora_2026-10-15/* -text
+
+# Los .bat de doble clic (17 dic 2026) se entregan con fin de línea de Windows (CRLF) para que CMD los lea bien
+*.bat text eol=crlf
