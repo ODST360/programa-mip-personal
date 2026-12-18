@@ -112,34 +112,51 @@ class Estados(unittest.TestCase):
         self.assertEqual((t["publicadas"], t["confidenciales"]), (8, 2))
         self.assertAlmostEqual(t["resto"], 5)
 
-    def test_seis_seguras_cuando_lo_confidencial_no_alcanza(self):
+    def test_principales_de_1_por_ciento_o_mas(self):
+        # preguntas 7 y 10 (16 dic 2026): las 8 publicadas pesan de 19.0 a 5.7 %: todas van; las 2
+        # confidenciales (5 de 525 = 0.95 %) van en el «Resto de las entidades federativas»
         t = ec.estados(self.d.fuente, ["999991"], "A111A")
         self.assertTrue(t["seguro"])
-        self.assertEqual(len(t["seis"]), 6)
-        self.assertEqual(ec.r1(t["seis_pct"]), ec.r1(450 / 525 * 100))
+        self.assertEqual(len(t["entidades"]), 8)
+        self.assertEqual(ec.r1(t["entidades_pct"]), ec.r1(520 / 525 * 100))
+        self.assertEqual(t["resto_fila"]["entidad"], ec.RESTO)
+        self.assertAlmostEqual(t["resto_fila"]["pct"], 100 - sum(f["pct"] for f in t["principales"]))
 
-    def test_no_seguras_si_lo_confidencial_puede_superar_al_sexto(self):
+    def test_resto_junta_las_confidenciales_aunque_pesen_mas_que_el_corte(self):
         d = Datos((42, 500, 600), dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, None, None), ec.CLAVES_ENTIDAD[9]: (1, None, None)}))
         try:
-            t = ec.estados(d.fuente, ["999991"], "A111A")   # confidenciales = 600 − 520 = 80 ≥ 50
-            self.assertFalse(t["seguro"])
-            self.assertIn("regla de certeza", t["motivo"])
-            self.assertNotIn("80", t["motivo"])             # nunca dice cuánto pesan
-            self.assertNotIn("%", t["motivo"])
+            t = ec.estados(d.fuente, ["999991"], "A111A")   # confidenciales = 80 de 600: en el «Resto»
+            self.assertTrue(t["seguro"])
+            self.assertEqual(t["resto_fila"]["estado"], "resto")
+            self.assertEqual(ec.r1(t["resto_fila"]["pct"]), ec.r1(80 / 600 * 100))
         finally:
             d.borrar()
 
-    def test_empate_en_el_sexto_lugar(self):
-        t = ec.estados(self.d.fuente, ["999991"], "UE")      # todas las publicadas tienen 5 unidades
-        self.assertFalse(t["seguro"])
-        self.assertIn("empate", t["motivo"])
+    def test_abajo_del_corte_va_en_el_resto(self):
+        base = dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, 5, 1)})   # 1 de 521: 0.19 %
+        d = Datos((41, 505, 521), base)
+        try:
+            t = ec.estados(d.fuente, ["999991"], "A111A")
+            self.assertEqual(len(t["entidades"]), 8)
+            self.assertEqual([f["valor"] for f in t["bajo_corte"]], [1])
+            self.assertEqual(ec.r1(t["resto_fila"]["pct"]), ec.r1(1 / 521 * 100))
+        finally:
+            d.borrar()
 
-    def test_menos_de_seis_entidades(self):
+    def test_empate_ya_no_importa(self):
+        # en unidades las 10 entidades publican (8 con 5 y 2 con 1, de 42): todas pasan de 1 % y los
+        # empates ya no dejan la oración sin valor (antes, empate en el sexto lugar)
+        t = ec.estados(self.d.fuente, ["999991"], "UE")
+        self.assertTrue(t["seguro"])
+        self.assertEqual(len(t["entidades"]), 10)
+
+    def test_pocas_entidades(self):
         d = Datos((2, 20, 20), {ec.CLAVES_ENTIDAD[0]: (1, 10, 10), ec.CLAVES_ENTIDAD[1]: (1, 10, 10)})
         try:
             t = ec.estados(d.fuente, ["999991"], "A111A")
-            self.assertFalse(t["seguro"])
-            self.assertIn("solo 2 entidades", t["motivo"])
+            self.assertTrue(t["seguro"])
+            self.assertEqual(len(t["entidades"]), 2)
+            self.assertIsNone(t["resto_fila"])                 # no hay nada que juntar
         finally:
             d.borrar()
 
@@ -153,6 +170,24 @@ class Estados(unittest.TestCase):
             self.assertIn("una sola entidad confidencial", t["motivo"])
             self.assertFalse(any(c.isdigit() for c in t["motivo"].replace("T-2", "")))
             self.assertNotIn("resto_pct", t)
+            self.assertIsNone(t["resto_fila"]["pct"])           # el «Resto» sería su cifra: n.d.
+            self.assertEqual(t["resto_fila"]["estado"], "n.d.")
+        finally:
+            d.borrar()
+
+    def test_una_confidencial_con_publicada_abajo_del_corte_tambien_va_nd(self):
+        # revisión de Alejandro al #176: 1 confidencial (vale 6) y 1 publicada de menos de 1 % (2 de
+        # 530 = 0.4 %). La publicada sale con su cifra en el Excel; si el «Resto» llevara su %,
+        # Resto − ella despejaría la confidencial. Va «n.d.».
+        datos = dict(caso_base_dict(), **{ec.CLAVES_ENTIDAD[8]: (1, 10, 2),
+                                          ec.CLAVES_ENTIDAD[9]: (1, None, None)})
+        d = Datos((42, 510, 530), datos)
+        try:
+            t = ec.estados(d.fuente, ["999991"], "A111A")
+            self.assertEqual(len(t["bajo_corte"]), 1)
+            self.assertEqual(t["confidenciales"], 1)
+            self.assertIsNone(t["resto_fila"]["pct"])
+            self.assertEqual(t["resto_fila"]["estado"], "n.d.")
         finally:
             d.borrar()
 
@@ -255,9 +290,14 @@ class Libro(unittest.TestCase):
         wb = load_workbook(ruta)
         self.assertEqual(wb.sheetnames, list(ec.HOJAS))
         rotulos = {r[1]: r[2] for r in wb["Oraciones"].iter_rows(min_row=2, values_only=True)}
-        self.assertEqual(rotulos["Seis entidades, producción bruta (999991)"].count(";"), 5)
+        self.assertEqual(rotulos["Entidades principales, producción bruta (999991)"].count(";"), 7)
         self.assertEqual(len(rotulos), wb["Oraciones"].max_row - 1)      # rótulos únicos
-        self.assertIsNone(rotulos["Seis entidades, unidades económicas (999991)"])   # empate
+        enc = [c.value for c in wb["Estados_PB"][1]]
+        filas = [r for r in wb["Estados_PB"].iter_rows(min_row=2, values_only=True)]
+        en_word = [r[enc.index("Entidad federativa")] for r in filas if r[enc.index("En el Word")] == "Sí"]
+        self.assertEqual(en_word[0], "Total nacional")
+        self.assertEqual(en_word[-1], ec.RESTO)
+        self.assertTrue(all(r[enc.index("En el Word")] == "No" for r in filas if r[enc.index("Estado")] == "n.d."))
         self.assertEqual(rotulos["Mujeres % 2003 (999991)"], 30.0)
         self.assertIsNone(rotulos["Unidades económicas 2025 (999991)"])
         u03, u23 = rotulos["Unidades económicas 2003 (999991)"], rotulos["Unidades económicas 2023 (999991)"]
@@ -406,13 +446,16 @@ class CalzadoContraLaMaqueta(unittest.TestCase):
     def setUpClass(cls):
         cls.fuente = ec.Fuente(CARPETA_REAL)
 
-    def test_seis_entidades(self):
-        for codigo, var, esperado in (("3162", "A111A", 97.6), ("316211", "A111A", 98.8),
-                                      ("316213", "A111A", 97.2), ("3162", "H001A", 94.4),
-                                      ("316211", "H001A", 97.3), ("316213", "H001A", 96.2)):
+    def test_entidades_principales(self):
+        # Con el corte de 1 % (16 dic 2026) salen las seis de la maqueta donde la séptima pesa menos
+        # de 1 % (97.6, 98.8 y 97.3); donde la séptima pasa de 1 % entra también (316213 PB, 3162 y
+        # 316213 PO), así que esas ya no reproducen el «seis» de la maqueta, por la regla nueva.
+        for codigo, var, n, esperado in (("3162", "A111A", 6, 97.6), ("316211", "A111A", 6, 98.8),
+                                         ("316211", "H001A", 6, 97.3), ("316213", "A111A", 7, 98.3),
+                                         ("3162", "H001A", 7, 95.7), ("316213", "H001A", 7, 97.8)):
             t = ec.estados(self.fuente, [codigo], var)
             self.assertTrue(t["seguro"], (codigo, var))
-            self.assertEqual(ec.r1(t["seis_pct"]), esperado, (codigo, var))
+            self.assertEqual((len(t["entidades"]), ec.r1(t["entidades_pct"])), (n, esperado), (codigo, var))
 
     def test_historicos(self):
         for codigo, (ue, m0, m1) in {"3162": (4911, 38.7, 39.5), "316212": (195, 41.6, 40.2),

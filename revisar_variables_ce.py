@@ -419,6 +419,11 @@ def revisar_0a10(res, llave, rp, rb, plant, pares, col_ue_p, encabezado):
         vb = rb["celdas"][cb] if rb is not None else None
         if cp in solo10:
             estatus, detalle = clasificar(vp, vb, False, rb is None)
+        elif cp == col_ue_p and debe and not es_numero(vp):
+            # Una micro confidencial: el libro dice "No disponible" en las unidades de "0 a 10"
+            # porque la suma revelaría el estrato oculto (clase 325411, 17 dic 2026). Se revisa
+            # como cualquier otra celda: vacía en la base es confidencial; con cifra, ERROR.
+            estatus, detalle = clasificar(vp, vb, False, False)
         elif cp == col_ue_p and debe:
             suma = [m["celdas"][cp] if m else None for m in micros]
             if not es_numero(vb):

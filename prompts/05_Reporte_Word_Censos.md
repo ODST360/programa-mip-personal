@@ -238,6 +238,19 @@ tema, va una sola nota ("… no publican este tema por <nivel> …") sin página
 se mira si la celda trae cifra; no se calcula nada (`word/censos.py`, `unidades_sin_cifra_ce`).
 Las demás industrias no cambian: sus unidades traen todos los temas.
 
+El rasgo es «el tema solo se publica por rama», no «la industria tiene rector» (15 dic 2026,
+`unidades_sin_tema`). En una industria sin rector con clases de varias ramas (Química: 15 clases
+de las ramas 3251, 3252, 3253, 3254, 3255 y 3259) el INEGI publica los tabulados 80, 25, 18 y 22
+solo hasta rama, y ni las clases ni el bloque «Suma de las N clases» traen cifras de esos temas
+(el bloque «Suma» no tiene título SCIAN, así que el primer bloque es una clase). Si ese primer
+bloque es una de las unidades, todas son clases o subramas y ninguna trae cifras del tema, el
+Word no escribe páginas por clase: pone una nota por rama (los cuatro primeros dígitos del código
+de la clase, estructura del SCIAN), con la misma oración que la nota por unidad: "Los Censos
+Económicos no publican este tema para <clases de la rama>: el INEGI lo publica solo para la rama
+<código>." La etapa 1 todavía no escribe las cifras por rama de esos temas (aprobado el 9 dic como
+rasgo declarado del libro CE, sin hacer); cuando lo haga, irán sus gráficas. La oración y la
+gráfica de la industria siguen con [PENDIENTE] mientras el bloque «Suma» no traiga cifras (G-2).
+
 # Lo que el Word necesita del Excel de Censos (propuesta de contrato, C-6)
 
 Es la petición del EQUIPO WORD al EQUIPO EXCEL, el equivalente de las secciones 5.1 a 5.4
@@ -622,3 +635,6 @@ oct 2026 y espera la revisión de la tutora a los criterios (PLAN 9.43).
   de 251 y más) es la de la industria. Para comercio y servicios (Restaurantes,
   Lavanderías) el acuerdo del DOF de 2009 usa otros cortes. ¿Se muestra la misma tabla
   para todas, se ajusta por sector o se omite en esas industrias?
+  **Resuelta (respuesta de la tutora a la pregunta 4, 16 dic 2026):** en servicios, el estrato
+  agrupado de 51 a 250 se llama «Medianas», como en la industria. Es lo que ya hacía el programa
+  (tabla de rangos, gráficas y oraciones); no cambia nada.

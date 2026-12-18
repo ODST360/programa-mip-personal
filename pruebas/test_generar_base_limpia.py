@@ -205,6 +205,22 @@ class PruebaBaseLimpia(unittest.TestCase):
         ws = load_workbook(res["destino"])["Prueba"]
         self.assertIsNone(ws.cell(fila_de(ws, "9999", "De 11 a   50"), 4).value)
 
+    def test_cero_a_diez_sin_unidades_solo_informalidad_avisa(self):
+        # Decisión del 15 dic 2026: la D de "0 a 10" de la clase 999901 (fila 19) no está
+        # disponible; solo trae informalidad, así que se escribe sin D y con aviso.
+        _, res = self.generar(modificar=lambda ws: setattr(ws.cell(19, 4), "value", "No disponible"))
+        ws = load_workbook(res["destino"])["Prueba"]
+        r = fila_de(ws, "999901", "0 a 10")
+        self.assertEqual({c for c in VARIABLES if ws.cell(r, c).value is not None}, set(INFORMALIDAD))
+        avisos = [a for a in res["avisos"] if "999901" in a]
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("no se despeja por resta", avisos[0])
+
+    def test_cero_a_diez_sin_unidades_con_temas_detiene(self):
+        # La rama 9999 (fila 11) trae temas en "0 a 10": la base no tiene columna para el total
+        # de unidades del tabulado del tema.
+        self.falla("caso sin decidir", modificar=lambda ws: setattr(ws.cell(11, 4), "value", "No disponible"))
+
     def test_cifra_con_17_digitos(self):
         # Excel guarda a veces 17 cifras significativas (ruido de una suma); openpyxl escribe
         # 16. No es un error: se guarda el valor de 16 cifras y la consola lo lista. El libro

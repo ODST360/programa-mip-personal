@@ -287,7 +287,7 @@ class SinonimosPorRasgo(unittest.TestCase):
                       "lavanderías y tintorerías. Para hacer referencia a esta Industria se utilizarán los "
                       "términos Lavanderías y tintorerías y los Servicios de lavandería y tintorería como "
                       "sinónimos.", textos)
-        self.assertEqual(pend, ["organismo: lo da la tutora (lista por escrito)"])
+        self.assertEqual(pend, [])          # sin organismo: se omite con aviso (pregunta 12, 16 dic)
 
 
 class ImportanciaDeLasClases(unittest.TestCase):

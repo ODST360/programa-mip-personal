@@ -206,6 +206,35 @@ class RevisarBase(unittest.TestCase):
         self.assertEqual(res["veredicto"], "NO USAR")
         self.assertTrue(any("no es Hasta 2 + 3 a 5 + De 6 a 10" in e for e in res["errores"]))
 
+    def confidencial_en_3a5(self, ue_0a10_en_base):
+        """Libro: unidades de "3 a 5" y de "0 a 10" en "No disponible" (clase 325411, 17 dic
+        2026). Base: sin esas dos cifras, o con `ue_0a10_en_base` en "0 a 10"."""
+        wl = load_workbook(self.libro)
+        ws = wl["Plantilla_9999"]
+        filas = {str(ws.cell(r, 3).value): r for r in range(4, 12)}
+        ws.cell(filas["3 a 5"], 4).value = "No disponible"
+        ws.cell(filas[CERO_A_DIEZ], 4).value = "No disponible"
+        wl.save(self.libro)
+
+        def cambio(wb):
+            wb.active.cell(fila_de(wb.active, "9999", "3 a 5"), 4).value = None
+            wb.active.cell(fila_de(wb.active, "9999", "0 a 10"), 4).value = ue_0a10_en_base
+        self.modificar(cambio)
+        return rv.revisar(self.base, self.libro)
+
+    def test_0a10_unidades_confidenciales(self):
+        """Si una micro es confidencial, las unidades de "0 a 10" también: vacía en la base."""
+        res = self.confidencial_en_3a5(None)
+        self.assertEqual(res["veredicto"], "APROBADA", res["errores"][:3])
+        celda = next(c for c in res["celdas"] if c["unidad"].endswith("9999") and c["estrato"] == "0 a 10"
+                     and c["celda_plantilla"].startswith("D"))
+        self.assertEqual(celda["estatus"], rv.CONFIDENCIAL)
+
+    def test_0a10_unidades_confidenciales_con_cifra(self):
+        res = self.confidencial_en_3a5(123)
+        self.assertEqual(res["veredicto"], "NO USAR")
+        self.assertTrue(any("la base trae 123" in e for e in res["errores"]))
+
     def test_numero_cambiado(self):
         def cambio(wb):
             ws = wb.active

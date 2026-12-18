@@ -47,6 +47,11 @@ CÁLCULOS (prompt 07, "Cálculos derivados"; cada uno con su razón económica)
         el ÚLTIMO periodo publicado aunque traiga marca p1 o r1 (decisión de la tutora, 23
         oct). Si en ese periodo la serie no trae dato, el valor queda vacío con el motivo:
         no se corre el periodo hacia atrás, porque mezclaría meses en una misma oración.
+        EMIM (S4 y S5), desde la P13 (tutora, 16 dic 2026): NO se calcula; se lee la variación
+        anual que publica el INEGI en el renglón «Variación anual (Porcentaje)» del tabulado,
+        porque la encuesta corrige cifras hacia atrás y la publicada ya trae el ajuste. «NC»
+        queda sin valor. Solo si el tabulado no trae esos renglones (descarga vieja) se
+        calcula con la regla de arriba y se avisa.
     Índice del último periodo: tal como lo publica el INEGI, un decimal.
     Deflactación a pesos de 2018 (`deflactar`): valor corriente / INPC del periodo × 100, con
         el INPC en su base original (2a quincena de julio de 2018 = 100); para series anuales,
@@ -110,6 +115,12 @@ NOMBRE_INPP_GENERAL = "INPP con petróleo y con servicios"
 REGLA_VARIACION = ("(valor del último periodo / valor del mismo periodo del año anterior − 1) "
                    "× 100, un decimal, mitad hacia arriba")
 REGLA_INDICE = "valor del último periodo tal como lo publica el INEGI, un decimal"
+# P13 (respuesta de la tutora del 16 dic 2026): en la EMIM se usa la variación anual que publica el
+# INEGI, no la calculada, porque la encuesta corrige cifras hacia atrás y la publicada ya trae el
+# ajuste. Solo si el tabulado no trae los renglones «Variación anual (Porcentaje)» (descargas viejas)
+# se calcula con REGLA_VARIACION y se avisa.
+REGLA_VARIACION_EMIM = ("variación anual que publica el INEGI en el tabulado (renglón «Variación anual "
+                        "(Porcentaje)»), un decimal; si el tabulado no la trae, " + REGLA_VARIACION)
 REGLA_PERIODO = "último periodo publicado de la serie, aunque traiga marca p1 o r1"
 REGLA_TEXTO = "texto tomado del catálogo de industrias o de la unidad de la serie; no se calcula"
 MOTIVO_S6 = ("la fórmula de la remuneración media a pesos de 2018 de la página 91 no se ha "
@@ -397,6 +408,8 @@ def hoja_emim(tabulado, indice, hoja, rotulo_base, seccion, industria, clases, m
                               REGLA_PERIODO, f"{hoja}: último periodo {periodo} {marca}".strip()
                               + f"; {archivo}"))
 
+    calculadas = []
+
     def agregar(rotulo, codigo, motivo_fijo=""):
         s = buscar_serie(tabla, codigo=codigo) if codigo else None
         if codigo is None:
@@ -406,10 +419,17 @@ def hoja_emim(tabulado, indice, hoja, rotulo_base, seccion, industria, clases, m
             oraciones.append(_oracion(seccion, rotulo, NO_SE_PUBLICA, REGLA_VARIACION,
                                       f"{hoja}: la EMIM no publica el código {codigo}; no se estima"))
             return
-        valor, motivo = variacion_anual(valores_por_periodo(tabla, s["columna"]), periodo)
-        origen = (f"{hoja}, serie «{s['nombre']}», periodos {periodo} y {periodo_anterior(periodo)}; "
-                  f"{archivo}")
-        oraciones.append(_oracion(seccion, rotulo, valor, REGLA_VARIACION,
+        publicadas = _variaciones_emim(tabulado, indice, codigo)
+        if publicadas is not None:
+            valor, motivo = variacion_publicada(publicadas, periodo)
+            origen = (f"{hoja}, renglón «Variación anual (Porcentaje)» de «{indice}» {codigo}, periodo "
+                      f"{periodo}, tal como lo publica el INEGI (P13); {archivo}")
+        else:
+            valor, motivo = variacion_anual(valores_por_periodo(tabla, s["columna"]), periodo)
+            origen = (f"{hoja}, serie «{s['nombre']}», periodos {periodo} y {periodo_anterior(periodo)}; "
+                      f"{archivo}; el tabulado no trae la variación publicada: se calcula")
+            calculadas.append(codigo)
+        oraciones.append(_oracion(seccion, rotulo, valor, REGLA_VARIACION_EMIM,
                                   origen if not motivo else f"{origen}; {motivo}"))
 
     agregar(f"{rotulo_base}, manufacturas", CODIGO_MANUFACTURAS)
@@ -418,9 +438,33 @@ def hoja_emim(tabulado, indice, hoja, rotulo_base, seccion, industria, clases, m
         agregar(f"{rotulo_base}, clase {c}", c)
     if no_publicados:
         avisos.append(f"{hoja}: la EMIM no publica {no_publicados}; se omiten y van a Validacion")
+    if calculadas:
+        avisos.append(f"{hoja}: {archivo} no trae la variación anual publicada de {calculadas}; se calculó "
+                      "sobre el índice (P13 pide la publicada: baja el tabulado con «Dato» y «Variación anual»)")
     fila = _fila_validacion(hoja, fuente, tabla, pedidos, recibidos, no_publicados,
                             base="Índice base 2018 = 100")
     return tabla, oraciones, fila, avisos
+
+
+def _variaciones_emim(tabulado, indice, codigo):
+    """{periodo: texto} de la variación anual que publica el tabulado de la EMIM para ese índice y
+    código (lector_emim_xlsx.variaciones_publicadas), o None si el tabulado no la trae."""
+    if not tabulado or not tabulado.get("variaciones"):
+        return None
+    nombre = emim.buscar_indice(tabulado, indice)
+    return emim.variaciones_publicadas(tabulado, nombre, codigo) if nombre else None
+
+
+def variacion_publicada(publicadas, periodo):
+    """(valor a un decimal o None, motivo) de la variación anual publicada en ese periodo. Se lee,
+    no se calcula: «NC» (no calculable) o una celda vacía quedan sin valor, con su motivo."""
+    texto = (publicadas.get(periodo) or "").strip()
+    if texto.upper() == emim.NO_CALCULABLE:
+        return None, f"el INEGI la publica como NC (no calculable) en {periodo}; no se calcula"
+    valor = a_decimal(texto)
+    if valor is None:
+        return None, f"sin variación anual publicada en {periodo}; no se calcula"
+    return redondear(float(valor), 1), ""
 
 
 # ------------------------------------------------------------------- precios (S9, S10)
