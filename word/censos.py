@@ -84,8 +84,9 @@ IMAGENES_CE = {
 
 # Tabla de rangos de tamaño de la maqueta (sección 1). Texto fijo: es el
 # acuerdo de estratificación de la Secretaría de Economía (DOF, 30 jun 2009)
-# para la industria. Para comercio y servicios ese acuerdo usa otros cortes:
-# pendiente C-10 del prompt 05.
+# para la industria. Para comercio y servicios ese acuerdo usa otros cortes, pero la tutora
+# decidió (pregunta 4, 16 dic 2026; C-10 del prompt 05) que el estrato de 51 a 250 se llame
+# «Medianas» también en servicios: la misma tabla para todas las industrias.
 RANGOS_TAMANO = (("Micro", "Hasta 10 personas"),
                  ("Pequeñas", "De 11 a 50 personas"),
                  ("Medianas", "De 51 a 250 personas"),

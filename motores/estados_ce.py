@@ -44,21 +44,22 @@ REGLAS (sección 4 del diseño; cifras DERIVADAS marcadas así)
         alguna unidad viene en blanco, el total de esa entidad es «n.d.» (no se suman partes).
     Participación de una entidad = valor de la entidad / valor nacional × 100. El denominador es
         el renglón del archivo NACIONAL, no la suma de entidades, que tiene celdas en blanco.
-    «Se concentró en seis entidades… representaron el X%»: X = suma de las seis primeras
-        (CIFRA DERIVADA). Con entidades confidenciales el orden solo es seguro si lo que pesan
-        juntas no alcanza al sexto lugar, y si no hay empate entre el sexto y el séptimo lugar.
-        La maqueta suma los porcentajes YA REDONDEADOS (Cerveza25, p. 20: 16.7 + 10.3 + 7.1 + 5.8 +
-        5.8 + 5.8 = 51.5; aquí, suma de valores / total = 51.3); en Calzado las dos dan lo mismo.
-        Por decidir: hoy se usa la suma de valores. REGLA DE CERTEZA: resto = nacional − suma de las
-        entidades publicadas (CIFRA DERIVADA); si resto < sexto valor publicado, ninguna
-        confidencial puede estar entre las seis y la oración se escribe; si no, queda sin valor
-        y Origen dice por qué (pregunta T-2). Comprobada con Calzado: coincide con la maqueta en
-        los 6 casos que marca seguros.
-        CONFIDENCIALIDAD (revisión de Alejandro al #150, 11 dic; diseño 4.2): el resto es SOLO
-        interno. Nunca se escribe, ni cifra ni porcentaje, en el Excel, el Word ni la consola;
-        Origen y los avisos dicen cuántas entidades son confidenciales, nunca cuánto pesan. Con
-        UNA sola entidad confidencial la regla no se aplica (el resto sería su cifra, y hasta la
-        decisión de escribir la oración la acotaría): la oración queda sin valor.
+    Tablas y oración de estados (respuesta de la tutora a las preguntas 7 y 10, 16 dic 2026):
+        van las entidades con cifra publicada de 1 % o más (CORTE_PCT, un decimal), de mayor a
+        menor, y al final «Resto de las entidades federativas» = 100 − suma de sus porcentajes
+        (CIFRA DERIVADA), que junta las de menos de 1 % y las confidenciales: la misma solución para
+        los dos problemas. Sin número fijo de entidades. La oración «se concentró en N entidades…
+        representaron el X%» usa esas mismas entidades; X = suma de sus valores / total (CIFRA
+        DERIVADA). La maqueta suma porcentajes ya redondeados (Cerveza25, p. 20); aquí, valores.
+        Las confidenciales van en el «Resto», como pidió la tutora, también para la oración: habla
+        de las entidades publicadas de 1 % o más y del porcentaje que suman, que no depende de las
+        confidenciales (16 dic 2026; antes la regla de certeza omitía la oración si una
+        confidencial podía llegar al corte).
+        CONFIDENCIALIDAD: el «Resto» junta varias entidades, así que no revela ninguna. Si fuera
+        UNA sola confidencial, el «Resto» va «n.d.» aunque haya publicadas abajo del corte: esas se
+        escriben con su cifra en el mismo Excel y «Resto» menos ellas daría la de la confidencial
+        (revisión de Alejandro al #150, 11 dic, y al #176, 16 dic). Los avisos y Origen nunca dicen cuánto
+        pesan las confidenciales; con una sola confidencial la oración queda sin valor.
     Participación de mujeres = H001C / H001A × 100; de hombres = H001B / H001A × 100. Verbo de la
         p. 79: «aumentó» o «disminuyó» comparando las dos cifras ya redondeadas a un decimal
         (CÁLCULO de esta etapa); iguales = sin valor.
@@ -149,7 +150,13 @@ CLASES_DIVIDIDAS = {"312144": "312142 (tequila y mezcal, SCIAN 2018)"}
 # La otra parte que esa clase trae dentro en los censos anteriores a 2024 (312145, mezcal, no tiene
 # renglón propio antes de 2024 porque está en 312144). Sirve para la regla de agregados completos.
 INCLUYE_ANTES = {"312144": ("312145",)}
-SEIS = 6
+# Corte de las tablas y oraciones de estados (respuesta de la tutora a las preguntas 7 y 10, 16 dic
+# 2026): van las entidades con cifra publicada cuyo porcentaje, redondeado a un decimal, es 1.0 o
+# más, de mayor a menor; lo demás (las de menos de 1 % y las confidenciales) va junto en «Resto de
+# las entidades federativas» = 100 − suma de las principales (CIFRA DERIVADA). Sin número fijo de
+# entidades: «yo nunca hice seis»; cada industria corta donde le toque.
+CORTE_PCT = 1.0
+RESTO = "Resto de las entidades federativas"
 # Redondeo con que el INEGI publica cada variable: media unidad del último decimal, por entidad,
 # es lo más que puede descuadrar una suma de cifras publicadas (A111A en millones con 3 decimales;
 # unidades y personal, enteros). Más allá de eso un resto negativo es una inconsistencia.
@@ -159,7 +166,7 @@ HOJAS = ("Estados_PB", "Estados_PO", "Estados_UE", "Hist_UE", "Hist_Mujeres", "M
          "Oraciones", "Validacion")
 ENCABEZADOS_ORACIONES = ("Sección del Word", "Rótulo", "Valor", "Regla", "Origen")
 ENCABEZADOS_ESTADOS = ("Unidad", "Nombre de la unidad", "Clave", "Entidad federativa", "Valor", "%", "Estado",
-                       "Origen")
+                       "En el Word", "Origen")
 NEGRITA = Font(bold=True)
 
 
@@ -351,7 +358,8 @@ def estados(fuente, codigos, variable):
             filas.append({"clave": clave, "entidad": nombre, "valor": v, "estado": e, "pct": pct(v, den)})
     pub = sorted((f for f in filas if f["estado"] == "publicado"), key=lambda f: -f["valor"])
     nd = sorted((f for f in filas if f["estado"] == "n.d."), key=lambda f: f["entidad"])
-    seis = pub[:SEIS]
+    principales = [f for f in pub if den is not None and r1(f["pct"]) >= CORTE_PCT]
+    bajo = [f for f in pub if f not in principales]
     resto = None
     if den is not None:
         resto = den - sum(f["valor"] for f in pub)                 # CIFRA DERIVADA
@@ -369,23 +377,29 @@ def estados(fuente, codigos, variable):
     elif len(nd) == 1:
         seguro, motivo = False, ("hay una sola entidad confidencial: la regla de certeza no se aplica "
                                  "porque revelaría su cifra (pregunta T-2)")
-    elif len(pub) < SEIS:
-        seguro, motivo = False, (f"solo {len(pub)} entidades publican la cifra; la oración de la "
-                                 "maqueta habla de seis")
-    elif len(pub) > SEIS and pub[SEIS]["valor"] == seis[-1]["valor"]:
-        seguro, motivo = False, (f"empate en el sexto lugar: {seis[-1]['entidad']} y {pub[SEIS]['entidad']} "
-                                 "tienen la misma cifra; no hay seis entidades únicas")
-    elif resto >= seis[-1]["valor"] and nd:
-        seguro, motivo = False, (f"hay {len(nd)} entidades confidenciales y con los datos publicados "
-                                 "no se puede asegurar que ninguna esté entre las seis "
-                                 "(regla de certeza; pregunta T-2)")
+    elif not principales:
+        seguro, motivo = False, "ninguna entidad con cifra publicada llega a 1 % del total nacional"
     else:
+        # Las confidenciales van en el «Resto» (preguntas 7 y 10): la oración habla de las entidades
+        # publicadas de 1 % o más y del porcentaje que suman, que no depende de las confidenciales.
         seguro, motivo = True, ""
+    # Renglón «Resto de las entidades federativas» (preguntas 7 y 10): 100 − suma de las principales.
+    # Junta las de menos de 1 % y las confidenciales. Con UNA sola confidencial va «n.d.», haya o no
+    # publicadas abajo del corte: esas salen con su cifra en el Excel (renglones «En el Word: No»)
+    # y «Resto» menos ellas sería la cifra de la confidencial (revisión de Alejandro al #176).
+    resto_fila = None
+    if den is not None and resto is not None and resto >= 0 and (bajo or nd):
+        revela = len(nd) == 1
+        resto_fila = {"clave": "resto", "entidad": RESTO, "valor": None,
+                      "pct": None if revela else 100 - sum(f["pct"] for f in principales),
+                      "estado": "n.d." if revela else "resto"}
     return {"nacional": nac, "estado_nacional": estado_nac, "denominador": den, "filas": pub + nd,
             "publicadas": len(pub), "confidenciales": len(nd),
-            "resto": resto,       # SOLO interno: nunca se escribe (confidencialidad, diseño 4.2)
+            "resto": resto,       # interno; lo visible es resto_fila (100 − principales, preguntas 7 y 10)
             "seguro": seguro, "motivo": motivo,
-            "seis": [f["entidad"] for f in seis], "seis_pct": pct(sum(f["valor"] for f in seis), den)}
+            "principales": principales, "bajo_corte": bajo, "resto_fila": resto_fila,
+            "entidades": [f["entidad"] for f in principales],
+            "entidades_pct": pct(sum(f["valor"] for f in principales), den) if principales else None}
 
 
 # ------------------------------------------------------------------ históricos
@@ -446,8 +460,8 @@ def generar(clave_industria, fuente, ruta):
                 t = estados(fuente, u[2], var)
             except ErrorEstados as e:
                 avisos.append(f"{hoja}, {u[0]}: sin datos: {e}")
-                ora(seccion, u, f"Seis entidades, {corto}", None, "", f"{hoja}; sin valor: {e}")
-                ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", None, "", f"{hoja}; sin valor: {e}")
+                for r in (f"Entidades principales, {corto}", f"Porcentaje de las entidades principales, {corto}"):
+                    ora(seccion, u, r, None, "", f"{hoja}; sin valor: {e}")
                 continue
             # Origen de cada renglón (archivo, columna, código); lo que el programa deriva en
             # lugar de leer va marcado como CIFRA DERIVADA: la suma de unidades de una industria
@@ -456,19 +470,33 @@ def generar(clave_industria, fuente, ruta):
             de_pct = "; % = valor / total nacional × 100 (CIFRA DERIVADA)" if t["denominador"] else ""
             nacional = {"clave": "nac", "entidad": "Total nacional", "valor": t["nacional"],
                         "pct": 100.0 if t["denominador"] else None, "estado": t["estado_nacional"]}
-            for f in [nacional] + t["filas"]:
-                origen_fila = (f"{nombre_zip(f['clave'], CENSO_ACTUAL)}, columna {var}, renglón "
-                               f"{', '.join(u[2])}{suma}" + (de_pct if f["pct"] is not None else ""))
+            # «En el Word»: Sí para el total, las principales y el resto; No para las demás (van
+            # dentro del resto). Sin denominador no hay corte: van todas, como antes (decisión 5).
+            if t["denominador"] is None:
+                renglones = [(nacional, "Sí")] + [(f, "Sí") for f in t["filas"]]
+            else:
+                renglones = ([(nacional, "Sí")] + [(f, "Sí") for f in t["principales"]]
+                             + ([(t["resto_fila"], "Sí")] if t["resto_fila"] else [])
+                             + [(f, "No") for f in t["bajo_corte"]]
+                             + [(f, "No") for f in t["filas"] if f["estado"] == "n.d."])
+            for f, en_word in renglones:
+                if f["clave"] == "resto":
+                    origen_fila = (f"{RESTO}: 100 − suma de los % de las entidades con 1 % o más "
+                                   "(CIFRA DERIVADA; preguntas 7 y 10 a la tutora, 16 dic 2026)"
+                                   + ("; n.d.: sería la cifra de una sola entidad confidencial"
+                                      if f["pct"] is None else ""))
+                else:
+                    origen_fila = (f"{nombre_zip(f['clave'], CENSO_ACTUAL)}, columna {var}, renglón "
+                                   f"{', '.join(u[2])}{suma}" + (de_pct if f["pct"] is not None else ""))
                 for j, v in enumerate((u[0], u[1], f["clave"], f["entidad"], f["valor"],
                                        None if f["pct"] is None else round(f["pct"], 4), f["estado"],
-                                       origen_fila), 1):
+                                       en_word, origen_fila), 1):
                     ws.cell(fila, j, v)
                 fila += 1
-            regla = ("suma de los VALORES de las seis entidades con mayor valor publicado / total nacional "
-                     "× 100, un decimal (la maqueta de Cerveza suma los porcentajes ya redondeados: "
-                     "pregunta T-10); solo si lo que pesan juntas las confidenciales no alcanza al sexto "
-                     "lugar (regla de certeza, interna; no se aplica con una sola confidencial), no hay "
-                     "empate en el sexto y lo publicado no pasa del total nacional")
+            regla = ("entidades con cifra publicada de 1 % o más (un decimal), de mayor a menor; su % = "
+                     "suma de sus VALORES / total nacional × 100, un decimal (preguntas 7 y 10, 16 dic "
+                     "2026); las confidenciales van en el «Resto»; sin oración con una sola confidencial "
+                     "o si lo publicado pasa del total nacional")
             origen = (f"{hoja}; {nombre_zip('nac', CENSO_ACTUAL)} y los 32 de entidad, columna {var}, "
                       f"renglón del código {', '.join(u[2])}; publicadas {t['publicadas']}, "
                       f"confidenciales {t['confidenciales']}"
@@ -477,14 +505,14 @@ def generar(clave_industria, fuente, ruta):
                 origen += ("; p. 20 con los Censos y no con el DENUE, como dice MaquetaCerveza25 "
                            "(fuente por confirmar: pregunta T-5)")
             if t["seguro"]:
-                ora(seccion, u, f"Seis entidades, {corto}", "; ".join(t["seis"]), regla, origen)
-                ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", r1(t["seis_pct"]), regla, origen)
+                ora(seccion, u, f"Entidades principales, {corto}", "; ".join(t["entidades"]), regla, origen)
+                ora(seccion, u, f"Porcentaje de las entidades principales, {corto}", r1(t["entidades_pct"]),
+                    regla, origen)
             else:
-                ora(seccion, u, f"Seis entidades, {corto}", None, regla, origen + "; sin valor: " + t["motivo"])
-                ora(seccion, u, f"Porcentaje de las seis entidades, {corto}", None, regla,
-                    origen + "; sin valor: " + t["motivo"])
-                avisos.append(f"{hoja}, {u[0]}: sin la oración de las seis entidades: {t['motivo']}")
-        _anchos(ws, (10, 50, 8, 34, 22, 10, 14, 90))
+                for r in (f"Entidades principales, {corto}", f"Porcentaje de las entidades principales, {corto}"):
+                    ora(seccion, u, r, None, regla, origen + "; sin valor: " + t["motivo"])
+                avisos.append(f"{hoja}, {u[0]}: sin la oración de las entidades principales: {t['motivo']}")
+        _anchos(ws, (10, 50, 8, 34, 22, 10, 14, 11, 90))
 
     # --- Históricos
     wsu, wsm = wb.create_sheet("Hist_UE"), wb.create_sheet("Hist_Mujeres")
