@@ -21,6 +21,7 @@ este documento.
 | `word/estados.py` | Páginas de estados e históricos (pp. 8 a 20, 44 a 46, 78 a 81), desde `motores/estados_ce.py` (#157; regla del 1 % y «Resto» en el #176) | diseño de estados 4.2, sección J punto 6 |
 | `exportar_csv.py` | CSV de las tablas del Word y volcado de las hojas del Excel; reutiliza los lectores de `word/` | prompt 06 |
 | `revisar_variables_ce.py` | Revisa tu base limpia de Censos contra tu libro de trabajo; no modifica nada | 6.4, 9.52 |
+| `menu.py`, `Programa_MIP.bat` y `Programa_MIP.command` | Menú de doble clic: abre los programas de siempre sin escribir comandos; no calcula ni borra nada. En `main` desde el 18 dic (#181). Pendientes tuyos: agregarlo a `empaquetar.py` y probar el `.bat` en Windows | `LEEME.txt`, `pruebas/test_menu.py` |
 | `pruebas/test_word_*.py`, `pruebas/prueba_word_maqueta_mip.py` | Pruebas del Word | `pruebas/LEEME.md` |
 
 ## 2. Cómo se corre y qué lee
@@ -229,12 +230,12 @@ detalle. Lo marcado «dudoso» se confirma con la tutora antes de programarlo.
 | API del INEGI | la tutora pidió revisar la API para el INPC y el comercio exterior. Hoy el equipo no usa API, tokens ni registro: decidirlo antes de empezar | decisión del equipo |
 | Año de corte de S7 y S8 | la P16 ya lo resolvió (último dato disponible), que es lo que hace el programa. Sobra la nota «fecha de corte pendiente con la tutora (S-11)» de `NOTA_CORTE` | `motores/series_scnm.py` |
 
-**Interfaz para quien no programa.** Ya hay un archivo de doble clic (rama
-`doble-clic-2026-12-17`): `Programa_MIP`, en `.bat` para Windows y `.command` para Mac, que abre
+**Interfaz para quien no programa.** El menú de doble clic ya está en `main` (#181, fusionado el
+18 dic): `Programa_MIP`, en `.bat` para Windows y `.command` para Mac, que abre
 `menu.py`: fecha de la última corrida de cada paso, paso sugerido, todo en orden, [PENDIENTE] de
 los Word, abrir su carpeta y ayuda. Cada paso abre el programa de siempre, sin escribir comandos,
-y no calcula nada. Faltan dos
-cosas tuyas: meter `menu.py` y los dos archivos de doble clic en `ARCHIVOS_RAIZ` de `empaquetar.py` (con el permiso de ejecución del
+y no calcula nada. Quedan dos
+pendientes tuyos (el empaquetado y la prueba en Windows): meter `menu.py` y los dos archivos de doble clic en `ARCHIVOS_RAIZ` de `empaquetar.py` (con el permiso de ejecución del
 `.command`) y probar el `.bat` en Windows. Si la tutora quiere botones, estas son las opciones
 para enero, de menos a más trabajo:
 
