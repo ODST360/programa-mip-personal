@@ -96,11 +96,12 @@ no se separe de su gráfica: `keep_with_next`, ya puesto en `titulo_grafica`.
 
 ## 6. Estado al 18 dic 2026
 
-En `main` (0cd010a) ya están el motor de estados (#157), la herramienta de Datos Abiertos (#150),
-el generador del libro de Censos (#151),
+En `main` (78142b1) ya están el motor de estados (#157), la herramienta de Datos Abiertos (#150),
+el generador del libro de Censos (#151), la regla del 1 % y el «Resto» (#176), la variación publicada
+de la EMIM (#183), la Delimitación sin organismo (#182), el menú de doble clic (#181),
 las notas de alcance de las series S1 a S8 (#175), «Cadenas de valor» sin subtítulo (#174), los
-servicios del 48-49 al 81 en la p. 78 (#171) y las frases de las maquetas del 9 dic. Con eso y
-el #176, Calzado sale sin ningún [PENDIENTE]. Lo que todavía sale en amarillo en las demás industrias es
+servicios del 48-49 al 81 en la p. 78 (#171) y las frases de las maquetas del 9 dic. Con eso,
+Calzado sale sin ningún [PENDIENTE]. Lo que todavía sale en amarillo en las demás industrias es
 de uno de estos tipos; ninguno se arregla en el Word:
 
 | [PENDIENTE] | Industrias | Quién | Cómo se cierra |
@@ -125,6 +126,22 @@ Estos 14 son del ENSAYO, hecho en una copia aparte y con las 11 industrias que t
 día. No son la cifra final: se confirman con la corrida final sobre `main`, ya con todos los PR
 fusionados y las bases nuevas en `datos/`, y el resultado por industria se anota aquí.
 
+**Dos situaciones que no hay que confundir.** (a) Situación vigente: con las bases que hay en
+`datos/` al 18 dic, el programa genera 11 Word; es lo que existe hoy en el equipo de cada quien. (b)
+Copia de prueba: con las cinco bases nuevas agregadas en una carpeta aparte, genera 16. Los 5 Word
+nuevos solo existen en esa copia; pasan a ser parte de (a) cuando copies las bases a `datos/` y
+corras los pasos. Todo lo que este documento dice de «16 Word» y de los [PENDIENTE] de las cinco
+industrias nuevas es de (b).
+
+**Sin [PENDIENTE] no quiere decir validado.** El [PENDIENTE] solo marca los huecos que el programa
+sabe detectar (un dato, una hoja o un rótulo que no llegó). Un Word con 0 [PENDIENTE] (Calzado,
+Cemento, Cerveza, Restaurantes y, en la copia, Construcción y Autotransporte de carga) todavía
+necesita que una persona valide su contenido: los textos contra la maqueta de esa industria, las
+cifras contra el Excel, que las gráficas correspondan y que cada sección quepa en su página (la
+paginación no se puede comprobar desde el programa). Lo mismo vale para la base de Censos del 10 nov,
+que corre sin errores y aun así trae las diferencias de la revisión a ciegas (ventas por internet y
+unidades en miles; ver el reporte del 18 dic).
+
 **Industrias del catálogo sin Word al 18 dic 2026 (6 de 17).** El catálogo trae 18 claves; Tequila
 y Mezcal cuentan como una sola industria, «bebidas de agave» (P5). El Word arranca del Excel MIP,
 así que una industria sin ese Excel no tiene Word:
@@ -135,7 +152,7 @@ así que una industria sin ese Excel no tiene Word:
 | Construcción | catálogo y base de Censos APROBADA el 18 dic | que Alejandro copie la base a `datos/`; después pasos 1, 1b, estados y 2 |
 | Autotransporte de carga | lo mismo | lo mismo |
 | Mensajería | lo mismo | lo mismo |
-| Farmacéutica | lo mismo; APROBADA con la corrección del revisor (rama `revisor-0a10-confidencial`) | lo mismo, y fusionar esa rama |
+| Farmacéutica | lo mismo; APROBADA con la corrección del revisor (#184) | lo mismo |
 | Química | lo mismo, y temas por rama (#151) | lo mismo; es la que más [PENDIENTE] deja (ver abajo) |
 
 **Revisión de las cinco bases nuevas (18 dic 2026).** Lázaro revisó las bases del 17 dic de Alejandro,
@@ -143,7 +160,7 @@ cada una contra su libro, con `revisar_variables_ce.py`: las cinco salen APROBAD
 Química salían NO USAR por un hueco del revisor, no de las bases: en la clase 325411 (y en la 325220
 de Química) «3 a 5» y «De 6 a 10» son confidenciales, así que las unidades económicas de «0 a 10»
 también lo son y la base las deja vacías; el revisor exigía ahí una cifra. Está corregido, con dos
-pruebas, en la rama `revisor-0a10-confidencial` (PR por abrir).
+pruebas, en el #184 (fusionado el 18 dic).
 
 Prueba en una copia aparte con las cinco bases (sin tocar `datos/`): paso 1 con 19 industrias y
 ningún error; paso 2 con 16 Word. [PENDIENTE] propios de las nuevas, sin contar estados (esa copia
@@ -152,8 +169,8 @@ carga 0, Farmacéutica 2 (oraciones de la clase 325411 sin valor), Mensajería 6
 rama 4922 sin valor) y Química más de 40 (PNG de Censos que faltan por no tener código rector,
 oraciones sin valor, campo `inpc` del catálogo y ranking con 6 ramas).
 
-**Corrida completa del 18 dic 2026.** `main` (0ad3343, ya con #183, #176, #182, #177, #179 y #181)
-en una copia aparte, con las bases de `datos/` más las cinco nuevas: pasos 1 (19 hojas de
+**Corrida completa del 18 dic 2026 (copia de prueba, situación b).** `main` (0ad3343, ya con #183,
+#176, #182, #177, #179 y #181) en una copia aparte, con las bases de `datos/` más las cinco nuevas: pasos 1 (19 hojas de
 industria), 1b, estados y 2 con salida 0 y ningún ✖; 16 Word. [PENDIENTE] por Word, contados con
 la opción «p» de `menu.py` (textos distintos):
 
@@ -182,18 +199,19 @@ equipo debe salir lo mismo; si no, corrige esta tabla.
 
 | PR | Qué | Estado |
 |---|---|---|
-| #151 (tuyo) | generador del libro CE y temas por rama en Química | fusionado el 17 dic (`main` 0cd010a) |
-| #183 | P13: la EMIM (S4 y S5) usa la variación anual que publica el INEGI | aprobado por ti; por fusionar |
-| #176 | estados: entidades de 1 % o más y «Resto de las entidades federativas» (P7 y P10); con una sola confidencial el «Resto» va n.d. | aprobado por ti; por fusionar |
-| #182 | sin organismo, la oración de la Delimitación se omite con aviso en lugar de [PENDIENTE] | aprobado por ti; por fusionar |
-| #177 | sección J: respuestas de la tutora del 16 dic como instrucciones (J-1, J-7 y J-9 ajustadas) | aprobado por ti; por fusionar |
-| #179 | `documentos/Fuentes_de_datos.md`: fuente, enlace y si es automática o manual; DENUE pp. 44 a 46 «por confirmar» | aprobado por ti; por fusionar |
-| #181 | menú de doble clic (`menu.py`, `Programa_MIP.bat` y `.command`) | aprobado por ti; por fusionar. Te quedan `empaquetar.py` y la prueba en Windows |
-| #180 | este documento, el acta para la tutora y la propuesta de interfaz | en revisión |
-| rama `revisor-0a10-confidencial` | el revisor acepta vacías las unidades de «0 a 10» cuando una micro es confidencial | PR por abrir; lo necesitan Farmacéutica y Química |
+| #151 (tuyo) | generador del libro CE y temas por rama en Química | fusionado el 17 dic |
+| #183 | P13: la EMIM (S4 y S5) usa la variación anual que publica el INEGI | fusionado el 18 dic |
+| #176 | estados: entidades de 1 % o más y «Resto de las entidades federativas» (P7 y P10); con una sola confidencial el «Resto» va n.d. | fusionado el 18 dic |
+| #182 | sin organismo, la oración de la Delimitación se omite con aviso en lugar de [PENDIENTE] | fusionado el 18 dic |
+| #177 | sección J: respuestas de la tutora del 16 dic como instrucciones (J-1, J-7 y J-9 ajustadas) | fusionado el 18 dic |
+| #179 | `documentos/Fuentes_de_datos.md`: fuente, enlace y si es automática o manual; DENUE pp. 44 a 46 «por confirmar» | fusionado el 18 dic |
+| #181 | menú de doble clic (`menu.py`, `Programa_MIP.bat` y `.command`) | fusionado el 18 dic. Te quedan `empaquetar.py` y la prueba en Windows |
+| #184 | el revisor acepta vacías las unidades de «0 a 10» cuando una micro es confidencial (Farmacéutica y Química) | fusionado el 18 dic (`main` 78142b1) |
+| #180 | este documento, el acta para la tutora y la propuesta de interfaz | en revisión; ya trae `main` |
+| rama `word-concordancia-2026-12-18` | concordancia con el nivel SCIAN («el subsector», «los subsectores»), «del» y «al», y notas de series sin nombres internos; repara `prueba_word_maqueta_mip.py` | PR por revisar; es el último del EQUIPO WORD |
 
-Orden de fusión acordado: #183, #176, #182, #177, #179, #181 y al final #180. Chocan entre sí solo
-en la bitácora: el que se fusiona después junta las filas.
+Los seis del 18 dic se fusionaron en el orden acordado (#183, #176, #182, #177, #179, #181), con 633
+pruebas en verde antes de subir; después el #184, con 635. Solo chocó la bitácora y se juntaron las filas.
 
 ## 8. Lo que queda para enero de 2027
 
