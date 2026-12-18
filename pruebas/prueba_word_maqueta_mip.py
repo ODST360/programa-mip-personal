@@ -38,7 +38,9 @@ from docx.oxml.ns import qn
 
 RAIZ = Path(__file__).resolve().parent.parent
 CSV_MAQUETA = Path(__file__).resolve().parent / "maqueta_mip_cerveza.csv"
-INICIO = "encadenamientos productivos y generación de valor"
+# Desde el #174 (16 dic 2026, decisión de la tutora) el capítulo se titula solo «Cadenas de valor»,
+# sin el subtítulo «Encadenamientos productivos y generación de valor» de la maqueta del 24 nov.
+INICIO = "cadenas de valor"
 FIN = "características de las unidades económicas"   # primer título del capítulo de Censos
 # Formas del nombre de la industria en la maqueta y en el Word (de la más larga a la más corta)
 NOMBRES = ("la industria de la cervecera", "la industria de la cerveza", "la industria cervecera",
@@ -51,6 +53,9 @@ def normalizar(texto):
     t = re.sub(r"\s+", " ", t).strip().lower()
     for nombre in NOMBRES:
         t = t.replace(nombre, "<industria>")
+    # Línea de unidades de una gráfica: desde el 10 dic 2026 va entre paréntesis, «(Porcentaje)», como
+    # la VF de 2026 (prompt 03 v2.22); la maqueta de la matriz del 24 nov la trae sin ellos. Es formato.
+    t = re.sub(r"^\((porcentaje[^()]*)\)$", r"\1", t)
     return t
 
 
@@ -96,7 +101,8 @@ def main():
     en_maqueta = {normalizar(r["texto_maqueta"]): r for r in maqueta}
 
     faltan = [r for r in maqueta if normalizar(r["texto_maqueta"]) not in en_word]
-    sobran = [s for s in word if normalizar(s) not in en_maqueta]
+    # el título vigente del capítulo («Cadenas de valor», #174) no es texto de más: sustituye al de la fila 1
+    sobran = [s for s in word if normalizar(s) not in en_maqueta and normalizar(s) != INICIO]
     errores = [r for r in faltan if r["estado"] != "conocida"]
     conocidas = [r for r in faltan if r["estado"] == "conocida"]
     # Una oración del Word que sustituye a una diferencia conocida no cuenta como inventada:
