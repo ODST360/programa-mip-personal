@@ -419,3 +419,65 @@ encuentre; no estaban en el repositorio):
 - Confidencialidad: detectar y avisar; no publicar ni deducir la cifra confidencial; distinguir
   cero, ausencia y confidencial, según la fuente.
 - Comercio exterior y precios: se quedan como están.
+
+## J. Respuestas de la tutora a las 19 preguntas (reunión del 16 de diciembre)
+
+Anotado a partir del resumen de Alejandro y de las notas de Lázaro (las notas de Lázaro empiezan en
+la pregunta 5; de la 1 a la 4 va el resumen de Alejandro). Lo que no quedó claro se marca como
+dudoso. Numeración: la del documento `documentos/reuniones/2026-12-11_tutora/Preguntas_pendientes_Natalia_2026-12-11.docx`.
+Estas instrucciones valen desde el 16 dic 2026.
+
+1. **Química, temas que solo se publican por rama (1) y clase 325411 (2).** Presentar hasta el
+   nivel de desagregación disponible y construir los totales solo con las clases delimitadas.
+   Confirmado entre Lázaro y Alejandro (16 dic): en Censos, los totales solo con las clases
+   delimitadas; en las series, hasta donde llegue la fuente, con nota (#175). Dudoso: el caso de
+   la clase 325411, por confirmar con la Lic. Aplicado: temas por rama en Química (#151).
+2. **Denominador cero y estratos sin unidades (3).** Se omiten, sin nota. Por confirmar si el «—»
+   aprobado el 13 nov también se quita. Lo programa el EQUIPO EXCEL (`graficas_ce.py`,
+   `generar_indicadores_SELECTOR.py`).
+3. **Tamaños en servicios (4).** El estrato de 51 a 250 se llama «Medianas», como en la industria.
+   Ya era así (C-10 del prompt 05 resuelta).
+4. **Tequila y Mezcal (5).** Un solo documento, «bebidas de agave». Donde la fuente los separa
+   (Censos), separados; donde vienen juntos (matriz, EMIM), juntos. Al inicio, una nota que lo
+   explique, escrita a mano, no en el programa. Pendiente: darlo de alta en el catálogo (la matriz
+   de 2018 trae la clase 312142, las dos juntas).
+5. **Base de las 6 industrias (6).** La tutora entiende que ya está corregida con el archivo nuevo
+   y ofreció mandar uno con las 12 industrias. Alejandro le escribió el 16 dic porque las versiones
+   que tenemos siguen con la diferencia de Hule.
+6. **Estados (7 y 10).** Las entidades de mayor a menor hasta donde pesan 1 % o más; lo demás (las
+   de menos de 1 % y las confidenciales) en «Resto de las entidades federativas» = total − suma de
+   las que se muestran. La misma solución para los confidenciales y para los muchos decimales. Sin
+   número fijo: «yo nunca hice seis». También mencionó pedir al área de Censos los porcentajes por
+   correo, pero dijo que la mejor solución es el «Resto». Aplicado: rama `estados-resto-2026-12-16`.
+7. **DENUE (8 y 9).** Lo que se publica es el DENUE, más actual (2026); los Censos sirven como
+   referencia y comparación. Felipe tiene un programa en Python que baja el DENUE (unidades,
+   personal y mapa); pedírselo. Dudoso, no es instrucción: si en las pp. 44 a 46 va el dato de
+   2025 del DENUE, como su maqueta (Lázaro lo anotó como «entiendo»; Alejandro tiene pendiente
+   recuperar su respuesta sobre la comparación histórica). Hoy esas páginas salen de los Censos
+   2003-2023 (#157) y no se cambian hasta confirmarlo con ella.
+8. **Servicios en la p. 78 (11).** Del 48-49 al 81, sin comercios, que van aparte. Confirma lo que
+   ya hace el programa (#171).
+9. **Organismos (12).** Se conservan los de las maquetas; los que faltan los agrega ella a mano
+   (a veces es una decisión política: qué cámaras participan), también la cámara correcta que
+   nombró en la reunión. En el programa: sin organismo, la oración de la Delimitación se omite y la
+   consola avisa que va en la p. 2 (rama `word-organismo-omitir-2026-12-17`).
+10. **EMIM por clase (13).** Usar las variaciones porcentuales que publica el INEGI, no calcularlas;
+    la encuesta corrige cifras hacia atrás y la variación publicada ya trae el ajuste.
+11. **Remuneraciones (15).** En pesos constantes, deflactadas con el INPC general. Producción y
+    personal ocupado de la EMIM, siempre en índices. Su nota de «mejor índices» quedó descartada.
+12. **Año de puestos y remuneraciones (16).** El último dato disponible de cada fuente. Cuentas
+    Nacionales llega a 2025 y la EMIM complementa con lo mensual más reciente.
+13. **INPC, precios y comercio exterior (14, 17 y 18): para enero.** Dejarlo preparado:
+    - INPC: la Clasificación del consumo individual por finalidades (CCIF), mensual, a 3 dígitos
+      (por ejemplo, «servicios de alimentos y bebidas» para restaurantes, «prendas de vestir» para
+      textil y confección, calzado 3.2). Buscar cómo bajarla toda y luego identificar los
+      genéricos de cada industria.
+    - Comercio exterior: los cubos de la balanza comercial desde enero de 2023 (o 2024), por
+      fracción arancelaria y NICO, con la tabla de correlación TIGIE–SCIAN para delimitar cada
+      industria.
+    - La tutora pidió buscar la API del INEGI para estas descargas. Queda por decidir en el
+      equipo, porque hasta hoy el proyecto no usa la API.
+14. **Pregunta 19 (clase 323120).** No se vio en la reunión.
+
+**Pedido general:** dejar organizado lo que queda para enero (qué falta, en qué nos equivocamos y
+qué sigue), para que Alejandro arranque con eso al regresar.
