@@ -3,7 +3,8 @@
 18 dic 2026; revisión de Alejandro a los Word de Construcción y Textil).
 
 Comprueban tres cosas que NO cambian cifras ni redactan texto nuevo:
-  1. el artículo y el plural salen del nivel SCIAN («el subsector», «los subsectores»);
+  1. el artículo y el plural salen del nivel SCIAN («el subsector», «los subsectores»), también
+     en las páginas de la EMIM y del INPP («la rama 3361», «el subsector 313»);
   2. `contraer` hace «de el» → «del» y «a el» → «al» sin tocar nombres propios;
   3. `nota_lector` quita del motivo de la etapa 1b lo que solo le sirve al equipo (nombre de la
      hoja, pendiente del plan, página de la maqueta, catálogo) y no deja nota si aun así nombra
@@ -51,6 +52,26 @@ class NivelScian(unittest.TestCase):
         self.assertEqual(nota(None, ["236", "237", "238"], "el INPP"),
                          "Nota: los subsectores 236, 237 y 238 no se publican en el INPP.")
         self.assertEqual(nota(None, [], "el INPP"), "")
+
+
+class UnidadesDeLasSeries(unittest.TestCase):
+    """Páginas de la EMIM y del INPP: la palabra del nivel sale del código de cada unidad."""
+
+    def test_unidad_con_su_nivel(self):
+        self.assertEqual(series.unidad_nivel("316211"), "la clase 316211")
+        self.assertEqual(series.unidad_nivel("3361"), "la rama 3361")
+        self.assertEqual(series.unidad_nivel("313"), "el subsector 313")
+
+    def test_plural_del_titulo(self):
+        self.assertEqual(series.las_unidades(["316211", "316212"]), "las clases")
+        self.assertEqual(series.las_unidades(["3361", "3362"]), "las ramas")
+        self.assertEqual(series.las_unidades(["236", "237"]), "los subsectores")
+        self.assertEqual(series.las_unidades([]), "las clases")       # sin códigos: la maqueta
+
+    def test_a_nivel_de(self):
+        self.assertEqual(series.nivel_de_actividad("316211"), "clase de actividad")
+        self.assertEqual(series.nivel_de_actividad("3361"), "rama de actividad")
+        self.assertEqual(series.nivel_de_actividad("313"), "subsector")
 
 
 class Contracciones(unittest.TestCase):

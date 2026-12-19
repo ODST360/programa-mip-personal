@@ -233,6 +233,31 @@ def sin_numero(nombre):
     return texto[:1].lower() + texto[1:] if texto else str(nombre)
 
 
+# EL NIVEL SALE DEL CÓDIGO (18 dic 2026). Las oraciones de la maqueta de Calzado dicen «la clase
+# 316211»; en una industria por ramas (Automotriz) o por subsectores (Textil) el Word decía «la
+# clase 3361» y «la clase 313». Solo cambia la palabra del nivel y su artículo; la oración es la misma.
+def unidad_nivel(codigo):
+    """«la clase 316211», «la rama 3361», «el subsector 313»."""
+    nivel = nivel_unidad(codigo)
+    return f"{articulo_nivel(nivel)} {nivel} {codigo}"
+
+
+def las_unidades(codigos):
+    """«las clases», «las ramas» o «los subsectores», según el nivel del primer código; «las clases»
+    si no hay códigos (la redacción de la maqueta)."""
+    codigos = [c for c in codigos if c]
+    if not codigos:
+        return "las clases"
+    nivel = nivel_unidad(codigos[0])
+    return f"{'los' if articulo_nivel(nivel) == 'el' else 'las'} {plural_nivel(nivel)}"
+
+
+def nivel_de_actividad(codigo):
+    """«clase de actividad», «rama de actividad», «subsector» (como las nombran las maquetas)."""
+    nivel = nivel_unidad(codigo)
+    return f"{nivel} de actividad" if nivel in ("clase", "rama", "subrama") else nivel
+
+
 def tramo_clases(items, plantilla, cierre="por ciento"):
     """Une "la clase 316211 Fabricación de … de 1.6%" para varias clases: las intermedias
     con %, la última con "por ciento". `plantilla(codigo, nombre, texto_valor)` arma cada
@@ -397,7 +422,7 @@ class _Paginas:
     def marcar_sin_dato(self, nombre_pagina, sin_dato):
         """[PENDIENTE] por cada clase sin valor que no sea "No se publica", con su motivo."""
         for codigo, motivo in sin_dato:
-            self.marcar(f"{nombre_pagina}: la clase {codigo} no tiene valor ({motivo})")
+            self.marcar(f"{nombre_pagina}: {unidad_nivel(codigo)} no tiene valor ({motivo})")
 
     def grafica(self, clave, fuente_texto, nota=""):
         """PNG de la página con su nota o notas (texto o lista) y la fuente debajo."""
@@ -628,14 +653,14 @@ def capitulo_series_produccion(doc, xls, industria, IND, carpeta_forzada=None):
     _pagina_pib(p)
 
     def redactar(periodo, ind, clases, man):
-        tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} de {t}")
+        tramo = tramo_clases(clases, lambda c, n, t: f"{unidad_nivel(c)} {n} de {t}")
         partes = [f"En {periodo} respecto al mismo mes del año anterior, "]
         if ind is not None:
             partes.append(f"{IND} presentó una variación de {pct(ind) if tramo else f1(ind) + ' por ciento'}")
             if tramo:
                 partes.append(f", {tramo}")
         else:
-            partes.append(f"las clases de {IND} presentaron las siguientes variaciones: {tramo}")
+            partes.append(f"{las_unidades([c[0] for c in clases])} de {IND} presentaron las siguientes variaciones: {tramo}")
         partes.append(".")
         if man is not None:
             partes.append(f" Por su parte, en las Industrias manufactureras fue de {f1(man)} por ciento.")
@@ -655,7 +680,7 @@ def _paginas_75_76(p):
     IND = p.IND
 
     def redactar_personal(periodo, ind, clases, man):
-        tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} {t}")
+        tramo = tramo_clases(clases, lambda c, n, t: f"{unidad_nivel(c)} {n} {t}")
         texto = (f"En {periodo} respecto al mismo mes del año anterior, el personal ocupado de {IND} "
                  "presentó las siguientes variaciones porcentuales: ")
         if ind is not None:
@@ -735,7 +760,7 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
             titulo_grafica(doc, *titulo)
             p.marcar(f"Remuneraciones medias EMIM: {motivo_ind}")
         else:
-            tramo = tramo_clases(clases, lambda c, n, t: f"la clase {c} {n} {t}")
+            tramo = tramo_clases(clases, lambda c, n, t: f"{unidad_nivel(c)} {n} {t}")
             texto = (f"Las remuneraciones medias de las personas ocupadas en {IND} presentaron una variación "
                      f"en {periodo} respecto al mismo mes del año anterior de ")
             texto += (f"{pct(ind) if tramo else f1(ind) + ' por ciento'}" if ind is not None else "") + \
@@ -808,7 +833,7 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
     if periodo is None or var_gral is None:
         p.marcar("Precios productor: la hoja Oraciones no trae el periodo o la variación del INPP general")
     else:
-        tramo = tramo_clases(clases, lambda c, n, t: f"para la clase {c} {n} fue {t}")
+        tramo = tramo_clases(clases, lambda c, n, t: f"para {unidad_nivel(c)} {n} fue {t}")
         texto = f"En {periodo} con respecto al mismo mes del año anterior, "
         cierre = f". Por su parte la variación del INPP fue de {f1(var_gral)} por ciento."
         if var_ind is not None:
@@ -827,7 +852,8 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
         if var_ind is None:
             poner_nota(doc, motivo_ind)
     p.marcar_sin_dato("Precios productor", sin_dato)
-    titulo_grafica(doc, f"Variaciones porcentuales del INPP y de las clases de {IND}",
+    unidades_inpp = las_unidades([c[0] for c in clases] + list(no_pub) + list(nombres))
+    titulo_grafica(doc, f"Variaciones porcentuales del INPP y de {unidades_inpp} de {IND}",
                    "Variación porcentual respecto al año anterior")
     p.grafica("s10v", fuente_inpp, p.nota_no_publicadas(no_pub, "el INPP"))
     p.info["incluidas"].append("INPP, variación")
@@ -852,9 +878,9 @@ def capitulo_series_personal_precios(doc, xls, industria, IND, carpeta_forzada=N
             partes = [f"la {n} ({c}) registró un valor de {f1(v)}" for c, n, v in indices[:-1]]
             c, n, v = indices[-1]
             ultima = f"la {n} ({c}) se ubicó en {f1(v)}" if partes else f"la {n} ({c}) registró un valor de {f1(v)}"
-            texto += " A nivel de clase de actividad, " + (", ".join(partes) + ", mientras que " if partes else "") + ultima + "."
+            texto += f" A nivel de {nivel_de_actividad(indices[0][0])}, " + (", ".join(partes) + ", mientras que " if partes else "") + ultima + "."
         parrafo(doc, texto)
-    titulo_grafica(doc, f"INPP e índices de precios de las clases de {IND}", "Índice")
+    titulo_grafica(doc, f"INPP e índices de precios de {unidades_inpp} de {IND}", "Índice")
     p.grafica("s10i", fuente_inpp, p.nota_no_publicadas(no_pub, "el INPP"))
     p.info["incluidas"].append("INPP, índice")
     salto_pagina(doc)
