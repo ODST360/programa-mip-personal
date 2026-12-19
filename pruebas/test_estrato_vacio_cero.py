@@ -305,9 +305,17 @@ class EstratoVacioDatosReales(unittest.TestCase):
         cls.hule = next(b for (h, t), b in cls.con.items() if h == "Hule" and "326212" in t)
 
     def test_solo_cambia_hule_326212_de_251_y_mas(self):
-        cambiados = [(h, t, motor.norm(r1["estrato"]))
-                     for (h, t), b in self.con.items()
-                     for r1, r0 in zip(b["rows"], self.sin[(h, t)]["rows"]) if r1 != r0]
+        # Se compara cada estrato con el MISMO estrato sin la regla (por nombre, no por posición):
+        # la regla también agrega en blanco los estratos sin renglón (D3), y con las bases del 17
+        # dic 2026 (Farmacéutica y Química, con estratos confidenciales a media tabla) comparar por
+        # posición desalineaba los renglones y contaba 14 «cambios» donde solo hay uno.
+        cambiados = []
+        for (h, t), b in self.con.items():
+            antes = {motor.norm(r["estrato"]): r for r in self.sin[(h, t)]["rows"]}
+            for r1 in b["rows"]:
+                r0 = antes.get(motor.norm(r1["estrato"]))
+                if r0 is not None and r1 != r0:
+                    cambiados.append((h, t, motor.norm(r1["estrato"])))
         self.assertEqual(len(cambiados), 1, cambiados)
         hoja_, titulo, estrato = cambiados[0]
         self.assertEqual((hoja_, estrato), ("Hule", GRANDES))
@@ -315,11 +323,20 @@ class EstratoVacioDatosReales(unittest.TestCase):
         aplicados = [(h, t) for (h, t), b in self.con.items() if b.get("estratos_vacios_cero")]
         sin_aplicar = [(h, t) for (h, t), b in self.con.items() if b.get("estratos_vacios_sin_cero")]
         self.assertEqual(len(aplicados), 1)
-        # D3 (14 dic 2026): el único bloque sin aplicar es Gráfica 323120, cuyos tres estratos de
-        # 11 o más no vienen en la base y no cuadran (376 de 400 unidades; confidenciales).
-        self.assertTrue(all(h == "Grafica" and "323120" in t for h, t in sin_aplicar), sin_aplicar)
+        # En los bloques donde la regla NO aplica (no cuadran: estratos confidenciales), ningún
+        # estrato vacío se vuelve 0: siguen como faltantes. Con las bases del 17 dic 2026 son varios
+        # (Farmacéutica 325411 y clases de Química), no solo Gráfica.
         for h, t in sin_aplicar:
-            self.assertEqual(self.con[(h, t)]["estratos_sin_renglon"], motor.STRATA[3:])
+            b = self.con[(h, t)]
+            vacios = [r for r in b["rows"][1:] if motor.norm(r["estrato"]) in motor.STRATA and motor._renglon_vacio(r)]
+            self.assertTrue(vacios, (h, t))
+            self.assertFalse(any(todo_cero(r) for r in vacios), (h, t))
+        # D3 (14 dic 2026): Gráfica 323120, cuyos tres estratos de 11 o más no vienen en la base y
+        # no cuadran (376 de 400 unidades; confidenciales), sigue sin aplicar.
+        grafica = [(h, t) for h, t in sin_aplicar if h == "Grafica" and "323120" in t]
+        if any(h == "Grafica" for h, _t in self.con):
+            self.assertEqual(len(grafica), 1, sin_aplicar)
+            self.assertEqual(self.con[grafica[0]]["estratos_sin_renglon"], motor.STRATA[3:])
 
     def test_hule_326212_cuadre_y_oraciones(self):
         """El cuadre de la tutora (53 unidades) y los valores que vuelven a la hoja Oraciones."""
