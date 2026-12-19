@@ -450,10 +450,20 @@ def oraciones_demandas_clases(doc, unidades):
             avisos.append(f"Demandas: la fila de {u['codigo']} no trae DI y DF en el bloque B")
             continue
         nivel = nivel_unidad(u["codigo"])
-        parrafo(doc, f"En {_etiqueta(nivel, u['codigo'], u['nombre'])}, el {f1(u['df'])}% "
-                "de la producción se destinó a la demanda final y el "
-                f"{f1(u['di'])}% se vendió como insumo a otras actividades, es decir, "
-                "fue a la demanda intermedia.")
+        etiqueta = _etiqueta(nivel, u["codigo"], u["nombre"])
+        # Palabra por palabra de las maquetas revisadas del 9 dic 2026 (Calzado, Farmacéutica y
+        # Textil; 6 de 9 veces con esta forma, las otras 3 con «se constituyó como insumo de»):
+        # la intermedia va como «el resto», sin su porcentaje. Antes: «…y el 17.5% se vendió como
+        # insumo a otras actividades, es decir, fue a la demanda intermedia».
+        if u["df"] == 0.0:
+            # Maqueta de Cemento (clase 327320): sin demanda final. La comparación con 0.0 es la
+            # del valor tal como viene del Excel, como en la demanda final (PLAN 5.4).
+            parrafo(doc, f"En {etiqueta} la producción se destinó a la demanda intermedia por lo que "
+                    "no envió producción a la demanda final.")
+        else:
+            parrafo(doc, f"En {etiqueta}, el {f1(u['df'])}% de la producción se destinó a la demanda "
+                    "final y el resto se destinó como insumo a otras actividades, es decir, se envió "
+                    "a la demanda intermedia.")
         n += 1
     return n, avisos
 
@@ -475,8 +485,12 @@ def oraciones_demanda_final_clases(doc, unidades):
         elif cp == 0.0:
             reparto = "correspondió en su totalidad a las exportaciones"
         else:
-            reparto = (f"se distribuyó en {f1(cp)}% al consumo privado y de gobierno y "
-                       f"{f1(exp)}% a las exportaciones")
+            # Orden de las maquetas revisadas del 9 dic 2026: «se distribuyó en el consumo privado
+            # en 82.4% y las exportaciones 17.6 por ciento». Se conserva «y de gobierno» porque el
+            # Excel junta los dos consumos (pregunta D-3). Antes: «…en 82.4% al consumo privado y
+            # de gobierno y 17.6% a las exportaciones».
+            reparto = (f"se distribuyó en el consumo privado y de gobierno en {f1(cp)}% y las "
+                       f"exportaciones {f1(exp)} por ciento")
         parrafo(doc, f"En {_etiqueta(nivel, u['codigo'], u['nombre'])}, la demanda final "
                 f"{reparto}.")
         n += 1

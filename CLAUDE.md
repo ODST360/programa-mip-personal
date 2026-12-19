@@ -59,6 +59,27 @@ cuenta: son decisiones de las personas.
 
 ## Trabajo en equipo (PLAN_EQUIPO.md, secciones 2 a 4)
 
+DESDE EL 18 DIC 2026 (PLAN_EQUIPO.md, sección 6.7): Lázaro terminó su servicio social y Alejandro
+queda a cargo de TODO el programa, Excel y Word. Mientras trabaje solo, esto manda sobre lo que
+dicen las viñetas de abajo:
+
+- No hay «otro equipo»: puede editar cualquier archivo. La división EXCEL/WORD sigue sirviendo para
+  saber dónde vive cada cosa y qué contrato toca un cambio (qué lee el Word de qué hoja), no para
+  pedir permiso.
+- No hay revisión cruzada obligatoria ni «Approve» de otra persona. No le pidas a tu usuario que
+  espere la aprobación de alguien que ya no está.
+- Sigue valiendo: ramas cortas y Pull Request (deja la historia y permite deshacer), «Create a merge
+  commit», anotar en la bitácora del plan, y TODO lo de «Antes de dar algo por terminado». Sin un
+  segundo par de ojos, las pruebas y la corrida con todas las industrias son la única revisión: no
+  se saltan.
+- Cuando entre otra persona al proyecto, se restablece la revisión cruzada con la regla de fusión
+  de abajo y se anota en la sección 6.7 del plan quién revisa a quién.
+- Empieza por `documentos/Traspaso_Word_2026-12.md` (qué recibes del Word) y por los pendientes
+  9.68 a 9.73 del plan.
+
+Lo que sigue es el acuerdo que rigió hasta el 18 dic 2026; se conserva porque explica por qué el
+programa está repartido así y vuelve a aplicar cuando haya dos personas.
+
 - EQUIPO EXCEL es dueño de `ejecutar.py`, `motores/`, `datos/`, prompts 01 y 02.
 - EQUIPO WORD es dueño de `reporte_mip.py` y de la carpeta `word/` con sus módulos
   (`lectores`, `formato`, `censos`, `clases`, `inicio`, `series`; en la raíz como `word_*.py` hasta el 1 nov 2026), del prompt 03 y de `exportar_csv.py` con el
