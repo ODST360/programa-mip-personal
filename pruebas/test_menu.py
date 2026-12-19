@@ -144,7 +144,8 @@ class TodoEnOrden(unittest.TestCase):
 
     def test_correr_usa_el_mismo_python_y_la_carpeta_del_programa(self):
         r = mock.Mock(returncode=0)
-        with mock.patch.object(menu.subprocess, "run", return_value=r) as m, redirect_stdout(io.StringIO()):
+        with mock.patch.object(menu, "DETALLE", True), \
+                mock.patch.object(menu.subprocess, "run", return_value=r) as m, redirect_stdout(io.StringIO()):
             ok = menu.correr(menu.PASOS[2])
         self.assertTrue(ok)
         orden = m.call_args.args[0]
@@ -153,10 +154,95 @@ class TodoEnOrden(unittest.TestCase):
         self.assertEqual(m.call_args.kwargs["cwd"], str(menu.RAIZ))
 
     def test_codigo_distinto_de_cero_es_error(self):
-        with mock.patch.object(menu.subprocess, "run", return_value=mock.Mock(returncode=1)), \
+        with mock.patch.object(menu, "DETALLE", True), \
+                mock.patch.object(menu.subprocess, "run", return_value=mock.Mock(returncode=1)), \
                 redirect_stdout(io.StringIO()) as salida:
             self.assertFalse(menu.correr(menu.PASOS[0]))
         self.assertIn("terminó con error", salida.getvalue())
+
+
+class ProcesoFalso:
+    """Sustituto de subprocess.Popen: entrega las líneas dadas y un código de salida."""
+
+    def __init__(self, lineas, codigo=0):
+        self.stdout = iter(l + "\n" for l in lineas)
+        self.codigo = codigo
+        self.argumentos = None
+
+    def __call__(self, *args, **kwargs):
+        self.argumentos = (args, kwargs)
+        return self
+
+    def wait(self):
+        return self.codigo
+
+    def terminate(self):
+        pass
+
+
+class CorridaResumida(ConResultadosTemporales):
+    """Modo resumido (18 dic 2026): avance en una línea, resumen del programa y registro completo."""
+
+    SALIDA = ["texto de arranque", "░░ 0/2  Industria 1 de 2: Calzado", "   ▸ muchas líneas", "aviso A", "aviso B",
+              "── RESUMEN DE LA CORRIDA (2 industrias) ──", "  ✔ Calzado  todo bien", "  ✔ Cemento  todo bien", "",
+              "  ✔ Todo generado sin errores ni avisos.", ""]
+
+    def correr(self, proceso, color=False):
+        with mock.patch.object(menu, "REGISTROS", self.res / "Registros"), \
+                mock.patch.object(menu.c, "COLOR", color), redirect_stdout(io.StringIO()) as salida:
+            ok = menu.correr_resumido(menu.PASOS[0], popen=proceso)
+        return ok, salida.getvalue()
+
+    def test_muestra_solo_el_resumen_y_guarda_todo(self):
+        proceso = ProcesoFalso(self.SALIDA)
+        ok, texto = self.correr(proceso)
+        self.assertTrue(ok)
+        self.assertIn("RESUMEN DE LA CORRIDA", texto)
+        self.assertIn("Todo generado sin errores", texto)
+        self.assertNotIn("muchas líneas", texto)            # el detalle no va a la pantalla
+        self.assertNotIn("aviso A", texto)
+        registros = list((self.res / "Registros").glob("paso1_*.txt"))
+        self.assertEqual(len(registros), 1)
+        guardado = registros[0].read_text(encoding="utf-8")
+        self.assertIn("muchas líneas", guardado)             # pero sí queda en el registro
+        self.assertIn("aviso B", guardado)
+
+    def test_corre_sin_teclado_con_el_mismo_python(self):
+        proceso = ProcesoFalso(self.SALIDA)
+        self.correr(proceso)
+        args, kwargs = proceso.argumentos
+        self.assertEqual(args[0][0], sys.executable)
+        self.assertTrue(args[0][1].endswith("ejecutar.py"))
+        self.assertEqual(kwargs["stdin"], menu.subprocess.DEVNULL)    # toma las opciones recomendadas
+        self.assertEqual(kwargs["cwd"], str(menu.RAIZ))
+        self.assertEqual(kwargs["env"]["NO_COLOR"], "1")
+
+    def test_error_se_dice_y_devuelve_falso(self):
+        ok, texto = self.correr(ProcesoFalso(["algo salió mal", "Traceback: detalle"], codigo=1))
+        self.assertFalse(ok)
+        self.assertIn("terminó con error (código 1)", texto)
+        self.assertIn("algo salió mal", texto)               # sin RESUMEN se muestran las últimas líneas
+
+    def test_la_linea_de_avance_no_rompe_en_una_terminal(self):
+        ok, texto = self.correr(ProcesoFalso(self.SALIDA), color=True)
+        self.assertTrue(ok)
+        self.assertIn("industria 1 de 2: Calzado", texto)
+
+    def test_bloque_resumen(self):
+        self.assertEqual(menu.bloque_resumen(["a", "RESUMEN uno", "b", "RESUMEN dos", "c", ""]), ["RESUMEN dos", "c"])
+        self.assertEqual(menu.bloque_resumen(["", "x", "", "y"]), ["x", "y"])
+        self.assertEqual(menu.bloque_resumen([]), [])
+
+    def test_d_cambia_el_modo_y_correr_obedece(self):
+        with mock.patch.object(menu, "DETALLE", False):
+            menu.cambiar_detalle()
+            self.assertTrue(menu.DETALLE)
+            with mock.patch.object(menu, "correr_detalle", return_value=True) as det, \
+                    mock.patch.object(menu, "correr_resumido", return_value=True) as res:
+                menu.correr(menu.PASOS[0])
+            self.assertEqual((det.call_count, res.call_count), (1, 0))
+            menu.cambiar_detalle()
+            self.assertFalse(menu.DETALLE)
 
 
 class AyudaYProgramas(unittest.TestCase):
