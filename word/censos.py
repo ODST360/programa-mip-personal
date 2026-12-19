@@ -602,6 +602,11 @@ def tamanos_prosa(valor, conjuncion="y"):
     return ", ".join(partes[:-1]) + f" {conjuncion} " + partes[-1]
 
 
+# Oración de la maqueta para la tecnología más utilizada, por el valor que escribe la etapa 1 en
+# «Tecnología más utilizada» (en minúsculas). Solo lo que las maquetas revisadas traen escrito.
+TECNOLOGIA_COMO_LA_MAQUETA = {"buscadores": "fueron los buscadores"}
+
+
 def en_unidad(unidad, texto):
     """La oración de la industria con la unidad como sujeto (maqueta VF pp. 50 a 86): "La
     tecnología más utilizada fue…" → "En la clase 316211 …, la tecnología más utilizada
@@ -994,8 +999,16 @@ def capitulo_censos(doc, xls, industria, IND, estados=None, personal=None):
     # unidades de la tabla lo dicen (advertencia guardada 4 del prompt 05).
     encabezado_ce(doc, "Tipo de tecnología digital utilizada")
     def oracion_tic_mas(nombre, pct):
-        return (f"La tecnología más utilizada fue «{nombre}» con el {f1(pct)} por ciento."
-                if es_num(pct) else None)
+        # Maquetas revisadas del 9 dic 2026 (Calzado, Cemento y Farmacéutica): «la tecnología más
+        # utilizada fueron los buscadores con el 85.7 por ciento». Es el único caso que traen; para
+        # otra tecnología no hay oración de la maqueta y va el nombre tal como lo escribe la etapa 1
+        # (pendiente con la tutora: cómo se dice con «Tiendas en línea», «Repositorios», etcétera).
+        if not es_num(pct):
+            return None
+        como_maqueta = TECNOLOGIA_COMO_LA_MAQUETA.get(str(nombre).strip().lower())
+        if como_maqueta:
+            return f"La tecnología más utilizada {como_maqueta} con el {f1(pct)} por ciento."
+        return f"La tecnología más utilizada fue «{nombre}» con el {f1(pct)} por ciento."
 
     tabla_tic = ("En la tabla siguiente se observa el grado de utilización tecnológica "
                  "según el tamaño del establecimiento.")
@@ -1097,7 +1110,10 @@ def capitulo_censos(doc, xls, industria, IND, estados=None, personal=None):
             return "Ninguna fuente de financiamiento registró unidades económicas."
         if len(partes) == 1:
             return f"La fuente principal de financiamiento fue {partes[0]}."
-        return f"Las fuentes principales de financiamiento fueron {lista_y(partes)}."
+        # Palabra por palabra de las maquetas revisadas del 9 dic 2026 (15 veces en Calzado, Cemento
+        # y Farmacéutica): «la fuente principal de financiamiento fueron Bancos y Cajas de ahorro
+        # popular». Antes: «Las fuentes principales de financiamiento fueron…».
+        return f"La fuente principal de financiamiento fueron {lista_y(partes)}."
 
     oracion(R_FUENTES, lambda v: en_unidad(IND, oracion_fuentes(v)),
             "oración con las principales fuentes de financiamiento")
